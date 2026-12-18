@@ -104,6 +104,8 @@
     box-shadow: 0 10px 28px rgba(0,0,0,0.65);
   }
   #placeBanner.show { display: flex; }
+  #placeBanner.warn { border-color: #ff9468; box-shadow: 0 10px 28px rgba(255, 112, 67, 0.35); }
+  #placeBanner.warn #placeSub { color: #ffbe9d; font-weight: 600; }
   .place-info { display: flex; align-items: center; gap: 9px; min-width: 0; }
   .place-ico {
     width: 36px; height: 36px; border-radius: 10px;
@@ -113,7 +115,7 @@
     border: 1px solid rgba(224, 179, 84, 0.5);
   }
   .place-ico svg, .draft-badge svg { width: 24px; height: 24px; display: block; }
-  .place-txt { font-size: 12.5px; line-height: 1.3; color: var(--ivory); }
+  .place-txt { font-size: 12.5px; line-height: 1.3; color: var(--ivory); word-break: keep-all; }
   .place-txt b { color: var(--brass-bright); font-size: 13.5px; display: block; }
   .cancel-btn {
     border: 1px solid rgba(224, 179, 84, 0.5);
@@ -323,10 +325,10 @@
 
     <div id="placeBanner" role="status">
       <div class="place-info">
-        <div id="placeIco" class="place-ico">⚙️</div>
+        <div id="placeIco" class="place-ico"></div>
         <div class="place-txt">
           <b id="placeTitle">장치 배치</b>
-          <span id="placeSub">반짝이는 핀을 터치해 설치하세요 (같은 장치에 설치 시 Lv+1)</span>
+          <span id="placeSub">빈 핀 설치 · 같은 장치 Lv+1 · 다른 장치 두 번 탭 교체</span>
         </div>
       </div>
       <button id="btnCancelPlace" class="cancel-btn">↩ 변경</button>
@@ -714,6 +716,7 @@
     draftChoices: [],
     rerollsLeft: 1,
     pendingGadget: null,
+    confirmReplacePeg: null,
     demoTimer: 0,
     time: 0,
     clearPendingTimer: 0
@@ -784,6 +787,7 @@
     state.arcs = [];
     state.shake = 0;
     state.pendingGadget = null;
+    state.confirmReplacePeg = null;
     state.clearPendingTimer = 0;
     state.mode = 'aim';
     hideAllOverlays();
@@ -1060,12 +1064,22 @@
     });
   }
 
+  const PLACE_SUB_DEFAULT = '빈 핀 설치 · 같은 장치 Lv+1 · 다른 장치 두 번 탭 교체';
+
+  function resetPlaceBannerHint() {
+    state.confirmReplacePeg = null;
+    const banner = document.getElementById('placeBanner');
+    banner.classList.remove('warn');
+    document.getElementById('placeSub').textContent = PLACE_SUB_DEFAULT;
+  }
+
   function selectDraftCard(idx) {
     const key = state.draftChoices[idx];
     if (!key) return;
     sfx.unlock();
     state.pendingGadget = key;
     state.mode = 'place';
+    resetPlaceBannerHint();
     document.getElementById('draftOverlay').classList.remove('show');
     const g = GADGETS[key];
     const placeIco = document.getElementById('placeIco');
@@ -1080,9 +1094,24 @@
     const peg = state.pegs[pegIndex];
     if (!peg || state.mode !== 'place' || !state.pendingGadget) return false;
     const key = state.pendingGadget;
+    if (peg.gadget && peg.gadget !== key && state.confirmReplacePeg !== pegIndex) {
+      state.confirmReplacePeg = pegIndex;
+      peg.pulse = 0.85;
+      const oldG = GADGETS[peg.gadget];
+      addFloat(peg.x, peg.y - 16, '한 번 더 탭해 교체', '#ff9e75', 14);
+      document.getElementById('placeSub').textContent = `기존 ${oldG.name} Lv.${peg.level} 교체? 같은 핀을 한 번 더 탭하세요`;
+      document.getElementById('placeBanner').classList.add('warn');
+      sfx.playMarimba(2, 0.18);
+      return false;
+    }
     if (peg.gadget === key) {
       peg.level++;
       addFloat(peg.x, peg.y - 16, `Lv.${peg.level} 강화!`, '#fff099', 17);
+    } else if (peg.gadget) {
+      peg.gadget = key;
+      peg.level = 1;
+      peg.gearCharge = 0;
+      addFloat(peg.x, peg.y - 16, `${GADGETS[key].name} 교체!`, '#ffb085', 16);
     } else {
       peg.gadget = key;
       peg.level = 1;
@@ -1094,6 +1123,7 @@
     sfx.playInstall();
 
     state.pendingGadget = null;
+    resetPlaceBannerHint();
     document.getElementById('placeBanner').classList.remove('show');
     document.querySelector('.top-btns').classList.remove('hidden');
     state.wave++;
@@ -1764,13 +1794,33 @@
     if (state.mode === 'place') {
       const glow = 0.45 + 0.4 * Math.sin(state.time * 6 + peg.id * 0.4);
       ctx.save();
-      ctx.strokeStyle = peg.gadget === state.pendingGadget
-        ? `rgba(120, 255, 185, ${glow})`
-        : `rgba(255, 224, 130, ${glow})`;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.arc(peg.x, peg.y, peg.r + 7, 0, Math.PI * 2);
-      ctx.stroke();
+      if (state.confirmReplacePeg === peg.id) {
+        const pulse = 0.72 + 0.28 * Math.sin(state.time * 12);
+        ctx.strokeStyle = `rgba(255, 118, 86, ${pulse})`;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.arc(peg.x, peg.y, peg.r + 8, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (peg.gadget === state.pendingGadget) {
+        ctx.strokeStyle = `rgba(120, 255, 185, ${glow})`;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(peg.x, peg.y, peg.r + 7, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (peg.gadget) {
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = `rgba(255, 162, 108, ${glow})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(peg.x, peg.y, peg.r + 7, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = `rgba(255, 224, 130, ${glow})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(peg.x, peg.y, peg.r + 7, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.restore();
     }
 
@@ -1990,6 +2040,7 @@
   document.getElementById('btnCancelPlace').addEventListener('click', () => {
     if (state.mode !== 'place') return;
     state.pendingGadget = null;
+    resetPlaceBannerHint();
     state.mode = 'draft';
     document.getElementById('placeBanner').classList.remove('show');
     document.querySelector('.top-btns').classList.remove('hidden');
@@ -2022,7 +2073,8 @@
       activeBalls: state.balls.length,
       combo: state.combo,
       gadgets: state.pegs.filter(p => p.gadget).map(p => ({ id: p.id, gadget: p.gadget, level: p.level })),
-      draftChoices: [...state.draftChoices]
+      draftChoices: [...state.draftChoices],
+      confirmReplacePeg: state.confirmReplacePeg
     }),
     start: () => resetRun(),
     dropAtNorm: (normX) => {
