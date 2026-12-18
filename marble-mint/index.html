@@ -317,7 +317,7 @@
     <canvas id="game"></canvas>
 
     <div class="top-btns">
-      <button id="btnSound" class="icon-btn" title="사운드 켜기/끄기" aria-label="사운드">🔊</button>
+      <button id="btnSound" class="icon-btn" title="사운드 켜기/끄기" aria-label="사운드"></button>
       <button id="btnHelp" class="icon-btn" title="도움말" aria-label="도움말">?</button>
     </div>
 
@@ -339,9 +339,9 @@
         <h1 class="brand-title">MARBLE MINT</h1>
         <p class="subtitle">황동 공방의 연쇄 장치를 배치하고<br>구슬 한 알로 폭발적인 황금 콤보를 주조하세요.</p>
         <div class="pill-row">
-          <span class="pill">👆 한 손 드래그 · 발사</span>
-          <span class="pill">⚙️ 8종 시너지 장치</span>
-          <span class="pill" id="bestBadge">🏆 최고 기록: W1</span>
+          <span class="pill">한 손 드래그 · 발사</span>
+          <span class="pill">8종 시너지 장치</span>
+          <span class="pill" id="bestBadge" style="display:none"></span>
         </div>
         <button id="btnStart" class="primary-btn">▶ 공방 가동하기</button>
         <p class="hint-foot">상단 레일에서 좌우로 조준 후 손을 떼면 구슬이 낙하합니다</p>
@@ -355,7 +355,7 @@
         <h2 class="brand-title" style="font-size:24px" id="draftHeading">새 연쇄 장치 선택</h2>
         <p class="subtitle" style="margin:4px 0 6px;font-size:12.5px" id="draftBonusText">잔여 구슬 보너스 +0G 지급 완료</p>
         <div id="draftList" class="draft-list"></div>
-        <button id="btnReroll" class="secondary-btn">🔄 설계도 다시 뽑기 (무료 1회)</button>
+        <button id="btnReroll" class="secondary-btn">↻ 설계도 다시 뽑기 (무료 1회)</button>
       </div>
     </div>
 
@@ -690,12 +690,12 @@
   })();
 
   // Game State
-  let bestRecord = safeStore.get('marble_mint_best_v1', { wave: 1, bestDrop: 0 });
+  let bestRecord = safeStore.get('marble_mint_best_v1', { wave: 0, bestDrop: 0 });
   const state = {
     mode: 'title', // 'title' | 'aim' | 'running' | 'draft' | 'place' | 'gameover'
     wave: 1,
     waveGold: 0,
-    waveTarget: 220,
+    waveTarget: 680,
     totalGold: 0,
     bestDrop: 0,
     currentDropGold: 0,
@@ -720,7 +720,7 @@
   };
 
   function waveQuota(w) {
-    const table = [0, 320, 780, 1750, 3800, 8200, 17000, 35000];
+    const table = [0, 680, 1300, 2500, 5000, 10000, 20000, 40000];
     if (w < table.length) return table[w];
     return Math.round(table[table.length - 1] * Math.pow(1.95, w - (table.length - 1)) / 100) * 100;
   }
@@ -809,7 +809,13 @@
   }
 
   function addFloat(x, y, text, color = '#ffe599', size = 15) {
-    state.floats.push({ x, y, vy: -46, text, color, size, life: 0.92, maxLife: 0.92 });
+    let fy = y;
+    for (const fl of state.floats) {
+      if (Math.abs(fl.x - x) < 34 && Math.abs(fl.y - fy) < 18) {
+        fy -= 18;
+      }
+    }
+    state.floats.push({ x, y: fy, vy: -46, text, color, size, life: 0.92, maxLife: 0.92 });
   }
 
   function addBurst(x, y, color, count = 10, speed = 150) {
@@ -843,9 +849,11 @@
       state.currentDropGold += val;
       if (state.currentDropGold > state.bestDrop) {
         state.bestDrop = state.currentDropGold;
-        if (state.bestDrop > bestRecord.bestDrop) {
-          bestRecord.bestDrop = state.bestDrop;
+        if (state.bestDrop > bestRecord.bestDrop || state.wave > bestRecord.wave) {
+          bestRecord.bestDrop = Math.max(bestRecord.bestDrop, state.bestDrop);
+          bestRecord.wave = Math.max(bestRecord.wave, state.wave);
           safeStore.set('marble_mint_best_v1', bestRecord);
+          updateBestBadge();
         }
       }
     }
@@ -989,6 +997,7 @@
       if (state.wave + 1 > bestRecord.wave) {
         bestRecord.wave = state.wave + 1;
         safeStore.set('marble_mint_best_v1', bestRecord);
+        updateBestBadge();
       }
       sfx.playChord(true);
       openDraft(bonus);
@@ -1023,7 +1032,7 @@
         : `다음 웨이브 목표 할당량: ${formatGold(waveQuota(state.wave + 1))}`;
     const btnReroll = document.getElementById('btnReroll');
     btnReroll.disabled = false;
-    btnReroll.textContent = '🔄 설계도 다시 뽑기 (무료 1회)';
+    btnReroll.textContent = '↻ 설계도 다시 뽑기 (무료 1회)';
     rollDraftChoices();
     document.getElementById('draftOverlay').classList.add('show');
   }
@@ -1243,15 +1252,17 @@
           const pIdx = Math.max(0, Math.min(POCKET_MULTS.length - 1, Math.floor((b.x - (BOARD.left + 8)) / pocketW)));
           const mult = POCKET_MULTS[pIdx];
           if (state.mode === 'running') {
-            const pocketBonus = Math.round((25 + b.earned * 0.4) * mult * (b.mini ? 0.65 : 1));
+            const pocketBonus = Math.round((15 + b.earned * 0.22) * mult * (b.mini ? 0.6 : 1));
             state.waveGold += pocketBonus;
             state.totalGold += pocketBonus;
             state.currentDropGold += pocketBonus;
             if (state.currentDropGold > state.bestDrop) {
               state.bestDrop = state.currentDropGold;
-              if (state.bestDrop > bestRecord.bestDrop) {
-                bestRecord.bestDrop = state.bestDrop;
+              if (state.bestDrop > bestRecord.bestDrop || state.wave > bestRecord.wave) {
+                bestRecord.bestDrop = Math.max(bestRecord.bestDrop, state.bestDrop);
+                bestRecord.wave = Math.max(bestRecord.wave, state.wave);
                 safeStore.set('marble_mint_best_v1', bestRecord);
+                updateBestBadge();
               }
             }
             state.flashPocket = pIdx;
@@ -1941,12 +1952,25 @@
   });
 
   // UI Buttons
-  document.getElementById('bestBadge').textContent = `🏆 최고 기록: W${bestRecord.wave}`;
+  const SOUND_ON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" fill-opacity="0.25"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.8 5.5a9 9 0 0 1 0 13"/></svg>';
+  const SOUND_OFF_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" fill-opacity="0.25"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>';
+  function updateBestBadge() {
+    const badge = document.getElementById('bestBadge');
+    if (bestRecord && bestRecord.wave >= 1 && bestRecord.bestDrop > 0) {
+      badge.textContent = `최고 기록: W${bestRecord.wave}`;
+      badge.style.display = '';
+    } else {
+      badge.style.display = 'none';
+    }
+  }
+  updateBestBadge();
+  const btnSound = document.getElementById('btnSound');
+  btnSound.innerHTML = SOUND_ON_SVG;
   document.getElementById('btnStart').addEventListener('click', () => { sfx.unlock(); resetRun(); });
   document.getElementById('btnRetry').addEventListener('click', () => { sfx.unlock(); resetRun(); });
-  document.getElementById('btnSound').addEventListener('click', () => {
+  btnSound.addEventListener('click', () => {
     sfx.muted = !sfx.muted;
-    document.getElementById('btnSound').textContent = sfx.muted ? '🔇' : '🔊';
+    btnSound.innerHTML = sfx.muted ? SOUND_OFF_SVG : SOUND_ON_SVG;
     if (!sfx.muted) sfx.unlock();
   });
   document.getElementById('btnHelp').addEventListener('click', () => {
@@ -1961,7 +1985,7 @@
     rollDraftChoices();
     const btn = document.getElementById('btnReroll');
     btn.disabled = true;
-    btn.textContent = '🔄 리롤 사용 완료';
+    btn.textContent = '↻ 리롤 사용 완료';
   });
   document.getElementById('btnCancelPlace').addEventListener('click', () => {
     if (state.mode !== 'place') return;
