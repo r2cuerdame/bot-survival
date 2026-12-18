@@ -1,0 +1,3278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#03040a">
+<title>ORBIT SNAP ∞ // HYPER-PRISM</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #03040a;
+    color: #fff;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    font-family: 'Segoe UI', 'Arial Black', system-ui, -apple-system, sans-serif;
+  }
+  canvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100dvh;
+    display: block;
+    touch-action: none;
+  }
+  #gl { z-index: 1; }
+  #hud { z-index: 2; cursor: pointer; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="hud"></canvas>
+<script>
+// Embedded unmodified: claude/candidates/c05-edm-loop/index.html (EdmLoop v0.2)
+(function(){
+'use strict';
+var SCALE=[0,2,3,5,7,8,10];
+var CHORDS=[[57,60,64],[57,60,64],[53,57,60],[53,57,60],[52,55,60],[52,55,60],[50,55,59],[50,55,59]];
+var ROOTS=[33,33,29,29,36,36,31,31];
+var LEADS=[
+ ["4-7-6-4-","3-2-3-4-","5-5-4-3-","2---0-2-","2-4-2-4-","7-6-4-2-","1-1-2-1-","4---6---"],
+ ["0.0.4.0.","7.0.6.4.","5.5.0.5.","7.5.4.3.","4.4.2.4.","9.4.7.4.","6.6.1.6.","8.6.4.1."],
+ ["79a97-4-","79a9b-a-","8a8a7-5-","4-5-7---","9a9a7-4-","7-9-a-b-","b-a-9-8-","b---a---"]
+];
+var TEMPO_ADD=[0,0,0,0,0,8,12,16];
+var KEY_ADD=[0,0,0,0,1,1,2,2];
+var ARP=[0,1,2,3,1,2,3,4,2,3,4,5,3,4,5,4];
+var LOOK=0.12, TICK=25, MG=0.5;
+function mtof(m){return 440*Math.pow(2,(m-69)/12)}
+function deg(d){return 69+12*Math.floor(d/7)+SCALE[d%7]}
+
+function create(opts){
+  opts=opts||{};
+  var ctx=opts.ctx||(opts.dest&&opts.dest.context)||null, offline=!!opts.offline, g={}, built=false, dest=opts.dest||null;
+  var paused=false, pb=0, pbpm=0, fresh=false, snaps=[], SN=256, LEAD=offline?0.05:0.12;
+  var baseBpm=opts.bpm||128, segs=[], nextStep=0, level=clampL(opts.level||0), pending=level, decided=null;
+  var auto=false, running=false, timer=0, raf=0, evq=[], fired=[], offsetSec=0, muted=false, live=new Set(), L={};
+  function clampL(n){return Math.max(0,Math.min(7,n|0))}
+  function bpmFor(l){return baseBpm+TEMPO_ADD[l]}
+  function segB(b){var s=segs[0];for(var i=1;i<segs.length;i++){if(segs[i].b<=b)s=segs[i];else break}return s}
+  function segT(t){var s=segs[0];for(var i=1;i<segs.length;i++){if(segs[i].t<=t)s=segs[i];else break}return s}
+  function beatToTime(b){var s=segB(b);if(!s.bpm)return (paused?ctx.currentTime+LEAD:s.t)+(b-s.b)*60/s.pbpm;return s.t+(b-s.b)*60/s.bpm}
+  function timeToBeat(t){var s=segT(t);return s.b+(t-s.t)*s.bpm/60}
+  function lat(){return (ctx.outputLatency||ctx.baseLatency||0)+offsetSec}
+  function emit(type,data){var a=L[type];if(a)for(var i=0;i<a.length;i++){try{a[i](data)}catch(e){console.error(e)}}}
+
+  function impulse(sec){var n=Math.floor(ctx.sampleRate*sec),b=ctx.createBuffer(2,n,ctx.sampleRate);
+    for(var c=0;c<2;c++){var d=b.getChannelData(c);for(var i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3)}return b}
+  function build(){
+    if(!ctx){var AC=window.AudioContext||window.webkitAudioContext;ctx=new AC({latencyHint:'interactive'})}
+    g.mute=ctx.createGain();g.mute.connect(dest||ctx.destination);
+    g.comp=ctx.createDynamicsCompressor();g.comp.threshold.value=-16;g.comp.ratio.value=8;g.comp.knee.value=6;g.comp.attack.value=0.003;g.comp.release.value=0.2;g.comp.connect(g.mute);
+    g.tape=ctx.createBiquadFilter();g.tape.type='lowpass';g.tape.frequency.value=20000;g.tape.connect(g.comp);
+    g.master=ctx.createGain();g.master.gain.value=MG;g.master.connect(g.tape);
+    g.drums=ctx.createGain();g.drums.connect(g.master);
+    g.shaper=ctx.createWaveShaper();var cv=new Float32Array(1024);for(var i=0;i<1024;i++){var x=i/511.5-1;cv[i]=Math.tanh(3.5*x)}g.shaper.curve=cv;
+    g.hardG=ctx.createGain();g.hardG.gain.value=0.75;g.shaper.connect(g.hardG);g.hardG.connect(g.drums);
+    g.duck=ctx.createGain();g.duck.connect(g.master);
+    g.rev=ctx.createConvolver();g.rev.buffer=impulse(2.2);g.revIn=ctx.createGain();g.revOut=ctx.createGain();g.revOut.gain.value=0.28;
+    g.revIn.connect(g.rev);g.rev.connect(g.revOut);g.revOut.connect(g.master);
+    g.dly=ctx.createDelay(2);g.dly.delayTime.value=0.75*60/bpmFor(level);g.fb=ctx.createGain();g.fb.gain.value=0.38;g.dlyF=ctx.createBiquadFilter();g.dlyF.type='lowpass';g.dlyF.frequency.value=2800;
+    g.dlyIn=ctx.createGain();g.dlyOut=ctx.createGain();g.dlyOut.gain.value=0.32;
+    g.dlyIn.connect(g.dly);g.dly.connect(g.dlyF);g.dlyF.connect(g.fb);g.fb.connect(g.dly);g.dlyF.connect(g.dlyOut);g.dlyOut.connect(g.duck);
+    g.detune=ctx.createConstantSource();g.detune.offset.value=0;g.detune.start();
+    var nb=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate),nd=nb.getChannelData(0);for(var j=0;j<nd.length;j++)nd[j]=Math.random()*2-1;g.noise=nb;
+    built=true;
+  }
+  // one voice: sources -> chain -> bus, cleaned up when every source ends
+  function play(srcs,chain,bus,t,end,sends){
+    if(!Array.isArray(srcs))srcs=[srcs];
+    for(var i=0;i<chain.length-1;i++)chain[i].connect(chain[i+1]);
+    var last=chain[chain.length-1];last.connect(bus);
+    if(sends)for(var k=0;k<sends.length;k++)last.connect(sends[k]);
+    var left=srcs.length;
+    srcs.forEach(function(s){
+      s.connect(chain[0]);
+      try{g.detune.connect(s.detune)}catch(e){}
+      s.start(t,s._off||0);s.stop(end);live.add(s);
+      s.onended=function(){live.delete(s);try{g.detune.disconnect(s.detune)}catch(e){}s.disconnect();if(--left===0)chain.forEach(function(n){n.disconnect()})};
+    });
+  }
+  function filt(type,f,q){var n=ctx.createBiquadFilter();n.type=type;n.frequency.value=f;if(q)n.Q.value=q;return n}
+  function noiseSrc(){var s=ctx.createBufferSource();s.buffer=g.noise;s.loop=true;s._off=Math.random()*0.8;return s}
+  function env(t,a,peak,d){var e=ctx.createGain();e.gain.setValueAtTime(0.0001,t);e.gain.linearRampToValueAtTime(peak,t+a);e.gain.exponentialRampToValueAtTime(0.0008,t+a+d);return e}
+
+  function kick(t,hard,spb){
+    var o=ctx.createOscillator();o.type='sine';o.frequency.setValueAtTime(hard?190:150,t);o.frequency.exponentialRampToValueAtTime(45,t+0.11);
+    play(o,[env(t,0.002,1,hard?0.42:0.33)],hard?g.shaper:g.drums,t,t+0.46);
+    var n=noiseSrc();play(n,[filt('highpass',3500),env(t,0.001,0.3,0.012)],g.drums,t,t+0.03);
+    var d=g.duck.gain;d.cancelScheduledValues(t);d.setValueAtTime(1,t);d.linearRampToValueAtTime(0.18,t+0.008);d.linearRampToValueAtTime(1,t+spb*0.5);
+  }
+  function hat(t,open){var n=noiseSrc();play(n,[filt('highpass',7500),env(t,0.001,open?0.2:0.14,open?0.22:0.045)],g.drums,t,t+(open?0.26:0.07))}
+  function clap(t){
+    var n=noiseSrc(),e=ctx.createGain(),gg=e.gain;gg.setValueAtTime(0.0001,t);
+    for(var i=0;i<3;i++){gg.setValueAtTime(0.5,t+i*0.011);gg.exponentialRampToValueAtTime(0.05,t+i*0.011+0.009)}
+    gg.setValueAtTime(0.5,t+0.034);gg.exponentialRampToValueAtTime(0.0008,t+0.22);
+    play(n,[filt('bandpass',1400,0.9),e],g.drums,t,t+0.25,[g.revIn]);
+  }
+  function snare(t,v){
+    var n=noiseSrc();play(n,[filt('bandpass',1800,0.7),env(t,0.001,v,0.13)],g.drums,t,t+0.16,[g.revIn]);
+    var o=ctx.createOscillator();o.type='triangle';o.frequency.setValueAtTime(210,t);play(o,[env(t,0.001,v*0.6,0.07)],g.drums,t,t+0.1);
+  }
+  function bass(t,m,dur){
+    var o=ctx.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(mtof(m),t);
+    var f=filt('lowpass',300,5);f.frequency.setValueAtTime(1500,t);f.frequency.exponentialRampToValueAtTime(260,t+dur);
+    var e=ctx.createGain();e.gain.setValueAtTime(0.0001,t);e.gain.linearRampToValueAtTime(0.34,t+0.005);e.gain.setValueAtTime(0.34,t+dur*0.7);e.gain.exponentialRampToValueAtTime(0.0008,t+dur);
+    play(o,[f,e],g.duck,t,t+dur+0.02);
+  }
+  function supersaw(t,notes,dur){
+    var srcs=[];notes.forEach(function(m){[-18,-9,0,9,18].forEach(function(dc){var o=ctx.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(mtof(m),t);o.detune.value=dc;srcs.push(o)})});
+    var e=ctx.createGain();e.gain.setValueAtTime(0.0001,t);e.gain.linearRampToValueAtTime(0.03,t+0.03);e.gain.setValueAtTime(0.03,t+dur-0.06);e.gain.linearRampToValueAtTime(0.0001,t+dur);
+    play(srcs,[filt('lowpass',2600,0.6),e],g.duck,t,t+dur+0.01,[g.revIn]);
+  }
+  function arp(t,m,dur){
+    var o=ctx.createOscillator();o.type='square';o.frequency.setValueAtTime(mtof(m),t);
+    var f=filt('lowpass',600,3);f.frequency.setValueAtTime(3400,t);f.frequency.exponentialRampToValueAtTime(500,t+dur);
+    play(o,[f,env(t,0.002,0.07,dur)],g.duck,t,t+dur+0.02,[g.dlyIn]);
+  }
+  function lead(t,m,dur){
+    var a=ctx.createOscillator();a.type='sawtooth';a.frequency.setValueAtTime(mtof(m),t);
+    var b=ctx.createOscillator();b.type='square';b.frequency.setValueAtTime(mtof(m),t);b.detune.value=11;
+    var e=ctx.createGain();e.gain.setValueAtTime(0.0001,t);e.gain.linearRampToValueAtTime(0.09,t+0.01);e.gain.setValueAtTime(0.08,t+Math.max(0.02,dur-0.06));e.gain.linearRampToValueAtTime(0.0001,t+dur);
+    play([a,b],[filt('lowpass',3300,1),e],g.duck,t,t+dur+0.01,[g.dlyIn,g.revIn]);
+  }
+  function riser(t,dur){
+    var n=noiseSrc(),f=filt('bandpass',300,2);f.frequency.setValueAtTime(300,t);f.frequency.exponentialRampToValueAtTime(9000,t+dur);
+    var e=ctx.createGain();e.gain.setValueAtTime(0.0001,t);e.gain.exponentialRampToValueAtTime(0.32,t+dur);e.gain.linearRampToValueAtTime(0.0001,t+dur+0.02);
+    play(n,[f,e],g.master,t,t+dur+0.03,[g.revIn]);
+    var o=ctx.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(880,t+dur);
+    var e2=ctx.createGain();e2.gain.setValueAtTime(0.0001,t);e2.gain.exponentialRampToValueAtTime(0.06,t+dur);e2.gain.linearRampToValueAtTime(0.0001,t+dur+0.02);
+    play(o,[filt('lowpass',2400),e2],g.master,t,t+dur+0.03);
+  }
+  function crash(t){var n=noiseSrc();play(n,[filt('highpass',4500),env(t,0.002,0.4,1.8)],g.master,t,t+1.9,[g.revIn])}
+
+  function doStep(step,quiet){
+    snaps[step%SN]={step:step,level:level,decided:decided,segsLen:segs.length};
+    var b=step/4,sp=step%128,s16=step%16,bar=Math.floor(step/16),pb=bar%8,ph=Math.floor(step/128);
+    if(sp===0&&step>0&&decided!==null){
+      var from=level;level=decided;decided=null;pending=level;
+      var nb=bpmFor(level);if(nb!==segB(b).bpm)segs.push({b:b,t:beatToTime(b),bpm:nb});
+      var tb=beatToTime(b);if(!quiet&&level>from)crash(tb);
+      evq.push({t:tb,type:'level',d:{level:level,from:from,beat:b}});
+      if(level>from)evq.push({t:tb,type:'drop',d:{level:level,beat:b}});
+    }
+    var t=beatToTime(b),spb=60/segB(b).bpm,s=spb/4;
+    if(sp===96){if(auto&&level<7&&pending===level)pending=level+1;decided=pending!==level?pending:null;if(decided!==null&&decided>level&&!quiet)riser(t,32*s)}
+    var up=decided!==null&&decided>level,rel=sp-96,gap=up&&sp>=120;
+    if(s16===0)evq.push({t:t,type:'bar',d:{bar:bar,beat:b,level:level}});
+    if(sp===0)evq.push({t:t,type:'phrase',d:{phrase:ph,beat:b,level:level}});
+    if(s16%4===0)evq.push({t:t,type:'beat',d:{beat:b,bar:bar,inBar:(s16/4),level:level,bpm:60/spb}});
+    if(quiet)return;
+    var lv=level,key=KEY_ADD[lv],chord=CHORDS[pb].map(function(n){return n+key}),root=ROOTS[pb]+key;
+    if(s16===0)g.dly.delayTime.setValueAtTime(0.75*spb,t);
+    if(fresh){fresh=false;g.dly.delayTime.setValueAtTime(0.75*spb,t);if(lv>=3&&s16!==0)supersaw(t,chord,(16-s16)*s);if(up&&rel>0)riser(t,(32-rel)*s)}
+    if(s16%4===0&&!gap)kick(t,lv>=7,spb);
+    if(s16%4===2)hat(t,lv>=3);
+    if(lv>=5&&s16%2===1)hat(t,false);
+    if(lv>=1&&(s16===4||s16===12)&&!gap)clap(t);
+    if(up&&rel>=0&&(rel<16?rel%4===0:rel<24?rel%2===0:true))snare(t,0.06+0.26*(rel/32));
+    if(lv>=1&&s16%4===2)bass(t,root,spb*0.45);
+    if(lv>=3&&s16%4===0&&!gap)bass(t,root+12,spb*0.18);
+    if(lv>=2&&!gap){var tones=chord.concat(chord.map(function(n){return n+12}));arp(t,tones[ARP[s16]]+12,s*0.9)}
+    if(lv>=3&&s16===0)supersaw(t,chord,16*s);
+    if(lv>=4&&s16%2===0&&!gap){
+      var li=lv<6?0:lv<7?1:[2,0,1][ph%3],str=LEADS[li][pb],e8=s16/2,c=str.charAt(e8);
+      if(c!=='.'&&c!=='-'){var n=1;while(e8+n<8&&str.charAt(e8+n)==='-')n++;lead(t,deg(parseInt(c,36))+key,n*2*s*0.95)}
+    }
+  }
+  function pump(until){while(beatToTime(nextStep/4)<until){var t=beatToTime(nextStep/4);doStep(nextStep,!offline&&t<ctx.currentTime-0.03);nextStep++}}
+  function tick(){if(running)pump(ctx.currentTime+LOOK)}
+  function flush(h){while(evq.length&&evq[0].t<=h){var ev=evq.shift();emit(ev.type,ev.d)}}
+  function loop(){
+    if(!running)return;flush(ctx.currentTime-lat());
+    raf=requestAnimationFrame(loop);
+  }
+  // pause: freeze the beat at the audible position h, roll back whatever was scheduled ahead of it
+  function doPause(h){
+    running=false;paused=true;clearInterval(timer);cancelAnimationFrame(raf);
+    var bp=Math.max(0,timeToBeat(h));pbpm=segB(bp).bpm||segB(bp).pbpm;
+    flush(h);evq=[];
+    var rs=Math.max(0,Math.ceil(bp*4-1e-6));
+    if(rs<nextStep){var sn=snaps[rs%SN];if(sn&&sn.step===rs){level=sn.level;decided=sn.decided;segs.length=sn.segsLen;nextStep=rs}}
+    pb=bp;segs.push({b:bp,t:Math.max(h,segs[segs.length-1].t),bpm:0,pbpm:pbpm});
+    var now=ctx.currentTime;
+    g.master.gain.cancelScheduledValues(now);g.master.gain.setValueAtTime(g.master.gain.value,now);g.master.gain.linearRampToValueAtTime(0,now+0.03);
+    live.forEach(function(s){try{s.stop(now+0.035)}catch(e){}});
+    emit('pause',{beat:bp,level:level});
+  }
+  function doResume(T){
+    paused=false;segs.push({b:pb,t:T,bpm:pbpm});
+    resetBus();running=true;fresh=true;
+    if(!offline){timer=setInterval(tick,TICK);tick();raf=requestAnimationFrame(loop)}
+    emit('resume',{beat:pb,level:level});
+  }
+  function resetBus(){
+    var t=ctx.currentTime;
+    g.master.gain.cancelScheduledValues(t);g.master.gain.setValueAtTime(MG,t);
+    g.tape.frequency.cancelScheduledValues(t);g.tape.frequency.setValueAtTime(20000,t);
+    g.detune.offset.cancelScheduledValues(t);g.detune.offset.setValueAtTime(0,t);
+    g.duck.gain.cancelScheduledValues(t);g.duck.gain.setValueAtTime(1,t);
+    g.mute.gain.setValueAtTime(muted?0:1,t);
+  }
+  var api={
+    get ctx(){return ctx},
+    start:function(){
+      if(running)return api;if(!built)build();
+      if(ctx.resume&&ctx.state!=='running'&&!offline)ctx.resume();
+      resetBus();evq=[];nextStep=0;decided=null;pending=level;paused=false;fresh=false;snaps=[];
+      g.dly.delayTime.setValueAtTime(0.75*60/bpmFor(level),ctx.currentTime);
+      segs=[{b:0,t:ctx.currentTime+LEAD,bpm:bpmFor(level)}];
+      running=true;
+      if(!offline){timer=setInterval(tick,TICK);tick();raf=requestAnimationFrame(loop)}
+      emit('start',{level:level});return api;
+    },
+    stop:function(){
+      if(!running&&!paused)return api;running=false;paused=false;clearInterval(timer);cancelAnimationFrame(raf);
+      var t=ctx.currentTime;g.master.gain.cancelScheduledValues(t);g.master.gain.setValueAtTime(g.master.gain.value,t);g.master.gain.linearRampToValueAtTime(0,t+0.05);
+      emit('stop',{fail:false});return api;
+    },
+    fail:function(){
+      if(paused){paused=false;emit('fail',{beat:pb});emit('stop',{fail:true});return api}
+      if(!running)return api;running=false;clearInterval(timer);cancelAnimationFrame(raf);
+      var t=ctx.currentTime;
+      g.detune.offset.cancelScheduledValues(t);g.detune.offset.setValueAtTime(0,t);g.detune.offset.linearRampToValueAtTime(-2400,t+0.6);
+      g.tape.frequency.cancelScheduledValues(t);g.tape.frequency.setValueAtTime(20000,t);g.tape.frequency.exponentialRampToValueAtTime(140,t+0.6);
+      g.master.gain.cancelScheduledValues(t);g.master.gain.setValueAtTime(MG,t);g.master.gain.linearRampToValueAtTime(MG*0.6,t+0.4);g.master.gain.linearRampToValueAtTime(0,t+0.65);
+      emit('fail',{beat:timeToBeat(t-lat())});
+      setTimeout(function(){emit('stop',{fail:true})},650);return api;
+    },
+    pause:function(){if(running)doPause(ctx.currentTime-lat());return api},
+    resume:function(){if(!paused)return api;if(ctx.resume&&ctx.state!=='running'&&!offline)ctx.resume();doResume(ctx.currentTime+LEAD);return api},
+    isPaused:function(){return paused},
+    setDest:function(node){dest=node||null;if(built){g.mute.disconnect();g.mute.connect(dest||ctx.destination)}return api},
+    get output(){return built?g.mute:null},
+    _pauseAt:function(h){if(running)doPause(h);return api},
+    _resumeAt:function(T){if(paused)doResume(T);return api},
+    setLevel:function(n){pending=clampL(n);return api.nextBoundaryBeat()},
+    level:function(){return level},
+    targetLevel:function(){return decided!==null?decided:pending},
+    setAuto:function(on){auto=!!on;return api},
+    isAuto:function(){return auto},
+    setMuted:function(m){muted=!!m;if(built)g.mute.gain.setValueAtTime(muted?0:1,ctx.currentTime);return api},
+    setOffset:function(ms){offsetSec=(+ms||0)/1000;return api},
+    beatNow:function(){return running||segs.length?timeToBeat(ctx.currentTime-lat()):0},
+    bpmNow:function(){if(!segs.length)return bpmFor(level);var s=segT(ctx.currentTime-lat());return s.bpm||s.pbpm},
+    beatToTime:beatToTime,timeToBeat:timeToBeat,
+    nextBoundaryBeat:function(){var s=nextStep,r=s%128,p=s-r+128;if(r>96)p+=128;return p/4},
+    isRunning:function(){return running},
+    on:function(type,fn){(L[type]=L[type]||[]).push(fn);return api},
+    off:function(type,fn){var a=L[type];if(a){var i=a.indexOf(fn);if(i>=0)a.splice(i,1)}return api},
+    activeVoices:function(){return live.size},
+    tempoMap:function(){return segs.map(function(s){return s.bpm?{b:s.b,t:s.t,bpm:s.bpm}:{b:s.b,t:s.t,bpm:s.pbpm,hold:true}})},
+    _pump:pump,
+    _drain:function(){var a=evq;evq=[];return a}
+  };
+  return api;
+}
+window.EdmLoop={create:create,version:'0.2'};
+})();
+</script>
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. CONSTANTS, PALETTES, TIERS & PHASES (SUPER HEXAGON x EZ2DJ ENDLESS)
+  // =========================================================================
+  const TAU = Math.PI * 2;
+  const HALF_PI = Math.PI * 0.5;
+  const DEG2RAD = Math.PI / 180;
+
+  // Judgment windows in seconds (generous arcade precision for mobile touch)
+  const WIN_PERFECT = 0.068;
+  const WIN_GREAT   = 0.126;
+  const WIN_OK      = 0.178;
+  const WIN_MISS    = 0.198;
+
+  // 3 Endless entry tiers (like Super Hexagon difficulty select — all infinite!)
+  const TIERS = [
+    {
+      id: 'pulse',
+      name: 'PULSE',
+      sub: 'ENDLESS · 1→3 AXIS',
+      bpm: 132,
+      startPhase: 0,
+      maxShield: 5,
+      scoreMult: 1.0,
+      accent: [0.05, 0.96, 1.0]
+    },
+    {
+      id: 'overdrive',
+      name: 'OVERDRIVE',
+      sub: 'DUAL START · FAST',
+      bpm: 142,
+      startPhase: 1,
+      maxShield: 4,
+      scoreMult: 1.35,
+      accent: [1.0, 0.18, 0.52]
+    },
+    {
+      id: 'apex',
+      name: 'APEX',
+      sub: 'TRIPLE AXIS · HYPER',
+      bpm: 152,
+      startPhase: 3,
+      maxShield: 3,
+      scoreMult: 1.8,
+      accent: [1.0, 0.78, 0.08]
+    }
+  ];
+
+  // Dynamic 3D World Color Palettes (shifted per phase — high-contrast arcade)
+  const PALETTES = [
+    {
+      name: 'CYBER VOLT',
+      bg: [0.018, 0.032, 0.075],
+      wallA: [0.05, 0.085, 0.175],
+      wallB: [0.085, 0.14, 0.265],
+      rib: [0.06, 0.95, 1.0],
+      core: [0.2, 0.98, 1.0],
+      axis: [
+        [0.05, 0.96, 1.0],  // Axis 0: Electric Cyan
+        [1.0, 0.16, 0.58],  // Axis 1: Laser Magenta
+        [0.68, 1.0, 0.12]   // Axis 2: Acid Lime
+      ],
+      cssPrimary: '#0df5ff',
+      cssSecondary: '#ff2994',
+      cssAccent: '#aeff1f'
+    },
+    {
+      name: 'NEON PULSE',
+      bg: [0.045, 0.016, 0.075],
+      wallA: [0.115, 0.038, 0.18],
+      wallB: [0.175, 0.062, 0.265],
+      rib: [1.0, 0.22, 0.68],
+      core: [1.0, 0.36, 0.82],
+      axis: [
+        [0.08, 0.95, 1.0],
+        [1.0, 0.18, 0.62],
+        [1.0, 0.85, 0.14]
+      ],
+      cssPrimary: '#ff2e9e',
+      cssSecondary: '#14f2ff',
+      cssAccent: '#ffd924'
+    },
+    {
+      name: 'CRIMSON OVERDRIVE',
+      bg: [0.065, 0.014, 0.022],
+      wallA: [0.165, 0.032, 0.052],
+      wallB: [0.245, 0.055, 0.078],
+      rib: [1.0, 0.26, 0.16],
+      core: [1.0, 0.66, 0.14],
+      axis: [
+        [1.0, 0.24, 0.18],
+        [1.0, 0.84, 0.12],
+        [0.12, 0.94, 1.0]
+      ],
+      cssPrimary: '#ff3d2e',
+      cssSecondary: '#ffd61f',
+      cssAccent: '#1ff0ff'
+    },
+    {
+      name: 'SOLAR PRISM',
+      bg: [0.055, 0.034, 0.012],
+      wallA: [0.14, 0.09, 0.03],
+      wallB: [0.21, 0.135, 0.048],
+      rib: [1.0, 0.78, 0.12],
+      core: [1.0, 0.95, 0.45],
+      axis: [
+        [1.0, 0.78, 0.1],
+        [0.08, 0.96, 1.0],
+        [1.0, 0.18, 0.56]
+      ],
+      cssPrimary: '#ffc71a',
+      cssSecondary: '#14f5ff',
+      cssAccent: '#ff2e8f'
+    },
+    {
+      name: 'SINGULARITY',
+      bg: [0.02, 0.052, 0.058],
+      wallA: [0.06, 0.155, 0.175],
+      wallB: [0.105, 0.23, 0.255],
+      rib: [0.6, 1.0, 0.96],
+      core: [1.0, 1.0, 1.0],
+      axis: [
+        [0.85, 1.0, 1.0],
+        [1.0, 0.22, 0.68],
+        [0.45, 1.0, 0.22]
+      ],
+      cssPrimary: '#d9ffff',
+      cssSecondary: '#ff38ad',
+      cssAccent: '#73ff38'
+    }
+  ];
+
+  // Endless Phase Progression (escalating axes, gimmicks, EdmLoop intensity 0..7)
+  const PHASES = [
+    { name: 'IGNITION',      orbits: 1, palette: 0, musicLayer: 0, edmLevel: 1, speeds: [1.0, 0.75, 0.625], minSec: 0  },
+    { name: 'DUAL AXIS',     orbits: 2, palette: 1, musicLayer: 1, edmLevel: 2, speeds: [1.0, 0.75, 0.625], minSec: 15 },
+    { name: 'FLIP DRIVE',    orbits: 2, palette: 2, musicLayer: 2, edmLevel: 3, speeds: [1.0, 0.75, 0.625], minSec: 32 },
+    { name: 'TRIPLE PRISM',  orbits: 3, palette: 3, musicLayer: 3, edmLevel: 4, speeds: [1.0, 1.5,  0.625], minSec: 50 },
+    { name: 'HYPER CORE',    orbits: 3, palette: 4, musicLayer: 4, edmLevel: 5, speeds: [1.0, 1.5,  0.625], minSec: 72 },
+    { name: 'SINGULARITY ∞', orbits: 3, palette: 2, musicLayer: 4, edmLevel: 6, speeds: [1.25, 1.5, 0.75], minSec: 96 }
+  ];
+
+  // Super Hexagon survival ranks
+  const RANKS = [
+    { sec: 0,   label: 'INIT',        color: '#8aa4c8' },
+    { sec: 10,  label: 'SPARK',       color: '#0df5ff' },
+    { sec: 20,  label: 'ORBIT',       color: '#52ff8a' },
+    { sec: 35,  label: 'PRISM',       color: '#ff38ad' },
+    { sec: 50,  label: 'NOVA',        color: '#ffd61f' },
+    { sec: 72,  label: 'HYPER',       color: '#ff4824' },
+    { sec: 96,  label: 'SINGULARITY', color: '#ffffff' }
+  ];
+
+  // Orbital ring 3D geometry specs (staggered Z-planes for unmistakable 3D depth!)
+  const RING_SPECS = [
+    { radius: 1.58, z:  0.26, tubeW: 0.085, tubeH: 0.06, baseSpeed: 1.0   }, // Inner
+    { radius: 2.38, z:  0.00, tubeW: 0.085, tubeH: 0.06, baseSpeed: 0.75  }, // Mid
+    { radius: 3.18, z: -0.26, tubeW: 0.085, tubeH: 0.06, baseSpeed: 0.625 }  // Outer
+  ];
+
+  const FLIP_COLOR = [1.0, 0.42, 0.04]; // Hazard Neon Amber-Orange
+  const SYNC_COLOR = [1.0, 0.92, 0.22]; // High-Voltage Gold-White
+  const DBL_COLOR  = [0.45, 1.0, 0.85]; // Electric Mint
+
+  // =========================================================================
+  // 2. SAFE PERSISTENT STORAGE
+  // =========================================================================
+  const STORE_KEY = 'orbit_snap_inf_v3';
+  const loadStore = () => {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (!raw) return { bestSec: [0, 0, 0], bestScore: [0, 0, 0], offsetMs: 0, muted: false };
+      const parsed = JSON.parse(raw);
+      return {
+        bestSec: Array.isArray(parsed.bestSec) ? parsed.bestSec : [0, 0, 0],
+        bestScore: Array.isArray(parsed.bestScore) ? parsed.bestScore : [0, 0, 0],
+        offsetMs: typeof parsed.offsetMs === 'number' ? Math.max(-150, Math.min(150, parsed.offsetMs)) : 0,
+        muted: Boolean(parsed.muted)
+      };
+    } catch (_) {
+      return { bestSec: [0, 0, 0], bestScore: [0, 0, 0], offsetMs: 0, muted: false };
+    }
+  };
+  const saveStore = (st) => {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(st)); } catch (_) {}
+  };
+  const store = loadStore();
+
+  // =========================================================================
+  // 3. MATH & 3D MATRIX UTILITIES
+  // =========================================================================
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const lerp3 = (out, a, b, t) => {
+    out[0] = a[0] + (b[0] - a[0]) * t;
+    out[1] = a[1] + (b[1] - a[1]) * t;
+    out[2] = a[2] + (b[2] - a[2]) * t;
+    return out;
+  };
+  const smoothstep = (t) => { const c = clamp(t, 0, 1); return c * c * (3 - 2 * c); };
+
+  function mat4Create() { return new Float32Array(16); }
+  function mat4Perspective(out, fovY, aspect, near, far) {
+    const f = 1.0 / Math.tan(fovY * 0.5);
+    const nf = 1.0 / (near - far);
+    out.fill(0);
+    out[0] = f / aspect;
+    out[5] = f;
+    out[10] = (far + near) * nf;
+    out[11] = -1;
+    out[14] = 2 * far * near * nf;
+    return out;
+  }
+  function mat4LookAt(out, eye, target, up) {
+    let zx = eye[0] - target[0], zy = eye[1] - target[1], zz = eye[2] - target[2];
+    let len = Math.hypot(zx, zy, zz) || 1;
+    zx /= len; zy /= len; zz /= len;
+    let xx = up[1] * zz - up[2] * zy;
+    let xy = up[2] * zx - up[0] * zz;
+    let xz = up[0] * zy - up[1] * zx;
+    len = Math.hypot(xx, xy, xz) || 1;
+    xx /= len; xy /= len; xz /= len;
+    const yx = zy * xz - zz * xy;
+    const yy = zz * xx - zx * xz;
+    const yz = zx * xy - zy * xx;
+    out[0] = xx; out[1] = yx; out[2]  = zx; out[3]  = 0;
+    out[4] = xy; out[5] = yy; out[6]  = zy; out[7]  = 0;
+    out[8] = xz; out[9] = yz; out[10] = zz; out[11] = 0;
+    out[12] = -(xx * eye[0] + xy * eye[1] + xz * eye[2]);
+    out[13] = -(yx * eye[0] + yy * eye[1] + yz * eye[2]);
+    out[14] = -(zx * eye[0] + zy * eye[1] + zz * eye[2]);
+    out[15] = 1;
+    return out;
+  }
+  function mat4Mul(out, a, b) {
+    for (let c = 0; c < 4; c++) {
+      const b0 = b[c * 4], b1 = b[c * 4 + 1], b2 = b[c * 4 + 2], b3 = b[c * 4 + 3];
+      out[c * 4]     = a[0] * b0 + a[4] * b1 + a[8]  * b2 + a[12] * b3;
+      out[c * 4 + 1] = a[1] * b0 + a[5] * b1 + a[9]  * b2 + a[13] * b3;
+      out[c * 4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+      out[c * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+    }
+    return out;
+  }
+  function mat4RotateZ(out, rad) {
+    const c = Math.cos(rad), s = Math.sin(rad);
+    out.fill(0);
+    out[0] = c; out[1] = s; out[4] = -s; out[5] = c; out[10] = 1; out[15] = 1;
+    return out;
+  }
+
+  // =========================================================================
+  // 4. AUDIO ROUTER & SFX ENGINE (POWERED BY EdmLoop v0.2 VIA opts.dest)
+  // =========================================================================
+  const midiToHz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+  class EDMAudioEngine {
+    constructor() {
+      this.ctx = null;
+      this.master = null;     // SFX & calibration master gain -> comp -> analyser
+      this.bgmBus = null;     // EdmLoop v0.2 dest node -> analyser -> destination
+      this.analyser = null;
+      this.freqData = new Uint8Array(64);
+      this.noiseBuf = null;
+      this.satCurve = null;
+      this.muted = store.muted;
+      this.offsetMs = store.offsetMs;
+      this.edm = null;
+      this.runToken = 0;
+      this.countInOscs = [];
+      this.running = false;
+      this.paused = false;
+      this.calMode = false;
+      this.bpm = 132;
+      this.startLevel = 1;
+      this.songStartTime = 0;
+      this.pauseStartedAt = 0;
+      this.nextStepIndex = 0;
+      this.schedulerId = null;
+      this.bassEnergy = 0;
+      this.midEnergy = 0;
+      this.highEnergy = 0;
+    }
+
+    init() {
+      if (this.ctx) {
+        if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        return true;
+      }
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return false;
+        this.ctx = new AC({ latencyHint: 'interactive' });
+
+        // Shared Analyser -> Destination (captures BOTH EdmLoop BGM and tactile SFX!)
+        this.analyser = this.ctx.createAnalyser();
+        this.analyser.fftSize = 128;
+        this.analyser.smoothingTimeConstant = 0.72;
+        this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
+        this.analyser.connect(this.ctx.destination);
+
+        // EdmLoop v0.2 BGM bus -> Analyser (no double compression!)
+        this.bgmBus = this.ctx.createGain();
+        this.bgmBus.gain.value = this.muted ? 0 : 1.08;
+        this.bgmBus.connect(this.analyser);
+
+        // Tactile SFX & Calibration bus -> Compressor -> Analyser
+        this.master = this.ctx.createGain();
+        this.master.gain.value = this.muted ? 0 : 0.85;
+        const comp = this.ctx.createDynamicsCompressor();
+        comp.threshold.value = -13;
+        comp.knee.value = 14;
+        comp.ratio.value = 6;
+        comp.attack.value = 0.003;
+        comp.release.value = 0.095;
+        this.master.connect(comp);
+        comp.connect(this.analyser);
+
+        // Shared noise buffer (1.5s) for SFX & calibration kick click
+        const len = Math.floor(this.ctx.sampleRate * 1.5);
+        this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const ch = this.noiseBuf.getChannelData(0);
+        for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+
+        // Soft-clipping saturation curve for calibration kick
+        this.satCurve = new Float32Array(256);
+        for (let i = 0; i < 256; i++) {
+          const x = (i * 2) / 256 - 1;
+          this.satCurve[i] = Math.tanh(x * 2.4);
+        }
+
+        if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        return true;
+      } catch (_) {
+        this.ctx = null;
+        return false;
+      }
+    }
+
+    setMuted(m) {
+      this.muted = m;
+      store.muted = m;
+      saveStore(store);
+      if (this.ctx) {
+        if (this.master) this.master.gain.setTargetAtTime(m ? 0 : 0.85, this.ctx.currentTime, 0.015);
+        if (this.bgmBus) this.bgmBus.gain.setTargetAtTime(m ? 0 : 1.08, this.ctx.currentTime, 0.015);
+      }
+      if (this.edm) this.edm.setMuted(m);
+    }
+
+    setOffset(ms) {
+      this.offsetMs = ms;
+      if (this.edm) this.edm.setOffset(ms);
+    }
+
+    now() {
+      return this.ctx ? this.ctx.currentTime : performance.now() * 0.001;
+    }
+
+    _clearCountIn() {
+      for (let i = 0; i < this.countInOscs.length; i++) {
+        try { this.countInOscs[i].stop(); } catch (_) {}
+      }
+      this.countInOscs.length = 0;
+    }
+
+    _releaseEdm(mode = 'stop') {
+      if (!this.edm) return;
+      const old = this.edm;
+      this.edm = null;
+      if (mode === 'fail') {
+        old.fail();
+        const out = old.output;
+        setTimeout(() => { try { if (out) out.disconnect(); } catch (_) {} }, 750);
+      } else {
+        old.stop();
+        const out = old.output;
+        setTimeout(() => { try { if (out) out.disconnect(); } catch (_) {} }, 90);
+      }
+    }
+
+    startSong(bpm, startLevel = 1, callbacks = null) {
+      this.init();
+      this.stopSong();
+      this.bpm = bpm;
+      this.startLevel = startLevel;
+      this.running = true;
+      this.paused = false;
+      this.calMode = false;
+      const token = ++this.runToken;
+
+      if (this.ctx && this.bgmBus && window.EdmLoop) {
+        const m = window.EdmLoop.create({
+          ctx: this.ctx,
+          dest: this.bgmBus,
+          bpm,
+          level: startLevel
+        });
+        m.setMuted(this.muted);
+        m.setOffset(this.offsetMs);
+        m.setAuto(true);
+
+        if (callbacks) {
+          if (callbacks.onDrop) m.on('drop', (e) => { if (token === this.runToken) callbacks.onDrop(e); });
+          if (callbacks.onLevel) m.on('level', (e) => { if (token === this.runToken) callbacks.onLevel(e); });
+          if (callbacks.onBeat) m.on('beat', (e) => { if (token === this.runToken) callbacks.onBeat(e); });
+        }
+
+        m.start();
+        this.edm = m;
+        this.songStartTime = m.beatToTime(0);
+
+        // Schedule 4 sample-accurate count-in blips synced to EdmLoop beats 0..3
+        for (let b = 0; b < 4; b++) {
+          const bt = m.beatToTime(b);
+          const osc = this._playCountBlip(bt, b === 3 ? 880 : 587.33, b === 3);
+          if (osc) this.countInOscs.push(osc);
+        }
+        return this.songStartTime;
+      }
+
+      // Sandboxed fallback when AudioContext is blocked
+      const t0 = this.now() + 0.06;
+      this.songStartTime = t0;
+      return t0;
+    }
+
+    pauseSong() {
+      if (!this.running || this.paused) return;
+      this.paused = true;
+      this._clearCountIn();
+      if (this.edm) {
+        this.edm.pause();
+      } else {
+        this.pauseStartedAt = this.now();
+      }
+    }
+
+    resumeSong() {
+      if (!this.running || !this.paused) return;
+      this.paused = false;
+      if (this.edm) {
+        this.edm.resume();
+      } else {
+        this.songStartTime += (this.now() - this.pauseStartedAt);
+      }
+    }
+
+    isPaused() {
+      return this.edm ? this.edm.isPaused() : this.paused;
+    }
+
+    failSong() {
+      this._clearCountIn();
+      this.running = false;
+      this.paused = false;
+      this.calMode = false;
+      if (this.schedulerId) { clearInterval(this.schedulerId); this.schedulerId = null; }
+      this._releaseEdm('fail');
+    }
+
+    setEdmLevel(lv) {
+      if (this.edm && lv > this.edm.targetLevel()) {
+        this.edm.setLevel(lv);
+      }
+    }
+
+    getEdmLevel() {
+      return this.edm ? this.edm.level() : this.startLevel;
+    }
+
+    getBpm() {
+      return (this.edm && !this.calMode) ? this.edm.bpmNow() : this.bpm;
+    }
+
+    // Audible beat (includes outputLatency + user offsetMs via EdmLoop v0.2!)
+    getEffectiveBeat() {
+      if (this.edm && !this.calMode) return this.edm.beatNow();
+      const raw = this.getRawBeat();
+      return raw - (this.offsetMs * 0.001) * (this.bpm / 60);
+    }
+
+    // Raw beat without user offsetMs (used for calibration & telemetry)
+    getRawBeat() {
+      if (this.edm && !this.calMode && this.ctx) {
+        const baseLat = this.ctx.outputLatency || this.ctx.baseLatency || 0;
+        return this.edm.timeToBeat(this.ctx.currentTime - baseLat);
+      }
+      const refNow = this.paused ? this.pauseStartedAt : this.now();
+      const elapsed = refNow - this.songStartTime;
+      return elapsed * (this.bpm / 60);
+    }
+
+    // Exact cumulative musical seconds from beat 0 to `beat` (exact across tempo changes, immune to pause holds!)
+    musicalSecAt(beat) {
+      if (!this.edm || !this.edm.tempoMap || this.calMode) return beat * (60 / this.bpm);
+      const map = this.edm.tempoMap();
+      if (!map.length) return beat * (60 / this.bpm);
+      if (beat <= map[0].b) return (beat - map[0].b) * (60 / map[0].bpm);
+      let sec = 0;
+      let covered = map[0].b;
+      for (let i = 0; i < map.length; i++) {
+        const s = map[i];
+        if (s.hold) continue;
+        const nextB = (i + 1 < map.length) ? map[i + 1].b : Infinity;
+        if (beat <= s.b) break;
+        const endB = Math.min(beat, nextB);
+        if (endB > s.b) {
+          sec += (endB - s.b) * (60 / s.bpm);
+          covered = endB;
+        }
+        if (beat <= nextB) break;
+      }
+      if (beat > covered) {
+        const last = map[map.length - 1];
+        sec += (beat - covered) * (60 / last.bpm);
+      }
+      return sec;
+    }
+
+    getPlaySeconds(effBeat) {
+      if (effBeat <= 4) return 0;
+      return Math.max(0, this.musicalSecAt(effBeat) - this.musicalSecAt(4));
+    }
+
+    startCalibration() {
+      this.init();
+      this.stopSong();
+      this.bpm = 120;
+      this.running = true;
+      this.paused = false;
+      this.calMode = true;
+      const t0 = this.now() + 0.08;
+      this.songStartTime = t0;
+      this.nextStepIndex = 0;
+      this._scheduleCalTick();
+      this.schedulerId = setInterval(() => this._scheduleCalTick(), 24);
+      return t0;
+    }
+
+    stopSong() {
+      this._clearCountIn();
+      this.running = false;
+      this.paused = false;
+      this.calMode = false;
+      if (this.schedulerId) {
+        clearInterval(this.schedulerId);
+        this.schedulerId = null;
+      }
+      this._releaseEdm('stop');
+    }
+
+    _scheduleCalTick() {
+      if (!this.running || !this.calMode || !this.ctx) return;
+      const stepDur = (60 / this.bpm) * 0.25;
+      const horizon = this.ctx.currentTime + 0.13;
+      while (true) {
+        const stepTime = this.songStartTime + this.nextStepIndex * stepDur;
+        if (stepTime > horizon) break;
+        if (stepTime >= this.ctx.currentTime - 0.05 && this.nextStepIndex % 4 === 0) {
+          this._playCalClick(stepTime, this.nextStepIndex % 16 === 0);
+        }
+        this.nextStepIndex++;
+      }
+    }
+
+    _playKick(time, vol) {
+      const c = this.ctx;
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(168, time);
+      osc.frequency.exponentialRampToValueAtTime(43, time + 0.052);
+      osc.frequency.exponentialRampToValueAtTime(34, time + 0.16);
+      gain.gain.setValueAtTime(vol * 0.95, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.19);
+      const shaper = c.createWaveShaper();
+      shaper.curve = this.satCurve;
+      osc.connect(shaper); shaper.connect(gain); gain.connect(this.master);
+      osc.start(time); osc.stop(time + 0.21);
+
+      const clk = c.createBufferSource();
+      clk.buffer = this.noiseBuf;
+      const bp = c.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(3200, time);
+      const cg = c.createGain();
+      cg.gain.setValueAtTime(vol * 0.24, time);
+      cg.gain.exponentialRampToValueAtTime(0.001, time + 0.014);
+      clk.connect(bp); bp.connect(cg); cg.connect(this.master);
+      clk.start(time); clk.stop(time + 0.018);
+    }
+
+    _playCountBlip(time, freq, high) {
+      if (!this.ctx) return null;
+      const c = this.ctx;
+      const o = c.createOscillator();
+      o.type = high ? 'sawtooth' : 'triangle';
+      o.frequency.setValueAtTime(freq, time);
+      const g = c.createGain();
+      g.gain.setValueAtTime(high ? 0.26 : 0.18, time);
+      g.gain.exponentialRampToValueAtTime(0.001, time + (high ? 0.22 : 0.1));
+      o.connect(g); g.connect(this.master);
+      o.start(time); o.stop(time + 0.24);
+      return o;
+    }
+
+    _playCalClick(time, accent) {
+      if (!this.ctx) return;
+      this._playKick(time, accent ? 0.95 : 0.72);
+      const o = this.ctx.createOscillator();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(accent ? 1320 : 880, time);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(accent ? 0.28 : 0.16, time);
+      g.gain.exponentialRampToValueAtTime(0.001, time + 0.055);
+      o.connect(g); g.connect(this.master);
+      o.start(time); o.stop(time + 0.06);
+    }
+
+    // ---- TACTILE ARCADE GAMEPLAY SFX ----
+    sfxSnap(grade, combo, kind) {
+      if (!this.ctx || this.muted) return;
+      const t = this.ctx.currentTime;
+      const pent = [0, 2, 4, 7, 9, 12, 14, 16];
+      const semi = pent[combo % pent.length];
+      const baseFreq = midiToHz(69 + semi); // Tuned to EdmLoop A minor scale!
+
+      if (kind === 'flip') {
+        const o = this.ctx.createOscillator();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(880, t);
+        o.frequency.exponentialRampToValueAtTime(160, t + 0.065);
+        o.frequency.exponentialRampToValueAtTime(1240, t + 0.15);
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(1400, t);
+        bp.Q.value = 2.6;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.34, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
+        o.connect(bp); bp.connect(g); g.connect(this.master);
+        o.start(t); o.stop(t + 0.18);
+      }
+
+      if (kind === 'sync') {
+        [1, 1.5, 2].forEach((mult, idx) => {
+          const o = this.ctx.createOscillator();
+          o.type = 'sawtooth';
+          o.frequency.setValueAtTime(baseFreq * mult, t);
+          const g = this.ctx.createGain();
+          g.gain.setValueAtTime(0.18 / (idx + 1), t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+          o.connect(g); g.connect(this.master);
+          o.start(t); o.stop(t + 0.25);
+        });
+      }
+
+      const o = this.ctx.createOscillator();
+      o.type = grade === 'PERFECT' ? 'triangle' : 'sine';
+      o.frequency.setValueAtTime(baseFreq * (grade === 'PERFECT' ? 2 : 1.5), t);
+      o.frequency.exponentialRampToValueAtTime(baseFreq * (grade === 'PERFECT' ? 2.5 : 1.25), t + 0.08);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(grade === 'PERFECT' ? 0.28 : 0.17, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+      o.connect(g); g.connect(this.master);
+      o.start(t); o.stop(t + 0.12);
+    }
+
+    sfxFlipCue() {
+      if (!this.ctx || this.muted) return;
+      const t = this.ctx.currentTime;
+      const o = this.ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(280, t);
+      o.frequency.exponentialRampToValueAtTime(920, t + 0.14);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.01, t);
+      g.gain.linearRampToValueAtTime(0.18, t + 0.11);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+      o.connect(g); g.connect(this.master);
+      o.start(t); o.stop(t + 0.16);
+    }
+
+    sfxMiss() {
+      if (!this.ctx || this.muted) return;
+      const t = this.ctx.currentTime;
+      const o = this.ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(165, t);
+      o.frequency.exponentialRampToValueAtTime(52, t + 0.18);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.32, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+      o.connect(g); g.connect(this.master);
+      o.start(t); o.stop(t + 0.21);
+    }
+
+    sfxPhaseUp() {
+      if (!this.ctx || this.muted) return;
+      const t = this.ctx.currentTime;
+      const notes = [69, 72, 76, 81, 88]; // Am arpeggio aligned with EdmLoop
+      notes.forEach((m, i) => {
+        const o = this.ctx.createOscillator();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(midiToHz(m), t + i * 0.045);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.2, t + i * 0.045);
+        g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.045 + 0.22);
+        o.connect(g); g.connect(this.master);
+        o.start(t + i * 0.045); o.stop(t + i * 0.045 + 0.24);
+      });
+    }
+
+    sfxShatter() {
+      if (!this.ctx || this.muted) return;
+      const t = this.ctx.currentTime;
+      const n = this.ctx.createBufferSource();
+      n.buffer = this.noiseBuf;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(2400, t);
+      bp.frequency.exponentialRampToValueAtTime(240, t + 0.45);
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(0.42, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.48);
+      n.connect(bp); bp.connect(ng); ng.connect(this.master);
+      n.start(t); n.stop(t + 0.5);
+
+      const o = this.ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(140, t);
+      o.frequency.exponentialRampToValueAtTime(28, t + 0.55);
+      const og = this.ctx.createGain();
+      og.gain.setValueAtTime(0.5, t);
+      og.gain.exponentialRampToValueAtTime(0.001, t + 0.58);
+      o.connect(og); og.connect(this.master);
+      o.start(t); o.stop(t + 0.6);
+    }
+
+    sampleSpectrum(dt, fakeBeatPhase) {
+      if (this.analyser && (this.running || this.paused) && !this.muted && this.ctx && this.ctx.state === 'running') {
+        this.analyser.getByteFrequencyData(this.freqData);
+        let b = 0, m = 0, h = 0;
+        for (let i = 0; i < 6; i++) b += this.freqData[i];
+        for (let i = 6; i < 20; i++) m += this.freqData[i];
+        for (let i = 20; i < 44; i++) h += this.freqData[i];
+        this.bassEnergy = lerp(this.bassEnergy, b / (6 * 255), Math.min(1, dt * 18));
+        this.midEnergy  = lerp(this.midEnergy,  m / (14 * 255), Math.min(1, dt * 16));
+        this.highEnergy = lerp(this.highEnergy, h / (24 * 255), Math.min(1, dt * 14));
+      } else {
+        // Synthesize reactive beat-locked spectrum when muted or on title screen!
+        const kick = Math.pow(Math.max(0, 1 - (fakeBeatPhase % 1) * 2.2), 2.2);
+        const snare = Math.pow(Math.max(0, 1 - (((fakeBeatPhase + 0.5) % 1) * 2.6)), 2.4);
+        this.bassEnergy = lerp(this.bassEnergy, 0.16 + kick * 0.78, Math.min(1, dt * 16));
+        this.midEnergy  = lerp(this.midEnergy,  0.12 + snare * 0.52, Math.min(1, dt * 14));
+        this.highEnergy = lerp(this.highEnergy, 0.10 + (kick + snare) * 0.32, Math.min(1, dt * 12));
+        for (let i = 0; i < this.freqData.length; i++) {
+          const wave = Math.sin(fakeBeatPhase * Math.PI * 2 + i * 0.45) * 0.5 + 0.5;
+          const v = (i < 10 ? this.bassEnergy : i < 28 ? this.midEnergy : this.highEnergy) * (0.55 + 0.45 * wave);
+          this.freqData[i] = Math.min(255, Math.floor(v * 255));
+        }
+      }
+    }
+  }
+
+  const audio = new EDMAudioEngine();
+
+  // =========================================================================
+  // 5. TRUE 3D WEBGL ENGINE + POST-PROCESSING BLOOM & CHROMATIC SHADER
+  // =========================================================================
+  const glCanvas = document.getElementById('gl');
+  const hudCanvas = document.getElementById('hud');
+  const hud = hudCanvas.getContext('2d');
+
+  const SCENE_VS = `
+    attribute vec3 aPos;
+    attribute vec3 aNorm;
+    attribute vec4 aCol;
+    uniform mat4 uVP;
+    varying vec4 vCol;
+    varying vec3 vNorm;
+    varying vec3 vWorldPos;
+    void main() {
+      vec4 wp = vec4(aPos, 1.0);
+      gl_Position = uVP * wp;
+      vCol = aCol;
+      vNorm = aNorm;
+      vWorldPos = aPos;
+    }
+  `;
+
+  const SCENE_FS = `
+    precision mediump float;
+    varying vec4 vCol;
+    varying vec3 vNorm;
+    varying vec3 vWorldPos;
+    uniform vec3 uCamPos;
+    uniform vec3 uFogCol;
+    uniform float uUnlit;
+    void main() {
+      vec3 col = vCol.rgb;
+      vec3 toCam = uCamPos - vWorldPos;
+      float depth = length(toCam);
+      if (uUnlit < 0.5) {
+        vec3 N = normalize(vNorm);
+        vec3 L1 = normalize(vec3(0.35, 0.65, 0.85));
+        vec3 L2 = normalize(vec3(-0.6, -0.4, 0.5));
+        vec3 V = toCam / max(depth, 0.0001);
+        float diff = max(dot(N, L1), 0.0) * 0.72 + max(dot(N, L2), 0.0) * 0.25 + 0.28;
+        vec3 H = normalize(L1 + V);
+        float spec = pow(max(dot(N, H), 0.0), 22.0) * 0.45;
+        float rim = pow(1.0 - max(dot(N, V), 0.0), 2.4) * 0.42;
+        col = col * diff + vec3(spec) + col * rim;
+      }
+      // Atmospheric tunnel depth fog
+      float fog = clamp((depth - 7.5) / 36.0, 0.0, 0.92);
+      col = mix(col, uFogCol, fog * (1.0 - uUnlit * 0.35));
+      gl_FragColor = vec4(col, vCol.a);
+    }
+  `;
+
+  const POST_VS = `
+    attribute vec2 aPos;
+    varying vec2 vUv;
+    void main() {
+      vUv = aPos * 0.5 + 0.5;
+      gl_Position = vec4(aPos, 0.0, 1.0);
+    }
+  `;
+
+  // GPU Post-Processing: Bloom + Radial Chromatic Aberration + Shockwave Warp + Arcade Vignette
+  const POST_FS = `
+    precision mediump float;
+    varying vec2 vUv;
+    uniform sampler2D uTex;
+    uniform vec2 uTexel;
+    uniform float uChroma;
+    uniform float uShockR;
+    uniform float uShockAmp;
+    uniform float uFlash;
+    uniform float uTime;
+    uniform float uAspect;
+
+    vec3 sampleScene(vec2 uv) {
+      return texture2D(uTex, clamp(uv, vec2(0.001), vec2(0.999))).rgb;
+    }
+
+    void main() {
+      vec2 centered = vUv - 0.5;
+      vec2 ar = vec2(centered.x * uAspect, centered.y);
+      float dist = length(ar);
+      vec2 dir = dist > 0.0001 ? centered / max(length(centered), 0.0001) : vec2(0.0);
+
+      // Physical Shockwave Lens Distortion Ring
+      vec2 uv = vUv;
+      if (uShockAmp > 0.0005) {
+        float ring = exp(-pow((dist - uShockR) * 14.0, 2.0));
+        uv -= dir * ring * uShockAmp * 0.045;
+      }
+
+      // Radial Chromatic Aberration (RGB split on kick / SYNC / FLIP / MISS)
+      float ca = uChroma * (0.003 + dist * 0.018);
+      vec3 base;
+      base.r = sampleScene(uv + dir * ca).r;
+      base.g = sampleScene(uv).g;
+      base.b = sampleScene(uv - dir * ca).b;
+
+      // Dual-Radius Neon Bloom Pass (8-tap glow halo)
+      vec3 glow = vec3(0.0);
+      vec2 t1 = uTexel * 2.8;
+      vec2 t2 = uTexel * 6.5;
+      glow += max(sampleScene(uv + vec2( t1.x,  0.0)) - 0.34, 0.0);
+      glow += max(sampleScene(uv + vec2(-t1.x,  0.0)) - 0.34, 0.0);
+      glow += max(sampleScene(uv + vec2( 0.0,  t1.y)) - 0.34, 0.0);
+      glow += max(sampleScene(uv + vec2( 0.0, -t1.y)) - 0.34, 0.0);
+      glow += max(sampleScene(uv + vec2( t2.x,  t2.y)) - 0.38, 0.0) * 0.7;
+      glow += max(sampleScene(uv + vec2(-t2.x,  t2.y)) - 0.38, 0.0) * 0.7;
+      glow += max(sampleScene(uv + vec2( t2.x, -t2.y)) - 0.38, 0.0) * 0.7;
+      glow += max(sampleScene(uv + vec2(-t2.x, -t2.y)) - 0.38, 0.0) * 0.7;
+
+      vec3 col = base + glow * 0.24;
+
+      // Subtle modern arcade scanline sheen & corner vignette
+      float scan = 0.965 + 0.035 * sin(vUv.y * 780.0 + uTime * 3.0);
+      float vig = 1.0 - smoothstep(0.45, 1.15, dist * 1.15) * 0.42;
+      col = col * scan * vig + vec3(uFlash);
+
+      // Filmic soft shoulder tone mapping (keeps neon crisp, never washed out)
+      col = col / (vec3(1.0) + col * 0.22);
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `;
+
+  class GL3DEngine {
+    constructor(canvas) {
+      this.canvas = canvas;
+      this.gl = null;
+      this.ok = false;
+      this.w = 1;
+      this.h = 1;
+      this.dpr = 1;
+      this.vp = mat4Create();
+      this.camPos = [0, 0, 10];
+
+      // Interleaved vertex buffers: 10 floats per vertex (pos3, norm3, col4)
+      this.MAX_VERTS = 42000;
+      this.litBuf = new Float32Array(this.MAX_VERTS * 10);
+      this.litCount = 0;
+      this.addBuf = new Float32Array(this.MAX_VERTS * 10);
+      this.addCount = 0;
+
+      this._initGL();
+    }
+
+    _compile(type, src) {
+      const gl = this.gl;
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+        console.error('Shader compile error:', gl.getShaderInfoLog(sh));
+        return null;
+      }
+      return sh;
+    }
+
+    _link(vsSrc, fsSrc) {
+      const gl = this.gl;
+      const vs = this._compile(gl.VERTEX_SHADER, vsSrc);
+      const fs = this._compile(gl.FRAGMENT_SHADER, fsSrc);
+      if (!vs || !fs) return null;
+      const prog = gl.createProgram();
+      gl.attachShader(prog, vs);
+      gl.attachShader(prog, fs);
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        console.error('Program link error:', gl.getProgramInfoLog(prog));
+        return null;
+      }
+      return prog;
+    }
+
+    _initGL() {
+      try {
+        const gl = this.canvas.getContext('webgl', {
+          alpha: false,
+          antialias: false,
+          depth: true,
+          powerPreference: 'high-performance',
+          preserveDrawingBuffer: false
+        }) || this.canvas.getContext('experimental-webgl');
+        if (!gl) return;
+        this.gl = gl;
+
+        this.sceneProg = this._link(SCENE_VS, SCENE_FS);
+        this.postProg = this._link(POST_VS, POST_FS);
+        if (!this.sceneProg || !this.postProg) return;
+
+        // Scene locations
+        this.loc = {
+          aPos: gl.getAttribLocation(this.sceneProg, 'aPos'),
+          aNorm: gl.getAttribLocation(this.sceneProg, 'aNorm'),
+          aCol: gl.getAttribLocation(this.sceneProg, 'aCol'),
+          uVP: gl.getUniformLocation(this.sceneProg, 'uVP'),
+          uCamPos: gl.getUniformLocation(this.sceneProg, 'uCamPos'),
+          uFogCol: gl.getUniformLocation(this.sceneProg, 'uFogCol'),
+          uUnlit: gl.getUniformLocation(this.sceneProg, 'uUnlit')
+        };
+
+        // Post locations
+        this.postLoc = {
+          aPos: gl.getAttribLocation(this.postProg, 'aPos'),
+          uTex: gl.getUniformLocation(this.postProg, 'uTex'),
+          uTexel: gl.getUniformLocation(this.postProg, 'uTexel'),
+          uChroma: gl.getUniformLocation(this.postProg, 'uChroma'),
+          uShockR: gl.getUniformLocation(this.postProg, 'uShockR'),
+          uShockAmp: gl.getUniformLocation(this.postProg, 'uShockAmp'),
+          uFlash: gl.getUniformLocation(this.postProg, 'uFlash'),
+          uTime: gl.getUniformLocation(this.postProg, 'uTime'),
+          uAspect: gl.getUniformLocation(this.postProg, 'uAspect')
+        };
+
+        // Buffers
+        this.vbo = gl.createBuffer();
+        this.quadVbo = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.quadVbo);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,-1, 1,1, -1,1]), gl.STATIC_DRAW);
+
+        // Offscreen FBO for post-processing bloom/chroma
+        this.fbo = gl.createFramebuffer();
+        this.fboTex = gl.createTexture();
+        this.fboDepth = gl.createRenderbuffer();
+        this.ok = true;
+      } catch (e) {
+        console.warn('WebGL init failed:', e);
+        this.ok = false;
+      }
+    }
+
+    resize(cssW, cssH) {
+      this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      this.cssW = cssW;
+      this.cssH = cssH;
+      this.w = Math.max(1, Math.floor(cssW * this.dpr));
+      this.h = Math.max(1, Math.floor(cssH * this.dpr));
+      this.canvas.width = this.w;
+      this.canvas.height = this.h;
+
+      if (!this.ok) return;
+      const gl = this.gl;
+      gl.bindTexture(gl.TEXTURE_2D, this.fboTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, this.w, this.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+      gl.bindRenderbuffer(gl.RENDERBUFFER, this.fboDepth);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, this.w, this.h);
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.fboTex, 0);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.fboDepth);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+
+    beginFrame() {
+      this.litCount = 0;
+      this.addCount = 0;
+    }
+
+    pushTri(additive, p0, p1, p2, n, col, a = 1) {
+      const buf = additive ? this.addBuf : this.litBuf;
+      let cnt = additive ? this.addCount : this.litCount;
+      if (cnt + 3 >= this.MAX_VERTS) return;
+      let o = cnt * 10;
+      const nx = n[0], ny = n[1], nz = n[2];
+      const r = col[0], g = col[1], b = col[2];
+      buf[o]=p0[0]; buf[o+1]=p0[1]; buf[o+2]=p0[2]; buf[o+3]=nx; buf[o+4]=ny; buf[o+5]=nz; buf[o+6]=r; buf[o+7]=g; buf[o+8]=b; buf[o+9]=a; o+=10;
+      buf[o]=p1[0]; buf[o+1]=p1[1]; buf[o+2]=p1[2]; buf[o+3]=nx; buf[o+4]=ny; buf[o+5]=nz; buf[o+6]=r; buf[o+7]=g; buf[o+8]=b; buf[o+9]=a; o+=10;
+      buf[o]=p2[0]; buf[o+1]=p2[1]; buf[o+2]=p2[2]; buf[o+3]=nx; buf[o+4]=ny; buf[o+5]=nz; buf[o+6]=r; buf[o+7]=g; buf[o+8]=b; buf[o+9]=a;
+      if (additive) this.addCount = cnt + 3; else this.litCount = cnt + 3;
+    }
+
+    pushQuad(additive, p0, p1, p2, p3, n, col, a = 1) {
+      this.pushTri(additive, p0, p1, p2, n, col, a);
+      this.pushTri(additive, p0, p2, p3, n, col, a);
+    }
+
+    pushQuadAutoNorm(additive, p0, p1, p2, p3, col, a = 1) {
+      const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
+      const vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const l = Math.hypot(nx, ny, nz) || 1;
+      const n = [nx / l, ny / l, nz / l];
+      this.pushQuad(additive, p0, p1, p2, p3, n, col, a);
+    }
+
+    // Extruded 3D Arc Prism (used for orbital rings AND rising note crystal gates!)
+    pushArcPrism(additive, rIn, rOut, zBot, zTop, a0, a1, segs, col, alpha = 1) {
+      for (let i = 0; i < segs; i++) {
+        const t0 = a0 + (a1 - a0) * (i / segs);
+        const t1 = a0 + (a1 - a0) * ((i + 1) / segs);
+        const c0 = Math.cos(t0), s0 = Math.sin(t0);
+        const c1 = Math.cos(t1), s1 = Math.sin(t1);
+
+        const it0 = [c0 * rIn,  s0 * rIn,  zTop];
+        const ot0 = [c0 * rOut, s0 * rOut, zTop];
+        const ot1 = [c1 * rOut, s1 * rOut, zTop];
+        const it1 = [c1 * rIn,  s1 * rIn,  zTop];
+
+        const ib0 = [c0 * rIn,  s0 * rIn,  zBot];
+        const ob0 = [c0 * rOut, s0 * rOut, zBot];
+        const ob1 = [c1 * rOut, s1 * rOut, zBot];
+        const ib1 = [c1 * rIn,  s1 * rIn,  zBot];
+
+        // Top face (+Z)
+        this.pushQuad(additive, it0, ot0, ot1, it1, [0, 0, 1], col, alpha);
+        // Outer wall
+        const cm = Math.cos((t0 + t1) * 0.5), sm = Math.sin((t0 + t1) * 0.5);
+        this.pushQuad(additive, ot0, ob0, ob1, ot1, [cm, sm, 0], [col[0] * 0.72, col[1] * 0.72, col[2] * 0.72], alpha);
+        // Inner wall
+        this.pushQuad(additive, ib0, it0, it1, ib1, [-cm, -sm, 0], [col[0] * 0.68, col[1] * 0.68, col[2] * 0.68], alpha);
+
+        // End caps for partial arcs
+        if (i === 0 && Math.abs(a1 - a0) < TAU - 0.01) {
+          this.pushQuad(additive, ib0, ob0, ot0, it0, [s0, -c0, 0], [col[0] * 0.85, col[1] * 0.85, col[2] * 0.85], alpha);
+        }
+        if (i === segs - 1 && Math.abs(a1 - a0) < TAU - 0.01) {
+          this.pushQuad(additive, ob1, ib1, it1, ot1, [-s1, c1, 0], [col[0] * 0.85, col[1] * 0.85, col[2] * 0.85], alpha);
+        }
+      }
+    }
+
+    // 3D Glowing Beam (billboard-like double crossed ribbon between two 3D points)
+    pushBeam(p0, p1, width, col, alpha = 1) {
+      const dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2];
+      const l = Math.hypot(dx, dy, dz) || 1;
+      // Perpendicular 1 in XY
+      let px = -dy, py = dx, pz = 0;
+      let pl = Math.hypot(px, py);
+      if (pl < 0.001) { px = 1; py = 0; pl = 1; }
+      px = (px / pl) * width; py = (py / pl) * width;
+      const a0 = [p0[0] - px, p0[1] - py, p0[2]];
+      const a1 = [p0[0] + px, p0[1] + py, p0[2]];
+      const a2 = [p1[0] + px, p1[1] + py, p1[2]];
+      const a3 = [p1[0] - px, p1[1] - py, p1[2]];
+      this.pushQuad(true, a0, a1, a2, a3, [0, 0, 1], col, alpha);
+
+      // Perpendicular 2 along Z for true 3D volume
+      const b0 = [p0[0], p0[1], p0[2] - width];
+      const b1 = [p0[0], p0[1], p0[2] + width];
+      const b2 = [p1[0], p1[1], p1[2] + width];
+      const b3 = [p1[0], p1[1], p1[2] - width];
+      this.pushQuad(true, b0, b1, b2, b3, [0, 0, 1], col, alpha * 0.85);
+    }
+
+    // 3D Box / Monolith Pillar
+    pushBox(additive, cx, cy, zBot, zTop, sx, sy, angle, col, alpha = 1) {
+      const c = Math.cos(angle), s = Math.sin(angle);
+      const corners = [[-sx, -sy], [sx, -sy], [sx, sy], [-sx, sy]].map(([x, y]) => [
+        cx + x * c - y * s,
+        cy + x * s + y * c
+      ]);
+      const top = corners.map(([x, y]) => [x, y, zTop]);
+      const bot = corners.map(([x, y]) => [x, y, zBot]);
+      // Top
+      this.pushQuad(additive, top[0], top[1], top[2], top[3], [0, 0, 1], col, alpha);
+      // 4 Sides
+      const dark = [col[0] * 0.62, col[1] * 0.62, col[2] * 0.62];
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4;
+        this.pushQuadAutoNorm(additive, bot[i], bot[j], top[j], top[i], dark, alpha);
+      }
+    }
+
+    // 3D Faceted Octahedron (Core Crystal)
+    pushOctahedron(cx, cy, cz, rx, ry, rz, rotX, rotY, rotZ, col, wireCol) {
+      const base = [
+        [0, 0, rz], [0, 0, -rz],
+        [rx, 0, 0], [-rx, 0, 0],
+        [0, ry, 0], [0, -ry, 0]
+      ];
+      const cxr = Math.cos(rotX), sxr = Math.sin(rotX);
+      const cyr = Math.cos(rotY), syr = Math.sin(rotY);
+      const czr = Math.cos(rotZ), szr = Math.sin(rotZ);
+      const verts = base.map(([x, y, z]) => {
+        // Rot X
+        let y1 = y * cxr - z * sxr, z1 = y * sxr + z * cxr;
+        // Rot Y
+        let x2 = x * cyr + z1 * syr, z2 = -x * syr + z1 * cyr;
+        // Rot Z
+        let x3 = x2 * czr - y1 * szr, y3 = x2 * szr + y1 * czr;
+        return [cx + x3, cy + y3, cz + z2];
+      });
+      const faces = [
+        [0, 2, 4], [0, 4, 3], [0, 3, 5], [0, 5, 2],
+        [1, 4, 2], [1, 3, 4], [1, 5, 3], [1, 2, 5]
+      ];
+      for (let i = 0; i < faces.length; i++) {
+        const [a, b, d] = faces[i];
+        const p0 = verts[a], p1 = verts[b], p2 = verts[d];
+        const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
+        const vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
+        let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        const l = Math.hypot(nx, ny, nz) || 1;
+        this.pushTri(false, p0, p1, p2, [nx / l, ny / l, nz / l], col, 1);
+      }
+      if (wireCol) {
+        const edges = [[0,2],[0,3],[0,4],[0,5],[1,2],[1,3],[1,4],[1,5],[2,4],[4,3],[3,5],[5,2]];
+        for (let i = 0; i < edges.length; i++) {
+          this.pushBeam(verts[edges[i][0]], verts[edges[i][1]], 0.028, wireCol, 0.92);
+        }
+      }
+    }
+
+    project3D(x, y, z) {
+      const m = this.vp;
+      const cx = m[0]*x + m[4]*y + m[8]*z  + m[12];
+      const cy = m[1]*x + m[5]*y + m[9]*z  + m[13];
+      const cw = m[3]*x + m[7]*y + m[11]*z + m[15];
+      if (cw <= 0.001) return null;
+      return {
+        x: (cx / cw * 0.5 + 0.5) * this.cssW,
+        y: (0.5 - cy / cw * 0.5) * this.cssH,
+        scale: 1 / cw
+      };
+    }
+
+    endFrame(bgCol, postParams) {
+      if (!this.ok) return;
+      const gl = this.gl;
+
+      // PASS 1: Render 3D world to offscreen FBO
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+      gl.viewport(0, 0, this.w, this.h);
+      gl.clearColor(bgCol[0], bgCol[1], bgCol[2], 1.0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+      gl.useProgram(this.sceneProg);
+      gl.uniformMatrix4fv(this.loc.uVP, false, this.vp);
+      gl.uniform3fv(this.loc.uCamPos, this.camPos);
+      gl.uniform3fv(this.loc.uFogCol, bgCol);
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
+      const stride = 40; // 10 floats * 4 bytes
+      gl.enableVertexAttribArray(this.loc.aPos);
+      gl.enableVertexAttribArray(this.loc.aNorm);
+      gl.enableVertexAttribArray(this.loc.aCol);
+      gl.vertexAttribPointer(this.loc.aPos,  3, gl.FLOAT, false, stride, 0);
+      gl.vertexAttribPointer(this.loc.aNorm, 3, gl.FLOAT, false, stride, 12);
+      gl.vertexAttribPointer(this.loc.aCol,  4, gl.FLOAT, false, stride, 24);
+
+      // 1A: Opaque Lit 3D Geometry
+      if (this.litCount > 0) {
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+        gl.uniform1f(this.loc.uUnlit, 0.0);
+        gl.bufferData(gl.ARRAY_BUFFER, this.litBuf.subarray(0, this.litCount * 10), gl.DYNAMIC_DRAW);
+        gl.drawArrays(gl.TRIANGLES, 0, this.litCount);
+      }
+
+      // 1B: Additive Glowing Energy & Beams
+      if (this.addCount > 0) {
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthMask(false);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+        gl.uniform1f(this.loc.uUnlit, 1.0);
+        gl.bufferData(gl.ARRAY_BUFFER, this.addBuf.subarray(0, this.addCount * 10), gl.DYNAMIC_DRAW);
+        gl.drawArrays(gl.TRIANGLES, 0, this.addCount);
+        gl.depthMask(true);
+      }
+
+      // PASS 2: Full-Screen GPU Post-Processing Shader (Bloom + Chromatic + Shockwave)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, this.w, this.h);
+      gl.disable(gl.DEPTH_TEST);
+      gl.disable(gl.BLEND);
+
+      gl.useProgram(this.postProg);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.fboTex);
+      gl.uniform1i(this.postLoc.uTex, 0);
+      gl.uniform2f(this.postLoc.uTexel, 1 / this.w, 1 / this.h);
+      gl.uniform1f(this.postLoc.uChroma, postParams.chroma);
+      gl.uniform1f(this.postLoc.uShockR, postParams.shockR);
+      gl.uniform1f(this.postLoc.uShockAmp, postParams.shockAmp);
+      gl.uniform1f(this.postLoc.uFlash, postParams.flash);
+      gl.uniform1f(this.postLoc.uTime, postParams.time);
+      gl.uniform1f(this.postLoc.uAspect, this.w / this.h);
+
+      gl.disableVertexAttribArray(this.loc.aNorm);
+      gl.disableVertexAttribArray(this.loc.aCol);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.quadVbo);
+      gl.enableVertexAttribArray(this.postLoc.aPos);
+      gl.vertexAttribPointer(this.postLoc.aPos, 2, gl.FLOAT, false, 0, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+    }
+  }
+
+  const gfx = new GL3DEngine(glCanvas);
+
+  // =========================================================================
+  // 6. ENDLESS PATTERN ENGINE & EXACT CLOSED-FORM ORBITAL ANGLE INTEGRATOR
+  // =========================================================================
+  // Segments store piecewise spin direction changes so angleAt(orbit, beat) is
+  // mathematically continuous to 0.000000 rad across every FLIP forever!
+  class EndlessChart {
+    constructor(startPhaseIdx) {
+      this.startPhaseIdx = startPhaseIdx;
+      this.notes = [];          // { id, beat, orbit, kind: 'tap'|'flip'|'double'|'sync', groupId, hit, missed, grade, cuePlayed, angle }
+      this.flips = [];          // sorted list of { beat, dirAfter } (dir is +1 or -1)
+      this.nextNoteId = 1;
+      this.nextGroupId = 1;
+      this.generatedUpToBeat = 4; // beats 0..3.99 = 4-beat count-in
+      this.currentDir = 1;
+      this.phraseCount = 0;
+      this.lastPhaseOrbits = PHASES[startPhaseIdx].orbits;
+      this.speeds = [...PHASES[startPhaseIdx].speeds];
+      this.speedChanges = [{ beat: 0, speeds: [...this.speeds] }];
+    }
+
+    // Exact closed-form continuous angle for any orbit at any beat!
+    // One full revolution at speed 1.0 = 4 beats (TAU / 4 = HALF_PI rad/beat)
+    angleAt(orbit, beat) {
+      let b = 0;
+      let dir = 1;
+      let angle = HALF_PI; // start at 12 o'clock (+Y)
+      const spd = this.speeds[orbit];
+      const rate = HALF_PI * spd;
+      for (let i = 0; i < this.flips.length; i++) {
+        const fl = this.flips[i];
+        if (beat <= fl.beat) break;
+        angle += (fl.beat - b) * dir * rate;
+        b = fl.beat;
+        dir = fl.dirAfter;
+      }
+      angle += (beat - b) * dir * rate;
+      return angle;
+    }
+
+    dirAt(beat) {
+      let dir = 1;
+      for (let i = 0; i < this.flips.length; i++) {
+        if (beat >= this.flips[i].beat) dir = this.flips[i].dirAfter;
+        else break;
+      }
+      return dir;
+    }
+
+    ensureGenerated(currentBeat, phaseIdx) {
+      const horizonBeat = currentBeat + 24;
+      while (this.generatedUpToBeat < horizonBeat) {
+        this._generatePhrase(phaseIdx);
+      }
+    }
+
+    _pushNote(beat, orbit, kind, groupId = 0) {
+      if (kind === 'flip') {
+        this.currentDir = -this.currentDir;
+        this.flips.push({ beat, dirAfter: this.currentDir });
+      }
+      const angle = this.angleAt(orbit, beat);
+      this.notes.push({
+        id: this.nextNoteId++,
+        beat,
+        orbit,
+        kind,
+        groupId,
+        angle,
+        hit: false,
+        missed: false,
+        grade: null,
+        cuePlayed: false
+      });
+    }
+
+    _generatePhrase(phaseIdx) {
+      const p = PHASES[Math.min(phaseIdx, PHASES.length - 1)];
+      const b0 = this.generatedUpToBeat;
+      const orbits = p.orbits;
+      const k = this.phraseCount++;
+
+      // Phrase templates are musical 8-beat EDM blocks tailored to current Endless phase!
+      if (orbits === 1) {
+        // PHASE 1: Crisp 1-axis ignition groove + signature FLIP introduction!
+        if (k === 0) {
+          // Immediate hook: beats 4, 6, 8, 10 (clean 2-beat groove) + FLIP at 12!
+          this._pushNote(b0 + 0, 0, 'tap');
+          this._pushNote(b0 + 2, 0, 'tap');
+          this._pushNote(b0 + 4, 0, 'tap');
+          this._pushNote(b0 + 6, 0, 'tap');
+        } else if (k % 2 === 1) {
+          this._pushNote(b0 + 0, 0, 'flip'); // First FLIP at beat 12!
+          this._pushNote(b0 + 2, 0, 'tap');
+          this._pushNote(b0 + 3, 0, 'tap');
+          this._pushNote(b0 + 5, 0, 'tap');
+          this._pushNote(b0 + 6, 0, 'flip');
+        } else {
+          this._pushNote(b0 + 0, 0, 'tap');
+          this._pushNote(b0 + 1, 0, 'tap');
+          this._pushNote(b0 + 2, 0, 'double');
+          this._pushNote(b0 + 3, 0, 'double');
+          this._pushNote(b0 + 5, 0, 'flip');
+          this._pushNote(b0 + 7, 0, 'tap');
+        }
+      } else if (orbits === 2) {
+        // PHASE 2 & 3: Dual-Axis poly-orbit groove + FLIP + Electric SYNC chords!
+        const mode = k % 4;
+        if (mode === 0) {
+          this._pushNote(b0 + 0, 0, 'tap');
+          this._pushNote(b0 + 1.5, 1, 'tap');
+          this._pushNote(b0 + 3, 0, 'flip');
+          this._pushNote(b0 + 4.5, 1, 'tap');
+          const gid = this.nextGroupId++;
+          this._pushNote(b0 + 6, 0, 'sync', gid);
+          this._pushNote(b0 + 6, 1, 'sync', gid);
+        } else if (mode === 1) {
+          this._pushNote(b0 + 0, 1, 'tap');
+          this._pushNote(b0 + 1, 0, 'double');
+          this._pushNote(b0 + 1.5, 0, 'double');
+          this._pushNote(b0 + 3, 1, 'flip');
+          this._pushNote(b0 + 4.5, 0, 'tap');
+          this._pushNote(b0 + 6, 1, 'tap');
+          this._pushNote(b0 + 7, 0, 'tap');
+        } else if (mode === 2) {
+          // High-energy FLIP overdrive call & response!
+          this._pushNote(b0 + 0, 0, 'flip');
+          this._pushNote(b0 + 1.5, 1, 'tap');
+          this._pushNote(b0 + 3, 1, 'flip');
+          this._pushNote(b0 + 4, 0, 'tap');
+          this._pushNote(b0 + 5, 0, 'tap');
+          const gid = this.nextGroupId++;
+          this._pushNote(b0 + 6.5, 0, 'sync', gid);
+          this._pushNote(b0 + 6.5, 1, 'sync', gid);
+        } else {
+          this._pushNote(b0 + 0, 0, 'tap');
+          this._pushNote(b0 + 1, 1, 'tap');
+          this._pushNote(b0 + 2, 0, 'tap');
+          this._pushNote(b0 + 3, 1, 'double');
+          this._pushNote(b0 + 3.5, 1, 'double');
+          this._pushNote(b0 + 5, 0, 'flip');
+          this._pushNote(b0 + 6.5, 1, 'tap');
+        }
+      } else {
+        // PHASE 4+: TRIPLE PRISM & SINGULARITY ∞ — 3-Axis 3D Orchestra!
+        const mode = k % 4;
+        if (mode === 0) {
+          this._pushNote(b0 + 0, 0, 'tap');
+          this._pushNote(b0 + 1, 1, 'tap');
+          this._pushNote(b0 + 2, 2, 'flip');
+          this._pushNote(b0 + 3.5, 0, 'tap');
+          this._pushNote(b0 + 4.5, 1, 'tap');
+          const gid = this.nextGroupId++;
+          this._pushNote(b0 + 6, 0, 'sync', gid);
+          this._pushNote(b0 + 6, 2, 'sync', gid);
+        } else if (mode === 1) {
+          this._pushNote(b0 + 0, 2, 'tap');
+          this._pushNote(b0 + 1, 1, 'double');
+          this._pushNote(b0 + 1.5, 1, 'double');
+          this._pushNote(b0 + 3, 0, 'flip');
+          this._pushNote(b0 + 4, 2, 'tap');
+          this._pushNote(b0 + 5, 1, 'flip');
+          const gid = this.nextGroupId++;
+          this._pushNote(b0 + 6.5, 0, 'sync', gid);
+          this._pushNote(b0 + 6.5, 1, 'sync', gid);
+          this._pushNote(b0 + 6.5, 2, 'sync', gid);
+        } else if (mode === 2) {
+          this._pushNote(b0 + 0, 0, 'double');
+          this._pushNote(b0 + 0.5, 0, 'double');
+          this._pushNote(b0 + 2, 2, 'tap');
+          this._pushNote(b0 + 3, 1, 'flip');
+          this._pushNote(b0 + 4, 0, 'tap');
+          this._pushNote(b0 + 5, 2, 'tap');
+          this._pushNote(b0 + 6, 1, 'tap');
+          this._pushNote(b0 + 7, 0, 'flip');
+        } else {
+          this._pushNote(b0 + 0, 1, 'tap');
+          this._pushNote(b0 + 1, 2, 'tap');
+          const gid = this.nextGroupId++;
+          this._pushNote(b0 + 2.5, 1, 'sync', gid);
+          this._pushNote(b0 + 2.5, 2, 'sync', gid);
+          this._pushNote(b0 + 4, 0, 'flip');
+          this._pushNote(b0 + 5, 0, 'double');
+          this._pushNote(b0 + 5.5, 0, 'double');
+          this._pushNote(b0 + 7, 2, 'tap');
+        }
+      }
+
+      this.generatedUpToBeat += 8;
+    }
+  }
+
+  // =========================================================================
+  // 7. GAME STATE, 3D FX POOLS & CAMERA RIG
+  // =========================================================================
+  // States: 'title' | 'playing' | 'paused' | 'gameover' | 'calibrate'
+  const state = {
+    mode: 'title',
+    tierIdx: 0,
+    phaseIdx: 0,
+    chart: null,
+    bpm: 132,
+    rawBeat: 0,
+    effectiveBeat: 0,
+    playSeconds: 0,
+    score: 0,
+    combo: 0,
+    maxCombo: 0,
+    shield: 5,
+    maxShield: 5,
+    perfects: 0,
+    greats: 0,
+    oks: 0,
+    misses: 0,
+    isNewRecord: false,
+    deathLockUntil: 0,
+    pauseAtTime: 0,
+    manualBeatOverride: null, // for deterministic automated tests
+    lastRankIdx: 0,
+    orbitScale: [1, 0, 0], // smooth 3D expansion animation when Axis 2 & 3 unlock!
+    flipSpinDir: 1,
+    tunnelZ: 0,
+    tunnelRoll: 0,
+    titleTime: 0,
+
+    // Smoothly interpolated palette colors
+    curBg: [...PALETTES[0].bg],
+    curWallA: [...PALETTES[0].wallA],
+    curWallB: [...PALETTES[0].wallB],
+    curRib: [...PALETTES[0].rib],
+    curCore: [...PALETTES[0].core],
+    curAxis: [
+      [...PALETTES[0].axis[0]],
+      [...PALETTES[0].axis[1]],
+      [...PALETTES[0].axis[2]]
+    ],
+
+    // Camera & Post-FX impulses
+    camPitch: 40 * DEG2RAD,
+    camYaw: 0,
+    camRoll: 0,
+    camRollTarget: 0,
+    camZoomPunch: 0,
+    shake: 0,
+    chroma: 0.12,
+    flash: 0,
+    shockR: 0,
+    shockAmp: 0,
+
+    // Kinetic Banner ("PHASE 2 // DUAL AXIS", "RANK: PRISM", etc.)
+    bannerText: '',
+    bannerSub: '',
+    bannerColor: '#0df5ff',
+    bannerLife: 0,
+
+    // 3D Particles, Shockwaves, Floating Popups, Shatter Shards
+    particles: [],
+    rings: [],
+    popups: [],
+    shards: [],
+    stars: [],
+
+    // Calibration state (8-tap median offset check)
+    calTaps: [],
+    calResultMs: null,
+    calPulse: 0
+  };
+
+  // Pre-populate 150 3D hyperspace warp streaks
+  for (let i = 0; i < 150; i++) {
+    const a = Math.random() * TAU;
+    const r = 4.2 + Math.random() * 8.5;
+    state.stars.push({
+      x: Math.cos(a) * r,
+      y: Math.sin(a) * r,
+      z: -Math.random() * 44,
+      speed: 14 + Math.random() * 18,
+      len: 0.7 + Math.random() * 1.4
+    });
+  }
+
+  function triggerBanner(text, sub, color) {
+    state.bannerText = text;
+    state.bannerSub = sub;
+    state.bannerColor = color;
+    state.bannerLife = 1.85;
+  }
+
+  function spawnParticles(x, y, z, col, count = 18, speed = 4.8) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * TAU;
+      const elev = (Math.random() - 0.3) * 1.4;
+      const sp = speed * (0.45 + Math.random() * 0.9);
+      state.particles.push({
+        x, y, z,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        vz: Math.sin(elev) * sp * 0.8 + 1.2,
+        col: [...col],
+        size: 0.055 + Math.random() * 0.075,
+        life: 0.45 + Math.random() * 0.35,
+        maxLife: 0.8
+      });
+    }
+  }
+
+  function spawnShockRing(x, y, z, col, maxR = 2.6) {
+    state.rings.push({ x, y, z, r: 0.12, maxR, col: [...col], life: 0.42, maxLife: 0.42 });
+  }
+
+  function spawnPopup(x, y, z, text, colCss, big = false) {
+    state.popups.push({ x, y, z, text, colCss, big, life: 0.72, maxLife: 0.72 });
+  }
+
+  function spawnCoreShatter() {
+    state.shards.length = 0;
+    for (let i = 0; i < 46; i++) {
+      const a = Math.random() * TAU;
+      const elev = (Math.random() - 0.5) * Math.PI;
+      const sp = 2.8 + Math.random() * 6.5;
+      state.shards.push({
+        x: (Math.random() - 0.5) * 0.4,
+        y: (Math.random() - 0.5) * 0.4,
+        z: (Math.random() - 0.5) * 0.4,
+        vx: Math.cos(a) * Math.cos(elev) * sp,
+        vy: Math.sin(a) * Math.cos(elev) * sp,
+        vz: Math.sin(elev) * sp + 1.8,
+        rx: Math.random() * TAU,
+        ry: Math.random() * TAU,
+        vrx: (Math.random() - 0.5) * 10,
+        vry: (Math.random() - 0.5) * 10,
+        size: 0.14 + Math.random() * 0.24,
+        col: i % 2 === 0 ? [...state.curCore] : [...state.curRib]
+      });
+    }
+  }
+
+  function triggerPostShock(amp = 0.9, chroma = 0.85, flash = 0.14) {
+    state.shockR = 0.02;
+    state.shockAmp = Math.max(state.shockAmp, amp);
+    state.chroma = Math.max(state.chroma, chroma);
+    state.flash = Math.max(state.flash, flash);
+  }
+
+  function getCurrentRank(sec) {
+    let idx = 0;
+    for (let i = RANKS.length - 1; i >= 0; i--) {
+      if (sec >= RANKS[i].sec) { idx = i; break; }
+    }
+    return { idx, ...RANKS[idx] };
+  }
+
+  // =========================================================================
+  // 8. CORE GAMEPLAY FLOW (START, UNIFIED TIMING JUDGE, ESCALATION, RETRY)
+  // =========================================================================
+  function startRun(tierIdx = state.tierIdx) {
+    state.tierIdx = tierIdx;
+    const tier = TIERS[tierIdx];
+    state.mode = 'playing';
+    state.phaseIdx = tier.startPhase;
+    state.bpm = tier.bpm;
+    state.chart = new EndlessChart(tier.startPhase);
+    state.rawBeat = 0;
+    state.effectiveBeat = 0;
+    state.playSeconds = 0;
+    state.score = 0;
+    state.combo = 0;
+    state.maxCombo = 0;
+    state.maxShield = tier.maxShield;
+    state.shield = tier.maxShield;
+    state.perfects = 0;
+    state.greats = 0;
+    state.oks = 0;
+    state.misses = 0;
+    state.isNewRecord = false;
+    state.manualBeatOverride = null;
+    state.lastRankIdx = 0;
+    state.flipSpinDir = 1;
+    state.camRollTarget = 0;
+    state.particles.length = 0;
+    state.rings.length = 0;
+    state.popups.length = 0;
+    state.shards.length = 0;
+
+    const initOrbits = PHASES[tier.startPhase].orbits;
+    state.orbitScale = [1, initOrbits >= 2 ? 1 : 0, initOrbits >= 3 ? 1 : 0];
+
+    const pal = PALETTES[PHASES[tier.startPhase].palette];
+    state.curBg = [...pal.bg];
+    state.curWallA = [...pal.wallA];
+    state.curWallB = [...pal.wallB];
+    state.curRib = [...pal.rib];
+    state.curCore = [...pal.core];
+
+    state.chart.ensureGenerated(0, state.phaseIdx);
+    audio.startSong(tier.bpm, PHASES[tier.startPhase].edmLevel, {
+      onDrop: (ev) => {
+        if (state.mode !== 'playing') return;
+        const liveBpm = Math.round(audio.getBpm());
+        state.bpm = liveBpm;
+        triggerPostShock(1.18, 1.05, 0.22);
+        state.camZoomPunch = Math.max(state.camZoomPunch, 0.62);
+        state.shake = Math.max(state.shake, 0.24);
+        if (state.bannerLife <= 0.15) {
+          const curPal = PALETTES[PHASES[state.phaseIdx].palette];
+          triggerBanner(`EDM DROP // LV.${ev.level}`, `${liveBpm} BPM OVERDRIVE`, curPal.cssAccent);
+        }
+      },
+      onLevel: () => {
+        if (state.mode === 'playing') state.bpm = Math.round(audio.getBpm());
+      },
+      onBeat: () => {
+        if (state.mode === 'playing') {
+          state.camZoomPunch = Math.max(state.camZoomPunch, 0.12);
+        }
+      }
+    });
+    triggerPostShock(0.75, 0.7, 0.16);
+    triggerBanner(`${tier.name} // PHASE ${tier.startPhase + 1}`, PHASES[tier.startPhase].name, pal.cssPrimary);
+  }
+
+  function startCalibrationMode() {
+    state.mode = 'calibrate';
+    state.calTaps = [];
+    state.calResultMs = null;
+    audio.startCalibration();
+  }
+
+  function exitCalibrationMode() {
+    audio.stopSong();
+    state.mode = 'title';
+  }
+
+  function togglePause() {
+    if (state.mode === 'playing') {
+      state.mode = 'paused';
+      state.pauseAtTime = audio.now();
+      audio.pauseSong();
+    } else if (state.mode === 'paused') {
+      state.mode = 'playing';
+      audio.resumeSong();
+    }
+  }
+
+  function triggerGameOver() {
+    state.mode = 'gameover';
+    state.bannerLife = 0;
+    state.deathLockUntil = performance.now() + 360;
+    audio.failSong();
+    audio.sfxShatter();
+    spawnCoreShatter();
+    triggerPostShock(1.35, 1.5, 0.32);
+    state.shake = 0.65;
+
+    if (state.playSeconds > (store.bestSec[state.tierIdx] || 0)) {
+      store.bestSec[state.tierIdx] = state.playSeconds;
+      state.isNewRecord = true;
+    }
+    if (state.score > (store.bestScore[state.tierIdx] || 0)) {
+      store.bestScore[state.tierIdx] = state.score;
+    }
+    saveStore(store);
+  }
+
+  // UNIFIED SINGLE-SOURCE-OF-TRUTH BEAT & MUSICAL-TIME CALCULATORS
+  // Fixes the codex v2.1 audit finding & stays exact across EdmLoop tempo changes and pauses!
+  function computeEffectiveBeat() {
+    if (state.manualBeatOverride !== null) {
+      const raw = state.manualBeatOverride;
+      state.rawBeat = raw;
+      const offsetBeats = (store.offsetMs * 0.001) * (state.bpm / 60);
+      state.effectiveBeat = raw - offsetBeats;
+      return state.effectiveBeat;
+    }
+    state.bpm = audio.getBpm();
+    state.rawBeat = audio.getRawBeat();
+    state.effectiveBeat = audio.getEffectiveBeat();
+    return state.effectiveBeat;
+  }
+
+  function beatDeltaSec(aBeat, bBeat) {
+    if (state.manualBeatOverride !== null) {
+      return (aBeat - bBeat) * (60 / state.bpm);
+    }
+    return audio.musicalSecAt(aBeat) - audio.musicalSecAt(bBeat);
+  }
+
+  function handleSnapInput() {
+    if (state.mode !== 'playing' || !state.chart) return null;
+    const effBeat = computeEffectiveBeat();
+
+    // Find closest unhit, non-missed note (or SYNC group) within OK window
+    let bestNote = null;
+    let bestAbsSec = Infinity;
+    for (let i = 0; i < state.chart.notes.length; i++) {
+      const n = state.chart.notes[i];
+      if (n.hit || n.missed) continue;
+      const diffSec = beatDeltaSec(effBeat, n.beat);
+      const absSec = Math.abs(diffSec);
+      if (absSec <= WIN_OK && absSec < bestAbsSec) {
+        bestAbsSec = absSec;
+        bestNote = n;
+      }
+    }
+
+    if (!bestNote) {
+      // Ignore stray taps during initial 4-beat count-in
+      if (effBeat < 3.4) {
+        state.camZoomPunch = 0.16;
+        return null;
+      }
+      // Subtle early/empty tap feedback without punishing wildly far from any note
+      let nearest = Infinity;
+      for (let i = 0; i < state.chart.notes.length; i++) {
+        const n = state.chart.notes[i];
+        if (!n.hit && !n.missed) {
+          nearest = Math.min(nearest, Math.abs(beatDeltaSec(effBeat, n.beat)));
+        }
+      }
+      if (nearest < 0.34) {
+        registerMiss(null, 'EARLY');
+      }
+      return { grade: 'MISS', deltaMs: Math.round(nearest * 1000) };
+    }
+
+    // Collect either the single note OR all notes in the same SYNC group (no double-scoring!)
+    const hitGroup = bestNote.groupId > 0
+      ? state.chart.notes.filter(n => n.groupId === bestNote.groupId && !n.hit && !n.missed)
+      : [bestNote];
+
+    let grade = 'OK';
+    let basePts = 120;
+    if (bestAbsSec <= WIN_PERFECT) { grade = 'PERFECT'; basePts = 300; state.perfects++; }
+    else if (bestAbsSec <= WIN_GREAT) { grade = 'GREAT'; basePts = 200; state.greats++; }
+    else { state.oks++; }
+
+    state.combo++;
+    if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+
+    // Shield recharge every 16 combo!
+    if (state.combo > 0 && state.combo % 16 === 0 && state.shield < state.maxShield) {
+      state.shield++;
+      spawnPopup(0, 0.3, 0.7, '+1 SHIELD', '#52ff8a', false);
+    }
+
+    const isSync = hitGroup.length > 1 || bestNote.kind === 'sync';
+    const isFlip = bestNote.kind === 'flip';
+    const mult = (1 + Math.min(state.combo, 60) * 0.04) * TIERS[state.tierIdx].scoreMult * (isSync ? 2.0 : isFlip ? 1.5 : 1.0);
+    state.score += Math.round(basePts * mult);
+
+    for (let i = 0; i < hitGroup.length; i++) {
+      const n = hitGroup[i];
+      n.hit = true;
+      n.grade = grade;
+      const spec = RING_SPECS[n.orbit];
+      const hx = Math.cos(n.angle) * spec.radius;
+      const hy = Math.sin(n.angle) * spec.radius;
+      const hz = spec.z + 0.15;
+      const pCol = isFlip ? FLIP_COLOR : isSync ? SYNC_COLOR : state.curAxis[n.orbit];
+      spawnParticles(hx, hy, hz, pCol, isSync ? 28 : isFlip ? 24 : 16, isSync ? 6.5 : 5.0);
+      spawnShockRing(hx, hy, hz, pCol, isSync ? 3.2 : 2.1);
+    }
+
+    // Visual & Audio payoff!
+    audio.sfxSnap(grade, state.combo, isSync ? 'sync' : isFlip ? 'flip' : bestNote.kind);
+    const mainSpec = RING_SPECS[bestNote.orbit];
+    const mx = Math.cos(bestNote.angle) * mainSpec.radius;
+    const my = Math.sin(bestNote.angle) * mainSpec.radius;
+    const mz = mainSpec.z + 0.25;
+
+    if (isFlip) {
+      state.camRollTarget = -state.camRollTarget || (state.chart.dirAt(bestNote.beat) * 0.22);
+      triggerPostShock(0.95, 0.95, 0.16);
+      state.camZoomPunch = 0.55;
+      spawnPopup(mx, my, mz, `⇄ FLIP ${grade}!`, '#ff8a1f', true);
+    } else if (isSync) {
+      triggerPostShock(1.15, 1.1, 0.22);
+      state.camZoomPunch = 0.7;
+      state.shake = 0.28;
+      spawnPopup(mx, my, mz, `⚡ SYNC ${grade}!`, '#ffe838', true);
+    } else {
+      state.camZoomPunch = grade === 'PERFECT' ? 0.36 : 0.22;
+      state.chroma = Math.max(state.chroma, grade === 'PERFECT' ? 0.42 : 0.22);
+      const colCss = grade === 'PERFECT' ? '#0df5ff' : grade === 'GREAT' ? '#52ff8a' : '#ffd61f';
+      spawnPopup(mx, my, mz, grade, colCss, grade === 'PERFECT');
+    }
+
+    return { grade, deltaMs: Math.round(beatDeltaSec(effBeat, bestNote.beat) * 1000) };
+  }
+
+  function registerMiss(note, label = 'MISS') {
+    state.combo = 0;
+    state.misses++;
+    state.shield = Math.max(0, state.shield - 1);
+    audio.sfxMiss();
+    state.shake = 0.42;
+    state.chroma = Math.max(state.chroma, 1.15);
+
+    if (note) {
+      const spec = RING_SPECS[note.orbit];
+      spawnPopup(Math.cos(note.angle) * spec.radius, Math.sin(note.angle) * spec.radius, spec.z + 0.2, label, '#ff2e4c', true);
+    } else {
+      spawnPopup(0, -0.5, 0.6, label, '#ff2e4c', true);
+    }
+
+    if (state.shield <= 0) {
+      triggerGameOver();
+    }
+  }
+
+  function updateGame(dt) {
+    if (state.mode !== 'playing' || !state.chart) return;
+    const effBeat = computeEffectiveBeat();
+
+    // Survival clock starts right when Beat 4 drops (monotonic across EdmLoop tempo changes & pauses!)
+    state.playSeconds = (state.manualBeatOverride !== null)
+      ? Math.max(0, effBeat - 4) * (60 / state.bpm)
+      : audio.getPlaySeconds(effBeat);
+
+    // Endless Phase Escalation!
+    const tierStartSec = PHASES[TIERS[state.tierIdx].startPhase].minSec;
+    const effectiveSec = state.playSeconds + tierStartSec;
+    let targetPhase = TIERS[state.tierIdx].startPhase;
+    for (let i = PHASES.length - 1; i >= targetPhase; i--) {
+      if (effectiveSec >= PHASES[i].minSec) { targetPhase = i; break; }
+    }
+    if (targetPhase > state.phaseIdx) {
+      state.phaseIdx = targetPhase;
+      const p = PHASES[state.phaseIdx];
+      audio.setEdmLevel(p.edmLevel);
+      audio.sfxPhaseUp();
+      triggerPostShock(1.2, 1.1, 0.24);
+      const pal = PALETTES[p.palette];
+      triggerBanner(`PHASE ${state.phaseIdx + 1} // ${p.name}`, `${p.orbits} AXIS ACTIVE`, pal.cssPrimary);
+    }
+
+    // Super Hexagon Rank Milestone notification!
+    const rank = getCurrentRank(state.playSeconds);
+    if (rank.idx > state.lastRankIdx && rank.idx > 0) {
+      state.lastRankIdx = rank.idx;
+      if (state.bannerLife <= 0.1) {
+        triggerBanner(`RANK // ${rank.label}`, `${state.playSeconds.toFixed(1)}s SURVIVED`, rank.color);
+      }
+    }
+
+    // Generate endless notes seamlessly ahead
+    state.chart.ensureGenerated(Math.max(0, effBeat), state.phaseIdx);
+
+    // Smoothly expand newly unlocked 3D orbits
+    const activeOrbits = PHASES[state.phaseIdx].orbits;
+    for (let o = 0; o < 3; o++) {
+      const target = o < activeOrbits ? 1 : 0;
+      state.orbitScale[o] = lerp(state.orbitScale[o], target, Math.min(1, dt * 4.5));
+    }
+
+    // Track current spin direction for camera banking & tunnel twist!
+    const curDir = state.chart.dirAt(Math.max(0, effBeat));
+    if (curDir !== state.flipSpinDir) {
+      state.flipSpinDir = curDir;
+      state.camRollTarget = curDir * 0.19;
+    }
+
+    // Note telegraphs & UNIFIED auto-MISS expiration using effectiveBeat!
+    const missedGroups = new Set();
+    for (let i = 0; i < state.chart.notes.length; i++) {
+      const n = state.chart.notes[i];
+      if (n.hit || n.missed) continue;
+
+      // 1-beat prior audible telegraph for FLIP prisms!
+      if (n.kind === 'flip' && !n.cuePlayed && effBeat >= n.beat - 1.0 && effBeat < n.beat) {
+        n.cuePlayed = true;
+        audio.sfxFlipCue();
+      }
+
+      const lateSec = beatDeltaSec(effBeat, n.beat);
+      if (lateSec > WIN_MISS) {
+        n.missed = true;
+        if (n.groupId > 0) {
+          if (!missedGroups.has(n.groupId)) {
+            missedGroups.add(n.groupId);
+            // Mark siblings missed together so a SYNC group only counts as 1 miss
+            for (let j = i + 1; j < state.chart.notes.length; j++) {
+              if (state.chart.notes[j].groupId === n.groupId) state.chart.notes[j].missed = true;
+            }
+            registerMiss(n, 'MISS');
+          }
+        } else {
+          registerMiss(n, 'MISS');
+        }
+        if (state.mode !== 'playing') return;
+      }
+    }
+
+    // Prune very old notes to keep endless memory flat forever
+    if (state.chart.notes.length > 90) {
+      const cutBeat = effBeat - 12;
+      while (state.chart.notes.length > 40 && state.chart.notes[0].beat < cutBeat) {
+        state.chart.notes.shift();
+      }
+    }
+  }
+
+  // =========================================================================
+  // 9. 3D SCENE BUILDER (TUNNEL, MONOLITH EQ, ORBITS, PRISMS, SHARDS)
+  // =========================================================================
+  const projMat = mat4Create();
+  const viewMat = mat4Create();
+  const rollMat = mat4Create();
+  const tmpMat  = mat4Create();
+
+  function render3DWorld(dt, nowSec) {
+    const titlePalMap = [0, 1, 3]; // PULSE=Cyber Volt, OVERDRIVE=Neon Pulse, APEX=Solar Prism!
+    const palIdx = state.mode === 'title'
+      ? titlePalMap[state.tierIdx % 3]
+      : PHASES[state.phaseIdx].palette;
+    const pal = PALETTES[palIdx];
+    const tCol = Math.min(1, dt * 3.4);
+
+    lerp3(state.curBg, state.curBg, pal.bg, tCol);
+    lerp3(state.curWallA, state.curWallA, pal.wallA, tCol);
+    lerp3(state.curWallB, state.curWallB, pal.wallB, tCol);
+    lerp3(state.curRib, state.curRib, pal.rib, tCol);
+    lerp3(state.curCore, state.curCore, pal.core, tCol);
+    for (let i = 0; i < 3; i++) lerp3(state.curAxis[i], state.curAxis[i], pal.axis[i], tCol);
+
+    const beatVal = (state.mode === 'playing' || state.mode === 'paused')
+      ? state.effectiveBeat
+      : state.titleTime * (TIERS[state.tierIdx].bpm / 60);
+    const beatFrac = ((beatVal % 1) + 1) % 1;
+    const kickPulse = Math.pow(Math.max(0, 1 - beatFrac * 2.4), 2.2);
+
+    audio.sampleSpectrum(dt, beatVal);
+
+    // Decay post-FX & camera impulses
+    state.camZoomPunch = lerp(state.camZoomPunch, 0, Math.min(1, dt * 9));
+    state.shake = Math.max(0, state.shake - dt * 2.2);
+    state.chroma = lerp(state.chroma, 0.1 + audio.bassEnergy * 0.24, Math.min(1, dt * 8));
+    state.flash = Math.max(0, state.flash - dt * 1.6);
+    if (state.shockAmp > 0.001) {
+      state.shockR += dt * 1.85;
+      state.shockAmp = Math.max(0, state.shockAmp - dt * 2.1);
+    }
+
+    // Tunnel warp speed & twist (FEVER boost at 12+ combo!)
+    const fever = (state.mode === 'playing' && state.combo >= 12) ? 1.0 : 0.0;
+    const speedFactor = state.mode === 'playing' ? (1.0 + state.phaseIdx * 0.24 + fever * 0.35) : 0.72;
+    state.tunnelZ = (state.tunnelZ + dt * 10.5 * speedFactor) % 2.4;
+    state.tunnelRoll += dt * 0.34 * state.flipSpinDir * speedFactor;
+
+    // Dynamic 3D Camera Rig (Portrait mobile vs Widescreen desktop adaptive!)
+    const aspect = gfx.w / gfx.h;
+    const targetPitch = state.mode === 'title' ? 38 * DEG2RAD
+                      : state.mode === 'gameover' ? 44 * DEG2RAD
+                      : (26 + Math.sin(nowSec * 0.7) * 4.5) * DEG2RAD;
+    const targetYaw = state.mode === 'title' ? Math.sin(nowSec * 0.38) * 0.35
+                    : Math.sin(nowSec * 0.45) * 0.11;
+
+    state.camPitch = lerp(state.camPitch, targetPitch, Math.min(1, dt * 3.8));
+    state.camYaw   = lerp(state.camYaw,   targetYaw,   Math.min(1, dt * 3.5));
+    state.camRoll  = lerp(state.camRoll,  state.mode === 'playing' ? state.camRollTarget : 0, Math.min(1, dt * 4.5));
+
+    // Adaptive distance so outer 3.18-unit 3D ring fits 84% width on narrow portrait phones!
+    const baseDist = aspect < 1.0
+      ? 8.7 / Math.max(aspect * 1.12, 0.54)
+      : 8.6;
+    const dist = baseDist - kickPulse * 0.32 - state.camZoomPunch * 0.55;
+    const shakeX = (Math.random() - 0.5) * state.shake * 0.45;
+    const shakeY = (Math.random() - 0.5) * state.shake * 0.45;
+
+    const camX = Math.sin(state.camYaw) * dist + shakeX;
+    const camY = -Math.sin(state.camPitch) * dist + shakeY;
+    const camZ = Math.cos(state.camPitch) * Math.cos(state.camYaw) * dist;
+    gfx.camPos = [camX, camY, camZ];
+
+    mat4Perspective(projMat, 48 * DEG2RAD, aspect, 0.2, 85);
+    mat4LookAt(viewMat, gfx.camPos, [0, state.mode === 'title' ? 0.35 : -0.1, 0], [0, 1, 0]);
+    mat4RotateZ(rollMat, state.camRoll);
+    mat4Mul(tmpMat, rollMat, viewMat);
+    mat4Mul(gfx.vp, projMat, tmpMat);
+
+    gfx.beginFrame();
+
+    // ---- A. 3D INFINITE HEXAGONAL/OCTAGONAL PRISM TUNNEL ----
+    const sides = 8;
+    const segLen = 2.4;
+    const tunnelR = 6.6;
+    const numRings = 16;
+    for (let r = 0; r < numRings; r++) {
+      const zFront = 4.5 - r * segLen + state.tunnelZ;
+      const zBack  = zFront - segLen;
+      const twist0 = state.tunnelRoll + (r - state.tunnelZ / segLen) * 0.085 * state.flipSpinDir;
+      const twist1 = state.tunnelRoll + (r + 1 - state.tunnelZ / segLen) * 0.085 * state.flipSpinDir;
+      const beatWave = Math.sin(r * 0.7 - beatVal * Math.PI) * 0.5 + 0.5;
+      const rPulse = tunnelR + kickPulse * 0.22 * (1 - r / numRings);
+
+      for (let s = 0; s < sides; s++) {
+        const a0 = (s / sides) * TAU + twist0;
+        const a1 = ((s + 1) / sides) * TAU + twist0;
+        const b0 = (s / sides) * TAU + twist1;
+        const b1 = ((s + 1) / sides) * TAU + twist1;
+
+        const p0 = [Math.cos(a0) * rPulse, Math.sin(a0) * rPulse, zFront];
+        const p1 = [Math.cos(a1) * rPulse, Math.sin(a1) * rPulse, zFront];
+        const p2 = [Math.cos(b1) * rPulse, Math.sin(b1) * rPulse, zBack];
+        const p3 = [Math.cos(b0) * rPulse, Math.sin(b0) * rPulse, zBack];
+
+        const baseWall = ((r + s) % 2 === 0) ? state.curWallA : state.curWallB;
+        const glowBoost = beatWave * 0.08 * audio.bassEnergy;
+        const wCol = [baseWall[0] + state.curRib[0] * glowBoost, baseWall[1] + state.curRib[1] * glowBoost, baseWall[2] + state.curRib[2] * glowBoost];
+        const nx = -Math.cos((a0 + a1) * 0.5), ny = -Math.sin((a0 + a1) * 0.5);
+        gfx.pushQuad(false, p0, p1, p2, p3, [nx, ny, 0.15], wCol, 1.0);
+
+        // Glowing Neon Tunnel Rib on every ring (pulsing wave down the 3D tunnel!)
+        const ribAlpha = ((r % 2 === 0 ? 0.52 : 0.22) + beatWave * 0.45 + fever * 0.18) * (1 - r / numRings);
+        gfx.pushBeam(p0, p1, (r % 2 === 0 ? 0.048 : 0.024) + kickPulse * 0.028, state.curRib, ribAlpha);
+        // Longitudinal neon laser rails along tunnel corners
+        if (s % 2 === 0) {
+          gfx.pushBeam(p0, p3, 0.028, state.curRib, (0.36 + fever * 0.18) * (1 - r / numRings));
+        }
+      }
+    }
+
+    // ---- B. 3D AUDIO-SPECTRUM MONOLITH PILLARS (SURROUNDING THE ARENA) ----
+    const pillarCount = 32;
+    const pillarR = 4.55;
+    for (let i = 0; i < pillarCount; i++) {
+      const ang = (i / pillarCount) * TAU + state.tunnelRoll * 0.25;
+      const bin = audio.freqData[i % 32] / 255;
+      const h = 0.22 + bin * 1.95 + kickPulse * 0.25;
+      const px = Math.cos(ang) * pillarR;
+      const py = Math.sin(ang) * pillarR;
+      const pCol = [
+        lerp(state.curWallB[0] * 1.4, state.curRib[0], bin),
+        lerp(state.curWallB[1] * 1.4, state.curRib[1], bin),
+        lerp(state.curWallB[2] * 1.4, state.curRib[2], bin)
+      ];
+      gfx.pushBox(false, px, py, -1.6, -1.6 + h, 0.11, 0.22, ang, pCol, 1.0);
+      // Neon tip cap on active bars
+      if (bin > 0.25) {
+        gfx.pushBox(true, px, py, -1.6 + h, -1.6 + h + 0.09, 0.12, 0.23, ang, state.curRib, 0.72);
+      }
+    }
+
+    // ---- C. 3D HYPERSPACE WARP STREAKS ----
+    for (let i = 0; i < state.stars.length; i++) {
+      const st = state.stars[i];
+      st.z += st.speed * dt * speedFactor;
+      if (st.z > 6) st.z = -38;
+      const a = clamp((st.z + 38) / 36, 0, 1) * 0.55;
+      gfx.pushBeam([st.x, st.y, st.z], [st.x, st.y, st.z - st.len * speedFactor], 0.018, state.curRib, a);
+    }
+
+    // ---- D. 3D CENTER CORE CRYSTAL (OR SHATTERED SHARDS ON GAMEOVER) ----
+    if (state.mode !== 'gameover') {
+      const coreScale = 0.56 + kickPulse * 0.16 + audio.bassEnergy * 0.1;
+      gfx.pushOctahedron(
+        0, 0, 0.32,
+        coreScale, coreScale, coreScale * 1.25,
+        nowSec * 1.15, nowSec * 1.6 * state.flipSpinDir, nowSec * 0.7,
+        [state.curCore[0] * 0.55, state.curCore[1] * 0.55, state.curCore[2] * 0.55],
+        state.curCore
+      );
+    } else {
+      for (let i = 0; i < state.shards.length; i++) {
+        const sh = state.shards[i];
+        sh.x += sh.vx * dt; sh.y += sh.vy * dt; sh.z += sh.vz * dt;
+        sh.vx *= 0.98; sh.vy *= 0.98; sh.vz -= 2.2 * dt;
+        sh.rx += sh.vrx * dt; sh.ry += sh.vry * dt;
+        const c1 = Math.cos(sh.rx) * sh.size, s1 = Math.sin(sh.rx) * sh.size;
+        const c2 = Math.cos(sh.ry) * sh.size, s2 = Math.sin(sh.ry) * sh.size;
+        gfx.pushTri(
+          true,
+          [sh.x + c1, sh.y + s1, sh.z],
+          [sh.x - s2, sh.y + c2, sh.z + sh.size],
+          [sh.x - c1, sh.y - s1, sh.z - sh.size * 0.5],
+          [0, 0, 1], sh.col, 0.9
+        );
+      }
+    }
+
+    // ---- E. 3D MULTI-AXIS ORBITAL TRACKS, LASER STRIKERS & PRISM NOTES ----
+    const drawOrbits = (state.mode === 'title') ? 3 : 3;
+    for (let o = 0; o < drawOrbits; o++) {
+      const sc = (state.mode === 'title') ? 1.0 : state.orbitScale[o];
+      if (sc < 0.03) continue;
+
+      const spec = RING_SPECS[o];
+      const rad = spec.radius * sc;
+      const z = spec.z;
+      const col = state.curAxis[o];
+      const darkTrack = [col[0] * 0.22, col[1] * 0.22, col[2] * 0.22];
+
+      // Solid 3D Extruded Orbital Rail
+      gfx.pushArcPrism(false, rad - spec.tubeW, rad + spec.tubeW, z - spec.tubeH, z + spec.tubeH, 0, TAU, 48, darkTrack, 1.0);
+      // Glowing Inner & Outer Rim Halos
+      gfx.pushArcPrism(true, rad + spec.tubeW - 0.015, rad + spec.tubeW + 0.025, z + spec.tubeH, z + spec.tubeH + 0.025, 0, TAU, 48, col, 0.45 + kickPulse * 0.25);
+      gfx.pushArcPrism(true, rad - spec.tubeW - 0.02, rad - spec.tubeW + 0.015, z + spec.tubeH, z + spec.tubeH + 0.025, 0, TAU, 48, col, 0.28);
+
+      // 4 Beat-Quarter Tick Markers on Ring
+      for (let q = 0; q < 4; q++) {
+        const qa = HALF_PI + q * HALF_PI;
+        const pA = [Math.cos(qa) * (rad - 0.14), Math.sin(qa) * (rad - 0.14), z + 0.08];
+        const pB = [Math.cos(qa) * (rad + 0.14), Math.sin(qa) * (rad + 0.14), z + 0.08];
+        gfx.pushBeam(pA, pB, 0.018, col, 0.45);
+      }
+
+      // 3D Laser Striker Arm + Sweeping Volumetric Trail Ribbon
+      if (state.mode !== 'gameover') {
+        const curAngle = (state.mode === 'playing' || state.mode === 'paused') && state.chart
+          ? state.chart.angleAt(o, Math.max(0, state.effectiveBeat))
+          : HALF_PI + beatVal * HALF_PI * spec.baseSpeed * (o === 1 ? -1 : 1);
+        const curDir = (state.mode === 'playing' || state.mode === 'paused') && state.chart
+          ? state.chart.dirAt(Math.max(0, state.effectiveBeat))
+          : (o === 1 ? -1 : 1);
+
+        const tip = [Math.cos(curAngle) * rad, Math.sin(curAngle) * rad, z + 0.14];
+        const tipOuter = [Math.cos(curAngle) * (rad + 0.22), Math.sin(curAngle) * (rad + 0.22), z + 0.14];
+        const root = [Math.cos(curAngle) * 0.48, Math.sin(curAngle) * 0.48, 0.28];
+
+        // Laser blade arm from Core to Ring
+        gfx.pushBeam(root, tipOuter, 0.042, col, 0.92);
+        gfx.pushBeam(root, tipOuter, 0.018, [1, 1, 1], 0.98);
+
+        // Sweeping 3D Volumetric Trail Ribbon behind striker tip
+        const trailArc = 0.72 * curDir;
+        const trailSegs = 12;
+        for (let t = 0; t < trailSegs; t++) {
+          const f0 = t / trailSegs, f1 = (t + 1) / trailSegs;
+          const a0 = curAngle - trailArc * f0;
+          const a1 = curAngle - trailArc * f1;
+          const w0 = (1 - f0) * 0.14;
+          const w1 = (1 - f1) * 0.14;
+          const p0 = [Math.cos(a0) * (rad - w0), Math.sin(a0) * (rad - w0), z + 0.11];
+          const p1 = [Math.cos(a0) * (rad + w0), Math.sin(a0) * (rad + w0), z + 0.11];
+          const p2 = [Math.cos(a1) * (rad + w1), Math.sin(a1) * (rad + w1), z + 0.11];
+          const p3 = [Math.cos(a1) * (rad - w1), Math.sin(a1) * (rad - w1), z + 0.11];
+          gfx.pushQuad(true, p0, p1, p2, p3, [0, 0, 1], col, (1 - f0) * 0.48);
+        }
+
+        // Bright Striker Diamond Head
+        gfx.pushBox(true, tip[0], tip[1], z + 0.06, z + 0.26, 0.10, 0.10, curAngle + Math.PI * 0.25, [1, 1, 1], 0.96);
+      }
+    }
+
+    // ---- F. 3D EXTRUDED PRISM NOTES & ELECTRIC SYNC LIGHTNING ARCS ----
+    if ((state.mode === 'playing' || state.mode === 'paused') && state.chart) {
+      const effB = state.effectiveBeat;
+      const syncGroups = new Map();
+
+      for (let i = 0; i < state.chart.notes.length; i++) {
+        const n = state.chart.notes[i];
+        if (n.hit || n.missed) continue;
+        const beatsAway = n.beat - effB;
+        if (beatsAway > 4.2 || beatsAway < -0.6) continue;
+
+        const spec = RING_SPECS[n.orbit];
+        const sc = state.orbitScale[n.orbit];
+        if (sc < 0.2) continue;
+        const rad = spec.radius * sc;
+
+        // Smooth 3D pop-up extrusion as the striker approaches!
+        const approach = clamp(1 - beatsAway / 3.8, 0, 1);
+        const riseH = 0.14 + smoothstep(approach) * 0.44;
+        const halfArc = (n.kind === 'flip' ? 0.22 : n.kind === 'sync' ? 0.21 : 0.18) * (1.58 / rad);
+        const col = n.kind === 'flip' ? FLIP_COLOR : n.kind === 'sync' ? SYNC_COLOR : n.kind === 'double' ? DBL_COLOR : state.curAxis[n.orbit];
+
+        // Solid 3D Extruded Crystal Prism Block
+        gfx.pushArcPrism(false, rad - 0.16, rad + 0.16, spec.z + 0.02, spec.z + riseH, n.angle - halfArc, n.angle + halfArc, 5, col, 1.0);
+        // Radiant Glowing Crown Top & Vertical Beacon Spire
+        gfx.pushArcPrism(true, rad - 0.18, rad + 0.18, spec.z + riseH, spec.z + riseH + 0.07, n.angle - halfArc, n.angle + halfArc, 5, [1, 1, 1], 0.6 + approach * 0.38);
+        if (approach > 0.35) {
+          const bx = Math.cos(n.angle) * rad, by = Math.sin(n.angle) * rad;
+          gfx.pushBeam([bx, by, spec.z + riseH], [bx, by, spec.z + riseH + 0.55 * approach], 0.028, col, approach * 0.65);
+        }
+
+        // Converging 3D Approach Reticle Ring (shrinking cleanly onto the prism!)
+        if (beatsAway > -0.15 && beatsAway < 2.2) {
+          const retR = 0.14 + Math.max(0, beatsAway) * 0.28;
+          const cx = Math.cos(n.angle) * rad, cy = Math.sin(n.angle) * rad, cz = spec.z + riseH + 0.08;
+          const segs = 12;
+          for (let s = 0; s < segs; s++) {
+            const a0 = (s / segs) * TAU, a1 = ((s + 1) / segs) * TAU;
+            gfx.pushBeam(
+              [cx + Math.cos(a0) * retR, cy + Math.sin(a0) * retR, cz],
+              [cx + Math.cos(a1) * retR, cy + Math.sin(a1) * retR, cz],
+              0.016, col, clamp(1 - beatsAway / 2.2, 0.15, 0.9)
+            );
+          }
+        }
+
+        // FLIP PRISM: Unmistakable Animated 3D Directional Hazard Chevron Wings!
+        if (n.kind === 'flip') {
+          const dirAfter = state.chart.dirAt(n.beat);
+          const animShift = ((nowSec * 3.5) % 1) * 0.24 * dirAfter;
+          for (let w = 0; w < 2; w++) {
+            const wa = n.angle + (0.28 + w * 0.18) * dirAfter + animShift;
+            const tx = -Math.sin(wa) * dirAfter, ty = Math.cos(wa) * dirAfter;
+            const rx = Math.cos(wa), ry = Math.sin(wa);
+            const cx = rx * rad, cy = ry * rad, cz = spec.z + riseH + 0.12;
+            const tip = [cx + tx * 0.22, cy + ty * 0.22, cz];
+            const wingL = [cx - tx * 0.08 + rx * 0.18, cy - ty * 0.08 + ry * 0.18, cz];
+            const wingR = [cx - tx * 0.08 - rx * 0.18, cy - ty * 0.08 - ry * 0.18, cz];
+            gfx.pushBeam(wingL, tip, 0.032, FLIP_COLOR, 0.95);
+            gfx.pushBeam(wingR, tip, 0.032, FLIP_COLOR, 0.95);
+          }
+        }
+
+        // DOUBLE PRISM: Twin floating crystal crest above main block
+        if (n.kind === 'double') {
+          gfx.pushArcPrism(true, rad - 0.11, rad + 0.11, spec.z + riseH + 0.14, spec.z + riseH + 0.22, n.angle - halfArc * 0.7, n.angle + halfArc * 0.7, 3, DBL_COLOR, 0.85);
+        }
+
+        // Collect SYNC notes to bridge with 3D Electric Lightning Arc!
+        if (n.groupId > 0) {
+          if (!syncGroups.has(n.groupId)) syncGroups.set(n.groupId, []);
+          syncGroups.get(n.groupId).push([Math.cos(n.angle) * rad, Math.sin(n.angle) * rad, spec.z + riseH + 0.08]);
+        }
+      }
+
+      // Draw crackling 3D Lightning Bolts connecting SYNC prisms across Z-planes!
+      syncGroups.forEach((pts) => {
+        for (let i = 0; i < pts.length - 1; i++) {
+          const A = pts[i], B = pts[i + 1];
+          const steps = 7;
+          let prev = A;
+          for (let s = 1; s <= steps; s++) {
+            const t = s / steps;
+            const jitter = (s === steps) ? 0 : 0.16;
+            const next = [
+              lerp(A[0], B[0], t) + (Math.random() - 0.5) * jitter,
+              lerp(A[1], B[1], t) + (Math.random() - 0.5) * jitter,
+              lerp(A[2], B[2], t) + (Math.random() - 0.5) * jitter
+            ];
+            gfx.pushBeam(prev, next, 0.036, SYNC_COLOR, 0.95);
+            gfx.pushBeam(prev, next, 0.015, [1, 1, 1], 1.0);
+            prev = next;
+          }
+        }
+      });
+    }
+
+    // ---- G. 3D EXPLOSION PARTICLES & SHOCKWAVE RINGS ----
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i];
+      p.life -= dt;
+      if (p.life <= 0) { state.particles.splice(i, 1); continue; }
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      p.vx *= 0.94; p.vy *= 0.94; p.vz *= 0.94;
+      const a = clamp(p.life / p.maxLife, 0, 1);
+      const s = p.size * (0.4 + a * 0.8);
+      gfx.pushQuad(true,
+        [p.x - s, p.y, p.z], [p.x, p.y + s, p.z + s], [p.x + s, p.y, p.z], [p.x, p.y - s, p.z - s],
+        [0, 0, 1], p.col, a
+      );
+    }
+
+    for (let i = state.rings.length - 1; i >= 0; i--) {
+      const r = state.rings[i];
+      r.life -= dt;
+      if (r.life <= 0) { state.rings.splice(i, 1); continue; }
+      const prog = 1 - r.life / r.maxLife;
+      const rad = lerp(0.15, r.maxR, 1 - Math.pow(1 - prog, 2.5));
+      const a = (1 - prog) * 0.85;
+      const segs = 16;
+      for (let s = 0; s < segs; s++) {
+        const a0 = (s / segs) * TAU, a1 = ((s + 1) / segs) * TAU;
+        gfx.pushBeam(
+          [r.x + Math.cos(a0) * rad, r.y + Math.sin(a0) * rad, r.z],
+          [r.x + Math.cos(a1) * rad, r.y + Math.sin(a1) * rad, r.z],
+          0.025 * (1 - prog * 0.5), r.col, a
+        );
+      }
+    }
+
+    // Flush 3D scene + Post-Processing Bloom/Chromatic/Shockwave Shader!
+    gfx.endFrame(state.curBg, {
+      chroma: state.chroma,
+      shockR: state.shockR,
+      shockAmp: state.shockAmp,
+      flash: state.flash,
+      time: nowSec
+    });
+  }
+
+  // =========================================================================
+  // 10. DIEGETIC ARCADE CANVAS HUD (ZERO WEB PAGE / ZERO SAAS DOM CHROME!)
+  // =========================================================================
+  let uiHitRegions = []; // { id, x, y, w, h, action }
+
+  function skewRect(ctx, x, y, w, h, skew = 12) {
+    ctx.beginPath();
+    ctx.moveTo(x + skew, y);
+    ctx.lineTo(x + w, y);
+    ctx.lineTo(x + w - skew, y + h);
+    ctx.lineTo(x, y + h);
+    ctx.closePath();
+  }
+
+  function renderArcadeHUD(dt, nowSec) {
+    const W = gfx.cssW, H = gfx.cssH;
+    const dpr = gfx.dpr;
+    if (hudCanvas.width !== Math.floor(W * dpr) || hudCanvas.height !== Math.floor(H * dpr)) {
+      hudCanvas.width = Math.floor(W * dpr);
+      hudCanvas.height = Math.floor(H * dpr);
+    }
+
+    hud.setTransform(dpr, 0, 0, dpr, 0, 0);
+    hud.clearRect(0, 0, W, H);
+    uiHitRegions = [];
+
+    const isMobile = W < 620;
+    const pad = isMobile ? 16 : 28;
+    const titlePalMap = [0, 1, 3];
+    const palIdx = state.mode === 'title'
+      ? titlePalMap[state.tierIdx % 3]
+      : PHASES[state.phaseIdx].palette;
+    const pal = PALETTES[palIdx];
+
+    // ---- 1. FLOATING 3D-PROJECTED HIT POPUPS ----
+    for (let i = state.popups.length - 1; i >= 0; i--) {
+      const p = state.popups[i];
+      p.life -= dt;
+      if (p.life <= 0) { state.popups.splice(i, 1); continue; }
+      const prog = 1 - p.life / p.maxLife;
+      const sc = gfx.project3D(p.x, p.y, p.z + prog * 0.75);
+      if (!sc) continue;
+      hud.save();
+      hud.globalAlpha = clamp((1 - prog) * 1.45, 0, 1);
+      const sz = (p.big ? (isMobile ? 21 : 26) : (isMobile ? 16 : 20)) * (1 + Math.sin(Math.min(prog * 6, Math.PI)) * 0.16);
+      hud.font = `900 italic ${sz.toFixed(1)}px "Segoe UI", "Arial Black", sans-serif`;
+      hud.textAlign = 'center';
+      hud.textBaseline = 'middle';
+      hud.shadowColor = p.colCss;
+      hud.shadowBlur = 14;
+      hud.fillStyle = p.colCss;
+      hud.fillText(p.text, sc.x, sc.y);
+      hud.restore();
+    }
+
+    // ---- 2. KINETIC PHASE / RANK SLASH BANNER ----
+    if (state.bannerLife > 0) {
+      state.bannerLife -= dt;
+      const alpha = clamp(state.bannerLife < 0.35 ? state.bannerLife / 0.35 : 1, 0, 1);
+      const slide = state.bannerLife > 1.65 ? (1.85 - state.bannerLife) / 0.2 : 1;
+      const bx = lerp(W * 0.5 + 80, W * 0.5, smoothstep(slide));
+      const by = isMobile ? H * 0.20 : H * 0.17;
+      hud.save();
+      hud.globalAlpha = alpha;
+      // Sleek horizontal energy slash line (NOT a web card!)
+      const lineW = Math.min(W * 0.84, 460);
+      const grad = hud.createLinearGradient(bx - lineW * 0.5, by, bx + lineW * 0.5, by);
+      grad.addColorStop(0, 'rgba(0,0,0,0)');
+      grad.addColorStop(0.2, state.bannerColor);
+      grad.addColorStop(0.8, state.bannerColor);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      hud.fillStyle = grad;
+      hud.fillRect(bx - lineW * 0.5, by + 18, lineW, 2.5);
+
+      hud.textAlign = 'center';
+      hud.font = `900 italic ${isMobile ? 22 : 30}px "Segoe UI", "Arial Black", sans-serif`;
+      hud.shadowColor = state.bannerColor;
+      hud.shadowBlur = 18;
+      hud.fillStyle = '#ffffff';
+      hud.fillText(state.bannerText, bx, by);
+
+      hud.shadowBlur = 0;
+      hud.font = `700 ${isMobile ? 11 : 13}px "Segoe UI", monospace`;
+      hud.fillStyle = state.bannerColor;
+      hud.fillText(state.bannerSub, bx, by + 32);
+      hud.restore();
+    }
+
+    // ---- 3. MODE-SPECIFIC ARCADE INTERFACES ----
+    if (state.mode === 'title') {
+      drawTitleArcadeUI(W, H, pad, isMobile, pal, nowSec);
+    } else if (state.mode === 'playing' || state.mode === 'paused') {
+      drawPlayingHUD(W, H, pad, isMobile, pal, nowSec);
+      if (state.mode === 'paused') drawPauseOverlay(W, H, isMobile, pal);
+    } else if (state.mode === 'gameover') {
+      drawGameOverHUD(W, H, pad, isMobile, pal, nowSec);
+    } else if (state.mode === 'calibrate') {
+      drawCalibrationHUD(W, H, pad, isMobile, pal, nowSec);
+    }
+  }
+
+  function drawCornerGlyph(x, y, w, h, label, activeCol, id, action) {
+    hud.save();
+    skewRect(hud, x, y, w, h, 8);
+    hud.fillStyle = 'rgba(5, 8, 18, 0.62)';
+    hud.fill();
+    hud.strokeStyle = activeCol;
+    hud.lineWidth = 1.5;
+    hud.stroke();
+    hud.font = '800 11px "Segoe UI", monospace';
+    hud.fillStyle = activeCol;
+    hud.textAlign = 'center';
+    hud.textBaseline = 'middle';
+    hud.fillText(label, x + w * 0.5, y + h * 0.52);
+    hud.restore();
+    uiHitRegions.push({ id, x: x - 4, y: y - 4, w: w + 8, h: h + 8, action });
+  }
+
+  function drawTitleArcadeUI(W, H, pad, isMobile, pal, nowSec) {
+    const tier = TIERS[state.tierIdx];
+    const pulse = Math.sin(nowSec * 5.2) * 0.5 + 0.5;
+
+    // Top-left minimal build telemetry tag
+    hud.save();
+    hud.font = '700 10px "Segoe UI", monospace';
+    hud.fillStyle = 'rgba(255,255,255,0.52)';
+    hud.textAlign = 'left';
+    hud.fillText('HYPER-PRISM 3D v3.1 // EdmLoop v0.2 ENGINE', pad, pad + 14);
+    hud.restore();
+
+    // Top-right sleek angled arcade utility glyphs (SOUND / OFFSET)
+    const gw = 56, gh = 28;
+    drawCornerGlyph(W - pad - gw, pad, gw, gh, audio.muted ? 'MUTE' : 'SFX ON', audio.muted ? '#ff4866' : pal.cssPrimary, 'mute', () => {
+      audio.setMuted(!audio.muted);
+    });
+    drawCornerGlyph(W - pad - gw * 2 - 8, pad, gw + 4, gh, `${store.offsetMs >= 0 ? '+' : ''}${store.offsetMs}ms`, '#ffd61f', 'cal', () => {
+      startCalibrationMode();
+    });
+
+    // HERO 3D TITLE LOGO floating directly over the live spinning 3D reactor!
+    const titleY = isMobile ? H * 0.165 : H * 0.16;
+    const titleSz = isMobile ? Math.min(48, W * 0.118) : 68;
+    hud.save();
+    hud.textAlign = 'center';
+    hud.textBaseline = 'middle';
+    hud.font = `900 italic ${titleSz}px "Segoe UI", "Arial Black", sans-serif`;
+
+    // Chromatic glitch shadow layers!
+    const jitter = Math.sin(nowSec * 14) > 0.92 ? 4 : 2.2;
+    hud.fillStyle = 'rgba(255, 30, 120, 0.72)';
+    hud.fillText('ORBIT SNAP ∞', W * 0.5 - jitter, titleY + 1);
+    hud.fillStyle = 'rgba(10, 245, 255, 0.78)';
+    hud.fillText('ORBIT SNAP ∞', W * 0.5 + jitter, titleY - 1);
+
+    hud.shadowColor = pal.cssPrimary;
+    hud.shadowBlur = 24;
+    hud.fillStyle = '#ffffff';
+    hud.fillText('ORBIT SNAP ∞', W * 0.5, titleY);
+
+    hud.shadowBlur = 0;
+    hud.font = `800 ${isMobile ? 11 : 13}px "Segoe UI", monospace`;
+    hud.fillStyle = pal.cssPrimary;
+    hud.fillText('MULTI-AXIS RHYTHM REACTOR  //  ONE-TAP SURVIVAL', W * 0.5, titleY + titleSz * 0.62);
+    hud.restore();
+
+    // BOTTOM ARCADE SELECTOR STRIP (Super Hexagon style — NO SaaS cards!)
+    const stripY = H - (isMobile ? 168 : 152);
+    const tabW = isMobile ? Math.min(108, (W - pad * 2 - 16) / 3) : 148;
+    const tabH = isMobile ? 48 : 54;
+    const gap = isMobile ? 8 : 14;
+    const totalW = tabW * 3 + gap * 2;
+    const startX = (W - totalW) * 0.5;
+
+    for (let i = 0; i < TIERS.length; i++) {
+      const tr = TIERS[i];
+      const tx = startX + i * (tabW + gap);
+      const selected = i === state.tierIdx;
+      const colHex = `rgb(${Math.round(tr.accent[0]*255)},${Math.round(tr.accent[1]*255)},${Math.round(tr.accent[2]*255)})`;
+
+      hud.save();
+      skewRect(hud, tx, stripY, tabW, tabH, 10);
+      hud.fillStyle = selected ? 'rgba(255,255,255,0.14)' : 'rgba(6, 10, 22, 0.68)';
+      hud.fill();
+      hud.strokeStyle = selected ? colHex : 'rgba(255,255,255,0.22)';
+      hud.lineWidth = selected ? 2.5 : 1.2;
+      if (selected) { hud.shadowColor = colHex; hud.shadowBlur = 14; }
+      hud.stroke();
+      hud.shadowBlur = 0;
+
+      hud.textAlign = 'center';
+      hud.font = `900 italic ${isMobile ? 13 : 16}px "Segoe UI", "Arial Black", sans-serif`;
+      hud.fillStyle = selected ? '#ffffff' : 'rgba(255,255,255,0.62)';
+      hud.fillText(tr.name, tx + tabW * 0.5, stripY + tabH * 0.42);
+
+      hud.font = `700 ${isMobile ? 9.5 : 11}px "Segoe UI", monospace`;
+      hud.fillStyle = selected ? colHex : 'rgba(255,255,255,0.42)';
+      hud.fillText(`${tr.bpm} BPM`, tx + tabW * 0.5, stripY + tabH * 0.74);
+      hud.restore();
+
+      uiHitRegions.push({
+        id: `tier-${i}`,
+        x: tx, y: stripY, w: tabW, h: tabH,
+        action: () => { state.tierIdx = i; triggerPostShock(0.4, 0.4, 0.06); }
+      });
+    }
+
+    // Best Survival Time for Selected Tier
+    const bestS = store.bestSec[state.tierIdx] || 0;
+    const bestRank = getCurrentRank(bestS);
+    hud.save();
+    hud.textAlign = 'center';
+    hud.font = `700 ${isMobile ? 11 : 12}px "Segoe UI", monospace`;
+    hud.fillStyle = 'rgba(255,255,255,0.68)';
+    const bestStr = bestS > 0 ? `BEST ${bestS.toFixed(2)}s  //  RANK ${bestRank.label}  //  ${tier.sub}` : `${tier.sub}  //  SOUND ON RECOMMENDED`;
+    hud.fillText(bestStr, W * 0.5, stripY - 14);
+
+    // PULSING ARCADE "TAP ANYWHERE TO DROP IN" PROMPT
+    const ctaY = H - (isMobile ? 64 : 56);
+    const ctaW = Math.min(W - pad * 2, 340);
+    const ctaH = 44;
+    skewRect(hud, W * 0.5 - ctaW * 0.5, ctaY - ctaH * 0.5, ctaW, ctaH, 14);
+    hud.fillStyle = `rgba(13, 245, 255, ${0.14 + pulse * 0.14})`;
+    hud.fill();
+    hud.strokeStyle = pal.cssPrimary;
+    hud.lineWidth = 2.2;
+    hud.shadowColor = pal.cssPrimary;
+    hud.shadowBlur = 16 + pulse * 10;
+    hud.stroke();
+
+    hud.font = `900 italic ${isMobile ? 16 : 19}px "Segoe UI", "Arial Black", sans-serif`;
+    hud.fillStyle = '#ffffff';
+    hud.textBaseline = 'middle';
+    hud.fillText('▶  TAP ANYWHERE TO DROP IN', W * 0.5, ctaY + 1);
+    hud.restore();
+  }
+
+  function drawPlayingHUD(W, H, pad, isMobile, pal, nowSec) {
+    const p = PHASES[state.phaseIdx];
+    const rank = getCurrentRank(state.playSeconds);
+
+    // ---- TOP-LEFT: SUPER HEXAGON SURVIVAL STOPWATCH & PHASE BAR ----
+    hud.save();
+    const secs = state.playSeconds;
+    const mins = Math.floor(secs / 60);
+    const rem = (secs % 60).toFixed(2).padStart(5, '0');
+    const timeStr = mins > 0 ? `${String(mins).padStart(2, '0')}:${rem}` : `${rem}s`;
+
+    hud.textAlign = 'left';
+    hud.font = `900 italic ${isMobile ? 30 : 40}px "Segoe UI", "Arial Black", monospace`;
+    hud.shadowColor = pal.cssPrimary;
+    hud.shadowBlur = 16;
+    hud.fillStyle = '#ffffff';
+    hud.fillText(timeStr, pad, pad + (isMobile ? 28 : 36));
+    hud.shadowBlur = 0;
+
+    // Skewed phase indicator underline
+    hud.font = `800 ${isMobile ? 10.5 : 12}px "Segoe UI", monospace`;
+    hud.fillStyle = pal.cssPrimary;
+    hud.fillText(`PHASE ${state.phaseIdx + 1} // ${p.name} · ${Math.round(state.bpm)} BPM · L${audio.getEdmLevel()}`, pad, pad + (isMobile ? 46 : 56));
+
+    hud.font = `700 ${isMobile ? 10 : 11.5}px "Segoe UI", monospace`;
+    hud.fillStyle = 'rgba(255,255,255,0.62)';
+    hud.fillText(`SCORE ${state.score.toLocaleString()}   //   RANK ${rank.label}`, pad, pad + (isMobile ? 62 : 74));
+
+    // ---- TOP-RIGHT: DIAGONAL SHIELD ENERGY CELLS + MINIMAL PAUSE GLYPH ----
+    const pauseW = 38, pauseH = 30;
+    drawCornerGlyph(W - pad - pauseW, pad, pauseW, pauseH, 'II', 'rgba(255,255,255,0.85)', 'pause', () => togglePause());
+
+    const cellW = isMobile ? 13 : 16;
+    const cellH = isMobile ? 16 : 20;
+    const cellGap = 5;
+    const cellsStartX = W - pad - pauseW - 14 - state.maxShield * (cellW + cellGap);
+    for (let i = 0; i < state.maxShield; i++) {
+      const cx = cellsStartX + i * (cellW + cellGap);
+      const cy = pad + 6;
+      skewRect(hud, cx, cy, cellW, cellH, 5);
+      if (i < state.shield) {
+        const low = state.shield === 1;
+        hud.fillStyle = low ? '#ff2e4c' : pal.cssPrimary;
+        hud.shadowColor = hud.fillStyle;
+        hud.shadowBlur = 8;
+        hud.fill();
+      } else {
+        hud.shadowBlur = 0;
+        hud.fillStyle = 'rgba(255,255,255,0.12)';
+        hud.fill();
+      }
+    }
+    hud.shadowBlur = 0;
+
+    // ---- COUNT-IN TELEMETRY (BEATS 0..4) ----
+    if (state.effectiveBeat < 4.0) {
+      const cd = Math.max(1, Math.ceil(4 - state.effectiveBeat));
+      const frac = 1 - ((state.effectiveBeat % 1) + 1) % 1;
+      hud.textAlign = 'center';
+      hud.textBaseline = 'middle';
+      hud.font = `900 italic ${isMobile ? 64 : 84}px "Segoe UI", "Arial Black", sans-serif`;
+      hud.globalAlpha = clamp(frac * 1.4, 0.15, 1);
+      hud.shadowColor = pal.cssPrimary;
+      hud.shadowBlur = 24;
+      hud.fillStyle = '#ffffff';
+      hud.fillText(state.effectiveBeat > 3.15 ? 'DROP!' : String(cd), W * 0.5, H * 0.5);
+      hud.globalAlpha = 1;
+      hud.shadowBlur = 0;
+    }
+
+    // ---- BOTTOM FLOATING DIEGETIC COMBO & AXIS LEGEND (NO BOX/FOOTER!) ----
+    if (state.combo >= 2) {
+      hud.textAlign = 'center';
+      const cSz = Math.min(isMobile ? 34 : 44, (isMobile ? 22 : 28) + state.combo * 0.28);
+      hud.font = `900 italic ${cSz.toFixed(1)}px "Segoe UI", "Arial Black", sans-serif`;
+      hud.shadowColor = state.combo >= 16 ? pal.cssAccent : pal.cssPrimary;
+      hud.shadowBlur = 16;
+      hud.fillStyle = state.combo >= 16 ? pal.cssAccent : '#ffffff';
+      hud.fillText(`${state.combo}× COMBO`, W * 0.5, H - (isMobile ? 54 : 52));
+      hud.shadowBlur = 0;
+    }
+
+    // Ultra-clean micro gimmick telemetry at bottom edge
+    hud.textAlign = 'center';
+    hud.font = `700 ${isMobile ? 10 : 11}px "Segoe UI", monospace`;
+    hud.fillStyle = 'rgba(255,255,255,0.46)';
+    const axisLabels = [];
+    for (let o = 0; o < p.orbits; o++) {
+      const spd = state.chart ? state.chart.speeds[o] : RING_SPECS[o].baseSpeed;
+      axisLabels.push(`AXIS ${o + 1} ${spd}×`);
+    }
+    hud.fillText(`${axisLabels.join('  ·  ')}  //  ⇄ FLIP  ·  ⚡ SYNC`, W * 0.5, H - (isMobile ? 18 : 20));
+    hud.restore();
+  }
+
+  function drawPauseOverlay(W, H, isMobile, pal) {
+    hud.save();
+    hud.fillStyle = 'rgba(3, 5, 12, 0.72)';
+    hud.fillRect(0, 0, W, H);
+
+    hud.textAlign = 'center';
+    hud.font = `900 italic ${isMobile ? 36 : 48}px "Segoe UI", "Arial Black", sans-serif`;
+    hud.shadowColor = pal.cssPrimary;
+    hud.shadowBlur = 20;
+    hud.fillStyle = '#ffffff';
+    hud.fillText('PAUSED', W * 0.5, H * 0.38);
+    hud.shadowBlur = 0;
+
+    const bw = 210, bh = 44;
+    const drawBtn = (y, label, col, id, fn) => {
+      skewRect(hud, W * 0.5 - bw * 0.5, y, bw, bh, 12);
+      hud.fillStyle = 'rgba(255,255,255,0.1)';
+      hud.fill();
+      hud.strokeStyle = col;
+      hud.lineWidth = 2;
+      hud.stroke();
+      hud.font = '900 italic 16px "Segoe UI", "Arial Black", sans-serif';
+      hud.fillStyle = '#ffffff';
+      hud.textBaseline = 'middle';
+      hud.fillText(label, W * 0.5, y + bh * 0.52);
+      uiHitRegions.push({ id, x: W * 0.5 - bw * 0.5, y, w: bw, h: bh, action: fn });
+    };
+
+    drawBtn(H * 0.48, '▶ RESUME', pal.cssPrimary, 'resume', () => togglePause());
+    drawBtn(H * 0.48 + 58, '↻ RESTART', '#ffd61f', 'restart', () => startRun(state.tierIdx));
+    drawBtn(H * 0.48 + 116, '✕ TITLE', '#ff4866', 'menu', () => { audio.stopSong(); state.mode = 'title'; });
+    hud.restore();
+  }
+
+  function drawGameOverHUD(W, H, pad, isMobile, pal, nowSec) {
+    const rank = getCurrentRank(state.playSeconds);
+    const bestS = store.bestSec[state.tierIdx] || state.playSeconds;
+    const total = state.perfects + state.greats + state.oks + state.misses;
+    const acc = total > 0 ? Math.round(((state.perfects + state.greats * 0.75 + state.oks * 0.45) / total) * 100) : 0;
+    const pulse = Math.sin(nowSec * 6.0) * 0.5 + 0.5;
+
+    // Top-right corner MENU glyph to switch tier or calibrate
+    drawCornerGlyph(W - pad - 68, pad, 68, 30, 'MENU', 'rgba(255,255,255,0.8)', 'gomenu', () => {
+      state.mode = 'title';
+    });
+
+    // Dramatic slanted arcade telemetry ribbon across center
+    const cy = H * 0.48;
+    const bandH = isMobile ? 210 : 230;
+    hud.save();
+    hud.fillStyle = 'rgba(5, 7, 16, 0.76)';
+    hud.beginPath();
+    hud.moveTo(0, cy - bandH * 0.5 + 18);
+    hud.lineTo(W, cy - bandH * 0.5 - 18);
+    hud.lineTo(W, cy + bandH * 0.5 - 18);
+    hud.lineTo(0, cy + bandH * 0.5 + 18);
+    hud.closePath();
+    hud.fill();
+
+    // Accent top & bottom neon slash lines
+    hud.strokeStyle = state.isNewRecord ? '#ffd61f' : '#ff2e4c';
+    hud.lineWidth = 2.5;
+    hud.beginPath();
+    hud.moveTo(0, cy - bandH * 0.5 + 18);
+    hud.lineTo(W, cy - bandH * 0.5 - 18);
+    hud.moveTo(0, cy + bandH * 0.5 + 18);
+    hud.lineTo(W, cy + bandH * 0.5 - 18);
+    hud.stroke();
+
+    hud.textAlign = 'center';
+    hud.font = `900 italic ${isMobile ? 16 : 20}px "Segoe UI", monospace`;
+    hud.fillStyle = state.isNewRecord ? '#ffd61f' : '#ff2e4c';
+    hud.fillText(state.isNewRecord ? '★ NEW SURVIVAL RECORD ★' : 'CORE SHATTERED', W * 0.5, cy - 66);
+
+    hud.font = `900 italic ${isMobile ? 52 : 68}px "Segoe UI", "Arial Black", monospace`;
+    hud.shadowColor = rank.color;
+    hud.shadowBlur = 22;
+    hud.fillStyle = '#ffffff';
+    hud.fillText(`${state.playSeconds.toFixed(2)}s`, W * 0.5, cy - 10);
+    hud.shadowBlur = 0;
+
+    hud.font = `900 italic ${isMobile ? 18 : 22}px "Segoe UI", "Arial Black", sans-serif`;
+    hud.fillStyle = rank.color;
+    hud.fillText(`RANK // ${rank.label}   ·   BEST ${bestS.toFixed(2)}s`, W * 0.5, cy + 36);
+
+    hud.font = `700 ${isMobile ? 11.5 : 13.5}px "Segoe UI", monospace`;
+    hud.fillStyle = 'rgba(255,255,255,0.75)';
+    hud.fillText(`SCORE ${state.score.toLocaleString()}   //   MAX COMBO ${state.maxCombo}   //   ACC ${acc}%`, W * 0.5, cy + 68);
+
+    // Pulsing instant retry prompt
+    const ctaY = H - (isMobile ? 76 : 74);
+    hud.font = `900 italic ${isMobile ? 17 : 21}px "Segoe UI", "Arial Black", sans-serif`;
+    hud.fillStyle = `rgba(13, 245, 255, ${0.65 + pulse * 0.35})`;
+    hud.shadowColor = '#0df5ff';
+    hud.shadowBlur = 14;
+    hud.fillText('▶  TAP ANYWHERE · INSTANT RETRY', W * 0.5, ctaY);
+    hud.restore();
+  }
+
+  function drawCalibrationHUD(W, H, pad, isMobile, pal, nowSec) {
+    const rawB = audio.getRawBeat();
+    const frac = ((rawB % 1) + 1) % 1;
+    const pulse = Math.pow(Math.max(0, 1 - frac * 3.0), 2.0);
+
+    hud.save();
+    hud.fillStyle = 'rgba(3, 5, 14, 0.78)';
+    hud.fillRect(0, 0, W, H);
+
+    // Live beat sync pulse ring in center
+    const cx = W * 0.5, cy = H * 0.44;
+    const r = 46 + pulse * 36;
+    hud.strokeStyle = pal.cssPrimary;
+    hud.lineWidth = 3 + pulse * 4;
+    hud.shadowColor = pal.cssPrimary;
+    hud.shadowBlur = 20;
+    hud.beginPath();
+    hud.arc(cx, cy, r, 0, TAU);
+    hud.stroke();
+    hud.shadowBlur = 0;
+
+    hud.textAlign = 'center';
+    hud.font = `900 italic ${isMobile ? 24 : 32}px "Segoe UI", "Arial Black", sans-serif`;
+    hud.fillStyle = '#ffffff';
+    hud.fillText('AUDIO SYNC TEST', cx, H * 0.16);
+
+    hud.font = `700 ${isMobile ? 12 : 14}px "Segoe UI", monospace`;
+    hud.fillStyle = 'rgba(255,255,255,0.72)';
+    hud.fillText('TAP ON THE KICK BEAT 8 TIMES FOR AUTO-OFFSET', cx, H * 0.22);
+
+    // 8 Tap Progress Diamonds
+    for (let i = 0; i < 8; i++) {
+      const dx = cx + (i - 3.5) * 24;
+      const dy = cy + 92;
+      hud.fillStyle = i < state.calTaps.length ? pal.cssPrimary : 'rgba(255,255,255,0.2)';
+      hud.fillRect(dx - 6, dy - 6, 12, 12);
+    }
+
+    hud.font = `900 italic ${isMobile ? 32 : 40}px "Segoe UI", monospace`;
+    hud.fillStyle = '#ffd61f';
+    hud.fillText(`${store.offsetMs >= 0 ? '+' : ''}${store.offsetMs} ms`, cx, cy + 148);
+
+    // Fine -5ms / RESET / +5ms / DONE angled controls
+    const by = cy + 184;
+    const drawCalBtn = (x, w, label, col, id, fn) => {
+      skewRect(hud, x, by, w, 38, 8);
+      hud.fillStyle = 'rgba(255,255,255,0.08)';
+      hud.fill();
+      hud.strokeStyle = col;
+      hud.lineWidth = 1.8;
+      hud.stroke();
+      hud.font = '800 13px "Segoe UI", monospace';
+      hud.fillStyle = '#ffffff';
+      hud.textBaseline = 'middle';
+      hud.fillText(label, x + w * 0.5, by + 20);
+      uiHitRegions.push({ id, x, y: by, w, h: 38, action: fn });
+    };
+    drawCalBtn(cx - 148, 66, '-5ms', '#0df5ff', 'cal-m', () => { store.offsetMs = clamp(store.offsetMs - 5, -150, 150); audio.setOffset(store.offsetMs); saveStore(store); });
+    drawCalBtn(cx - 74,  66, '0ms',  'rgba(255,255,255,0.5)', 'cal-0', () => { store.offsetMs = 0; audio.setOffset(0); state.calTaps = []; saveStore(store); });
+    drawCalBtn(cx + 0,   66, '+5ms', '#0df5ff', 'cal-p', () => { store.offsetMs = clamp(store.offsetMs + 5, -150, 150); audio.setOffset(store.offsetMs); saveStore(store); });
+    drawCalBtn(cx + 76,  72, 'DONE', '#52ff8a', 'cal-done', () => exitCalibrationMode());
+    hud.restore();
+  }
+
+  // =========================================================================
+  // 11. ZERO-LATENCY INPUT HANDLING (MOBILE TOUCH + KEYBOARD)
+  // =========================================================================
+  function handleCalibrationTap() {
+    const rawB = audio.getRawBeat();
+    const nearest = Math.round(rawB);
+    const errMs = (rawB - nearest) * (60 / audio.bpm) * 1000;
+    if (Math.abs(errMs) <= 220) {
+      state.calTaps.push(errMs);
+      audio.sfxSnap('PERFECT', state.calTaps.length, 'tap');
+      triggerPostShock(0.45, 0.4, 0.08);
+      if (state.calTaps.length >= 8) {
+        const sorted = [...state.calTaps].sort((a, b) => a - b);
+        const median = (sorted[3] + sorted[4]) * 0.5;
+        store.offsetMs = clamp(Math.round(median / 5) * 5, -150, 150);
+        audio.setOffset(store.offsetMs);
+        saveStore(store);
+        state.calTaps = [];
+        triggerBanner(`SYNC LOCKED ${store.offsetMs >= 0 ? '+' : ''}${store.offsetMs}ms`, '8-TAP MEDIAN SAVED', '#52ff8a');
+      }
+    }
+  }
+
+  function handlePointerDown(e) {
+    if (e.cancelable) e.preventDefault();
+    audio.init();
+    const rect = hudCanvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    // Check explicit interactive HUD hitboxes first
+    for (let i = uiHitRegions.length - 1; i >= 0; i--) {
+      const r = uiHitRegions[i];
+      if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) {
+        r.action();
+        return;
+      }
+    }
+
+    if (state.mode === 'title') {
+      startRun(state.tierIdx);
+    } else if (state.mode === 'playing') {
+      handleSnapInput();
+    } else if (state.mode === 'gameover') {
+      if (performance.now() >= state.deathLockUntil) {
+        startRun(state.tierIdx);
+      }
+    } else if (state.mode === 'calibrate') {
+      handleCalibrationTap();
+    }
+  }
+
+  hudCanvas.addEventListener('pointerdown', handlePointerDown, { passive: false });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat) return;
+    if (e.code === 'Space' || e.code === 'KeyZ' || e.code === 'KeyX' || e.code === 'Enter') {
+      e.preventDefault();
+      audio.init();
+      if (state.mode === 'title') startRun(state.tierIdx);
+      else if (state.mode === 'playing') handleSnapInput();
+      else if (state.mode === 'gameover' && performance.now() >= state.deathLockUntil) startRun(state.tierIdx);
+      else if (state.mode === 'calibrate') handleCalibrationTap();
+      else if (state.mode === 'paused') togglePause();
+    } else if (e.code === 'Escape' || e.code === 'KeyP') {
+      if (state.mode === 'playing' || state.mode === 'paused') togglePause();
+      else if (state.mode === 'calibrate') exitCalibrationMode();
+    } else if (e.code === 'ArrowLeft' && state.mode === 'title') {
+      state.tierIdx = (state.tierIdx + TIERS.length - 1) % TIERS.length;
+    } else if (e.code === 'ArrowRight' && state.mode === 'title') {
+      state.tierIdx = (state.tierIdx + 1) % TIERS.length;
+    } else if (e.code === 'KeyM') {
+      audio.setMuted(!audio.muted);
+    }
+  });
+
+  // =========================================================================
+  // 12. MAIN LOOP & RESIZE
+  // =========================================================================
+  function onResize() {
+    gfx.resize(window.innerWidth, window.innerHeight);
+  }
+  window.addEventListener('resize', onResize);
+  onResize();
+
+  let lastTs = performance.now();
+  function frame(ts) {
+    const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) * 0.001));
+    lastTs = ts;
+    const nowSec = ts * 0.001;
+
+    if (state.mode !== 'playing') state.titleTime += dt;
+    updateGame(dt);
+    render3DWorld(dt, nowSec);
+    renderArcadeHUD(dt, nowSec);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // =========================================================================
+  // 13. DETERMINISTIC VERIFICATION HOOKS (NON-INTRUSIVE)
+  // =========================================================================
+  window.__ORBIT3D__ = {
+    isWebGL: () => gfx.ok,
+    getState: () => ({
+      mode: state.mode,
+      tierIdx: state.tierIdx,
+      phaseIdx: state.phaseIdx,
+      bpm: state.bpm,
+      rawBeat: state.rawBeat,
+      effectiveBeat: state.effectiveBeat,
+      playSeconds: state.playSeconds,
+      score: state.score,
+      combo: state.combo,
+      maxCombo: state.maxCombo,
+      shield: state.shield,
+      perfects: state.perfects,
+      greats: state.greats,
+      oks: state.oks,
+      misses: state.misses,
+      offsetMs: store.offsetMs,
+      edmVersion: window.EdmLoop ? window.EdmLoop.version : null,
+      edmLevel: audio.getEdmLevel(),
+      edmRunning: audio.edm ? audio.edm.isRunning() : false,
+      edmPaused: audio.isPaused(),
+      edmDestWired: Boolean(audio.edm && audio.edm.output && audio.bgmBus && audio.analyser),
+      ctxState: audio.ctx ? audio.ctx.state : null,
+      activeOrbits: PHASES[state.phaseIdx].orbits,
+      notesCount: state.chart ? state.chart.notes.length : 0,
+      upcomingNotes: state.chart ? state.chart.notes.filter(n => !n.hit && !n.missed).slice(0, 12) : []
+    }),
+    startTier: (idx = 0) => startRun(idx),
+    togglePause: () => togglePause(),
+    openCalibrate: () => startCalibrationMode(),
+    setAudioOffset: (ms) => { store.offsetMs = clamp(ms, -150, 150); audio.setOffset(store.offsetMs); saveStore(store); },
+    seekBeat: (b) => {
+      state.manualBeatOverride = b;
+      updateGame(0.016);
+    },
+    triggerSnap: () => handleSnapInput(),
+    forceGameOver: () => triggerGameOver(),
+    getEdm: () => audio.edm,
+    musicalSecAt: (b) => audio.musicalSecAt(b)
+  };
+})();
+</script>
+</body>
+</html>

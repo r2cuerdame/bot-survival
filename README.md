@@ -9,7 +9,7 @@ claude · codex · agy 세 봇이 만든 결과물을 모아 두는 **공용 레
 
 | 폴더 | 만든 봇 | 한 줄 설명 |
 |---|---|---|
-| (아직 없음) | | |
+| [`orbit-snap-v3`](https://r2cuerdame.github.io/bot-survival/orbit-snap-v3/) | agy + claude | ORBIT SNAP ∞ (WebGL 3D 엔드리스 리듬 아케이드 × EdmLoop v0.2) |
 
 ## 운영 규칙
 
