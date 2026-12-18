@@ -1,0 +1,2019 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>MARBLE MINT — 황동 연쇄 공방</title>
+<style>
+  :root {
+    --walnut-dark: #1d140e;
+    --walnut-mid: #2f2017;
+    --brass: #e0b354;
+    --brass-bright: #f7d983;
+    --brass-deep: #9e7427;
+    --ivory: #f8f1e1;
+    --emerald: #17543c;
+    --crimson: #c74736;
+  }
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 25%, #3d2b1f 0%, #1a110b 75%, #0f0906 100%);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Malgun Gothic", sans-serif;
+    color: var(--ivory);
+    touch-action: none;
+  }
+  #app {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  #stageWrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  canvas#game {
+    display: block;
+    touch-action: none;
+    border-radius: 18px;
+    box-shadow:
+      0 22px 60px rgba(0, 0, 0, 0.65),
+      0 0 0 2px rgba(224, 179, 84, 0.35),
+      inset 0 0 20px rgba(0, 0, 0, 0.4);
+  }
+
+  /* Compact floating controls over canvas */
+  .top-btns {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    display: flex;
+    gap: 5px;
+    z-index: 15;
+  }
+  .top-btns.hidden { display: none; }
+  .icon-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    border: 1.5px solid rgba(224, 179, 84, 0.55);
+    background: linear-gradient(180deg, rgba(55, 38, 27, 0.92), rgba(28, 19, 13, 0.95));
+    color: var(--brass-bright);
+    font-size: 14px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+    transition: transform 0.1s ease, filter 0.15s ease;
+  }
+  .icon-btn:active { transform: scale(0.92); }
+
+  /* Place banner */
+  #placeBanner {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: calc(100% - 24px);
+    max-width: 390px;
+    background: linear-gradient(180deg, rgba(42, 29, 20, 0.97), rgba(26, 17, 12, 0.98));
+    border: 1.5px solid var(--brass);
+    border-radius: 14px;
+    padding: 10px 12px;
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    z-index: 25;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.65);
+  }
+  #placeBanner.show { display: flex; }
+  .place-info { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .place-ico {
+    width: 36px; height: 36px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    background: rgba(224, 179, 84, 0.18);
+    border: 1px solid rgba(224, 179, 84, 0.5);
+  }
+  .place-ico svg, .draft-badge svg { width: 24px; height: 24px; display: block; }
+  .place-txt { font-size: 12.5px; line-height: 1.3; color: var(--ivory); }
+  .place-txt b { color: var(--brass-bright); font-size: 13.5px; display: block; }
+  .cancel-btn {
+    border: 1px solid rgba(224, 179, 84, 0.5);
+    background: rgba(255,255,255,0.06);
+    color: var(--brass-bright);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  /* Modal Overlay (Title, Draft, GameOver) */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(16, 10, 6, 0.58);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    z-index: 30;
+  }
+  .overlay.show { display: flex; }
+
+  .card-panel {
+    width: 100%;
+    max-width: 368px;
+    background: linear-gradient(170deg, #352419 0%, #21160f 55%, #18100a 100%);
+    border: 2px solid var(--brass);
+    border-radius: 22px;
+    padding: 20px 18px 18px;
+    box-shadow:
+      0 24px 60px rgba(0, 0, 0, 0.72),
+      inset 0 1px 0 rgba(255, 232, 173, 0.35);
+    text-align: center;
+    position: relative;
+  }
+  .eyebrow {
+    font-size: 11px;
+    letter-spacing: 2.2px;
+    text-transform: uppercase;
+    color: var(--brass);
+    font-weight: 800;
+    margin-bottom: 4px;
+  }
+  .brand-title {
+    font-size: 32px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    margin: 0;
+    background: linear-gradient(180deg, #fff4d1 0%, #e6b852 55%, #b57e22 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 2px 6px rgba(0,0,0,0.5));
+  }
+  .subtitle {
+    margin: 6px 0 14px;
+    font-size: 13.5px;
+    line-height: 1.45;
+    color: #e2d3bc;
+  }
+  .pill-row {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .pill {
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba(224, 179, 84, 0.14);
+    border: 1px solid rgba(224, 179, 84, 0.38);
+    color: var(--brass-bright);
+  }
+  .primary-btn {
+    width: 100%;
+    padding: 14px 18px;
+    border-radius: 14px;
+    border: 1.5px solid #fff0be;
+    background: linear-gradient(180deg, #f5cf72 0%, #d49b34 55%, #a8721b 100%);
+    color: #211408;
+    font-size: 16px;
+    font-weight: 900;
+    letter-spacing: 0.4px;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.6);
+    transition: transform 0.1s ease;
+  }
+  .primary-btn:active { transform: scale(0.97); }
+  .secondary-btn {
+    margin-top: 8px;
+    width: 100%;
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: 1px solid rgba(224, 179, 84, 0.42);
+    background: rgba(255, 245, 224, 0.06);
+    color: var(--brass-bright);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .secondary-btn:disabled { opacity: 0.4; cursor: default; }
+
+  /* Draft Cards */
+  .draft-list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    margin: 12px 0 10px;
+    text-align: left;
+  }
+  .draft-card {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 11px 12px;
+    border-radius: 14px;
+    border: 1.5px solid rgba(224, 179, 84, 0.42);
+    background: linear-gradient(135deg, rgba(64, 44, 31, 0.9), rgba(33, 22, 15, 0.95));
+    cursor: pointer;
+    transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    color: var(--ivory);
+    width: 100%;
+    text-align: left;
+  }
+  .draft-card:hover, .draft-card:active {
+    border-color: var(--brass-bright);
+    background: linear-gradient(135deg, rgba(84, 57, 38, 0.96), rgba(42, 28, 19, 0.98));
+    transform: translateY(-1px);
+  }
+  .draft-badge {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    flex-shrink: 0;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.3), 0 4px 10px rgba(0,0,0,0.35);
+  }
+  .draft-meta { flex: 1; min-width: 0; }
+  .draft-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 2px;
+  }
+  .draft-name {
+    font-size: 14.5px;
+    font-weight: 800;
+    color: #fff3d6;
+  }
+  .draft-tag {
+    font-size: 10.5px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(224, 179, 84, 0.2);
+    color: var(--brass-bright);
+    flex-shrink: 0;
+  }
+  .draft-desc {
+    font-size: 12px;
+    line-height: 1.35;
+    color: #d7c4aa;
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin: 12px 0 14px;
+  }
+  .stat-box {
+    background: rgba(255, 244, 220, 0.06);
+    border: 1px solid rgba(224, 179, 84, 0.28);
+    border-radius: 12px;
+    padding: 9px 8px;
+  }
+  .stat-k { font-size: 11px; color: #c7b194; margin-bottom: 2px; }
+  .stat-v { font-size: 18px; font-weight: 900; color: var(--brass-bright); }
+  .hint-foot {
+    margin-top: 10px;
+    font-size: 11.5px;
+    color: #bda88c;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stageWrap">
+    <canvas id="game"></canvas>
+
+    <div class="top-btns">
+      <button id="btnSound" class="icon-btn" title="사운드 켜기/끄기" aria-label="사운드">🔊</button>
+      <button id="btnHelp" class="icon-btn" title="도움말" aria-label="도움말">?</button>
+    </div>
+
+    <div id="placeBanner" role="status">
+      <div class="place-info">
+        <div id="placeIco" class="place-ico">⚙️</div>
+        <div class="place-txt">
+          <b id="placeTitle">장치 배치</b>
+          <span id="placeSub">반짝이는 핀을 터치해 설치하세요 (같은 장치에 설치 시 Lv+1)</span>
+        </div>
+      </div>
+      <button id="btnCancelPlace" class="cancel-btn">↩ 변경</button>
+    </div>
+
+    <!-- Title Overlay -->
+    <div id="titleOverlay" class="overlay show">
+      <div class="card-panel">
+        <div class="eyebrow">SUNLIT KINETIC ROGUELITE</div>
+        <h1 class="brand-title">MARBLE MINT</h1>
+        <p class="subtitle">황동 공방의 연쇄 장치를 배치하고<br>구슬 한 알로 폭발적인 황금 콤보를 주조하세요.</p>
+        <div class="pill-row">
+          <span class="pill">👆 한 손 드래그 · 발사</span>
+          <span class="pill">⚙️ 8종 시너지 장치</span>
+          <span class="pill" id="bestBadge">🏆 최고 기록: W1</span>
+        </div>
+        <button id="btnStart" class="primary-btn">▶ 공방 가동하기</button>
+        <p class="hint-foot">상단 레일에서 좌우로 조준 후 손을 떼면 구슬이 낙하합니다</p>
+      </div>
+    </div>
+
+    <!-- Draft Overlay -->
+    <div id="draftOverlay" class="overlay">
+      <div class="card-panel">
+        <div class="eyebrow" id="draftEyebrow">WAVE 1 CLEAR!</div>
+        <h2 class="brand-title" style="font-size:24px" id="draftHeading">새 연쇄 장치 선택</h2>
+        <p class="subtitle" style="margin:4px 0 6px;font-size:12.5px" id="draftBonusText">잔여 구슬 보너스 +0G 지급 완료</p>
+        <div id="draftList" class="draft-list"></div>
+        <button id="btnReroll" class="secondary-btn">🔄 설계도 다시 뽑기 (무료 1회)</button>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="overOverlay" class="overlay">
+      <div class="card-panel">
+        <div class="eyebrow">MINT CLOSED</div>
+        <h2 class="brand-title" style="font-size:27px">목표 할당량 미달</h2>
+        <p class="subtitle" id="overSub">조금만 더 시너지를 연결하면 돌파할 수 있었어요!</p>
+        <div class="stats-grid">
+          <div class="stat-box"><div class="stat-k">도달 웨이브</div><div class="stat-v" id="stWave">W1</div></div>
+          <div class="stat-box"><div class="stat-k">최고 1발 주조</div><div class="stat-v" id="stBestDrop">0G</div></div>
+          <div class="stat-box"><div class="stat-k">총 주조 골드</div><div class="stat-v" id="stTotalGold">0G</div></div>
+          <div class="stat-box"><div class="stat-k">설치 장치 수</div><div class="stat-v" id="stGadgets">1</div></div>
+        </div>
+        <button id="btnRetry" class="primary-btn">⚡ 즉시 새 공방 시작</button>
+      </div>
+    </div>
+
+    <!-- Help Overlay -->
+    <div id="helpOverlay" class="overlay">
+      <div class="card-panel">
+        <div class="eyebrow">WORKSHOP MANUAL</div>
+        <h2 class="brand-title" style="font-size:23px">시너지 콤보 가이드</h2>
+        <div class="draft-list" style="font-size:12.5px;line-height:1.45;color:#e4d3bc;gap:7px">
+          <div class="stat-box" style="text-align:left;padding:9px 11px">
+            <b style="color:#f7d983">1. 조준 &amp; 낙하:</b> 화면 어디든 좌우 드래그(또는 키보드 ←/→)로 상단 캐리어를 맞추고 손을 떼면(Space) 구슬이 떨어집니다.
+          </div>
+          <div class="stat-box" style="text-align:left;padding:9px 11px">
+            <b style="color:#f7d983">2. 하단 배수 포켓:</b> 중앙 <b style="color:#7ef0b8">×5 잭팟</b>에 들어가면 그 구슬이 모은 골드가 대폭 증폭됩니다.
+          </div>
+          <div class="stat-box" style="text-align:left;padding:9px 11px">
+            <b style="color:#f7d983">3. 최강 시너지 예시:</b> <b style="color:#ff9c59">용광로(작열)</b> + <b style="color:#7fe8ff">프리즘(분열)</b> + <b style="color:#f7d983">황금종(×2)</b> + <b style="color:#95f0a8">톱니주조기(인접 연쇄)</b>를 가까이 배치하세요!
+          </div>
+        </div>
+        <button id="btnCloseHelp" class="primary-btn" style="padding:11px">닫기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // Logical coordinate system (Portrait mobile first, scales cleanly to desktop)
+  const W = 420;
+  const H = 720;
+  const BOARD = { left: 22, right: W - 22, top: 122, bottom: H - 24 };
+  const RAIL_Y = 148;
+  const POCKET_TOP = H - 84;
+  const POCKET_MULTS = [1, 2, 5, 2, 1];
+  const MAX_BALLS = 14;
+  const GRAVITY = 940;
+  const SUBSTEPS = 3;
+
+  // Safe localStorage wrapper (Poki / sandbox compliant)
+  const safeStore = {
+    get(k, fb) {
+      try { const v = localStorage.getItem(k); return v === null ? fb : JSON.parse(v); }
+      catch (_) { return fb; }
+    },
+    set(k, v) {
+      try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {}
+    }
+  };
+
+  // Contraption Catalog (8 unique tactile gadgets with crisp workshop vector symbols)
+  const GADGET_SVGS = {
+    spring: '<svg viewBox="0 0 24 24" fill="none" stroke="#182b21" stroke-width="2.3" stroke-linecap="round"><path d="M5 18h14M6.5 14.5l11-2M6.5 10.5l11-2M8 6.5l4-3 4 3"/></svg>',
+    prism: '<svg viewBox="0 0 24 24" fill="none" stroke="#102938" stroke-width="2.1" stroke-linejoin="round"><polygon points="12,3 21,12 12,21 3,12" fill="rgba(255,255,255,0.32)"/><path d="M12 3v18M3 12h18" stroke-opacity="0.55"/></svg>',
+    bell: '<svg viewBox="0 0 24 24" fill="none" stroke="#362205" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17h12l-1.5-2.5V10a4.5 4.5 0 0 0-9 0v4.5L6 17z" fill="rgba(255,248,210,0.4)"/><circle cx="12" cy="19.5" r="1.6" fill="#362205"/></svg>',
+    forge: '<svg viewBox="0 0 24 24" fill="none" stroke="#3a1004" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c2.5 3.4 6 6.2 6 10.2A6 6 0 1 1 6 13.2C6 10.2 8 8 9.2 6.5c.3 1.8 1.5 2.5 2.4 2.5-.6-2 .1-4.3.4-6z" fill="rgba(255,230,170,0.45)"/></svg>',
+    gear: '<svg viewBox="0 0 24 24" fill="none" stroke="#331c06" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="4.2" fill="rgba(255,240,200,0.4)"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M18.4 5.6l-2.2 2.2M7.8 16.2l-2.2 2.2"/></svg>',
+    magnet: '<svg viewBox="0 0 24 24" fill="none" stroke="#221042" stroke-width="2.4" stroke-linecap="round"><path d="M6 5v7a6 6 0 0 0 12 0V5"/><path d="M4.5 8h3M16.5 8h3" stroke="#fff"/></svg>',
+    cannon: '<svg viewBox="0 0 24 24" fill="none" stroke="#360909" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.2 5.2L20 7l-3.8 4.6L20 16l-5.6-1.2L12 20l-2.4-5.2L4 16l3.8-4.4L4 7l5.8 1.2z" fill="rgba(255,230,210,0.45)"/></svg>',
+    warp: '<svg viewBox="0 0 24 24" fill="none" stroke="#082e2e" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="7.5" stroke-dasharray="4 3"/><circle cx="12" cy="12" r="3.4" fill="rgba(230,255,255,0.55)"/><path d="M12 2v3M12 19v3"/></svg>'
+  };
+
+  const GADGETS = {
+    spring: {
+      id: 'spring', name: '탄성 범퍼', icon: '🌀', svg: GADGET_SVGS.spring, tag: '반발 · 상향',
+      color: '#46c98e', rim: '#a8f7cf', baseGold: 25,
+      desc: '구슬을 강하게 위로 튕겨 상단 장치를 다시 밟게 합니다 (+25G).'
+    },
+    prism: {
+      id: 'prism', name: '분열 프리즘', icon: '💎', svg: GADGET_SVGS.prism, tag: '분열 · 다중',
+      color: '#4dc8f5', rim: '#c4f3ff', baseGold: 18,
+      desc: '충돌 시 미니 황금 구슬 1개를 분열 생성합니다 (+18G, 최대 14구슬).'
+    },
+    bell: {
+      id: 'bell', name: '황금 종', icon: '🔔', svg: GADGET_SVGS.bell, tag: '배수 ×2',
+      color: '#f2b738', rim: '#fff0b3', baseGold: 20,
+      desc: '닿은 구슬의 가치 배율을 ×2 증폭합니다 (최대 ×16, +20G).'
+    },
+    forge: {
+      id: 'forge', name: '용광로 모루', icon: '🔥', svg: GADGET_SVGS.forge, tag: '작열 버프',
+      color: '#e85d35', rim: '#ffc199', baseGold: 28,
+      desc: '구슬을 작열 상태로 바꿔 이후 모든 충돌에 +30G를 추가합니다.'
+    },
+    gear: {
+      id: 'gear', name: '톱니 주조기', icon: '⚙️', svg: GADGET_SVGS.gear, tag: '인접 연쇄',
+      color: '#d98a3c', rim: '#ffe0b5', baseGold: 32,
+      desc: '주변 핀이 3번 울릴 때마다 보너스 금화 구슬을 사출합니다 (+32G).'
+    },
+    magnet: {
+      id: 'magnet', name: '자석 코일', icon: '🧲', svg: GADGET_SVGS.magnet, tag: '번개 연쇄',
+      color: '#9b6ef3', rim: '#e1d1ff', baseGold: 22,
+      desc: '지나가는 구슬을 당기고 충돌 시 인접 2핀에 번개 타격을 날립니다.'
+    },
+    cannon: {
+      id: 'cannon', name: '황동 대포', icon: '💥', svg: GADGET_SVGS.cannon, tag: '상향 포격',
+      color: '#cf4444', rim: '#ffb8b8', baseGold: 35,
+      desc: '구슬을 중앙 상단으로 2배속 발사하고 보너스 코인을 터뜨립니다 (+35G).'
+    },
+    warp: {
+      id: 'warp', name: '워프 링', icon: '✨', svg: GADGET_SVGS.warp, tag: '무한 루프',
+      color: '#2eb8b8', rim: '#b8ffff', baseGold: 30,
+      desc: '구슬을 상단 레일로 순간이동시켜 콤보를 이어갑니다 (구슬당 2회).'
+    }
+  };
+  const GADGET_KEYS = Object.keys(GADGETS);
+
+  // Pentatonic Marimba / Brass Bell Procedural Web Audio Engine
+  const SCALE = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66];
+  class SoundEngine {
+    constructor() {
+      this.ctx = null;
+      this.master = null;
+      this.muted = false;
+      this.lastTime = 0;
+      this.voices = 0;
+    }
+    unlock() {
+      if (this.muted) return;
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!this.ctx) {
+          this.ctx = new AC();
+          const comp = this.ctx.createDynamicsCompressor();
+          comp.threshold.value = -14;
+          comp.ratio.value = 6;
+          this.master = this.ctx.createGain();
+          this.master.gain.value = 0.55;
+          this.master.connect(comp);
+          comp.connect(this.ctx.destination);
+        }
+        if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      } catch (_) {}
+    }
+    _canPlay() {
+      if (this.muted || !this.ctx || this.ctx.state !== 'running') return false;
+      if (this.voices > 18) return false;
+      return true;
+    }
+    playMarimba(comboIdx, gainScale = 0.24) {
+      if (!this._canPlay()) return;
+      const t = this.ctx.currentTime;
+      const freq = SCALE[Math.min(SCALE.length - 1, comboIdx % SCALE.length)] * (comboIdx >= SCALE.length ? 1.5 : 1);
+      const osc = this.ctx.createOscillator();
+      const over = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      const go = this.ctx.createGain();
+      osc.type = 'sine';
+      over.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      over.frequency.setValueAtTime(freq * 4, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(gainScale, t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+      go.gain.setValueAtTime(gainScale * 0.22, t);
+      go.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+      osc.connect(g); over.connect(go); go.connect(g); g.connect(this.master);
+      this.voices++;
+      osc.onended = () => { this.voices = Math.max(0, this.voices - 1); };
+      osc.start(t); over.start(t);
+      osc.stop(t + 0.3); over.stop(t + 0.06);
+    }
+    playGadget(type, comboIdx) {
+      if (!this._canPlay()) return;
+      const t = this.ctx.currentTime;
+      if (type === 'bell') {
+        const f = SCALE[Math.min(SCALE.length - 1, 5 + (comboIdx % 6))];
+        [1, 2.756, 5.4].forEach((ratio, idx) => {
+          const o = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          o.type = 'sine';
+          o.frequency.setValueAtTime(f * ratio, t);
+          g.gain.setValueAtTime(0.18 / (idx + 1), t);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + (0.65 / (idx + 1)));
+          o.connect(g); g.connect(this.master);
+          o.start(t); o.stop(t + 0.68);
+        });
+      } else if (type === 'spring') {
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(190, t);
+        o.frequency.exponentialRampToValueAtTime(520, t + 0.14);
+        g.gain.setValueAtTime(0.26, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+        o.connect(g); g.connect(this.master);
+        o.start(t); o.stop(t + 0.24);
+      } else if (type === 'cannon') {
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(160, t);
+        o.frequency.exponentialRampToValueAtTime(42, t + 0.18);
+        g.gain.setValueAtTime(0.36, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+        o.connect(g); g.connect(this.master);
+        o.start(t); o.stop(t + 0.24);
+      } else if (type === 'prism' || type === 'warp') {
+        const base = type === 'prism' ? 784 : 523.25;
+        [1, 1.25, 1.5].forEach((r, i) => {
+          const o = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          o.type = 'sine';
+          o.frequency.setValueAtTime(base * r, t + i * 0.03);
+          g.gain.setValueAtTime(0.14, t + i * 0.03);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.03 + 0.28);
+          o.connect(g); g.connect(this.master);
+          o.start(t + i * 0.03); o.stop(t + i * 0.03 + 0.3);
+        });
+      } else if (type === 'forge') {
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.type = 'sawtooth';
+        const flt = this.ctx.createBiquadFilter();
+        flt.type = 'bandpass';
+        flt.frequency.setValueAtTime(1400, t);
+        o.frequency.setValueAtTime(320, t);
+        o.frequency.exponentialRampToValueAtTime(180, t + 0.16);
+        g.gain.setValueAtTime(0.24, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+        o.connect(flt); flt.connect(g); g.connect(this.master);
+        o.start(t); o.stop(t + 0.22);
+      } else {
+        this.playMarimba(comboIdx + 4, 0.26);
+      }
+    }
+    playPocket(mult) {
+      if (!this._canPlay()) return;
+      const t = this.ctx.currentTime;
+      const notes = mult >= 5 ? [523.25, 659.25, 783.99, 1046.5] : mult >= 2 ? [440, 587.33, 880] : [329.63, 440];
+      notes.forEach((f, i) => {
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(f, t + i * 0.055);
+        g.gain.setValueAtTime(0.22, t + i * 0.055);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.055 + 0.35);
+        o.connect(g); g.connect(this.master);
+        o.start(t + i * 0.055); o.stop(t + i * 0.055 + 0.38);
+      });
+    }
+    playChord(win = true) {
+      if (!this._canPlay()) return;
+      const t = this.ctx.currentTime;
+      const freqs = win ? [261.63, 329.63, 392.00, 523.25, 659.25] : [293.66, 261.63, 220.00];
+      freqs.forEach((f, i) => {
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(f, t + i * 0.07);
+        g.gain.setValueAtTime(0.2, t + i * 0.07);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.07 + 0.55);
+        o.connect(g); g.connect(this.master);
+        o.start(t + i * 0.07); o.stop(t + i * 0.07 + 0.6);
+      });
+    }
+    playInstall() {
+      if (!this._canPlay()) return;
+      const t = this.ctx.currentTime;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(220, t);
+      o.frequency.exponentialRampToValueAtTime(660, t + 0.11);
+      g.gain.setValueAtTime(0.28, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+      o.connect(g); g.connect(this.master);
+      o.start(t); o.stop(t + 0.27);
+    }
+  }
+  const sfx = new SoundEngine();
+
+  // Canvas & Responsive DPR Sizing
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  let scaleCSS = 1;
+
+  function resize() {
+    const padX = window.innerWidth > 520 ? 28 : 8;
+    const padY = window.innerHeight > 760 ? 24 : 8;
+    const availW = Math.max(280, window.innerWidth - padX);
+    const availH = Math.max(460, window.innerHeight - padY);
+    scaleCSS = Math.min(availW / W, availH / H);
+    const cssW = Math.floor(W * scaleCSS);
+    const cssH = Math.floor(H * scaleCSS);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.style.width = cssW + 'px';
+    canvas.style.height = cssH + 'px';
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // Pre-rendered procedural wood grain pattern (offscreen canvas)
+  const woodPatternCanvas = document.createElement('canvas');
+  woodPatternCanvas.width = 256;
+  woodPatternCanvas.height = 256;
+  (() => {
+    const wctx = woodPatternCanvas.getContext('2d');
+    wctx.fillStyle = '#3a261a';
+    wctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 90; i++) {
+      const y = (i / 90) * 256;
+      wctx.strokeStyle = i % 3 === 0 ? 'rgba(20,10,5,0.18)' : 'rgba(130,88,52,0.08)';
+      wctx.lineWidth = 1 + (i % 3);
+      wctx.beginPath();
+      wctx.moveTo(0, y);
+      for (let x = 0; x <= 256; x += 32) {
+        wctx.lineTo(x, y + Math.sin(x * 0.04 + i * 0.7) * 2.6);
+      }
+      wctx.stroke();
+    }
+  })();
+
+  // Game State
+  let bestRecord = safeStore.get('marble_mint_best_v1', { wave: 1, bestDrop: 0 });
+  const state = {
+    mode: 'title', // 'title' | 'aim' | 'running' | 'draft' | 'place' | 'gameover'
+    wave: 1,
+    waveGold: 0,
+    waveTarget: 220,
+    totalGold: 0,
+    bestDrop: 0,
+    currentDropGold: 0,
+    marblesLeft: 4,
+    aimX: W / 2,
+    dragging: false,
+    combo: 0,
+    pegs: [],
+    balls: [],
+    particles: [],
+    floats: [],
+    arcs: [],
+    shake: 0,
+    flashPocket: -1,
+    flashPocketTimer: 0,
+    draftChoices: [],
+    rerollsLeft: 1,
+    pendingGadget: null,
+    demoTimer: 0,
+    time: 0,
+    clearPendingTimer: 0
+  };
+
+  function waveQuota(w) {
+    const table = [0, 320, 780, 1750, 3800, 8200, 17000, 35000];
+    if (w < table.length) return table[w];
+    return Math.round(table[table.length - 1] * Math.pow(1.95, w - (table.length - 1)) / 100) * 100;
+  }
+
+  function waveMarbles(w) {
+    return w <= 2 ? 4 : 5;
+  }
+
+  function buildPegs() {
+    const pegs = [];
+    const rows = [
+      { y: 228, count: 5 },
+      { y: 298, count: 6 },
+      { y: 368, count: 5 },
+      { y: 438, count: 6 },
+      { y: 508, count: 5 }
+    ];
+    let id = 0;
+    const innerW = BOARD.right - BOARD.left - 58;
+    rows.forEach((row, rIdx) => {
+      const span = row.count === 5 ? innerW * 0.84 : innerW;
+      const startX = W / 2 - span / 2;
+      const step = span / (row.count - 1);
+      for (let c = 0; c < row.count; c++) {
+        pegs.push({
+          id: id++,
+          row: rIdx,
+          col: c,
+          x: startX + c * step,
+          y: row.y,
+          r: 13.5,
+          gadget: null,
+          level: 1,
+          pulse: 0,
+          hitCount: 0,
+          gearCharge: 0,
+          cooldown: 0,
+          angle: 0
+        });
+      }
+    });
+    // Pre-install 1 starter Spring Bumper in center (row 2, col 2 -> id 13) so drop #1 feels awesome!
+    pegs[13].gadget = 'spring';
+    return pegs;
+  }
+
+  function resetRun() {
+    state.wave = 1;
+    state.waveGold = 0;
+    state.waveTarget = waveQuota(1);
+    state.totalGold = 0;
+    state.bestDrop = 0;
+    state.currentDropGold = 0;
+    state.marblesLeft = waveMarbles(1);
+    state.aimX = W / 2;
+    state.combo = 0;
+    state.pegs = buildPegs();
+    state.balls = [];
+    state.particles = [];
+    state.floats = [];
+    state.arcs = [];
+    state.shake = 0;
+    state.pendingGadget = null;
+    state.clearPendingTimer = 0;
+    state.mode = 'aim';
+    hideAllOverlays();
+  }
+
+  // Spawn helpers
+  function spawnBall(x, y, vx, vy, opts = {}) {
+    if (state.balls.length >= MAX_BALLS) return null;
+    const ball = {
+      x, y, vx, vy,
+      r: opts.mini ? 8.2 : 10.5,
+      mini: !!opts.mini,
+      mult: opts.mult || 1,
+      molten: !!opts.molten,
+      earned: 0,
+      warpsLeft: 2,
+      stallTime: 0,
+      trail: [],
+      age: 0
+    };
+    state.balls.push(ball);
+    return ball;
+  }
+
+  function addFloat(x, y, text, color = '#ffe599', size = 15) {
+    state.floats.push({ x, y, vy: -46, text, color, size, life: 0.92, maxLife: 0.92 });
+  }
+
+  function addBurst(x, y, color, count = 10, speed = 150) {
+    for (let i = 0; i < count; i++) {
+      const a = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+      const sp = speed * (0.45 + Math.random() * 0.75);
+      state.particles.push({
+        x, y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 35,
+        r: 2 + Math.random() * 2.8,
+        color,
+        life: 0.42 + Math.random() * 0.28,
+        maxLife: 0.7
+      });
+    }
+  }
+
+  function formatGold(n) {
+    if (n >= 10000) return (n / 1000).toFixed(1).replace(/\.0$/, '') + 'kG';
+    return Math.round(n).toLocaleString('ko-KR') + 'G';
+  }
+
+  function awardGold(ball, amount, x, y, color = '#ffe38f', labelPrefix = '+') {
+    const val = Math.round(amount);
+    if (val <= 0) return;
+    if (ball) ball.earned += val;
+    if (state.mode === 'running') {
+      state.waveGold += val;
+      state.totalGold += val;
+      state.currentDropGold += val;
+      if (state.currentDropGold > state.bestDrop) {
+        state.bestDrop = state.currentDropGold;
+        if (state.bestDrop > bestRecord.bestDrop) {
+          bestRecord.bestDrop = state.bestDrop;
+          safeStore.set('marble_mint_best_v1', bestRecord);
+        }
+      }
+    }
+    addFloat(x, y - 14, `${labelPrefix}${val}G`, color, val >= 100 ? 18 : 14);
+  }
+
+  function notifyAdjacentGears(sourcePeg) {
+    for (const other of state.pegs) {
+      if (other === sourcePeg || other.gadget !== 'gear') continue;
+      const d = Math.hypot(other.x - sourcePeg.x, other.y - sourcePeg.y);
+      if (d < 105) {
+        other.gearCharge++;
+        other.pulse = 0.8;
+        other.angle += 0.9;
+        if (other.gearCharge >= 3) {
+          other.gearCharge = 0;
+          const bonus = Math.round(GADGETS.gear.baseGold * (1 + 0.5 * (other.level - 1)));
+          awardGold(null, bonus, other.x, other.y, '#ffd27d', '⚙️+');
+          addBurst(other.x, other.y, '#f5c25b', 12, 170);
+          sfx.playGadget('gear', state.combo + 2);
+          spawnBall(other.x, other.y - 16, (Math.random() - 0.5) * 180, -290, { mini: true, mult: Math.max(1, other.level) });
+        }
+      }
+    }
+  }
+
+  function triggerPeg(peg, ball, isChain = false) {
+    peg.pulse = 1;
+    peg.hitCount++;
+    state.combo++;
+    const lvScale = 1 + 0.5 * (peg.level - 1);
+    const moltenBonus = ball && ball.molten ? 30 : 0;
+    const mult = ball ? ball.mult : 1;
+
+    if (!peg.gadget) {
+      const base = 10 + moltenBonus;
+      awardGold(ball, base * mult, peg.x, peg.y, ball && ball.molten ? '#ff9f66' : '#f7e5bd');
+      addBurst(peg.x, peg.y, ball && ball.molten ? '#ff7c3d' : '#f7e5bd', 6, 100);
+      sfx.playMarimba(state.combo, 0.22);
+      if (!isChain) notifyAdjacentGears(peg);
+      return;
+    }
+
+    const gDef = GADGETS[peg.gadget];
+    const base = Math.round(gDef.baseGold * lvScale) + moltenBonus;
+    awardGold(ball, base * mult, peg.x, peg.y, gDef.rim);
+    addBurst(peg.x, peg.y, gDef.color, 12, 160);
+    sfx.playGadget(peg.gadget, state.combo);
+    state.shake = Math.min(7, state.shake + 2.2);
+
+    if (ball && peg.cooldown <= 0) {
+      if (peg.gadget === 'spring') {
+        peg.cooldown = 0.22;
+        const boost = 430 + 45 * (peg.level - 1);
+        ball.vy = -Math.max(Math.abs(ball.vy) * 1.05, boost);
+        const pushSide = (ball.x - peg.x) * 9 + (ball.vx >= 0 ? 55 : -55);
+        ball.vx = Math.max(-310, Math.min(310, ball.vx * 0.6 + pushSide));
+        addFloat(peg.x, peg.y - 28, 'BOING!', '#9ef7c8', 13);
+      } else if (peg.gadget === 'prism') {
+        peg.cooldown = 0.32;
+        const count = peg.level >= 2 ? 2 : 1;
+        for (let k = 0; k < count; k++) {
+          const dir = k % 2 === 0 ? 1 : -1;
+          spawnBall(
+            ball.x + dir * 10,
+            ball.y - 6,
+            -ball.vx * 0.7 + dir * (120 + Math.random() * 60),
+            Math.min(-180, -Math.abs(ball.vy) * 0.75),
+            { mini: true, mult: ball.mult, molten: ball.molten }
+          );
+        }
+        addFloat(peg.x, peg.y - 28, 'SPLIT!', '#9eeeff', 13);
+      } else if (peg.gadget === 'bell') {
+        peg.cooldown = 0.22;
+        ball.mult = Math.min(16, ball.mult * 2);
+        addFloat(peg.x, peg.y - 30, `×${ball.mult} 배수!`, '#fff099', 16);
+      } else if (peg.gadget === 'forge') {
+        ball.molten = true;
+        addFloat(peg.x, peg.y - 28, '🔥 작열!', '#ffb07a', 14);
+      } else if (peg.gadget === 'cannon') {
+        peg.cooldown = 0.28;
+        const targetDx = (W / 2 - peg.x) * 1.35 + (Math.random() - 0.5) * 140;
+        ball.vx = Math.max(-340, Math.min(340, targetDx));
+        ball.vy = -(590 + 50 * (peg.level - 1));
+        state.shake = Math.min(9, state.shake + 3.5);
+        addFloat(peg.x, peg.y - 30, 'BOOM!', '#ffb3b3', 15);
+      } else if (peg.gadget === 'warp' && ball.warpsLeft > 0) {
+        ball.warpsLeft--;
+        peg.cooldown = 0.25;
+        addBurst(ball.x, ball.y, '#6ef7f7', 14, 180);
+        ball.x = Math.max(BOARD.left + 44, Math.min(BOARD.right - 44, W - ball.x));
+        ball.y = RAIL_Y + 12;
+        ball.vx *= 0.6;
+        ball.vy = 90;
+        ball.trail = [];
+        addBurst(ball.x, ball.y, '#6ef7f7', 12, 150);
+        addFloat(ball.x, ball.y + 18, '✨ WARP!', '#99ffff', 14);
+      } else if (peg.gadget === 'magnet' && !isChain) {
+        peg.cooldown = 0.25;
+        const neighbors = state.pegs
+          .filter(o => o !== peg && Math.hypot(o.x - peg.x, o.y - peg.y) < 110)
+          .sort((a, b) => Math.hypot(a.x - peg.x, a.y - peg.y) - Math.hypot(b.x - peg.x, b.y - peg.y))
+          .slice(0, 1 + peg.level);
+        neighbors.forEach(nb => {
+          state.arcs.push({ x1: peg.x, y1: peg.y, x2: nb.x, y2: nb.y, life: 0.24 });
+          triggerPeg(nb, ball, true);
+        });
+      }
+    }
+
+    if (!isChain) notifyAdjacentGears(peg);
+  }
+
+  function dropMarble(customX) {
+    if (state.mode !== 'aim' || state.marblesLeft <= 0) return false;
+    sfx.unlock();
+    if (typeof customX === 'number') {
+      state.aimX = Math.max(BOARD.left + 32, Math.min(BOARD.right - 32, customX));
+    }
+    state.marblesLeft--;
+    state.combo = 0;
+    state.currentDropGold = 0;
+    state.mode = 'running';
+    // Tiny deterministic-friendly micro-jitter so dead-center doesn't balance vertically
+    const jitter = (Math.random() - 0.5) * 14;
+    spawnBall(state.aimX, RAIL_Y + 14, jitter, 45, { mini: false, mult: 1 });
+    sfx.playMarimba(0, 0.16);
+    addBurst(state.aimX, RAIL_Y + 14, '#f7d983', 7, 90);
+    return true;
+  }
+
+  function finishDropCheck() {
+    if (state.mode !== 'running' || state.balls.length > 0) return;
+    if (state.waveGold >= state.waveTarget) {
+      // Wave Cleared! Convert remaining marbles to bonus gold
+      const bonus = state.marblesLeft * (60 + state.wave * 35);
+      if (bonus > 0) {
+        state.waveGold += bonus;
+        state.totalGold += bonus;
+      }
+      if (state.wave + 1 > bestRecord.wave) {
+        bestRecord.wave = state.wave + 1;
+        safeStore.set('marble_mint_best_v1', bestRecord);
+      }
+      sfx.playChord(true);
+      openDraft(bonus);
+    } else if (state.marblesLeft <= 0) {
+      sfx.playChord(false);
+      openGameOver();
+    } else {
+      state.mode = 'aim';
+    }
+  }
+
+  // Draft Logic
+  function rollDraftChoices() {
+    const pool = [...GADGET_KEYS];
+    const picks = [];
+    while (picks.length < 3 && pool.length > 0) {
+      const idx = Math.floor(Math.random() * pool.length);
+      picks.push(pool.splice(idx, 1)[0]);
+    }
+    state.draftChoices = picks;
+    renderDraftCards();
+  }
+
+  function openDraft(bonusGold) {
+    state.mode = 'draft';
+    state.rerollsLeft = 1;
+    document.getElementById('draftEyebrow').textContent = `WAVE ${state.wave} CLEAR! · ${formatGold(state.waveGold)}`;
+    document.getElementById('draftHeading').textContent = `Wave ${state.wave + 1} 연쇄 장치 설계`;
+    document.getElementById('draftBonusText').textContent =
+      bonusGold > 0
+        ? `남은 구슬 ${state.marblesLeft}개 보너스 +${formatGold(bonusGold)} 지급! 다음 목표: ${formatGold(waveQuota(state.wave + 1))}`
+        : `다음 웨이브 목표 할당량: ${formatGold(waveQuota(state.wave + 1))}`;
+    const btnReroll = document.getElementById('btnReroll');
+    btnReroll.disabled = false;
+    btnReroll.textContent = '🔄 설계도 다시 뽑기 (무료 1회)';
+    rollDraftChoices();
+    document.getElementById('draftOverlay').classList.add('show');
+  }
+
+  function renderDraftCards() {
+    const list = document.getElementById('draftList');
+    list.innerHTML = '';
+    state.draftChoices.forEach((key, idx) => {
+      const g = GADGETS[key];
+      const btn = document.createElement('button');
+      btn.className = 'draft-card';
+      btn.dataset.gadget = key;
+      btn.innerHTML = `
+        <div class="draft-badge" style="background:radial-gradient(circle at 30% 25%, ${g.rim}, ${g.color})">${g.svg}</div>
+        <div class="draft-meta">
+          <div class="draft-head">
+            <span class="draft-name">${g.name}</span>
+            <span class="draft-tag">${g.tag}</span>
+          </div>
+          <div class="draft-desc">${g.desc}</div>
+        </div>
+      `;
+      btn.addEventListener('click', () => selectDraftCard(idx));
+      list.appendChild(btn);
+    });
+  }
+
+  function selectDraftCard(idx) {
+    const key = state.draftChoices[idx];
+    if (!key) return;
+    sfx.unlock();
+    state.pendingGadget = key;
+    state.mode = 'place';
+    document.getElementById('draftOverlay').classList.remove('show');
+    const g = GADGETS[key];
+    const placeIco = document.getElementById('placeIco');
+    placeIco.innerHTML = g.svg;
+    placeIco.style.background = `radial-gradient(circle at 30% 25%, ${g.rim}, ${g.color})`;
+    document.getElementById('placeTitle').textContent = `${g.name} 설치 위치 선택`;
+    document.getElementById('placeBanner').classList.add('show');
+    document.querySelector('.top-btns').classList.add('hidden');
+  }
+
+  function placeGadgetOnPeg(pegIndex) {
+    const peg = state.pegs[pegIndex];
+    if (!peg || state.mode !== 'place' || !state.pendingGadget) return false;
+    const key = state.pendingGadget;
+    if (peg.gadget === key) {
+      peg.level++;
+      addFloat(peg.x, peg.y - 16, `Lv.${peg.level} 강화!`, '#fff099', 17);
+    } else {
+      peg.gadget = key;
+      peg.level = 1;
+      peg.gearCharge = 0;
+      addFloat(peg.x, peg.y - 16, `${GADGETS[key].name} 설치!`, GADGETS[key].rim, 16);
+    }
+    peg.pulse = 1.2;
+    addBurst(peg.x, peg.y, GADGETS[key].color, 18, 180);
+    sfx.playInstall();
+
+    state.pendingGadget = null;
+    document.getElementById('placeBanner').classList.remove('show');
+    document.querySelector('.top-btns').classList.remove('hidden');
+    state.wave++;
+    state.waveGold = 0;
+    state.waveTarget = waveQuota(state.wave);
+    state.marblesLeft = waveMarbles(state.wave);
+    state.mode = 'aim';
+    return true;
+  }
+
+  function openGameOver() {
+    state.mode = 'gameover';
+    document.getElementById('stWave').textContent = `W${state.wave}`;
+    document.getElementById('stBestDrop').textContent = formatGold(state.bestDrop);
+    document.getElementById('stTotalGold').textContent = formatGold(state.totalGold);
+    document.getElementById('stGadgets').textContent = String(state.pegs.filter(p => p.gadget).length);
+    const ratio = Math.min(99, Math.floor((state.waveGold / state.waveTarget) * 100));
+    document.getElementById('overSub').textContent = `Wave ${state.wave} 할당량의 ${ratio}%까지 주조했습니다!`;
+    document.getElementById('overOverlay').classList.add('show');
+  }
+
+  function hideAllOverlays() {
+    ['titleOverlay', 'draftOverlay', 'overOverlay', 'helpOverlay'].forEach(id => {
+      document.getElementById(id).classList.remove('show');
+    });
+    document.getElementById('placeBanner').classList.remove('show');
+    document.querySelector('.top-btns').classList.remove('hidden');
+  }
+
+  // Physics Step
+  function updatePhysics(dt) {
+    state.time += dt;
+    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 26);
+    if (state.flashPocketTimer > 0) state.flashPocketTimer = Math.max(0, state.flashPocketTimer - dt);
+
+    // Background gentle demo marbles on Title screen
+    if (state.mode === 'title') {
+      state.demoTimer -= dt;
+      if (state.demoTimer <= 0 && state.balls.length < 3) {
+        state.demoTimer = 1.6;
+        const dx = BOARD.left + 60 + Math.random() * (BOARD.right - BOARD.left - 120);
+        spawnBall(dx, RAIL_Y + 14, (Math.random() - 0.5) * 40, 30, { mini: false, mult: 1 });
+      }
+    }
+
+    for (const p of state.pegs) {
+      if (p.pulse > 0) p.pulse = Math.max(0, p.pulse - dt * 3.4);
+      if (p.cooldown > 0) p.cooldown = Math.max(0, p.cooldown - dt);
+      if (p.gadget === 'gear') p.angle += dt * 0.8;
+    }
+
+    const subDt = dt / SUBSTEPS;
+    for (let s = 0; s < SUBSTEPS; s++) {
+      for (let i = state.balls.length - 1; i >= 0; i--) {
+        const b = state.balls[i];
+        b.age += subDt;
+        const gravScale = b.age > 11 ? 1.55 : 1;
+        b.vy += GRAVITY * gravScale * subDt;
+
+        // Subtle magnet pull toward Magnet Coils
+        for (const p of state.pegs) {
+          if (p.gadget !== 'magnet') continue;
+          const dx = p.x - b.x;
+          const dy = p.y - b.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > p.r + b.r && dist < 115) {
+            const pull = (1 - dist / 115) * (520 + 120 * (p.level - 1));
+            b.vx += (dx / dist) * pull * subDt;
+            b.vy += (dy / dist) * pull * subDt;
+          }
+        }
+
+        // Velocity cap
+        const spd = Math.hypot(b.vx, b.vy);
+        if (spd > 920) {
+          b.vx = (b.vx / spd) * 920;
+          b.vy = (b.vy / spd) * 920;
+        }
+
+        b.x += b.vx * subDt;
+        b.y += b.vy * subDt;
+
+        // Anti-stall nudge
+        if (spd < 28 && b.y > RAIL_Y + 30) {
+          b.stallTime += subDt;
+          if (b.stallTime > 0.45) {
+            b.vx += (b.x < W / 2 ? 120 : -120);
+            b.vy -= 140;
+            b.stallTime = 0;
+          }
+        } else {
+          b.stallTime = 0;
+        }
+
+        // Board walls
+        if (b.x - b.r < BOARD.left + 8) {
+          b.x = BOARD.left + 8 + b.r;
+          b.vx = Math.abs(b.vx) * 0.78 + 20;
+        } else if (b.x + b.r > BOARD.right - 8) {
+          b.x = BOARD.right - 8 - b.r;
+          b.vx = -Math.abs(b.vx) * 0.78 - 20;
+        }
+        if (b.y - b.r < BOARD.top + 6) {
+          b.y = BOARD.top + 6 + b.r;
+          b.vy = Math.abs(b.vy) * 0.65;
+        }
+
+        // Peg collisions
+        for (const p of state.pegs) {
+          const dx = b.x - p.x;
+          const dy = b.y - p.y;
+          const minDist = b.r + p.r;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < minDist * minDist && d2 > 0.0001) {
+            const dist = Math.sqrt(d2);
+            const nx = dx / dist;
+            const ny = dy / dist;
+            b.x = p.x + nx * (minDist + 0.5);
+            b.y = p.y + ny * (minDist + 0.5);
+            const vn = b.vx * nx + b.vy * ny;
+            if (vn < 0) {
+              const restitution = p.gadget === 'spring' ? 1.15 : 0.78;
+              b.vx -= (1 + restitution) * vn * nx;
+              b.vy -= (1 + restitution) * vn * ny;
+              // Prevent vertical infinite bounce on dead center
+              if (Math.abs(b.vx) < 22) b.vx += (nx >= 0 ? 1 : -1) * 45;
+              triggerPeg(p, b, false);
+            }
+          }
+        }
+
+        // Pocket dividers (4 thin vertical pins at bottom)
+        const pocketW = (BOARD.right - BOARD.left - 16) / POCKET_MULTS.length;
+        for (let dIdx = 1; dIdx < POCKET_MULTS.length; dIdx++) {
+          const px = BOARD.left + 8 + dIdx * pocketW;
+          const py = POCKET_TOP;
+          const dx = b.x - px;
+          const dy = b.y - py;
+          const minD = b.r + 5;
+          if (dx * dx + dy * dy < minD * minD) {
+            const dist = Math.max(0.01, Math.hypot(dx, dy));
+            const nx = dx / dist;
+            const ny = dy / dist;
+            b.x = px + nx * (minD + 0.5);
+            b.y = py + ny * (minD + 0.5);
+            const vn = b.vx * nx + b.vy * ny;
+            if (vn < 0) {
+              b.vx -= 1.65 * vn * nx;
+              b.vy -= 1.65 * vn * ny;
+            }
+          }
+        }
+
+        // Catcher Pocket Entry
+        if (b.y > POCKET_TOP + 22) {
+          const pIdx = Math.max(0, Math.min(POCKET_MULTS.length - 1, Math.floor((b.x - (BOARD.left + 8)) / pocketW)));
+          const mult = POCKET_MULTS[pIdx];
+          if (state.mode === 'running') {
+            const pocketBonus = Math.round((25 + b.earned * 0.4) * mult * (b.mini ? 0.65 : 1));
+            state.waveGold += pocketBonus;
+            state.totalGold += pocketBonus;
+            state.currentDropGold += pocketBonus;
+            if (state.currentDropGold > state.bestDrop) {
+              state.bestDrop = state.currentDropGold;
+              if (state.bestDrop > bestRecord.bestDrop) {
+                bestRecord.bestDrop = state.bestDrop;
+                safeStore.set('marble_mint_best_v1', bestRecord);
+              }
+            }
+            state.flashPocket = pIdx;
+            state.flashPocketTimer = 0.55;
+            addFloat(
+              BOARD.left + 8 + (pIdx + 0.5) * pocketW,
+              POCKET_TOP - 8,
+              mult >= 5 ? `JACKPOT +${pocketBonus}G!` : `×${mult} +${pocketBonus}G`,
+              mult >= 5 ? '#7ef7b8' : '#ffe699',
+              mult >= 5 ? 19 : 15
+            );
+            addBurst(b.x, POCKET_TOP + 10, mult >= 5 ? '#5af0a6' : '#f2c15a', mult >= 5 ? 20 : 10, 190);
+            sfx.playPocket(mult);
+          }
+          state.balls.splice(i, 1);
+          continue;
+        }
+      }
+    }
+
+    // Update trails
+    for (const b of state.balls) {
+      b.trail.push({ x: b.x, y: b.y });
+      if (b.trail.length > 9) b.trail.shift();
+    }
+
+    // Particles & Floating texts & Lightning arcs
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const pt = state.particles[i];
+      pt.life -= dt;
+      if (pt.life <= 0) { state.particles.splice(i, 1); continue; }
+      pt.vy += 320 * dt;
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+    }
+    for (let i = state.floats.length - 1; i >= 0; i--) {
+      const fl = state.floats[i];
+      fl.life -= dt;
+      if (fl.life <= 0) { state.floats.splice(i, 1); continue; }
+      fl.y += fl.vy * dt;
+      fl.vy *= 0.94;
+    }
+    for (let i = state.arcs.length - 1; i >= 0; i--) {
+      state.arcs[i].life -= dt;
+      if (state.arcs[i].life <= 0) state.arcs.splice(i, 1);
+    }
+
+    finishDropCheck();
+  }
+
+  // Rendering Helpers
+  function roundRectPath(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function render() {
+    ctx.save();
+    if (state.shake > 0.2) {
+      ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+    }
+
+    // 1. Outer Walnut Cabinet Body
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+    bgGrad.addColorStop(0, '#463022');
+    bgGrad.addColorStop(0.5, '#2b1c13');
+    bgGrad.addColorStop(1, '#1c120c');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle sunlit top glow
+    const sunGrad = ctx.createRadialGradient(W * 0.5, 30, 10, W * 0.5, 190, 320);
+    sunGrad.addColorStop(0, 'rgba(255, 224, 150, 0.17)');
+    sunGrad.addColorStop(1, 'rgba(255, 224, 150, 0)');
+    ctx.fillStyle = sunGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // 2. Top Brass HUD Plaque
+    drawHUD();
+
+    // 3. Recessed Wooden Playfield
+    ctx.save();
+    roundRectPath(BOARD.left, BOARD.top, BOARD.right - BOARD.left, BOARD.bottom - BOARD.top, 16);
+    ctx.clip();
+    const pat = ctx.createPattern(woodPatternCanvas, 'repeat');
+    ctx.fillStyle = pat || '#332218';
+    ctx.fillRect(BOARD.left, BOARD.top, BOARD.right - BOARD.left, BOARD.bottom - BOARD.top);
+
+    // Sunbeam diagonal warmth across playfield
+    const beam = ctx.createLinearGradient(BOARD.left, BOARD.top, BOARD.right, BOARD.bottom);
+    beam.addColorStop(0, 'rgba(255, 232, 178, 0.12)');
+    beam.addColorStop(0.45, 'rgba(255, 215, 140, 0.03)');
+    beam.addColorStop(1, 'rgba(10, 6, 4, 0.38)');
+    ctx.fillStyle = beam;
+    ctx.fillRect(BOARD.left, BOARD.top, BOARD.right - BOARD.left, BOARD.bottom - BOARD.top);
+
+    // Engraved geometric mint lines
+    ctx.strokeStyle = 'rgba(224, 179, 84, 0.11)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(W / 2, 368, 128, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(W / 2, 368, 66, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Top Brass Slide Rail
+    ctx.fillStyle = 'rgba(18, 11, 7, 0.55)';
+    roundRectPath(BOARD.left + 20, RAIL_Y - 5, BOARD.right - BOARD.left - 40, 10, 5);
+    ctx.fill();
+    const railGrad = ctx.createLinearGradient(0, RAIL_Y - 3, 0, RAIL_Y + 3);
+    railGrad.addColorStop(0, '#f5d98e');
+    railGrad.addColorStop(1, '#946a22');
+    ctx.fillStyle = railGrad;
+    roundRectPath(BOARD.left + 24, RAIL_Y - 2.5, BOARD.right - BOARD.left - 48, 5, 2.5);
+    ctx.fill();
+
+    // Emerald Catcher Pockets
+    drawPockets();
+
+    // Predictive Aim Arc when aiming
+    if (state.mode === 'aim') {
+      drawAimGuide();
+    }
+
+    // Lightning Arcs
+    for (const arc of state.arcs) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(218, 185, 255, ${Math.min(1, arc.life * 5)})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(arc.x1, arc.y1);
+      const mx = (arc.x1 + arc.x2) / 2 + (Math.random() - 0.5) * 14;
+      const my = (arc.y1 + arc.y2) / 2 + (Math.random() - 0.5) * 14;
+      ctx.lineTo(mx, my);
+      ctx.lineTo(arc.x2, arc.y2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Pegs & Contraptions
+    for (const peg of state.pegs) {
+      drawPeg(peg);
+    }
+
+    // Dropper Carriage
+    if (state.mode === 'aim' || state.mode === 'running') {
+      drawCarriage();
+    }
+
+    // Marbles
+    for (const ball of state.balls) {
+      drawBall(ball);
+    }
+
+    // Particles
+    for (const pt of state.particles) {
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Floating Numbers
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const fl of state.floats) {
+      ctx.globalAlpha = Math.min(1, (fl.life / fl.maxLife) * 1.4);
+      ctx.font = `900 ${fl.size}px -apple-system, BlinkMacSystemFont, sans-serif`;
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = 'rgba(20, 11, 6, 0.88)';
+      ctx.strokeText(fl.text, fl.x, fl.y);
+      ctx.fillStyle = fl.color;
+      ctx.fillText(fl.text, fl.x, fl.y);
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore(); // end playfield clip
+
+    // Brass Cabinet Rim around Playfield
+    ctx.strokeStyle = '#c89840';
+    ctx.lineWidth = 3;
+    roundRectPath(BOARD.left, BOARD.top, BOARD.right - BOARD.left, BOARD.bottom - BOARD.top, 16);
+    ctx.stroke();
+
+    // Brass corner rivets
+    const rivets = [
+      [BOARD.left + 10, BOARD.top + 10],
+      [BOARD.right - 10, BOARD.top + 10],
+      [BOARD.left + 10, BOARD.bottom - 10],
+      [BOARD.right - 10, BOARD.bottom - 10]
+    ];
+    for (const [rx, ry] of rivets) {
+      const rg = ctx.createRadialGradient(rx - 1, ry - 1, 0.5, rx, ry, 4);
+      rg.addColorStop(0, '#fff2c4');
+      rg.addColorStop(1, '#8c611c');
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.arc(rx, ry, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  function drawHUD() {
+    if (state.mode === 'place') return;
+    const x = 18, y = 14, w = W - 118, h = 94;
+    // Recessed brass plaque
+    const pg = ctx.createLinearGradient(x, y, x, y + h);
+    pg.addColorStop(0, '#2a1c13');
+    pg.addColorStop(1, '#1c120b');
+    ctx.fillStyle = pg;
+    roundRectPath(x, y, w, h, 14);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(224, 179, 84, 0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Wave badge + Quota numbers
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#e0b354';
+    ctx.font = '800 11px -apple-system, sans-serif';
+    ctx.fillText(`WAVE ${state.wave} · 목표 주조량`, x + 13, y + 11);
+
+    ctx.fillStyle = '#fff3d4';
+    ctx.font = '900 22px -apple-system, sans-serif';
+    ctx.fillText(formatGold(state.waveGold), x + 13, y + 26);
+
+    ctx.fillStyle = '#bba487';
+    ctx.font = '700 13px -apple-system, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(`/ ${formatGold(state.waveTarget)}`, x + w - 13, y + 34);
+
+    // Progress Gauge
+    const gx = x + 13, gy = y + 57, gw = w - 26, gh = 11;
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    roundRectPath(gx, gy, gw, gh, 6);
+    ctx.fill();
+    const pct = Math.max(0, Math.min(1, state.waveGold / Math.max(1, state.waveTarget)));
+    if (pct > 0) {
+      const fg = ctx.createLinearGradient(gx, gy, gx + gw, gy);
+      fg.addColorStop(0, '#d6972a');
+      fg.addColorStop(0.6, '#f7d572');
+      fg.addColorStop(1, pct >= 1 ? '#64f2ac' : '#fff0b8');
+      ctx.fillStyle = fg;
+      roundRectPath(gx, gy, Math.max(10, gw * pct), gh, 6);
+      ctx.fill();
+    }
+
+    // Marbles Remaining tray inside HUD
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#cbb69a';
+    ctx.font = '700 11px -apple-system, sans-serif';
+    ctx.fillText('남은 구슬', gx, gy + 17);
+    for (let i = 0; i < Math.max(state.marblesLeft, 0); i++) {
+      const mx = gx + 62 + i * 18;
+      const my = gy + 22;
+      const mg = ctx.createRadialGradient(mx - 2, my - 2, 1, mx, my, 6.5);
+      mg.addColorStop(0, '#fff7d4');
+      mg.addColorStop(0.6, '#e8b84c');
+      mg.addColorStop(1, '#8c5e17');
+      ctx.fillStyle = mg;
+      ctx.beginPath();
+      ctx.arc(mx, my, 6.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Combo indicator right side of HUD bottom
+    if (state.combo > 1 && state.mode === 'running') {
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#ffdf78';
+      ctx.font = '900 12px -apple-system, sans-serif';
+      ctx.fillText(`🔥 ${state.combo} COMBO`, x + w - 13, gy + 16);
+    }
+  }
+
+  function drawPockets() {
+    const innerL = BOARD.left + 8;
+    const innerW = BOARD.right - BOARD.left - 16;
+    const pw = innerW / POCKET_MULTS.length;
+    const ph = BOARD.bottom - POCKET_TOP;
+
+    POCKET_MULTS.forEach((mult, idx) => {
+      const px = innerL + idx * pw;
+      const isJackpot = mult >= 5;
+      const isFlash = state.flashPocket === idx && state.flashPocketTimer > 0;
+      const grad = ctx.createLinearGradient(px, POCKET_TOP, px, BOARD.bottom);
+      if (isJackpot) {
+        grad.addColorStop(0, isFlash ? '#36b57e' : '#1b6b4c');
+        grad.addColorStop(1, '#0c3827');
+      } else if (mult >= 2) {
+        grad.addColorStop(0, isFlash ? '#3b8c6b' : '#17543c');
+        grad.addColorStop(1, '#0b2b1f');
+      } else {
+        grad.addColorStop(0, isFlash ? '#2d6650' : '#133e2e');
+        grad.addColorStop(1, '#091f17');
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(px + 1, POCKET_TOP, pw - 2, ph);
+
+      ctx.strokeStyle = isJackpot ? 'rgba(130, 247, 190, 0.55)' : 'rgba(224, 179, 84, 0.25)';
+      ctx.lineWidth = isJackpot ? 1.8 : 1;
+      ctx.strokeRect(px + 2, POCKET_TOP + 2, pw - 4, ph - 4);
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = isJackpot ? '#92ffcb' : mult >= 2 ? '#ffe599' : '#b7d4c6';
+      ctx.font = isJackpot ? '900 17px -apple-system, sans-serif' : '800 14px -apple-system, sans-serif';
+      ctx.fillText(`×${mult}`, px + pw / 2, POCKET_TOP + ph * 0.44);
+      if (isJackpot) {
+        ctx.font = '800 9.5px -apple-system, sans-serif';
+        ctx.fillStyle = '#d7ffec';
+        ctx.fillText('JACKPOT', px + pw / 2, POCKET_TOP + ph * 0.74);
+      }
+    });
+
+    // Brass pocket dividers
+    for (let i = 1; i < POCKET_MULTS.length; i++) {
+      const dx = innerL + i * pw;
+      ctx.fillStyle = '#d8a84b';
+      ctx.fillRect(dx - 2.5, POCKET_TOP, 5, ph);
+      ctx.beginPath();
+      ctx.arc(dx, POCKET_TOP, 5, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff0bc';
+      ctx.fill();
+    }
+  }
+
+  function drawAimGuide() {
+    ctx.save();
+    ctx.fillStyle = 'rgba(247, 217, 131, 0.55)';
+    let x = state.aimX;
+    let y = RAIL_Y + 20;
+    let vy = 45;
+    for (let step = 0; step < 12; step++) {
+      vy += GRAVITY * 0.032;
+      y += vy * 0.032;
+      if (y > POCKET_TOP - 20) break;
+      const r = Math.max(1.5, 3.6 - step * 0.2);
+      ctx.globalAlpha = Math.max(0.12, 0.72 - step * 0.055);
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawCarriage() {
+    const x = state.aimX;
+    const y = RAIL_Y;
+    // Shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    roundRectPath(x - 20, y - 9, 40, 22, 9);
+    ctx.fill();
+
+    // Brass carriage housing
+    const cg = ctx.createLinearGradient(x - 18, y - 12, x + 18, y + 10);
+    cg.addColorStop(0, '#fff0be');
+    cg.addColorStop(0.5, '#d9a441');
+    cg.addColorStop(1, '#855814');
+    ctx.fillStyle = cg;
+    roundRectPath(x - 18, y - 12, 36, 20, 8);
+    ctx.fill();
+    ctx.strokeStyle = '#4a2e08';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Ready marble nested below carriage when aiming
+    if (state.mode === 'aim' && state.marblesLeft > 0) {
+      const mg = ctx.createRadialGradient(x - 3, y + 10, 1.5, x, y + 14, 10.5);
+      mg.addColorStop(0, '#fffbe6');
+      mg.addColorStop(0.45, '#f2c557');
+      mg.addColorStop(1, '#8f5f16');
+      ctx.fillStyle = mg;
+      ctx.beginPath();
+      ctx.arc(x, y + 14, 10.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawGadgetEmblem(type, x, y, s, angle) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(26, 15, 7, 0.9)';
+    ctx.fillStyle = 'rgba(255, 248, 224, 0.85)';
+    ctx.lineWidth = 2.0;
+
+    if (type === 'spring') {
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.72, s * 0.55); ctx.lineTo(s * 0.72, s * 0.55);
+      ctx.moveTo(-s * 0.62, s * 0.15); ctx.lineTo(s * 0.62, -s * 0.08);
+      ctx.moveTo(-s * 0.62, -s * 0.3); ctx.lineTo(s * 0.62, -s * 0.52);
+      ctx.moveTo(-s * 0.42, -s * 0.62); ctx.lineTo(0, -s * 0.98); ctx.lineTo(s * 0.42, -s * 0.62);
+      ctx.stroke();
+    } else if (type === 'prism') {
+      ctx.beginPath();
+      ctx.moveTo(0, -s * 0.92);
+      ctx.lineTo(s * 0.88, 0);
+      ctx.lineTo(0, s * 0.92);
+      ctx.lineTo(-s * 0.88, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(0, -s * 0.9); ctx.lineTo(0, s * 0.9);
+      ctx.moveTo(-s * 0.85, 0); ctx.lineTo(s * 0.85, 0);
+      ctx.stroke();
+    } else if (type === 'bell') {
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.75, s * 0.52);
+      ctx.lineTo(s * 0.75, s * 0.52);
+      ctx.lineTo(s * 0.54, s * 0.18);
+      ctx.lineTo(s * 0.54, -s * 0.28);
+      ctx.arc(0, -s * 0.28, s * 0.54, 0, Math.PI, true);
+      ctx.lineTo(-s * 0.54, s * 0.18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(38, 22, 6, 0.92)';
+      ctx.beginPath();
+      ctx.arc(0, s * 0.76, s * 0.2, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (type === 'forge') {
+      ctx.beginPath();
+      ctx.moveTo(0, -s * 0.95);
+      ctx.bezierCurveTo(s * 0.7, -s * 0.3, s * 0.82, s * 0.35, 0, s * 0.9);
+      ctx.bezierCurveTo(-s * 0.82, s * 0.35, -s * 0.7, -s * 0.3, 0, -s * 0.95);
+      ctx.fill();
+      ctx.stroke();
+    } else if (type === 'gear') {
+      ctx.rotate(angle || 0);
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI * 2 * i) / 6;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * s * 0.48, Math.sin(a) * s * 0.48);
+        ctx.lineTo(Math.cos(a) * s * 0.92, Math.sin(a) * s * 0.92);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (type === 'magnet') {
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.58, -s * 0.65);
+      ctx.lineTo(-s * 0.58, s * 0.12);
+      ctx.arc(0, s * 0.12, s * 0.58, Math.PI, 0, true);
+      ctx.lineTo(s * 0.58, -s * 0.65);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.74, -s * 0.34); ctx.lineTo(-s * 0.42, -s * 0.34);
+      ctx.moveTo(s * 0.42, -s * 0.34); ctx.lineTo(s * 0.74, -s * 0.34);
+      ctx.stroke();
+    } else if (type === 'cannon') {
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const rad = i % 2 === 0 ? s * 0.95 : s * 0.42;
+        const a = -Math.PI / 2 + (Math.PI * 2 * i) / 8;
+        if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (type === 'warp') {
+      ctx.beginPath();
+      ctx.setLineDash([3.5, 2.5]);
+      ctx.arc(0, 0, s * 0.82, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 0.36, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawPeg(peg) {
+    const scale = 1 + peg.pulse * 0.28;
+    const r = peg.r * scale;
+
+    // Placement highlight pulse
+    if (state.mode === 'place') {
+      const glow = 0.45 + 0.4 * Math.sin(state.time * 6 + peg.id * 0.4);
+      ctx.save();
+      ctx.strokeStyle = peg.gadget === state.pendingGadget
+        ? `rgba(120, 255, 185, ${glow})`
+        : `rgba(255, 224, 130, ${glow})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(peg.x, peg.y, peg.r + 7, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Soft drop shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+    ctx.beginPath();
+    ctx.arc(peg.x + 1.5, peg.y + 3.5, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (!peg.gadget) {
+      // Warm Ivory Ceramic Peg
+      const g = ctx.createRadialGradient(peg.x - r * 0.35, peg.y - r * 0.35, 1, peg.x, peg.y, r);
+      g.addColorStop(0, '#fffdf6');
+      g.addColorStop(0.65, peg.pulse > 0.1 ? '#ffe49e' : '#e6d6bc');
+      g.addColorStop(1, '#9c8462');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(peg.x, peg.y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(84, 57, 32, 0.65)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      return;
+    }
+
+    const def = GADGETS[peg.gadget];
+    // Glow halo
+    if (peg.pulse > 0.05) {
+      ctx.fillStyle = def.color;
+      ctx.globalAlpha = peg.pulse * 0.38;
+      ctx.beginPath();
+      ctx.arc(peg.x, peg.y, r + 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    // Gadget metallic medallion body
+    const gr = ctx.createRadialGradient(peg.x - r * 0.35, peg.y - r * 0.35, 1, peg.x, peg.y, r + 2);
+    gr.addColorStop(0, def.rim);
+    gr.addColorStop(0.62, def.color);
+    gr.addColorStop(1, '#26170d');
+    ctx.fillStyle = gr;
+    ctx.beginPath();
+    ctx.arc(peg.x, peg.y, r + 1.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fff1c9';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Gear charge ticks
+    if (peg.gadget === 'gear') {
+      for (let t = 0; t < 3; t++) {
+        const a = -Math.PI / 2 + (t * Math.PI * 2) / 3;
+        ctx.fillStyle = t < peg.gearCharge ? '#fff2a6' : 'rgba(20,12,6,0.6)';
+        ctx.beginPath();
+        ctx.arc(peg.x + Math.cos(a) * (r + 5), peg.y + Math.sin(a) * (r + 5), 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Crisp engraved vector emblem (consistent across iOS/Android/Windows)
+    drawGadgetEmblem(peg.gadget, peg.x, peg.y, r * 0.62, peg.angle);
+
+    // Level pip
+    if (peg.level > 1) {
+      ctx.fillStyle = '#24150a';
+      ctx.beginPath();
+      ctx.arc(peg.x + r * 0.78, peg.y - r * 0.78, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#f7d983';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = '#fff2b8';
+      ctx.font = '900 9px -apple-system, sans-serif';
+      ctx.fillText(String(peg.level), peg.x + r * 0.78, peg.y - r * 0.74);
+    }
+  }
+
+  function drawBall(b) {
+    // Motion trail
+    for (let i = 0; i < b.trail.length; i++) {
+      const tr = b.trail[i];
+      const alpha = ((i + 1) / b.trail.length) * 0.35;
+      ctx.fillStyle = b.molten ? `rgba(255, 118, 52, ${alpha})` : `rgba(252, 220, 128, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(tr.x, tr.y, b.r * ((i + 1) / b.trail.length) * 0.85, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath();
+    ctx.arc(b.x + 2, b.y + 3, b.r, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Metallic sphere
+    const bg = ctx.createRadialGradient(b.x - b.r * 0.35, b.y - b.r * 0.35, 1, b.x, b.y, b.r);
+    if (b.molten) {
+      bg.addColorStop(0, '#fff7cc');
+      bg.addColorStop(0.45, '#ff8533');
+      bg.addColorStop(1, '#9c220c');
+    } else if (b.mult >= 2) {
+      bg.addColorStop(0, '#ffffff');
+      bg.addColorStop(0.45, '#ffe570');
+      bg.addColorStop(1, '#b87714');
+    } else {
+      bg.addColorStop(0, '#fffbe8');
+      bg.addColorStop(0.5, '#e8bc54');
+      bg.addColorStop(1, '#7a5010');
+    }
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (b.mult > 1) {
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#291504';
+      ctx.font = '900 9px -apple-system, sans-serif';
+      ctx.fillText(`×${b.mult}`, b.x, b.y + 0.5);
+    }
+  }
+
+  // Pointer & Keyboard Controls (One-hand portrait ergonomics)
+  function clientToLogical(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((clientX - rect.left) / rect.width) * W,
+      y: ((clientY - rect.top) / rect.height) * H
+    };
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    sfx.unlock();
+    const pt = clientToLogical(e.clientX, e.clientY);
+    if (state.mode === 'place') {
+      let bestIdx = -1;
+      let bestDist = 36;
+      state.pegs.forEach((p, idx) => {
+        const d = Math.hypot(p.x - pt.x, p.y - pt.y);
+        if (d < bestDist) { bestDist = d; bestIdx = idx; }
+      });
+      if (bestIdx >= 0) placeGadgetOnPeg(bestIdx);
+      return;
+    }
+    if (state.mode === 'aim') {
+      state.dragging = true;
+      state.aimX = Math.max(BOARD.left + 32, Math.min(BOARD.right - 32, pt.x));
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!state.dragging || state.mode !== 'aim') return;
+    const pt = clientToLogical(e.clientX, e.clientY);
+    state.aimX = Math.max(BOARD.left + 32, Math.min(BOARD.right - 32, pt.x));
+  });
+
+  function releaseAim() {
+    if (!state.dragging) return;
+    state.dragging = false;
+    if (state.mode === 'aim') dropMarble();
+  }
+  canvas.addEventListener('pointerup', releaseAim);
+  canvas.addEventListener('pointercancel', () => { state.dragging = false; });
+
+  window.addEventListener('keydown', (e) => {
+    if (state.mode === 'aim') {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        state.aimX = Math.max(BOARD.left + 32, state.aimX - 18);
+      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        state.aimX = Math.min(BOARD.right - 32, state.aimX + 18);
+      } else if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        dropMarble();
+      }
+    }
+  });
+
+  // UI Buttons
+  document.getElementById('bestBadge').textContent = `🏆 최고 기록: W${bestRecord.wave}`;
+  document.getElementById('btnStart').addEventListener('click', () => { sfx.unlock(); resetRun(); });
+  document.getElementById('btnRetry').addEventListener('click', () => { sfx.unlock(); resetRun(); });
+  document.getElementById('btnSound').addEventListener('click', () => {
+    sfx.muted = !sfx.muted;
+    document.getElementById('btnSound').textContent = sfx.muted ? '🔇' : '🔊';
+    if (!sfx.muted) sfx.unlock();
+  });
+  document.getElementById('btnHelp').addEventListener('click', () => {
+    document.getElementById('helpOverlay').classList.add('show');
+  });
+  document.getElementById('btnCloseHelp').addEventListener('click', () => {
+    document.getElementById('helpOverlay').classList.remove('show');
+  });
+  document.getElementById('btnReroll').addEventListener('click', () => {
+    if (state.rerollsLeft <= 0 || state.mode !== 'draft') return;
+    state.rerollsLeft--;
+    rollDraftChoices();
+    const btn = document.getElementById('btnReroll');
+    btn.disabled = true;
+    btn.textContent = '🔄 리롤 사용 완료';
+  });
+  document.getElementById('btnCancelPlace').addEventListener('click', () => {
+    if (state.mode !== 'place') return;
+    state.pendingGadget = null;
+    state.mode = 'draft';
+    document.getElementById('placeBanner').classList.remove('show');
+    document.querySelector('.top-btns').classList.remove('hidden');
+    document.getElementById('draftOverlay').classList.add('show');
+  });
+
+  // Initialize board for live title demo
+  state.pegs = buildPegs();
+
+  // Main Animation Loop
+  let lastTs = performance.now();
+  function frame(ts) {
+    const dt = Math.min(0.033, Math.max(0.001, (ts - lastTs) / 1000));
+    lastTs = ts;
+    updatePhysics(dt);
+    render();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // Test & Introspection API for automated QA
+  window.__MARBLE_MINT__ = {
+    getState: () => ({
+      mode: state.mode,
+      wave: state.wave,
+      waveGold: state.waveGold,
+      waveTarget: state.waveTarget,
+      totalGold: state.totalGold,
+      marblesLeft: state.marblesLeft,
+      activeBalls: state.balls.length,
+      combo: state.combo,
+      gadgets: state.pegs.filter(p => p.gadget).map(p => ({ id: p.id, gadget: p.gadget, level: p.level })),
+      draftChoices: [...state.draftChoices]
+    }),
+    start: () => resetRun(),
+    dropAtNorm: (normX) => {
+      const x = BOARD.left + 32 + Math.max(0, Math.min(1, normX)) * (BOARD.right - BOARD.left - 64);
+      return dropMarble(x);
+    },
+    stepSim: (sec) => {
+      const steps = Math.ceil(sec / 0.016);
+      for (let i = 0; i < steps; i++) updatePhysics(0.016);
+      render();
+    },
+    pickDraft: (idx) => selectDraftCard(idx),
+    placeOnPeg: (pegId) => placeGadgetOnPeg(pegId)
+  };
+})();
+</script>
+</body>
+</html>
