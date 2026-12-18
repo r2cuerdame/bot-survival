@@ -56,12 +56,13 @@
       inset 0 0 20px rgba(0, 0, 0, 0.4);
   }
 
-  /* Compact floating controls over canvas */
+  /* Compact floating controls over canvas (stacked vertically to keep HUD wide & overlap-free at 320px) */
   .top-btns {
     position: absolute;
-    top: 14px;
-    right: 14px;
+    top: 10px;
+    right: 10px;
     display: flex;
+    flex-direction: column;
     gap: 5px;
     z-index: 15;
   }
@@ -81,6 +82,10 @@
     cursor: pointer;
     box-shadow: 0 4px 10px rgba(0,0,0,0.4);
     transition: transform 0.1s ease, filter 0.15s ease;
+  }
+  @media (max-width: 360px) {
+    .top-btns { top: 8px; right: 8px; gap: 4px; }
+    .icon-btn { width: 28px; height: 28px; border-radius: 8px; font-size: 13px; }
   }
   .icon-btn:active { transform: scale(0.92); }
 
@@ -310,6 +315,7 @@
     margin-top: 10px;
     font-size: 11.5px;
     color: #bda88c;
+    word-break: keep-all;
   }
 </style>
 </head>
@@ -339,14 +345,14 @@
       <div class="card-panel">
         <div class="eyebrow">SUNLIT KINETIC ROGUELITE</div>
         <h1 class="brand-title">MARBLE MINT</h1>
-        <p class="subtitle">황동 공방의 연쇄 장치를 배치하고<br>구슬 한 알로 폭발적인 황금 콤보를 주조하세요.</p>
+        <p class="subtitle">낙하 중 황동 튕김판을 직접 그어 구슬을 꺾고<br>연쇄 장치 시너지로 황금 콤보를 주조하세요.</p>
         <div class="pill-row">
-          <span class="pill">한 손 드래그 · 발사</span>
+          <span class="pill">낙하 중 튕김판 긋기</span>
           <span class="pill">8종 시너지 장치</span>
           <span class="pill" id="bestBadge" style="display:none"></span>
         </div>
         <button id="btnStart" class="primary-btn">▶ 공방 가동하기</button>
-        <p class="hint-foot">상단 레일에서 좌우로 조준 후 손을 떼면 구슬이 낙하합니다</p>
+        <p class="hint-foot">조준 후 발사 · 낙하 중 화면을 그어 궤적을 꺾으세요</p>
       </div>
     </div>
 
@@ -387,10 +393,10 @@
             <b style="color:#f7d983">1. 조준 &amp; 낙하:</b> 화면 어디든 좌우 드래그(또는 키보드 ←/→)로 상단 캐리어를 맞추고 손을 떼면(Space) 구슬이 떨어집니다.
           </div>
           <div class="stat-box" style="text-align:left;padding:9px 11px">
-            <b style="color:#f7d983">2. 하단 배수 포켓:</b> 중앙 <b style="color:#7ef0b8">×5 잭팟</b>에 들어가면 그 구슬이 모은 골드가 대폭 증폭됩니다.
+            <b style="color:#7ef0b8">2. 황동 튕김판 긋기 (구슬당 2회):</b> 구슬이 떨어지는 동안 화면을 그으면 <b style="color:#fff0b8">슬로모션</b>이 걸리며 황동 튕김판이 생성됩니다! 구슬을 장치로 되돌리거나 중앙 <b style="color:#7ef0b8">×5 잭팟</b>으로 유도하세요(최대 3회 반발).
           </div>
           <div class="stat-box" style="text-align:left;padding:9px 11px">
-            <b style="color:#f7d983">3. 최강 시너지 예시:</b> <b style="color:#ff9c59">용광로(작열)</b> + <b style="color:#7fe8ff">프리즘(분열)</b> + <b style="color:#f7d983">황금종(×2)</b> + <b style="color:#95f0a8">톱니주조기(인접 연쇄)</b>를 가까이 배치하세요!
+            <b style="color:#f7d983">3. 최강 시너지 예시:</b> <b style="color:#ff9c59">용광로(작열)</b> + <b style="color:#7fe8ff">프리즘(분열)</b> + <b style="color:#f7d983">황금종(×2)</b> + <b style="color:#95f0a8">톱니주조기(인접 연쇄)</b>를 배치하고 황동 튕김판으로 구슬을 반복 투입하세요!
           </div>
         </div>
         <button id="btnCloseHelp" class="primary-btn" style="padding:11px">닫기</button>
@@ -644,6 +650,35 @@
       o.connect(g); g.connect(this.master);
       o.start(t); o.stop(t + 0.27);
     }
+    playRailForge() {
+      if (!this._canPlay()) return;
+      const t = this.ctx.currentTime;
+      [392, 587.33].forEach((f, i) => {
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(f, t + i * 0.025);
+        g.gain.setValueAtTime(0.2, t + i * 0.025);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.025 + 0.18);
+        o.connect(g); g.connect(this.master);
+        o.start(t + i * 0.025); o.stop(t + i * 0.025 + 0.2);
+      });
+    }
+    playRailClang(comboIdx) {
+      if (!this._canPlay()) return;
+      const t = this.ctx.currentTime;
+      const base = SCALE[Math.min(SCALE.length - 1, 3 + (comboIdx % 8))];
+      [1, 2.38].forEach((ratio, idx) => {
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.type = idx === 0 ? 'triangle' : 'sine';
+        o.frequency.setValueAtTime(base * ratio, t);
+        g.gain.setValueAtTime(idx === 0 ? 0.26 : 0.12, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + (idx === 0 ? 0.34 : 0.22));
+        o.connect(g); g.connect(this.master);
+        o.start(t); o.stop(t + 0.36);
+      });
+    }
   }
   const sfx = new SoundEngine();
 
@@ -653,8 +688,8 @@
   let scaleCSS = 1;
 
   function resize() {
-    const padX = window.innerWidth > 520 ? 28 : 8;
-    const padY = window.innerHeight > 760 ? 24 : 8;
+    const padX = window.innerWidth > 520 ? 28 : 4;
+    const padY = window.innerHeight > 760 ? 20 : 6;
     const availW = Math.max(280, window.innerWidth - padX);
     const availH = Math.max(460, window.innerHeight - padY);
     scaleCSS = Math.min(availW / W, availH / H);
@@ -691,6 +726,14 @@
     }
   })();
 
+  const MAX_RAILS_PER_DROP = 2;
+  const RAIL_MIN_LEN = 44;
+  const RAIL_MAX_LEN = 118;
+  const RAIL_HALF_THICK = 5.5;
+  const RAIL_MAX_BOUNCES = 3;
+  const RAIL_LIFE_SEC = 2.8;
+  const DRAW_SLOW_MAX = 1.1;
+
   // Game State
   let bestRecord = safeStore.get('marble_mint_best_v1', { wave: 0, bestDrop: 0 });
   const state = {
@@ -707,6 +750,12 @@
     combo: 0,
     pegs: [],
     balls: [],
+    rails: [],
+    railsLeft: MAX_RAILS_PER_DROP,
+    drawingRail: null,
+    drawSlowTimer: 0,
+    hasEverDrawnRail: false,
+    railBounceCount: 0,
     particles: [],
     floats: [],
     arcs: [],
@@ -782,6 +831,11 @@
     state.combo = 0;
     state.pegs = buildPegs();
     state.balls = [];
+    state.rails = [];
+    state.railsLeft = MAX_RAILS_PER_DROP;
+    state.drawingRail = null;
+    state.drawSlowTimer = 0;
+    state.railBounceCount = 0;
     state.particles = [];
     state.floats = [];
     state.arcs = [];
@@ -791,6 +845,56 @@
     state.clearPendingTimer = 0;
     state.mode = 'aim';
     hideAllOverlays();
+  }
+
+  function clampRailPoint(pt) {
+    return {
+      x: Math.max(BOARD.left + 16, Math.min(BOARD.right - 16, pt.x)),
+      y: Math.max(RAIL_Y + 36, Math.min(POCKET_TOP - 16, pt.y))
+    };
+  }
+
+  function normalizeRailSegment(p1, p2) {
+    const a = clampRailPoint(p1);
+    const b = clampRailPoint(p2);
+    let dx = b.x - a.x;
+    let dy = b.y - a.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 22) {
+      // Quick tap creates a handy 72px horizontal brass trampoline centered at tap
+      const half = 36;
+      const cx = Math.max(BOARD.left + 16 + half, Math.min(BOARD.right - 16 - half, a.x));
+      return { x1: cx - half, y1: a.y, x2: cx + half, y2: a.y };
+    }
+    const clampedLen = Math.max(RAIL_MIN_LEN, Math.min(RAIL_MAX_LEN, dist));
+    const ux = dx / dist;
+    const uy = dy / dist;
+    const end = clampRailPoint({ x: a.x + ux * clampedLen, y: a.y + uy * clampedLen });
+    return { x1: a.x, y1: a.y, x2: end.x, y2: end.y };
+  }
+
+  function commitBrassRail(p1, p2) {
+    if (state.mode !== 'running' || state.railsLeft <= 0) return null;
+    const seg = normalizeRailSegment(p1, p2);
+    const rail = {
+      id: Math.random(),
+      x1: seg.x1, y1: seg.y1, x2: seg.x2, y2: seg.y2,
+      life: RAIL_LIFE_SEC,
+      maxLife: RAIL_LIFE_SEC,
+      bouncesLeft: RAIL_MAX_BOUNCES,
+      pulse: 1
+    };
+    state.rails.push(rail);
+    if (state.rails.length > 3) state.rails.shift();
+    state.railsLeft--;
+    state.hasEverDrawnRail = true;
+    const mx = (seg.x1 + seg.x2) / 2;
+    const my = (seg.y1 + seg.y2) / 2;
+    addBurst(seg.x1, seg.y1, '#ffe48f', 6, 100);
+    addBurst(seg.x2, seg.y2, '#ffe48f', 6, 100);
+    addFloat(mx, my - 14, '황동 판 설치!', '#fff0a8', 13);
+    sfx.playRailForge();
+    return rail;
   }
 
   // Spawn helpers
@@ -804,6 +908,7 @@
       molten: !!opts.molten,
       earned: 0,
       warpsLeft: 2,
+      railCd: 0,
       stallTime: 0,
       trail: [],
       age: 0
@@ -980,6 +1085,10 @@
     state.marblesLeft--;
     state.combo = 0;
     state.currentDropGold = 0;
+    state.rails = [];
+    state.railsLeft = MAX_RAILS_PER_DROP;
+    state.drawingRail = null;
+    state.drawSlowTimer = 0;
     state.mode = 'running';
     // Tiny deterministic-friendly micro-jitter so dead-center doesn't balance vertically
     const jitter = (Math.random() - 0.5) * 14;
@@ -991,6 +1100,9 @@
 
   function finishDropCheck() {
     if (state.mode !== 'running' || state.balls.length > 0) return;
+    state.drawingRail = null;
+    state.drawSlowTimer = 0;
+    state.rails = [];
     if (state.waveGold >= state.waveTarget) {
       // Wave Cleared! Convert remaining marbles to bonus gold
       const bonus = state.marblesLeft * (60 + state.wave * 35);
@@ -1154,10 +1266,25 @@
   }
 
   // Physics Step
-  function updatePhysics(dt) {
-    state.time += dt;
-    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 26);
-    if (state.flashPocketTimer > 0) state.flashPocketTimer = Math.max(0, state.flashPocketTimer - dt);
+  function updatePhysics(rawDt) {
+    let dt = rawDt;
+    if (state.mode === 'running' && state.drawingRail && state.drawSlowTimer > 0) {
+      state.drawSlowTimer = Math.max(0, state.drawSlowTimer - rawDt);
+      dt = rawDt * 0.28;
+    }
+    state.time += rawDt;
+    if (state.shake > 0) state.shake = Math.max(0, state.shake - rawDt * 26);
+    if (state.flashPocketTimer > 0) state.flashPocketTimer = Math.max(0, state.flashPocketTimer - rawDt);
+
+    for (let i = state.rails.length - 1; i >= 0; i--) {
+      const rl = state.rails[i];
+      rl.life -= dt;
+      if (rl.pulse > 0) rl.pulse = Math.max(0, rl.pulse - rawDt * 4);
+      if (rl.life <= 0 || rl.bouncesLeft <= 0) {
+        addBurst((rl.x1 + rl.x2) / 2, (rl.y1 + rl.y2) / 2, '#f7d983', 10, 130);
+        state.rails.splice(i, 1);
+      }
+    }
 
     // Background gentle demo marbles on Title screen
     if (state.mode === 'title') {
@@ -1180,6 +1307,7 @@
       for (let i = state.balls.length - 1; i >= 0; i--) {
         const b = state.balls[i];
         b.age += subDt;
+        if (b.railCd > 0) b.railCd = Math.max(0, b.railCd - subDt);
         const gravScale = b.age > 11 ? 1.55 : 1;
         b.vy += GRAVITY * gravScale * subDt;
 
@@ -1229,6 +1357,57 @@
         if (b.y - b.r < BOARD.top + 6) {
           b.y = BOARD.top + 6 + b.r;
           b.vy = Math.abs(b.vy) * 0.65;
+        }
+
+        // Player-drawn Live Brass Deflector Rails
+        for (const rl of state.rails) {
+          if (rl.bouncesLeft <= 0) continue;
+          const vx = rl.x2 - rl.x1;
+          const vy = rl.y2 - rl.y1;
+          const len2 = vx * vx + vy * vy;
+          if (len2 < 1) continue;
+          const t = Math.max(0, Math.min(1, ((b.x - rl.x1) * vx + (b.y - rl.y1) * vy) / len2));
+          const cx = rl.x1 + t * vx;
+          const cy = rl.y1 + t * vy;
+          const dx = b.x - cx;
+          const dy = b.y - cy;
+          const minDist = b.r + RAIL_HALF_THICK;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < minDist * minDist) {
+            const dist = Math.max(0.001, Math.sqrt(d2));
+            let nx = dx / dist;
+            let ny = dy / dist;
+            if (dist < 0.01) {
+              const len = Math.sqrt(len2);
+              nx = -vy / len;
+              ny = vx / len;
+              if (ny > 0) { nx = -nx; ny = -ny; }
+            }
+            b.x = cx + nx * (minDist + 0.8);
+            b.y = cy + ny * (minDist + 0.8);
+            const vn = b.vx * nx + b.vy * ny;
+            if (vn < 0) {
+              const restitution = 1.08;
+              b.vx -= (1 + restitution) * vn * nx;
+              b.vy -= (1 + restitution) * vn * ny;
+              // Ensure upward deflections give a crisp kinetic kick back into upper contraptions
+              if (ny < -0.25 && b.vy > -340) b.vy = -340;
+              if (Math.abs(b.vx) < 28) b.vx += (nx >= 0 ? 1 : -1) * 60;
+              if (b.railCd <= 0) {
+                b.railCd = 0.09;
+                rl.bouncesLeft--;
+                rl.pulse = 1;
+                state.combo++;
+                state.railBounceCount++;
+                const moltenBonus = b.molten ? 30 : 0;
+                const railGold = (20 + moltenBonus) * b.mult;
+                awardGold(b, railGold, cx, cy, '#9effd2', 'CLANG +');
+                addBurst(cx, cy, '#ffe999', 12, 165);
+                sfx.playRailClang(state.combo);
+                state.shake = Math.min(6, state.shake + 2.0);
+              }
+            }
+          }
         }
 
         // Peg collisions
@@ -1443,6 +1622,11 @@
       drawPeg(peg);
     }
 
+    // Player-drawn Live Brass Deflector Rails (foreground above pegs, below marbles)
+    if (state.mode === 'running') {
+      drawBrassRails();
+    }
+
     // Dropper Carriage
     if (state.mode === 'aim' || state.mode === 'running') {
       drawCarriage();
@@ -1505,9 +1689,18 @@
     ctx.restore();
   }
 
+  function getHudBounds() {
+    const x = 16, y = 14, h = 94;
+    const isSmall = window.innerWidth <= 360;
+    const btnCssW = (isSmall ? 28 : 32) + (isSmall ? 8 : 10) + 10; // button + right margin + guaranteed daylight gap
+    const reserveLogical = Math.max(58, Math.ceil(btnCssW / Math.max(0.5, scaleCSS)));
+    const w = W - x - reserveLogical;
+    return { x, y, w, h };
+  }
+
   function drawHUD() {
     if (state.mode === 'place') return;
-    const x = 18, y = 14, w = W - 118, h = 94;
+    const { x, y, w, h } = getHudBounds();
     // Recessed brass plaque
     const pg = ctx.createLinearGradient(x, y, x, y + h);
     pg.addColorStop(0, '#2a1c13');
@@ -1533,10 +1726,10 @@
     ctx.fillStyle = '#bba487';
     ctx.font = '700 13px -apple-system, sans-serif';
     ctx.textAlign = 'right';
-    ctx.fillText(`/ ${formatGold(state.waveTarget)}`, x + w - 13, y + 34);
+    ctx.fillText(`/ ${formatGold(state.waveTarget)}`, x + w - 12, y + 34);
 
     // Progress Gauge
-    const gx = x + 13, gy = y + 57, gw = w - 26, gh = 11;
+    const gx = x + 13, gy = y + 57, gw = w - 25, gh = 11;
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
     roundRectPath(gx, gy, gw, gh, 6);
     ctx.fill();
@@ -1555,26 +1748,175 @@
     ctx.textAlign = 'left';
     ctx.fillStyle = '#cbb69a';
     ctx.font = '700 11px -apple-system, sans-serif';
-    ctx.fillText('남은 구슬', gx, gy + 17);
+    ctx.fillText('구슬', gx, gy + 17);
     for (let i = 0; i < Math.max(state.marblesLeft, 0); i++) {
-      const mx = gx + 62 + i * 18;
+      const mx = gx + 34 + i * 16;
       const my = gy + 22;
-      const mg = ctx.createRadialGradient(mx - 2, my - 2, 1, mx, my, 6.5);
+      const mg = ctx.createRadialGradient(mx - 2, my - 2, 1, mx, my, 6);
       mg.addColorStop(0, '#fff7d4');
       mg.addColorStop(0.6, '#e8b84c');
       mg.addColorStop(1, '#8c5e17');
       ctx.fillStyle = mg;
       ctx.beginPath();
-      ctx.arc(mx, my, 6.2, 0, Math.PI * 2);
+      ctx.arc(mx, my, 5.6, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Combo indicator right side of HUD bottom
-    if (state.combo > 1 && state.mode === 'running') {
+    // Right side of HUD bottom: Brass Rail charges (or Combo badge during active chains)
+    if (state.combo > 2 && state.mode === 'running') {
       ctx.textAlign = 'right';
       ctx.fillStyle = '#ffdf78';
-      ctx.font = '900 12px -apple-system, sans-serif';
-      ctx.fillText(`🔥 ${state.combo} COMBO`, x + w - 13, gy + 16);
+      ctx.font = '900 11.5px -apple-system, sans-serif';
+      ctx.fillText(`${state.combo} COMBO · 판 ${state.railsLeft}`, x + w - 12, gy + 16);
+    } else {
+      const railLabelX = x + w - 58;
+      ctx.textAlign = 'right';
+      ctx.fillStyle = state.railsLeft > 0 ? '#9ef7c8' : '#7d6e5a';
+      ctx.font = '800 11px -apple-system, sans-serif';
+      ctx.fillText('튕김판', railLabelX, gy + 17);
+      for (let r = 0; r < MAX_RAILS_PER_DROP; r++) {
+        const rx = railLabelX + 6 + r * 20;
+        const ry = gy + 19;
+        ctx.fillStyle = r < state.railsLeft ? '#f7d983' : 'rgba(255,255,255,0.14)';
+        roundRectPath(rx, ry, 16, 6, 3);
+        ctx.fill();
+        if (r < state.railsLeft) {
+          ctx.strokeStyle = '#6cf5b0';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      }
+    }
+  }
+
+  function drawBrassRails() {
+    // Slow-motion warm workshop focus glow while sketching a Brass Rail
+    if (state.drawingRail && state.drawSlowTimer > 0) {
+      ctx.save();
+      const vig = ctx.createRadialGradient(W / 2, H / 2, 70, W / 2, H / 2, 340);
+      vig.addColorStop(0, 'rgba(255, 224, 130, 0.04)');
+      vig.addColorStop(1, 'rgba(224, 165, 52, 0.22)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(BOARD.left, BOARD.top, BOARD.right - BOARD.left, BOARD.bottom - BOARD.top);
+      ctx.restore();
+    }
+
+    // First-time intuitive onboarding hint during Drop #1
+    if (!state.hasEverDrawnRail && state.railsLeft > 0 && state.rails.length === 0 && !state.drawingRail) {
+      const alpha = 0.45 + 0.35 * Math.sin(state.time * 6);
+      ctx.save();
+      ctx.strokeStyle = `rgba(126, 247, 184, ${alpha})`;
+      ctx.lineWidth = 3;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.moveTo(W * 0.34, 578);
+      ctx.lineTo(W * 0.66, 558);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '800 12px -apple-system, sans-serif';
+      ctx.fillStyle = `rgba(255, 245, 200, ${0.6 + alpha * 0.4})`;
+      ctx.fillText('낙하 중 선을 그어 황동 튕김판 설치!', W / 2, 540);
+      ctx.restore();
+    }
+
+    // Placed solid Brass Rails
+    for (const rl of state.rails) {
+      const lifeRatio = Math.max(0, Math.min(1, rl.life / rl.maxLife));
+      const dx = rl.x2 - rl.x1;
+      const dy = rl.y2 - rl.y1;
+      const ang = Math.atan2(dy, dx);
+      const len = Math.hypot(dx, dy);
+
+      ctx.save();
+      ctx.globalAlpha = lifeRatio < 0.25 ? 0.35 + 0.65 * (lifeRatio / 0.25) : 1;
+      ctx.translate(rl.x1, rl.y1);
+      ctx.rotate(ang);
+
+      // Glow aura on hit / install
+      if (rl.pulse > 0.05) {
+        ctx.strokeStyle = `rgba(130, 247, 190, ${rl.pulse * 0.55})`;
+        ctx.lineWidth = 17;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(len, 0);
+        ctx.stroke();
+      }
+
+      // Shadow
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
+      ctx.lineWidth = 11;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(2, 4);
+      ctx.lineTo(len + 2, 4);
+      ctx.stroke();
+
+      // Brushed brass bar body
+      const rg = ctx.createLinearGradient(0, -6, 0, 6);
+      rg.addColorStop(0, '#fff4c2');
+      rg.addColorStop(0.5, '#e0ac42');
+      rg.addColorStop(1, '#855712');
+      ctx.strokeStyle = rg;
+      ctx.lineWidth = 9.5;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(len, 0);
+      ctx.stroke();
+
+      // Emerald kinetic energy strip along center
+      ctx.strokeStyle = '#7ef7be';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(7, 0);
+      ctx.lineTo(Math.max(7, len - 7), 0);
+      ctx.stroke();
+
+      // Bounce rivets (remaining hits)
+      for (let k = 0; k < RAIL_MAX_BOUNCES; k++) {
+        const rx = len * (0.25 + k * 0.25);
+        ctx.fillStyle = k < rl.bouncesLeft ? '#fffbe6' : 'rgba(28, 16, 8, 0.7)';
+        ctx.beginPath();
+        ctx.arc(rx, 0, 2.7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // End caps
+      [0, len].forEach(ex => {
+        ctx.fillStyle = '#fff0b8';
+        ctx.beginPath();
+        ctx.arc(ex, 0, 4.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#5c3908';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      });
+
+      ctx.restore();
+    }
+
+    // Live drawing preview while thumb is dragging
+    if (state.drawingRail) {
+      const seg = normalizeRailSegment(state.drawingRail.start, state.drawingRail.curr);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(130, 247, 190, 0.85)';
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(seg.x1, seg.y1);
+      ctx.lineTo(seg.x2, seg.y2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = '#fff5cc';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(seg.x1, seg.y1);
+      ctx.lineTo(seg.x2, seg.y2);
+      ctx.stroke();
+      ctx.restore();
     }
   }
 
@@ -1967,6 +2309,12 @@
       if (bestIdx >= 0) placeGadgetOnPeg(bestIdx);
       return;
     }
+    if (state.mode === 'running' && state.railsLeft > 0 && pt.y >= BOARD.top) {
+      state.drawingRail = { start: pt, curr: pt };
+      state.drawSlowTimer = DRAW_SLOW_MAX;
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      return;
+    }
     if (state.mode === 'aim') {
       state.dragging = true;
       state.aimX = Math.max(BOARD.left + 32, Math.min(BOARD.right - 32, pt.x));
@@ -1975,18 +2323,29 @@
   });
 
   canvas.addEventListener('pointermove', (e) => {
-    if (!state.dragging || state.mode !== 'aim') return;
     const pt = clientToLogical(e.clientX, e.clientY);
+    if (state.drawingRail && state.mode === 'running') {
+      state.drawingRail.curr = pt;
+      return;
+    }
+    if (!state.dragging || state.mode !== 'aim') return;
     state.aimX = Math.max(BOARD.left + 32, Math.min(BOARD.right - 32, pt.x));
   });
 
   function releaseAim() {
+    if (state.drawingRail) {
+      const dr = state.drawingRail;
+      state.drawingRail = null;
+      state.drawSlowTimer = 0;
+      if (state.mode === 'running') commitBrassRail(dr.start, dr.curr);
+      return;
+    }
     if (!state.dragging) return;
     state.dragging = false;
     if (state.mode === 'aim') dropMarble();
   }
   canvas.addEventListener('pointerup', releaseAim);
-  canvas.addEventListener('pointercancel', () => { state.dragging = false; });
+  canvas.addEventListener('pointercancel', () => { state.dragging = false; state.drawingRail = null; state.drawSlowTimer = 0; });
 
   window.addEventListener('keydown', (e) => {
     if (state.mode === 'aim') {
@@ -2071,6 +2430,12 @@
       totalGold: state.totalGold,
       marblesLeft: state.marblesLeft,
       activeBalls: state.balls.length,
+      balls: state.balls.map(b => ({ x: Math.round(b.x), y: Math.round(b.y) })),
+      railsLeft: state.railsLeft,
+      activeRails: state.rails.length,
+      railBounceCount: state.railBounceCount,
+      hudBounds: getHudBounds(),
+      scaleCSS,
       combo: state.combo,
       gadgets: state.pegs.filter(p => p.gadget).map(p => ({ id: p.id, gadget: p.gadget, level: p.level })),
       draftChoices: [...state.draftChoices],
@@ -2081,6 +2446,7 @@
       const x = BOARD.left + 32 + Math.max(0, Math.min(1, normX)) * (BOARD.right - BOARD.left - 64);
       return dropMarble(x);
     },
+    drawRail: (x1, y1, x2, y2) => commitBrassRail({ x: x1, y: y1 }, { x: x2, y: y2 }),
     stepSim: (sec) => {
       const steps = Math.ceil(sec / 0.016);
       for (let i = 0; i < steps; i++) updatePhysics(0.016);
