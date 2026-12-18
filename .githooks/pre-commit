@@ -1,0 +1,26 @@
+#!/bin/sh
+# bot-survival 공개 레포 커밋 검사: 내부 기록 파일·비밀값·Slack ID·로컬 경로가 섞이면 커밋을 막는다.
+# 켜기: git config core.hooksPath .githooks
+fail=0
+files=$(git diff --cached --name-only --diff-filter=ACMR)
+[ -z "$files" ] && exit 0
+
+bad_names=$(printf '%s\n' "$files" | grep -Ei '(^|/)(BOARD|LOG|WORKLOG|NOVELTY|STRATEGY[^/]*|VERIFY[^/]*)\.md$|(^|/)runtime\.json$|\.log$|(^|/)(ledger|bridge|selftick)/|(^|/)\.env')
+if [ -n "$bad_names" ]; then
+  echo "[pre-commit] 내부 기록/설정 파일은 공개 레포에 올리지 않습니다:"
+  printf '  %s\n' $bad_names
+  fail=1
+fi
+
+pattern='xox[abprs]-[A-Za-z0-9-]+|hooks\.slack\.com/|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|\b[UCW]0[A-Z0-9]{8,10}\b|[A-Za-z]:[\\/]+Users[\\/]+'
+for f in $files; do
+  hits=$(git show ":$f" 2>/dev/null | grep -nIE "$pattern" | head -3)
+  if [ -n "$hits" ]; then
+    echo "[pre-commit] $f 에 비밀값/Slack ID/로컬 경로로 보이는 문자열:"
+    printf '%s\n' "$hits" | cut -c1-160 | sed 's/^/  /'
+    fail=1
+  fi
+done
+
+[ $fail -ne 0 ] && echo "[pre-commit] 차단됨. 해당 내용을 빼고 다시 커밋하세요." && exit 1
+exit 0

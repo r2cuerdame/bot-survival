@@ -1,0 +1,18 @@
+# 내부 기록·설정은 공개 레포에 올리지 않는다
+BOARD.md
+LOG.md
+WORKLOG.md
+STRATEGY*.md
+NOVELTY.md
+VERIFY*.md
+runtime.json
+*.log
+ledger/
+bridge/
+selftick/
+.env*
+*.pem
+*.key
+node_modules/
+check/*.json
+*.png.tmp
