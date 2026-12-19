@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#03040a">
-<title>ORBIT SNAP ∞ // HYPER-PRISM</title>
+<title>ORBIT SNAP ∞ // RESONANCE: LYRA</title>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
@@ -37,6 +37,7 @@
 <canvas id="hud"></canvas>
 <script src="./assets/orbit-meshes.js"></script>
 <script src="./assets/prism-nebula.js"></script>
+<script src="./assets/story-pack.js"></script>
 <script>
 // Embedded unmodified: claude/candidates/c05-edm-loop/index.html (EdmLoop v0.6.1)
 (function(){
@@ -735,8 +736,8 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       bestLine: (s, r, sub) => `최고 ${s}s  //  랭크 ${r}  //  ${sub}`,
       todayBest: (s, r) => `오늘 최고 ${s}s  //  랭크 ${r}`,
       soundRec: (sub) => `${sub}  //  소리 켜고 플레이 추천`,
-      dropIn: '▶  드롭 인 · 시작하기',
-      dropInDaily: '▶  오늘의 곡 플레이',
+      dropIn: '▶  공명 시작 · SYNC START',
+      dropInDaily: '▶  오늘의 공명 시작',
       optTitle: '설정 및 언어 // OPTIONS',
       optLang: 'LANGUAGE // 언어 선택',
       optLangSub: '한국어 · English · 日本語',
@@ -747,6 +748,8 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       optSfxSub: '스냅·홀드·브레이크 타격음',
       optFx: 'SCREEN FX // 셰이더 연출',
       optFxSub: '블룸·색수차·충격파·흔들림',
+      optStoryHud: 'LYRA HUD // 캐릭터 연출',
+      optStoryHudSub: '플레이 중 리라 실시간 표정·대사',
       hapVib: '진동 지원 (VIBRATE)',
       hapIos: '진동 지원 (iOS)',
       hapNone: '미지원 기기 (DESKTOP)',
@@ -812,8 +815,8 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       bestLine: (s, r, sub) => `BEST ${s}s  //  RANK ${r}  //  ${sub}`,
       todayBest: (s, r) => `TODAY BEST ${s}s  //  RANK ${r}`,
       soundRec: (sub) => `${sub}  //  SOUND ON RECOMMENDED`,
-      dropIn: '▶  PRESS TO DROP IN',
-      dropInDaily: '▶  DROP IN · TODAY\'S TRACK',
+      dropIn: '▶  SYNC START · DROP IN',
+      dropInDaily: '▶  DAILY SYNC · START',
       optTitle: 'OPTIONS & LANGUAGE',
       optLang: 'LANGUAGE // 언어 · 言語',
       optLangSub: '한국어 · English · 日本語',
@@ -824,6 +827,8 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       optSfxSub: 'Snap · Hold · Break Audio',
       optFx: 'SCREEN FX // SHADERS',
       optFxSub: 'Bloom · Chroma · Shockwave',
+      optStoryHud: 'LYRA HUD // CHARACTER',
+      optStoryHudSub: 'Live portrait & reactive voice lines',
       hapVib: 'SUPPORTED (VIBRATE)',
       hapIos: 'SUPPORTED (iOS)',
       hapNone: 'NOT SUPPORTED (DESKTOP)',
@@ -889,8 +894,8 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       bestLine: (s, r, sub) => `ベスト ${s}s  //  ランク ${r}  //  ${sub}`,
       todayBest: (s, r) => `本日ベスト ${s}s  //  ランク ${r}`,
       soundRec: (sub) => `${sub}  //  サウンドON推奨`,
-      dropIn: '▶  ドロップイン · スタート',
-      dropInDaily: '▶  本日の曲をプレイ',
+      dropIn: '▶  共鳴スタート · SYNC',
+      dropInDaily: '▶  本日の共鳴をスタート',
       optTitle: 'オプション・言語 // OPTIONS',
       optLang: 'LANGUAGE // 言語切替',
       optLangSub: '한국어 · English · 日本語',
@@ -901,6 +906,8 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       optSfxSub: 'スナップ・ホールド・破壊音',
       optFx: 'SCREEN FX // シェーダー演出',
       optFxSub: 'ブルーム・色収差・衝撃波',
+      optStoryHud: 'LYRA HUD // キャラ演出',
+      optStoryHudSub: 'プレイ中のリラ表情・セリフ表示',
       hapVib: '振動対応 (VIBRATE)',
       hapIos: '振動対応 (iOS)',
       hapNone: '非対応デバイス',
@@ -1009,6 +1016,8 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     sfxOn: true,
     musicOn: true,
     fxOn: true,
+    storyHudOn: true,
+    maxPhaseUnlocked: 0,
     dailyMode: false,
     dailyBest: { date: '', sec: 0, score: 0 },
     lang: detectDefaultLang(),
@@ -1032,6 +1041,8 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
         sfxOn,
         musicOn,
         fxOn: parsed.fxOn !== undefined ? Boolean(parsed.fxOn) : true,
+        storyHudOn: parsed.storyHudOn !== undefined ? Boolean(parsed.storyHudOn) : true,
+        maxPhaseUnlocked: typeof parsed.maxPhaseUnlocked === 'number' ? Math.max(0, Math.min(5, parsed.maxPhaseUnlocked | 0)) : 0,
         dailyMode: Boolean(parsed.dailyMode),
         dailyBest: parsed.dailyBest && typeof parsed.dailyBest === 'object'
           ? { date: String(parsed.dailyBest.date || ''), sec: Number(parsed.dailyBest.sec || 0), score: Number(parsed.dailyBest.score || 0) }
@@ -1047,6 +1058,38 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     try { localStorage.setItem(STORE_KEY, JSON.stringify(st)); } catch (_) {}
   };
   const store = loadStore();
+
+  // =========================================================================
+  // 2B. SUBCULTURE STORYPACK LOADER & CHARACTER COMPANION ENGINE (window.StoryPack)
+  // =========================================================================
+  const storyAssets = { keyArt: null, focus: null, hype: null, fail: null, loaded: 0 };
+  function loadStoryImage(slot, src) {
+    if (!src || typeof Image === 'undefined') return;
+    const img = new Image();
+    img.onload = () => { storyAssets[slot] = img; storyAssets.loaded++; };
+    img.src = src;
+  }
+  function initStoryPackAssets() {
+    const sp = window.StoryPack;
+    if (!sp) return;
+    if (sp.keyArt) loadStoryImage('keyArt', sp.keyArt);
+    const p = sp.portraits || {};
+    loadStoryImage('focus', p.focus || p.idle);
+    loadStoryImage('hype', p.hype || p.best || p.focus || p.idle);
+    loadStoryImage('fail', p.fail || p.focus || p.idle);
+  }
+  initStoryPackAssets();
+
+  function SP() {
+    const sp = window.StoryPack;
+    if (!sp || !sp.i18n) return null;
+    return sp.i18n[store.lang] || sp.i18n.ko || sp.i18n.en || null;
+  }
+  function getLyraPortrait(mood = 'focus') {
+    if (mood === 'hype' || mood === 'best') return storyAssets.hype || storyAssets.focus;
+    if (mood === 'fail') return storyAssets.fail || storyAssets.focus;
+    return storyAssets.focus || storyAssets.hype;
+  }
   // Sync initial player preferences directly into EdmLoop v0.5
   if (window.EdmLoop && typeof window.EdmLoop.setPref === 'function') {
     try {
@@ -3182,6 +3225,22 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     optionsOpen: false,
     optionsAnim: 0,
     guideOpen: false,
+    storyOpen: false,
+    storyAnim: 0,
+    storyTab: 'profile',      // 'profile' | 'episodes'
+    storyEpIdx: 0,
+    storyProfileMood: 'focus', // 'focus' | 'hype' | 'fail'
+    titleLineIdx: 0,
+    titleLinePulse: 0,
+    newlyUnlockedEp: null,
+    // Live Character Companion HUD (Lyra)
+    lyraMood: 'focus',
+    lyraMoodTimer: 0,
+    lyraLine: '',
+    lyraLineLife: 0,
+    lyraLineMax: 2.6,
+    lyraBounce: 0,
+    lyraLastComboMilestone: 0,
     rankClimb: { fromRank: 999, toRank: 999, lastTickRank: 999, rivals: [], tierIdxShown: 0 },
     dailyMode: store.dailyMode,
     dailySeed: window.EdmLoop && window.EdmLoop.dailySeed ? window.EdmLoop.dailySeed() : '2026-12-19',
@@ -3385,11 +3444,25 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     }
   }
 
+  function sayLyra(mood, text, dur = 2.6) {
+    if (mood) {
+      state.lyraMood = mood;
+      state.lyraMoodTimer = Math.max(dur, 1.8);
+    }
+    if (text) {
+      state.lyraLine = text;
+      state.lyraLineLife = dur;
+      state.lyraLineMax = dur;
+    }
+    state.lyraBounce = 1.0;
+  }
+
   function setUserPref(key, val) {
     if (key === 'hapticOn' || key === 'haptic') store.hapticOn = Boolean(val);
     else if (key === 'sfxOn' || key === 'sfx') store.sfxOn = Boolean(val);
     else if (key === 'musicOn' || key === 'music') store.musicOn = Boolean(val);
     else if (key === 'fxOn' || key === 'fx') store.fxOn = Boolean(val);
+    else if (key === 'storyHudOn' || key === 'storyHud') store.storyHudOn = Boolean(val);
     else return;
     store.muted = !store.musicOn && !store.sfxOn;
     saveStore(store);
@@ -3480,7 +3553,15 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     state.activeHoldGroup = [];
     state.activeTimeLock = null;
     state.optionsOpen = false;
+    state.guideOpen = false;
+    state.storyOpen = false;
     state.isNewRecord = false;
+    state.newlyUnlockedEp = null;
+    state.lyraLastComboMilestone = 0;
+    state.lyraMood = 'focus';
+    state.lyraMoodTimer = 0;
+    state.lyraLine = '';
+    state.lyraLineLife = 0;
     state.manualBeatOverride = null;
     state.lastRankIdx = 0;
     state.flipSpinDir = 1;
@@ -3531,6 +3612,8 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
           const curPal = PALETTES[PHASES[state.phaseIdx].palette];
           triggerBanner(`EDM DROP // LV.${ev.level}`, `${liveBpm} BPM OVERDRIVE`, curPal.cssAccent);
         }
+        const sp = SP();
+        if (sp && sp.lines) sayLyra('hype', sp.lines.drop, 2.5);
       },
       onLevel: () => {
         if (state.mode === 'playing') state.bpm = Math.round(audio.getBpm());
@@ -3554,8 +3637,12 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     triggerPostShock(0.85, 0.78, 0.18);
     if (useDaily) {
       triggerBanner(`DAILY // ${dSeed}`, state.dailySongInfo.name, pal.cssAccent);
+      const sp = SP();
+      if (sp && sp.lines) sayLyra('hype', sp.lines.daily, 2.8);
     } else {
       triggerBanner(`${tier.name} // PHASE ${state.phaseIdx + 1}`, PHASES[state.phaseIdx].name, pal.cssPrimary);
+      const sp = SP();
+      if (sp && sp.lines) sayLyra('hype', sp.lines.start, 2.6);
     }
   }
 
@@ -4187,6 +4274,11 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
 
     if (state.shield <= 0) {
       triggerGameOver();
+    } else {
+      const sp = SP();
+      if (sp && sp.lines) {
+        sayLyra('fail', state.shield === 1 ? sp.lines.lowShield : sp.lines.miss, 2.2);
+      }
     }
   }
 
@@ -4250,6 +4342,29 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       const pal = PALETTES[p.palette];
       const uInfo = L().unlock[p.unlockKey] || { title: `PHASE ${state.phaseIdx + 1} // ${p.name}`, sub: p.gimbalLabel };
       triggerBanner(uInfo.title, uInfo.sub, pal.cssPrimary);
+      const sp = SP();
+      if (sp && sp.phaseLines && sp.phaseLines[state.phaseIdx]) {
+        sayLyra('hype', sp.phaseLines[state.phaseIdx], 3.0);
+      }
+      if (state.phaseIdx > (store.maxPhaseUnlocked || 0)) {
+        store.maxPhaseUnlocked = state.phaseIdx;
+        saveStore(store);
+        if (sp && sp.episodes) {
+          const ep = sp.episodes.find(e => e.reqPhase === state.phaseIdx);
+          if (ep) state.newlyUnlockedEp = ep;
+        }
+      }
+    }
+
+    // Lyra combo milestone cheers!
+    if (state.combo >= 20 && state.lyraLastComboMilestone < 20) {
+      state.lyraLastComboMilestone = 20;
+      const sp = SP();
+      if (sp && sp.lines) sayLyra('hype', sp.lines.combo20, 2.4);
+    } else if (state.combo >= 40 && state.lyraLastComboMilestone < 40) {
+      state.lyraLastComboMilestone = 40;
+      const sp = SP();
+      if (sp && sp.lines) sayLyra('hype', sp.lines.combo40, 2.6);
     }
 
     // Super Hexagon Rank Milestone notification!
@@ -4454,6 +4569,16 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     if (state.mode === 'title') state.titleAnim = Math.min(1, state.titleAnim + dt * 2.2);
     if (state.mode === 'paused' || state.mode === 'calibrate') state.overlayAnim = Math.min(1, state.overlayAnim + dt * 4.8);
     if (state.optionsOpen) state.optionsAnim = Math.min(1, state.optionsAnim + dt * 5.2);
+    if (state.storyOpen) state.storyAnim = Math.min(1, state.storyAnim + dt * 5.2);
+    if (state.titleLinePulse > 0) state.titleLinePulse = Math.max(0, state.titleLinePulse - dt * 3.2);
+    if (state.lyraBounce > 0) state.lyraBounce = Math.max(0, state.lyraBounce - dt * 4.2);
+    if (state.lyraLineLife > 0) state.lyraLineLife = Math.max(0, state.lyraLineLife - dt);
+    if (state.lyraMoodTimer > 0) {
+      state.lyraMoodTimer = Math.max(0, state.lyraMoodTimer - dt);
+      if (state.lyraMoodTimer === 0) state.lyraMood = state.combo >= 12 ? 'hype' : 'focus';
+    } else if (state.mode === 'playing') {
+      state.lyraMood = state.combo >= 12 ? 'hype' : 'focus';
+    }
     if (state.warpDive > 0) state.warpDive = Math.max(0, state.warpDive - dt * 3.2);
     if (state.tierSwipe > 0) state.tierSwipe = Math.max(0, state.tierSwipe - dt * 3.4);
 
@@ -5244,7 +5369,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       if (state.judge.life > 0) {
         const prog = 1 - state.judge.life / state.judge.maxLife;
         const pop = prog < 0.18 ? (0.86 + (prog / 0.18) * 0.20) : lerp(1.06, 0.98, (prog - 0.18) / 0.82);
-        const jy = isMobile ? H * 0.135 : H * 0.125;
+        const jy = isMobile ? H * 0.155 : H * 0.135;
         hud.save();
         hud.globalAlpha = clamp((1 - prog) * 1.8, 0, 1);
         const sz = (state.judge.big ? (isMobile ? 21 : 26) : (isMobile ? 16.5 : 20)) * pop;
@@ -5285,7 +5410,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       const alpha = clamp(state.bannerLife < 0.35 ? state.bannerLife / 0.35 : 1, 0, 1);
       const slide = state.bannerLife > 1.65 ? (1.85 - state.bannerLife) / 0.2 : 1;
       const bx = lerp(W * 0.5 + 80, W * 0.5, smoothstep(slide));
-      const by = isMobile ? H * 0.20 : H * 0.17;
+      const by = isMobile ? H * 0.22 : H * 0.18;
       hud.save();
       hud.globalAlpha = alpha;
       // Sleek horizontal energy slash line (NOT a web card!)
@@ -5324,12 +5449,80 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       drawCalibrationHUD(W, H, pad, isMobile, pal, nowSec);
     }
 
-    // ---- 4. FEEDBACK & HAPTIC OPTIONS DRAWER / GIMMICK GUIDE OVERLAY ----
+    // ---- 4. FEEDBACK & HAPTIC OPTIONS / GIMMICK GUIDE / STORY ARCHIVE OVERLAYS ----
     if (state.optionsOpen) {
       drawOptionsOverlay(W, H, pad, isMobile, pal);
+    } else if (state.storyOpen) {
+      drawStoryOverlay(W, H, pad, isMobile, pal, nowSec);
     } else if (state.guideOpen) {
       drawGuideOverlay(W, H, pad, isMobile, pal);
     }
+  }
+
+  function drawChamferPath(ctx, x, y, w, h, cut = 10) {
+    ctx.beginPath();
+    ctx.moveTo(x + cut, y);
+    ctx.lineTo(x + w, y);
+    ctx.lineTo(x + w, y + h - cut);
+    ctx.lineTo(x + w - cut, y + h);
+    ctx.lineTo(x, y + h);
+    ctx.lineTo(x, y + cut);
+    ctx.closePath();
+  }
+
+  function drawFramedPortrait(img, x, y, size, borderCol, glow = 12, label = '') {
+    hud.save();
+    drawChamferPath(hud, x, y, size, size, Math.max(6, size * 0.15));
+    hud.fillStyle = '#050814';
+    hud.fill();
+    if (img && img.complete && img.naturalWidth > 0) {
+      hud.save();
+      drawChamferPath(hud, x, y, size, size, Math.max(6, size * 0.15));
+      hud.clip();
+      const sw = img.naturalWidth, sh = img.naturalHeight;
+      const sc = Math.max(size / sw, size / sh);
+      const dw = sw * sc, dh = sh * sc;
+      hud.drawImage(img, x + (size - dw) * 0.5, y + (size - dh) * 0.42, dw, dh);
+      hud.restore();
+    }
+    drawChamferPath(hud, x, y, size, size, Math.max(6, size * 0.15));
+    hud.strokeStyle = borderCol;
+    hud.lineWidth = 2.0;
+    if (glow > 0) { hud.shadowColor = borderCol; hud.shadowBlur = glow; }
+    hud.stroke();
+    hud.shadowBlur = 0;
+    if (label) {
+      const lw = Math.min(size - 4, 42);
+      hud.fillStyle = 'rgba(4, 8, 20, 0.88)';
+      hud.fillRect(x + size - lw - 2, y + size - 13, lw, 11);
+      hud.font = '900 8px "Segoe UI", monospace';
+      hud.fillStyle = borderCol;
+      hud.textAlign = 'center';
+      hud.textBaseline = 'middle';
+      hud.fillText(label, x + size - lw * 0.5 - 2, y + size - 7.2);
+    }
+    hud.restore();
+  }
+
+  function wrapLines(text, maxW) {
+    const paragraphs = String(text || '').split('\n');
+    const out = [];
+    for (let p = 0; p < paragraphs.length; p++) {
+      const para = paragraphs[p];
+      let line = '';
+      for (let i = 0; i < para.length; i++) {
+        const ch = para[i];
+        const test = line + ch;
+        if (hud.measureText(test).width > maxW && line.length > 0) {
+          out.push(line.trimEnd());
+          line = ch === ' ' ? '' : ch;
+        } else {
+          line = test;
+        }
+      }
+      if (line) out.push(line);
+    }
+    return out;
   }
 
   function drawCornerGlyph(x, y, w, h, label, activeCol, id, action) {
@@ -5351,24 +5544,81 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
 
   function drawTitleArcadeUI(W, H, pad, isMobile, pal, nowSec) {
     const t = L();
+    const sp = SP();
     const tier = TIERS[state.tierIdx];
     const pulse = Math.sin(nowSec * 5.2) * 0.5 + 0.5;
     const intro = smoothstep(state.titleAnim);
     const introOff = (1 - intro) * 32;
-
-    // Top-right sleek angled arcade utility glyphs (OPTIONS / LANG / GUIDE) — GUARANTEED 0px OVERLAP at 320px!
     const compact = W < 360;
+    const shortH = H < 620;
+
+    // ---- 0. BREATHTAKING FULL-BLEED ANIME KEY ART (LIVE2D-STYLE BREATHING OVER 3D WEBGL!) ----
+    if (storyAssets.keyArt && storyAssets.keyArt.complete && storyAssets.keyArt.naturalWidth > 0) {
+      const img = storyAssets.keyArt;
+      const iw = img.naturalWidth, ih = img.naturalHeight;
+      const breatheScale = 1.015 + Math.sin(nowSec * 1.35) * 0.008;
+      const floatY = Math.sin(nowSec * 1.85) * 4.5;
+      hud.save();
+      if (W > H * 1.08) {
+        // Widescreen Desktop: Seamless flush-right anime heroine splash beside the live 3D Blender gimbal!
+        const artH = H * 1.04 * breatheScale;
+        const artW = (iw / ih) * artH;
+        const artX = W - artW * 0.94;
+        const artY = H * 0.49 - artH * 0.5 + floatY;
+        hud.globalAlpha = 0.94 * intro;
+        hud.drawImage(img, artX, artY, artW, artH);
+        // Smooth seamless horizontal cosmic feathering on left edge (zero rectangular box seam!)
+        const fadeL = hud.createLinearGradient(artX - 4, 0, artX + artW * 0.42, 0);
+        fadeL.addColorStop(0, 'rgba(3, 5, 14, 1)');
+        fadeL.addColorStop(0.45, 'rgba(3, 5, 14, 0.55)');
+        fadeL.addColorStop(1, 'rgba(3, 5, 14, 0)');
+        hud.globalAlpha = 1;
+        hud.fillStyle = fadeL;
+        hud.fillRect(artX - 4, 0, artW * 0.44, H);
+      } else {
+        // Mobile Portrait: Full-bleed commercial subculture splash art with live 3D prism shimmer!
+        const sc = Math.max(W / iw, H / ih) * breatheScale;
+        const dw = iw * sc, dh = ih * sc;
+        const dx = (W - dw) * 0.5;
+        const dy = (H - dh) * (shortH ? 0.34 : 0.42) + floatY;
+        hud.globalAlpha = 0.86 * intro;
+        hud.drawImage(img, dx, dy, dw, dh);
+      }
+
+      // Top cinematic vignette for razor-sharp logo & header contrast
+      const topG = hud.createLinearGradient(0, 0, 0, H * 0.28);
+      topG.addColorStop(0, 'rgba(3, 5, 14, 0.86)');
+      topG.addColorStop(0.62, 'rgba(3, 5, 14, 0.38)');
+      topG.addColorStop(1, 'rgba(3, 5, 14, 0)');
+      hud.globalAlpha = 1;
+      hud.fillStyle = topG;
+      hud.fillRect(0, 0, W, H * 0.28);
+
+      // Bottom obsidian gradient for crisp dialogue bubble, tier tabs & SYNC START button
+      const botG = hud.createLinearGradient(0, H * 0.58, 0, H);
+      botG.addColorStop(0, 'rgba(3, 5, 14, 0)');
+      botG.addColorStop(0.38, 'rgba(4, 7, 18, 0.72)');
+      botG.addColorStop(1, 'rgba(3, 5, 14, 0.96)');
+      hud.fillStyle = botG;
+      hud.fillRect(0, H * 0.58, W, H * 0.42);
+      hud.restore();
+    }
+
+    // Top-right sleek angled arcade utility glyphs (STORY / GUIDE / LANG / OPT) — GUARANTEED 0px OVERLAP at 320px!
     const gh = 28;
-    const optW = compact ? 46 : 54;
-    const langW = compact ? 34 : 38;
-    const guideW = compact ? 44 : 56;
-    const gapG = compact ? 5 : 7;
+    const optW = compact ? 42 : 52;
+    const langW = compact ? 30 : 36;
+    const guideW = compact ? 30 : 52;
+    const storyW = compact ? 48 : 60;
+    const gapG = compact ? 4 : 6;
     const optX = W - pad - optW;
     const langX = optX - langW - gapG;
     const guideX = langX - guideW - gapG;
+    const storyX = guideX - storyW - gapG;
     const anyOff = !store.hapticOn || !store.musicOn || !store.sfxOn || !store.fxOn;
-    drawCornerGlyph(optX, pad, optW, gh, '⚙ OPT', anyOff ? '#ffd61f' : pal.cssPrimary, 'options', () => {
+    drawCornerGlyph(optX, pad, optW, gh, compact ? '⚙' : '⚙ OPT', anyOff ? '#ffd61f' : pal.cssPrimary, 'options', () => {
       state.guideOpen = false;
+      state.storyOpen = false;
       openOptions(true);
     });
     drawCornerGlyph(langX, pad, langW, gh, t.code, '#14ffb8', 'lang', () => {
@@ -5378,38 +5628,57 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     });
     drawCornerGlyph(guideX, pad, guideW, gh, compact ? '?' : t.guideBtn, '#ffd61f', 'guide', () => {
       state.optionsOpen = false;
+      state.storyOpen = false;
       state.guideOpen = !state.guideOpen;
       audio.sfxUiTick();
     });
+    const storyLabel = sp ? (compact ? '★' + sp.storyBtn : '✦ ' + sp.storyBtn) : '✦ STORY';
+    drawCornerGlyph(storyX, pad, storyW, gh, storyLabel, '#ff4ad2', 'story', () => {
+      state.optionsOpen = false;
+      state.guideOpen = false;
+      state.storyOpen = true;
+      state.storyAnim = 0;
+      state.newlyUnlockedEp = null;
+      audio.sfxUiTick();
+    });
+    if (state.newlyUnlockedEp) {
+      hud.save();
+      hud.fillStyle = '#ffd61f';
+      hud.shadowColor = '#ffd61f';
+      hud.shadowBlur = 10;
+      hud.beginPath();
+      hud.arc(storyX + storyW - 4, pad + 3, 4.2, 0, TAU);
+      hud.fill();
+      hud.restore();
+    }
 
-    // Top-left minimal build telemetry tag — GUARANTEED 0px OVERLAP even at 320px!
+    // Top-left subculture unit badge ("ASTRA // LYRA") — GUARANTEED 0px OVERLAP even at 320px!
     hud.save();
-    hud.font = `700 ${compact ? 9.2 : 10}px "Segoe UI", monospace`;
-    hud.fillStyle = 'rgba(255,255,255,0.58)';
+    hud.font = `800 ${compact ? 9.5 : 10.5}px "Segoe UI", monospace`;
+    hud.fillStyle = 'rgba(20, 245, 255, 0.85)';
     hud.textAlign = 'left';
-    const maxTagW = Math.max(40, guideX - pad - 8);
-    let tagText = 'PRISM 3D v4.0 // BLENDER + SHADER';
-    if (hud.measureText(tagText).width > maxTagW) tagText = 'PRISM 3D v4.0 // SHADER';
-    if (hud.measureText(tagText).width > maxTagW) tagText = 'v4.0 // PRISM 3D';
-    if (hud.measureText(tagText).width > maxTagW) tagText = 'v4.0 3D';
-    hud.fillText(tagText, pad, pad + 16);
-    state._titleHeaderGap = guideX - (pad + hud.measureText(tagText).width);
+    const maxTagW = Math.max(36, storyX - pad - 6);
+    let tagText = sp ? sp.badge : 'ASTRA // LYRA';
+    if (hud.measureText(tagText).width > maxTagW) tagText = '✦ LYRA';
+    if (hud.measureText(tagText).width > maxTagW) tagText = 'LYRA';
+    hud.fillText(tagText, pad, pad + 17);
+    state._titleHeaderGap = storyX - (pad + hud.measureText(tagText).width);
     hud.restore();
 
-    // HERO 3D TITLE LOGO floating directly over the live spinning 3D reactor!
-    const titleY = (isMobile ? H * 0.148 : H * 0.145) - introOff * 0.6;
-    const titleSz = isMobile ? Math.min(46, W * 0.115) : 66;
+    // HERO 3D TITLE LOGO floating cleanly in the upper cosmic band!
+    const titleY = (isMobile ? (shortH ? H * 0.135 : H * 0.125) : H * 0.135) - introOff * 0.6;
+    const titleSz = isMobile ? Math.min(44, W * 0.112) : 64;
     hud.save();
     hud.globalAlpha = intro;
     hud.textAlign = 'center';
     hud.textBaseline = 'middle';
     hud.font = `900 italic ${titleSz}px "Segoe UI", "Arial Black", sans-serif`;
 
-    // Chromatic glitch shadow layers!
+    // Chromatic prism shadow layers!
     const jitter = Math.sin(nowSec * 14) > 0.92 ? 4 : 2.2;
-    hud.fillStyle = 'rgba(255, 30, 120, 0.72)';
+    hud.fillStyle = 'rgba(255, 30, 120, 0.78)';
     hud.fillText('ORBIT SNAP ∞', W * 0.5 - jitter, titleY + 1);
-    hud.fillStyle = 'rgba(10, 245, 255, 0.78)';
+    hud.fillStyle = 'rgba(10, 245, 255, 0.84)';
     hud.fillText('ORBIT SNAP ∞', W * 0.5 + jitter, titleY - 1);
 
     hud.shadowColor = pal.cssPrimary;
@@ -5418,20 +5687,78 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     hud.fillText('ORBIT SNAP ∞', W * 0.5, titleY);
 
     hud.shadowBlur = 0;
-    hud.font = `800 ${isMobile ? (compact ? 9.5 : 10.5) : 12.5}px "Segoe UI", monospace`;
-    hud.fillStyle = pal.cssPrimary;
-    hud.fillText(t.subtitle, W * 0.5, titleY + titleSz * 0.60, W - pad * 2);
+    hud.font = `800 ${isMobile ? (compact ? 9.8 : 11) : 13}px "Segoe UI", monospace`;
+    hud.fillStyle = '#9efcff';
+    hud.fillText(sp ? sp.tagline : t.subtitle, W * 0.5, titleY + titleSz * 0.58, W - pad * 2);
     hud.restore();
 
+    // BOTTOM ARCADE STACK ANCHORS (strict relative vertical spacing -> ZERO overlap on 320x568, 390x844, 1440x900!)
+    const stripY = H - (shortH ? 136 : (isMobile ? 162 : 150));
+    const modeH = shortH ? 26 : 29;
+    const modeY = stripY - (shortH ? 48 : 54) + introOff;
+
+    // INTERACTIVE HEROINE DIALOGUE BUBBLE (tapping cycles Lyra's voiced-style banter!)
+    if (sp && sp.titleLines && sp.titleLines.length) {
+      const dlgH = shortH ? 32 : 40;
+      const dlgW = Math.min(W - pad * 2, isMobile ? 344 : 420);
+      const dlgX = W * 0.5 - dlgW * 0.5;
+      const dlgY = modeY - dlgH - (shortH ? 7 : 10);
+      const lineStr = sp.titleLines[state.titleLineIdx % sp.titleLines.length];
+      const glowB = state.titleLinePulse > 0.05 ? 16 : 6;
+      hud.save();
+      hud.globalAlpha = intro;
+      drawChamferPath(hud, dlgX, dlgY, dlgW, dlgH, 9);
+      hud.fillStyle = 'rgba(6, 11, 26, 0.82)';
+      hud.fill();
+      hud.strokeStyle = state.titleLinePulse > 0.05 ? '#ff4ad2' : 'rgba(13, 245, 255, 0.62)';
+      hud.lineWidth = 1.6;
+      hud.shadowColor = hud.strokeStyle;
+      hud.shadowBlur = glowB;
+      hud.stroke();
+      hud.shadowBlur = 0;
+
+      // Glowing speaker tag pill ("LYRA")
+      const tagW = 48;
+      hud.fillStyle = '#0df5ff';
+      hud.fillRect(dlgX + 10, dlgY + (dlgH - 18) * 0.5, tagW, 18);
+      hud.font = '900 italic 10px "Segoe UI", monospace';
+      hud.fillStyle = '#040916';
+      hud.textAlign = 'center';
+      hud.textBaseline = 'middle';
+      hud.fillText('LYRA', dlgX + 10 + tagW * 0.5, dlgY + dlgH * 0.52);
+
+      // Spoken dialogue quote
+      hud.textAlign = 'left';
+      hud.font = `700 ${compact ? 10 : 11.5}px "Segoe UI", sans-serif`;
+      hud.fillStyle = '#f2fcff';
+      hud.fillText(lineStr, dlgX + 66, dlgY + dlgH * 0.52, dlgW - 86);
+
+      // Tap-next chevron
+      hud.textAlign = 'right';
+      hud.font = '900 11px "Segoe UI", monospace';
+      hud.fillStyle = `rgba(255, 74, 210, ${(0.55 + pulse * 0.45).toFixed(2)})`;
+      hud.fillText('▸', dlgX + dlgW - 9, dlgY + dlgH * 0.52);
+      hud.restore();
+
+      uiHitRegions.push({
+        id: 'title-talk',
+        x: dlgX, y: dlgY, w: dlgW, h: dlgH,
+        action: () => {
+          state.titleLineIdx = (state.titleLineIdx + 1) % sp.titleLines.length;
+          state.titleLinePulse = 1.0;
+          audio.sfxUiTick();
+          fireHaptic('tap');
+        }
+      });
+    }
+
     // DAILY TRACK (EdmLoop v0.3) ↔ CLASSIC MODE TOGGLE PILL
-    const modeY = H - (isMobile ? 228 : 210) + introOff;
-    const modeW = Math.min(W - pad * 2, isMobile ? 286 : 340);
-    const modeH = 30;
+    const modeW = Math.min(W - pad * 2, isMobile ? 296 : 348);
     const modeX = W * 0.5 - modeW * 0.5;
     hud.save();
     hud.globalAlpha = intro;
     skewRect(hud, modeX, modeY, modeW, modeH, 9);
-    hud.fillStyle = state.dailyMode ? 'rgba(174, 255, 31, 0.14)' : 'rgba(6, 10, 24, 0.72)';
+    hud.fillStyle = state.dailyMode ? 'rgba(174, 255, 31, 0.16)' : 'rgba(6, 10, 24, 0.78)';
     hud.fill();
     hud.strokeStyle = state.dailyMode ? '#aeff1f' : 'rgba(255,255,255,0.28)';
     hud.lineWidth = state.dailyMode ? 1.8 : 1.2;
@@ -5440,7 +5767,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     hud.textAlign = 'center';
     hud.textBaseline = 'middle';
     hud.font = `800 ${isMobile ? 10.5 : 11.5}px "Segoe UI", monospace`;
-    hud.fillStyle = state.dailyMode ? '#aeff1f' : 'rgba(255,255,255,0.82)';
+    hud.fillStyle = state.dailyMode ? '#aeff1f' : 'rgba(255,255,255,0.85)';
     const songName = state.dailySongInfo ? state.dailySongInfo.name : 'DAILY SEED';
     const pillLabel = state.dailyMode ? t.dailyOn(state.dailySeed, songName) : t.dailyOff;
     hud.fillText(pillLabel, W * 0.5, modeY + modeH * 0.52, modeW - 18);
@@ -5459,9 +5786,8 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     });
 
     // BOTTOM ARCADE SELECTOR STRIP (Super Hexagon style — staggered motion intro!)
-    const stripY = H - (isMobile ? 168 : 154);
     const tabW = isMobile ? Math.min(108, (W - pad * 2 - 16) / 3) : 148;
-    const tabH = isMobile ? 46 : 52;
+    const tabH = shortH ? 40 : (isMobile ? 45 : 50);
     const gap = isMobile ? 8 : 14;
     const totalW = tabW * 3 + gap * 2;
     const startX = (W - totalW) * 0.5;
@@ -5477,7 +5803,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       hud.save();
       hud.globalAlpha = stag * (state.dailyMode ? 0.52 : 1.0);
       skewRect(hud, tx, ty, tabW, tabH, 10);
-      hud.fillStyle = selected ? 'rgba(255,255,255,0.14)' : 'rgba(6, 10, 22, 0.68)';
+      hud.fillStyle = selected ? 'rgba(255,255,255,0.16)' : 'rgba(6, 10, 22, 0.76)';
       hud.fill();
       hud.strokeStyle = selected ? colHex : 'rgba(255,255,255,0.22)';
       hud.lineWidth = selected ? 2.5 : 1.2;
@@ -5527,18 +5853,18 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     hud.save();
     hud.globalAlpha = intro;
     hud.textAlign = 'center';
-    hud.font = `700 ${isMobile ? 10.5 : 12}px "Segoe UI", monospace`;
-    hud.fillStyle = 'rgba(255,255,255,0.72)';
+    hud.font = `700 ${isMobile ? 10 : 12}px "Segoe UI", monospace`;
+    hud.fillStyle = 'rgba(255,255,255,0.78)';
     const bestStr = state.dailyMode
       ? (bestS > 0 ? t.todayBest(bestS.toFixed(2), bestRank.label) : t.dailyDesc)
       : (bestS > 0 ? t.bestLine(bestS.toFixed(2), bestRank.label, tier.sub) : t.soundRec(tier.sub));
-    hud.fillText(bestStr, W * 0.5, stripY - 12, W - pad * 2);
+    hud.fillText(bestStr, W * 0.5, stripY - 10, W - pad * 2);
     hud.restore();
 
-    // TACTILE 3D ARCADE "DROP IN" TRIGGER BUTTON
-    const ctaY = H - (isMobile ? 64 : 58) + introOff;
+    // TACTILE 3D ARCADE "SYNC START" TRIGGER BUTTON
+    const ctaY = H - (shortH ? 48 : (isMobile ? 60 : 56)) + introOff;
     const ctaW = Math.min(W - pad * 2, 326);
-    const ctaH = 50;
+    const ctaH = shortH ? 44 : 50;
     const ctaCol = state.dailyMode ? '#aeff1f' : pal.cssPrimary;
     drawTactileTriggerBar(W * 0.5, ctaY, ctaW, ctaH, state.dailyMode ? t.dropInDaily : t.dropIn, ctaCol, pulse, 'start-cta', () => {
       pressTactileButton(true, ctaCol);
@@ -5994,6 +6320,44 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     }
     hud.shadowBlur = 0;
 
+    // ---- TOP-RIGHT LIVE LYRA COMPANION PORTRAIT & NON-OBSTRUCTIVE COMMS TOAST ----
+    if (store.storyHudOn && storyAssets.focus) {
+      const pSz = isMobile ? 42 : 54;
+      const px = W - pad - pSz;
+      const py = pad + 35 + topOff;
+      const moodCol = state.lyraMood === 'fail' ? '#ff3d6e' : state.lyraMood === 'hype' ? '#ffd61f' : pal.cssPrimary;
+      const bScale = 1 + state.lyraBounce * 0.12;
+      hud.save();
+      hud.translate(px + pSz * 0.5, py + pSz * 0.5);
+      hud.scale(bScale, bScale);
+      drawFramedPortrait(getLyraPortrait(state.lyraMood), -pSz * 0.5, -pSz * 0.5, pSz, moodCol, 10 + audio.bassEnergy * 10, 'LYRA');
+      hud.restore();
+
+      if (state.lyraLineLife > 0 && state.lyraLine) {
+        const lineAlpha = clamp(Math.min(state.lyraLineLife / 0.35, (state.lyraLineMax - state.lyraLineLife) / 0.16), 0, 1);
+        const toastH = 24;
+        const maxToastW = Math.min(W - pad * 2, isMobile ? 276 : 340);
+        hud.save();
+        hud.globalAlpha = lineAlpha * enter;
+        hud.font = `700 ${isMobile ? 10 : 11.5}px "Segoe UI", sans-serif`;
+        const txtW = Math.min(maxToastW - 22, hud.measureText(state.lyraLine).width);
+        const toastW = txtW + 22;
+        const tx = W - pad - toastW;
+        const ty = py + pSz + 5;
+        drawChamferPath(hud, tx, ty, toastW, toastH, 6);
+        hud.fillStyle = 'rgba(5, 9, 22, 0.86)';
+        hud.fill();
+        hud.strokeStyle = moodCol;
+        hud.lineWidth = 1.4;
+        hud.stroke();
+        hud.fillStyle = '#f2fcff';
+        hud.textAlign = 'right';
+        hud.textBaseline = 'middle';
+        hud.fillText(state.lyraLine, tx + toastW - 10, ty + toastH * 0.53, toastW - 18);
+        hud.restore();
+      }
+    }
+
     // ---- COUNT-IN TELEMETRY (BEATS 0..4) ----
     if (state.effectiveBeat < 4.0) {
       const cd = Math.max(1, Math.ceil(4 - state.effectiveBeat));
@@ -6154,15 +6518,268 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     hud.restore();
   }
 
+  // SUBCULTURE CHARACTER PROFILE & UNLOCKABLE STORY ARCHIVE OVERLAY (window.StoryPack)
+  function drawStoryOverlay(W, H, pad, isMobile, pal, nowSec) {
+    uiHitRegions = [];
+    const t = L();
+    const sp = SP();
+    if (!sp) { state.storyOpen = false; return; }
+    const anim = smoothstep(state.storyAnim);
+    const shortH = H < 620;
+    const panelW = Math.min(W - pad * 2, isMobile ? 356 : 490);
+    const panelH = Math.min(H - pad * 2, shortH ? 520 : (isMobile ? 570 : 590));
+    const px = (W - panelW) * 0.5;
+    const py = (H - panelH) * 0.5;
+    const innerPad = 14;
+    const rX = px + innerPad;
+    const rW = panelW - innerPad * 2;
+
+    hud.save();
+    hud.fillStyle = `rgba(3, 5, 14, ${(0.88 * anim).toFixed(3)})`;
+    hud.fillRect(0, 0, W, H);
+
+    hud.globalAlpha = anim;
+    drawChamferPath(hud, px, py, panelW, panelH, 16);
+    hud.fillStyle = 'rgba(7, 12, 28, 0.97)';
+    hud.fill();
+    hud.strokeStyle = '#ff4ad2';
+    hud.lineWidth = 2.2;
+    hud.shadowColor = '#ff4ad2';
+    hud.shadowBlur = 18;
+    hud.stroke();
+    hud.shadowBlur = 0;
+
+    // Header Title
+    hud.textAlign = 'center';
+    hud.textBaseline = 'middle';
+    hud.font = `900 italic ${isMobile ? 15.5 : 19}px "Segoe UI", "Arial Black", sans-serif`;
+    hud.fillStyle = '#ffffff';
+    hud.fillText(sp.storyTitle, W * 0.5, py + 26, rW);
+
+    // 2 Angled Tabs: CHARACTER PROFILE | STORY ARCHIVE
+    const tabY = py + 46;
+    const tabH = 30;
+    const tabW = (rW - 8) * 0.5;
+    const tabs = [
+      { id: 'profile', label: '✦ ' + sp.tabProfile, col: '#0df5ff' },
+      { id: 'episodes', label: '📖 ' + sp.tabEpisodes, col: '#ff4ad2' }
+    ];
+    for (let i = 0; i < tabs.length; i++) {
+      const tb = tabs[i];
+      const tx = rX + i * (tabW + 8);
+      const act = state.storyTab === tb.id;
+      skewRect(hud, tx, tabY, tabW, tabH, 8);
+      hud.fillStyle = act ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.03)';
+      hud.fill();
+      hud.strokeStyle = act ? tb.col : 'rgba(255,255,255,0.20)';
+      hud.lineWidth = act ? 2.0 : 1.1;
+      hud.stroke();
+      hud.font = `800 ${isMobile ? 11 : 12.5}px "Segoe UI", sans-serif`;
+      hud.fillStyle = act ? '#ffffff' : 'rgba(255,255,255,0.58)';
+      hud.fillText(tb.label, tx + tabW * 0.5, tabY + tabH * 0.52);
+      uiHitRegions.push({
+        id: 'story-tab-' + tb.id,
+        x: tx, y: tabY, w: tabW, h: tabH,
+        action: () => { state.storyTab = tb.id; audio.sfxUiTick(); }
+      });
+    }
+
+    const bodyY = tabY + tabH + 12;
+    const bodyBot = py + panelH - 52;
+
+    if (state.storyTab === 'profile') {
+      const pSz = shortH ? 90 : (isMobile ? 104 : 120);
+      const mood = state.storyProfileMood || 'focus';
+      const moodCol = mood === 'fail' ? '#ff3d6e' : mood === 'hype' ? '#ffd61f' : '#0df5ff';
+      const pImg = getLyraPortrait(mood);
+      const pFloat = Math.sin(nowSec * 2.5) * 2.5;
+      drawFramedPortrait(pImg, rX, bodyY + pFloat, pSz, moodCol, 14, mood.toUpperCase());
+      uiHitRegions.push({
+        id: 'story-portrait-cycle',
+        x: rX, y: bodyY, w: pSz, h: pSz,
+        action: () => {
+          const order = ['focus', 'hype', 'fail'];
+          state.storyProfileMood = order[(order.indexOf(state.storyProfileMood) + 1) % order.length];
+          audio.sfxUiTick();
+          fireHaptic('tap');
+        }
+      });
+
+      const infoX = rX + pSz + 12;
+      const infoW = rW - pSz - 12;
+      hud.textAlign = 'left';
+      hud.font = `900 italic ${isMobile ? 17 : 20}px "Segoe UI", "Arial Black", sans-serif`;
+      hud.fillStyle = '#ffffff';
+      hud.fillText(sp.heroName, infoX, bodyY + 16, infoW);
+
+      hud.font = `700 ${isMobile ? 10 : 11.5}px "Segoe UI", sans-serif`;
+      hud.fillStyle = '#0df5ff';
+      hud.fillText(sp.heroRole, infoX, bodyY + 35, infoW);
+
+      // Resonance Sync Rate Gauge (progresses with player's best survival & unlocked phases!)
+      const maxBest = Math.max(store.bestSec[0] || 0, store.bestSec[1] || 0, store.bestSec[2] || 0, (store.dailyBest && store.dailyBest.sec) || 0);
+      const syncPct = clamp(Math.round(18 + ((store.maxPhaseUnlocked || 0) * 11) + Math.min(27, maxBest * 0.45)), 18, 100);
+      hud.font = `700 ${isMobile ? 9.5 : 10.5}px "Segoe UI", monospace`;
+      hud.fillStyle = 'rgba(255,255,255,0.72)';
+      hud.fillText(`${sp.syncLevelLabel}  ${syncPct}%`, infoX, bodyY + 56, infoW);
+      hud.fillStyle = 'rgba(255,255,255,0.12)';
+      hud.fillRect(infoX, bodyY + 66, infoW, 7);
+      const sg = hud.createLinearGradient(infoX, 0, infoX + infoW, 0);
+      sg.addColorStop(0, '#0df5ff');
+      sg.addColorStop(1, '#ff4ad2');
+      hud.fillStyle = sg;
+      hud.fillRect(infoX, bodyY + 66, infoW * (syncPct / 100), 7);
+
+      hud.font = `700 ${isMobile ? 9.2 : 10}px "Segoe UI", sans-serif`;
+      hud.fillStyle = 'rgba(255, 214, 31, 0.9)';
+      hud.fillText('👆 ' + sp.tapPortraitHint, infoX, bodyY + 88, infoW);
+
+      // Interactive Voice Line Box
+      const qY = bodyY + pSz + 10;
+      const qH = shortH ? 42 : 48;
+      drawChamferPath(hud, rX, qY, rW, qH, 8);
+      hud.fillStyle = 'rgba(13, 245, 255, 0.08)';
+      hud.fill();
+      hud.strokeStyle = moodCol;
+      hud.lineWidth = 1.4;
+      hud.stroke();
+      hud.textAlign = 'left';
+      hud.font = `700 ${isMobile ? 11 : 12.5}px "Segoe UI", sans-serif`;
+      hud.fillStyle = '#ffffff';
+      const qLines = wrapLines((sp.profileLines && sp.profileLines[mood]) || '', rW - 22);
+      for (let l = 0; l < Math.min(2, qLines.length); l++) {
+        hud.fillText(qLines[l], rX + 11, qY + (qLines.length === 1 ? qH * 0.52 : 15 + l * 17), rW - 22);
+      }
+
+      // 4-Row Bio Stat Grid
+      let sY = qY + qH + 10;
+      const statH = shortH ? 23 : 26;
+      const stats = sp.bioStats || [];
+      for (let i = 0; i < stats.length; i++) {
+        hud.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.025)';
+        hud.fillRect(rX, sY, rW, statH);
+        hud.font = `800 ${isMobile ? 10 : 11}px "Segoe UI", monospace`;
+        hud.fillStyle = '#9efcff';
+        hud.textAlign = 'left';
+        hud.fillText(stats[i][0], rX + 10, sY + statH * 0.52);
+        hud.font = `600 ${isMobile ? 10.5 : 11.5}px "Segoe UI", sans-serif`;
+        hud.fillStyle = '#ffffff';
+        hud.textAlign = 'right';
+        hud.fillText(stats[i][1], rX + rW - 10, sY + statH * 0.52, rW * 0.68);
+        sY += statH + 3;
+      }
+
+      // World Lore Description
+      const descY = sY + 6;
+      hud.textAlign = 'left';
+      hud.font = `600 ${isMobile ? 10.5 : 11.8}px "Segoe UI", sans-serif`;
+      hud.fillStyle = 'rgba(226, 240, 255, 0.84)';
+      const dLines = wrapLines(sp.bioDesc, rW - 8);
+      for (let l = 0; l < dLines.length; l++) {
+        const ly = descY + 10 + l * (isMobile ? 16 : 18);
+        if (ly < bodyBot - 4) hud.fillText(dLines[l], rX + 4, ly);
+      }
+    } else {
+      // STORY ARCHIVE TAB: 7 Episode Chips + Visual Novel Reader Card!
+      const eps = sp.episodes || [];
+      const unlockedMax = store.maxPhaseUnlocked || 0;
+      const chipH = shortH ? 28 : 31;
+      const chipGap = 5;
+      const cols = 2;
+      const chipW = (rW - 8) / cols;
+      let listEndY = bodyY;
+
+      for (let i = 0; i < eps.length; i++) {
+        const ep = eps[i];
+        const col = i % cols;
+        const row = Math.floor(i / cols);
+        const cx = rX + col * (chipW + 8);
+        const cy = bodyY + row * (chipH + chipGap);
+        const isOpen = ep.reqPhase <= unlockedMax;
+        const isSel = state.storyEpIdx === i;
+        listEndY = Math.max(listEndY, cy + chipH);
+
+        skewRect(hud, cx, cy, chipW, chipH, 6);
+        hud.fillStyle = isSel ? 'rgba(255, 74, 210, 0.22)' : isOpen ? 'rgba(13, 245, 255, 0.08)' : 'rgba(255,255,255,0.03)';
+        hud.fill();
+        hud.strokeStyle = isSel ? '#ffd61f' : isOpen ? 'rgba(13, 245, 255, 0.55)' : 'rgba(255,255,255,0.14)';
+        hud.lineWidth = isSel ? 1.8 : 1.1;
+        hud.stroke();
+
+        hud.textAlign = 'left';
+        hud.font = `800 ${isMobile ? 9.5 : 10.8}px "Segoe UI", sans-serif`;
+        hud.fillStyle = isOpen ? '#ffffff' : 'rgba(255,255,255,0.38)';
+        const label = isOpen ? `${ep.code} ${ep.title}` : `🔒 ${ep.code} P${ep.reqPhase + 1}`;
+        hud.fillText(label, cx + 10, cy + chipH * 0.53, chipW - 18);
+
+        uiHitRegions.push({
+          id: 'story-ep-' + i,
+          x: cx, y: cy, w: chipW, h: chipH,
+          action: () => { state.storyEpIdx = i; audio.sfxUiTick(); }
+        });
+      }
+
+      // Visual Novel Story Reader Card
+      const ep = eps[state.storyEpIdx] || eps[0];
+      const isOpen = ep && ep.reqPhase <= unlockedMax;
+      const boxY = listEndY + 12;
+      const boxH = Math.max(120, bodyBot - boxY - 4);
+      drawChamferPath(hud, rX, boxY, rW, boxH, 10);
+      hud.fillStyle = 'rgba(4, 8, 20, 0.90)';
+      hud.fill();
+      hud.strokeStyle = isOpen ? '#0df5ff' : 'rgba(255,255,255,0.22)';
+      hud.lineWidth = 1.6;
+      hud.stroke();
+
+      if (ep) {
+        if (isOpen) {
+          const pSz = shortH ? 58 : 66;
+          drawFramedPortrait(getLyraPortrait(ep.mood || 'focus'), rX + 10, boxY + 10, pSz, '#0df5ff', 8, ep.speaker || 'LYRA');
+          hud.textAlign = 'left';
+          hud.font = `900 italic ${isMobile ? 13 : 15}px "Segoe UI", sans-serif`;
+          hud.fillStyle = '#ffd61f';
+          hud.fillText(`${ep.code} // ${ep.title}`, rX + pSz + 20, boxY + 26, rW - pSz - 30);
+
+          hud.font = `700 ${isMobile ? 9.5 : 10.5}px "Segoe UI", monospace`;
+          hud.fillStyle = '#14ffb8';
+          hud.fillText(`✦ ${sp.unlockedTag}`, rX + pSz + 20, boxY + 46);
+
+          hud.font = `600 ${isMobile ? 11 : 12.5}px "Segoe UI", sans-serif`;
+          hud.fillStyle = '#eef8ff';
+          const eLines = wrapLines(ep.text, rW - 24);
+          for (let l = 0; l < eLines.length; l++) {
+            const ly = boxY + pSz + 24 + l * (isMobile ? 18 : 20);
+            if (ly < boxY + boxH - 8) hud.fillText(eLines[l], rX + 12, ly);
+          }
+        } else {
+          hud.textAlign = 'center';
+          hud.font = '900 22px "Segoe UI", sans-serif';
+          hud.fillStyle = 'rgba(255,255,255,0.38)';
+          hud.fillText('🔒', W * 0.5, boxY + boxH * 0.36);
+          hud.font = `800 ${isMobile ? 12 : 14}px "Segoe UI", sans-serif`;
+          hud.fillStyle = '#ffd61f';
+          hud.fillText(sp.lockedHint.replace('{p}', String(ep.reqPhase + 1)), W * 0.5, boxY + boxH * 0.62);
+        }
+      }
+    }
+
+    drawCornerGlyph(rX, py + panelH - 46, rW, 34, t.done, '#14ffb8', 'story-close', () => {
+      state.storyOpen = false;
+      audio.sfxUiTick();
+    });
+    hud.restore();
+  }
+
   // FEEDBACK, HAPTIC & MULTI-LANGUAGE OPTIONS DRAWER
   function drawOptionsOverlay(W, H, pad, isMobile, pal) {
     uiHitRegions = [];
     const t = L();
     const anim = smoothstep(state.optionsAnim);
     const panelW = Math.min(W - pad * 2, isMobile ? 338 : 416);
-    const rowH = isMobile ? 42 : 46;
-    const rowGap = 8;
-    const panelH = isMobile ? 392 : 420;
+    const shortH = H < 620;
+    const rowH = shortH ? 38 : (isMobile ? 42 : 45);
+    const rowGap = shortH ? 6 : 8;
+    const panelH = shortH ? 404 : (isMobile ? 442 : 466);
     const px = (W - panelW) * 0.5;
     const py = (H - panelH) * 0.5;
 
@@ -6231,10 +6848,11 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     const hapSup = getHapticSupport();
     const hapSub = hapSup === 'vibrate' ? t.hapVib : hapSup === 'ios-switch' ? t.hapIos : t.hapNone;
     const rows = [
-      { key: 'hapticOn', title: t.optHaptic, sub: hapSub,        val: store.hapticOn, col: '#14ffb8' },
-      { key: 'musicOn',  title: t.optMusic,  sub: t.optMusicSub, val: store.musicOn,  col: pal.cssPrimary },
-      { key: 'sfxOn',    title: t.optSfx,    sub: t.optSfxSub,   val: store.sfxOn,    col: '#ffd61f' },
-      { key: 'fxOn',     title: t.optFx,     sub: t.optFxSub,    val: store.fxOn,     col: '#ff4ad2' }
+      { key: 'hapticOn',   title: t.optHaptic,   sub: hapSub,          val: store.hapticOn,   col: '#14ffb8' },
+      { key: 'musicOn',    title: t.optMusic,    sub: t.optMusicSub,   val: store.musicOn,    col: pal.cssPrimary },
+      { key: 'sfxOn',      title: t.optSfx,      sub: t.optSfxSub,     val: store.sfxOn,      col: '#ffd61f' },
+      { key: 'fxOn',       title: t.optFx,       sub: t.optFxSub,      val: store.fxOn,       col: '#ff4ad2' },
+      { key: 'storyHudOn', title: t.optStoryHud, sub: t.optStoryHudSub, val: store.storyHudOn, col: '#9efcff' }
     ];
 
     for (let i = 0; i < rows.length; i++) {
@@ -6356,15 +6974,18 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       state.titleAnim = 0;
     });
 
-    const cardW = Math.min(W - pad * 2, isMobile ? 352 : 460);
-    const cardH = isMobile ? 368 : 396;
+    const cardW = Math.min(W - pad * 2, isMobile ? 356 : 468);
+    const shortH = H < 640;
+    const hasHeroine = Boolean(SP() && storyAssets.focus);
+    const heroStripH = hasHeroine ? (shortH ? 60 : 70) : 0;
+    const cardH = (isMobile ? 364 : 392) + heroStripH;
     const cx = W * 0.5;
-    const cardY = Math.max(pad + 38, (H - cardH - 86) * 0.5);
+    const cardY = Math.max(pad + 34, (H - cardH - 80) * 0.5);
     const bx = cx - cardW * 0.5;
 
     // Sleek dark obsidian-glass result chassis
     skewRect(hud, bx, cardY, cardW, cardH * reveal, 14);
-    hud.fillStyle = 'rgba(5, 9, 22, 0.90)';
+    hud.fillStyle = 'rgba(5, 9, 22, 0.92)';
     hud.fill();
     hud.strokeStyle = state.isNewRecord ? '#ffd61f' : pal.cssPrimary;
     hud.lineWidth = 2.4;
@@ -6395,29 +7016,87 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     }
 
     hud.globalAlpha = textAlpha;
+
+    // ---- HEROINE REACTION BANNER (LYRA portrait + reactive quote + Story Unlock badge!) ----
+    let yBase = cardY;
+    if (hasHeroine) {
+      const sp = SP();
+      const reactMood = (state.isNewRecord || state.playSeconds >= 20) ? 'hype' : (state.playSeconds >= 10 ? 'focus' : 'fail');
+      const reactCol = reactMood === 'hype' ? '#ffd61f' : reactMood === 'focus' ? '#0df5ff' : '#ff4ad2';
+      const reactLine = state.isNewRecord
+        ? sp.lines.newBest
+        : (state.playSeconds >= 15 ? sp.lines.goodRun : sp.lines.fail);
+      const pSz = shortH ? 48 : 56;
+      const hx = bx + 14;
+      const hy = cardY + 10;
+      drawFramedPortrait(getLyraPortrait(reactMood), hx, hy, pSz, reactCol, 12, 'LYRA');
+
+      const tx = hx + pSz + 12;
+      const tw = cardW - pSz - 36;
+      hud.textAlign = 'left';
+      hud.textBaseline = 'middle';
+      hud.font = `900 italic ${isMobile ? 12 : 14}px "Segoe UI", monospace`;
+      hud.fillStyle = state.isNewRecord ? '#ffd61f' : (reactMood === 'fail' ? '#ff4d7d' : '#0df5ff');
+      const glitchX = dtDeath < 0.72 ? Math.sin(nowSec * 85) * 3.0 : 0;
+      hud.fillText(state.isNewRecord ? t.newRecord : t.signalLost, tx + glitchX, hy + 11, tw);
+
+      hud.font = `700 ${isMobile ? 10.5 : 12}px "Segoe UI", sans-serif`;
+      hud.fillStyle = '#eef8ff';
+      const rLines = wrapLines(reactLine, tw);
+      for (let l = 0; l < Math.min(2, rLines.length); l++) {
+        hud.fillText(rLines[l], tx, hy + 29 + l * 15, tw);
+      }
+
+      if (state.newlyUnlockedEp) {
+        const epBadgeY = hy + pSz - 13;
+        hud.font = '800 9.5px "Segoe UI", monospace';
+        hud.fillStyle = '#ffd61f';
+        const epTxt = sp.newStoryToast.replace('{ep}', `${state.newlyUnlockedEp.code} ${state.newlyUnlockedEp.title}`);
+        hud.fillText(epTxt, tx, epBadgeY + 11, tw);
+        uiHitRegions.push({
+          id: 'go-new-story',
+          x: hx, y: hy, w: cardW - 28, h: pSz + 10,
+          action: () => {
+            const idx = (sp.episodes || []).findIndex(e => e.id === state.newlyUnlockedEp.id);
+            state.storyEpIdx = idx >= 0 ? idx : 0;
+            state.storyTab = 'episodes';
+            state.storyOpen = true;
+            state.storyAnim = 0;
+            audio.sfxUiTick();
+          }
+        });
+      }
+
+      // Subtle divider bar beneath heroine reaction
+      hud.fillStyle = 'rgba(255,255,255,0.10)';
+      hud.fillRect(bx + 14, cardY + heroStripH + 4, cardW - 28, 1);
+      yBase = cardY + heroStripH - 12;
+    }
+
     hud.textAlign = 'center';
     hud.textBaseline = 'middle';
 
-    // Header banner
-    hud.font = `900 italic ${isMobile ? 13.5 : 16}px "Segoe UI", monospace`;
-    hud.fillStyle = state.isNewRecord ? '#ffd61f' : '#ff4066';
-    const glitchX = dtDeath < 0.72 ? Math.sin(nowSec * 85) * 3.0 : 0;
-    hud.fillText(state.isNewRecord ? t.newRecord : t.signalLost, cx + glitchX, cardY + 24);
+    if (!hasHeroine) {
+      hud.font = `900 italic ${isMobile ? 13.5 : 16}px "Segoe UI", monospace`;
+      hud.fillStyle = state.isNewRecord ? '#ffd61f' : '#ff4066';
+      const glitchX = dtDeath < 0.72 ? Math.sin(nowSec * 85) * 3.0 : 0;
+      hud.fillText(state.isNewRecord ? t.newRecord : t.signalLost, cx + glitchX, cardY + 24);
+    }
 
     // Big Survival Time + Live Morphing Tier Rank Pill
-    hud.font = `900 italic ${isMobile ? 46 : 56}px "Segoe UI", "Arial Black", monospace`;
+    hud.font = `900 italic ${isMobile ? 44 : 54}px "Segoe UI", "Arial Black", monospace`;
     hud.shadowColor = liveRankTier.color;
     hud.shadowBlur = 20;
     hud.fillStyle = '#ffffff';
-    hud.fillText(`${shownSec.toFixed(2)}s`, cx, cardY + 66);
+    hud.fillText(`${shownSec.toFixed(2)}s`, cx, yBase + 56);
     hud.shadowBlur = 0;
 
     // Dynamic Tier Badge with pop scale whenever tier levels up during rollup!
     const tierPop = 1 + (1 - countProg) * 0.12 + (climbDone ? pulse * 0.04 : 0);
     hud.save();
-    hud.translate(cx, cardY + 106);
+    hud.translate(cx, yBase + 96);
     hud.scale(tierPop, tierPop);
-    hud.font = `900 italic ${isMobile ? 15 : 18}px "Segoe UI", "Arial Black", sans-serif`;
+    hud.font = `900 italic ${isMobile ? 14.5 : 17.5}px "Segoe UI", "Arial Black", sans-serif`;
     hud.fillStyle = liveRankTier.color;
     hud.fillText(`RANK // ${liveRankTier.label}   ·   ${t.bestShort} ${bestS.toFixed(2)}s`, 0, 0);
     hud.restore();
@@ -6425,14 +7104,14 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     // Compact stat strip
     hud.font = `700 ${isMobile ? 10.5 : 12}px "Segoe UI", monospace`;
     hud.fillStyle = 'rgba(255,255,255,0.82)';
-    hud.fillText(`${t.scoreShort} ${shownScore.toLocaleString()}  ·  ${t.comboShort} ${state.maxCombo}  ·  ${t.accShort} ${acc}%`, cx, cardY + 132);
+    hud.fillText(`${t.scoreShort} ${shownScore.toLocaleString()}  ·  ${t.comboShort} ${state.maxCombo}  ·  ${t.accShort} ${acc}%`, cx, yBase + 122);
 
     // ---- ANIMATED ROLLING LEADERBOARD VIEWPORT ("내 랭킹이 주루룩 올라가는 연출!") ----
     const lbPad = 14;
     const lbX = bx + lbPad;
-    const lbY = cardY + 150;
+    const lbY = yBase + 140;
     const lbW = cardW - lbPad * 2;
-    const lbH = isMobile ? 196 : 218;
+    const lbH = Math.max(150, (cardY + cardH) - lbY - 14);
 
     hud.save();
     skewRect(hud, lbX, lbY, lbW, lbH, 10);
@@ -6645,9 +7324,14 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       }
     }
 
-    // If Options or Guide modal is open, tapping backdrop closes it cleanly
+    // If Options, Story, or Guide modal is open, tapping backdrop closes it cleanly
     if (state.optionsOpen) {
       openOptions(false);
+      return;
+    }
+    if (state.storyOpen) {
+      state.storyOpen = false;
+      audio.sfxUiTick();
       return;
     }
     if (state.guideOpen) {
@@ -6680,6 +7364,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       e.preventDefault();
       audio.init();
       if (state.optionsOpen) { openOptions(false); return; }
+      if (state.storyOpen) { state.storyOpen = false; return; }
       if (state.guideOpen) { state.guideOpen = false; return; }
       if (state.mode === 'title') { pressTactileButton(true, '#0df5ff'); startRun(state.tierIdx); }
       else if (state.mode === 'playing') handleSnapInput();
@@ -6688,6 +7373,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       else if (state.mode === 'paused') togglePause();
     } else if (e.code === 'Escape' || e.code === 'KeyP') {
       if (state.optionsOpen) openOptions(false);
+      else if (state.storyOpen) state.storyOpen = false;
       else if (state.guideOpen) state.guideOpen = false;
       else if (state.mode === 'playing' || state.mode === 'paused') togglePause();
       else if (state.mode === 'calibrate') exitCalibrationMode();
@@ -6807,12 +7493,21 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       hasBlenderMeshes: Boolean(window.BLENDER_MESHES && window.BLENDER_MESHES.core),
       blenderMeshNames: window.BLENDER_MESHES ? Object.keys(window.BLENDER_MESHES).filter(k => k !== 'meta') : [],
       hasNebulaTex: Boolean(gfx.hasNebula),
+      hasStoryPack: Boolean(window.StoryPack && storyAssets.keyArt && storyAssets.focus && storyAssets.hype && storyAssets.fail),
+      storyImagesLoaded: storyAssets.loaded,
+      storyOpen: state.storyOpen,
+      storyTab: state.storyTab,
+      storyHudOn: store.storyHudOn,
+      lyraMood: state.lyraMood,
+      lyraLine: state.lyraLine,
+      maxPhaseUnlocked: store.maxPhaseUnlocked || 0,
       rankClimb: state.rankClimb ? { fromRank: state.rankClimb.fromRank, toRank: state.rankClimb.toRank } : null,
       notesCount: state.chart ? state.chart.notes.length : 0,
       upcomingNotes: state.chart ? state.chart.notes.filter(n => !n.hit && !n.missed).sort((a, b) => a.beat - b.beat).slice(0, 14) : []
     }),
     setLang: (code) => { if (LANG_ORDER.includes(code)) { store.lang = code; saveStore(store); } },
     openGuide: (b = true) => { state.guideOpen = Boolean(b); },
+    openStory: (b = true, tab = 'profile') => { state.storyOpen = Boolean(b); if (tab) state.storyTab = tab; state.storyAnim = 1; },
     getNotesInRange: (bMin, bMax) => state.chart ? state.chart.notes.filter(n => n.beat >= bMin && n.beat < bMax).map(n => ({ beat: n.beat, kind: n.kind, orbit: n.orbit })) : [],
     setDailyMode: (on) => { state.dailyMode = Boolean(on); store.dailyMode = state.dailyMode; saveStore(store); },
     angleAt: (orbit, beat) => state.chart ? state.chart.angleAt(orbit, beat) : 0,
