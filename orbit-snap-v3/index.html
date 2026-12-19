@@ -3622,6 +3622,12 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     state.hitFlashes.push({ x, y, z, col: [...col], size, life: 0.14, maxLife: 0.14 });
   }
 
+  // Miss mark: red X left where the note slipped past (0.42 s), so the player sees WHICH note was lost.
+  function spawnMissMark(x, y, z) {
+    if (state.hitFlashes.length >= 4) state.hitFlashes.shift();
+    state.hitFlashes.push({ x, y, z, col: [1.0, 0.18, 0.30], size: 0.62, life: 0.42, maxLife: 0.42, miss: true });
+  }
+
   function setJudgeDisplay(text, colCss, big = false, sub = '') {
     state.judge.text = text;
     state.judge.sub = sub;
@@ -4548,6 +4554,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       const spec = RING_SPECS[note.orbit];
       const [px, py, pz] = orbitPoint3D(note.orbit, Math.cos(note.angle) * spec.radius, Math.sin(note.angle) * spec.radius, 0.2);
       spawnPopup(px, py, pz, label, '#ff2e4c', true);
+      spawnMissMark(px, py, pz);
     } else {
       spawnPopup(0, -0.5, 0.6, label, '#ff2e4c', true);
     }
@@ -5628,6 +5635,17 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       const cdx = gfx.camPos[0] - f.x, cdy = gfx.camPos[1] - f.y, cdz = gfx.camPos[2] - f.z;
       const cl = Math.hypot(cdx, cdy, cdz) || 1, pull = 1.1 / cl;
       const fx = f.x + cdx * pull, fy = f.y + cdy * pull, fz = f.z + cdz * pull;
+      if (f.miss) {
+        // X snaps in slightly oversized, settles, then fades (holds full strength for the first ~40%)
+        const am = prog < 0.4 ? 1 : Math.pow(1 - (prog - 0.4) / 0.6, 1.4);
+        const S = f.size * (prog < 0.12 ? 1.25 - prog * 2.1 : 1.0), k = 0.7071;
+        for (const [wm, col] of [[0.16, f.col], [0.06, [1, 0.72, 0.78]]]) {
+          const W = f.size * wm;
+          gfx.pushQuad(true, [fx - S * k, fy - S * k, fz], [fx - W * k, fy + W * k, fz], [fx + S * k, fy + S * k, fz], [fx + W * k, fy - W * k, fz], [0, 0, 1], col, am);
+          gfx.pushQuad(true, [fx - S * k, fy + S * k, fz], [fx + W * k, fy + W * k, fz], [fx + S * k, fy - S * k, fz], [fx - W * k, fy - W * k, fz], [0, 0, 1], col, am);
+        }
+        continue;
+      }
       gfx.pushQuad(true, [fx - L, fy, fz], [fx, fy + w, fz], [fx + L, fy, fz], [fx, fy - w, fz], [0, 0, 1], wc, a);
       gfx.pushQuad(true, [fx, fy - L * 0.7, fz], [fx + w, fy, fz], [fx, fy + L * 0.7, fz], [fx - w, fy, fz], [0, 0, 1], wc, a);
       gfx.pushQuad(true, [fx - c, fy, fz], [fx, fy + c, fz], [fx + c, fy, fz], [fx, fy - c, fz], [0, 0, 1], [1, 1, 1], a);
