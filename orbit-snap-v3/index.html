@@ -5814,8 +5814,23 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
         bannerFs = Math.max(14, Math.floor(bannerFs * bannerMaxW / bannerTw));
         hud.font = `900 italic ${bannerFs}px "Segoe UI", "Arial Black", sans-serif`;
       }
+      // On small phones the banner sits across the top of the rings: if a gem due within ~2.5 beats is
+      // under either line, ghost the banner so the note to play stays readable.
+      let bGhost = 0;
+      if (state.mode === 'playing') {
+        const marks = collectNoteMarks();
+        const titleHalfW = Math.min(bannerTw * bannerFs / (isMobile ? 22 : 30), bannerMaxW) * 0.5 + 14;
+        const subFs = isMobile ? 11 : 13;
+        hud.font = `700 ${subFs}px "Segoe UI", monospace`;
+        const subHalfW = Math.min(hud.measureText(state.bannerSub).width, bannerMaxW) * 0.5 + 14;
+        hud.font = `900 italic ${bannerFs}px "Segoe UI", "Arial Black", sans-serif`;
+        bGhost = easeGhost('bannerGhost', Math.max(
+          gemCover(marks, bx, by, titleHalfW, bannerFs * 0.5 + 14, 2.5),
+          gemCover(marks, bx, by + 32, subHalfW, subFs * 0.5 + 14, 2.5)), nowSec);
+      }
+      hud.globalAlpha = alpha * (1 - bGhost * 0.7);
       hud.shadowColor = state.bannerColor;
-      hud.shadowBlur = 18;
+      hud.shadowBlur = 18 * (1 - bGhost);
       hud.fillStyle = '#ffffff';
       hud.fillText(state.bannerText, bx, by, bannerMaxW);
 
@@ -6540,31 +6555,61 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     });
   }
 
+  // Screen spots of every live note gem, so HUD text (callouts, combo line, phase banner) never parks on one.
+  // soon = beats until it must be played (catch: until its first catch; negative once it is in play).
+  function collectNoteMarks() {
+    const marks = [];
+    if (!state.chart) return marks;
+    const effB = state.effectiveBeat;
+    for (let i = 0; i < state.chart.notes.length; i++) {
+      const m = state.chart.notes[i];
+      if (m.hit || m.missed) continue;
+      const ba = m.beat - effB;
+      const soon = m.kind !== 'catch' ? ba : m.firstBeat - effB;
+      if (m.kind !== 'catch' ? (ba > 4.2 || ba < -0.3) : soon > 4.2) continue;
+      const sc = state.orbitScale[m.orbit];
+      if (sc < 0.2) continue;
+      const mr = RING_SPECS[m.orbit].radius * sc;
+      const [mx, my, mz] = orbitPoint3D(m.orbit, Math.cos(m.angle) * mr, Math.sin(m.angle) * mr, 0.34);
+      const ms = gfx.project3D(mx, my, mz);
+      if (ms) marks.push({ n: m, x: ms.x, y: ms.y, soon });
+    }
+    return marks;
+  }
+
+  // 0 = no gem under this text box, 1 = a gem well inside it (gem ~16 px radius + a little air).
+  function gemCover(marks, cx, cy, halfW, halfH, maxSoon) {
+    let covered = 0;
+    for (const mk of marks) {
+      if (mk.soon > maxSoon) continue;
+      const gx = Math.abs(mk.x - cx) - halfW, gy = Math.abs(mk.y - cy) - halfH;
+      const over = clamp(-Math.max(gx, gy) / 10, 0, 1);
+      if (over > covered) covered = over;
+    }
+    return covered;
+  }
+
+  // eased ghost amount per text (key on state), so it fades rather than blinks as notes come and go
+  function easeGhost(key, target, nowSec) {
+    const tk = key + 'T';
+    const dt = clamp(nowSec - (state[tk] || nowSec), 0, 0.1);
+    state[tk] = nowSec;
+    state[key] = (state[key] || 0) + (target - (state[key] || 0)) * Math.min(1, dt * 14);
+    return state[key];
+  }
+
   function drawPlayingHUD(W, H, pad, isMobile, pal, nowSec) {
     const p = PHASES[state.phaseIdx];
     const rank = getCurrentRank(state.playSeconds);
     const enter = smoothstep(1 - state.warpDive);
     const topOff = (1 - enter) * -48;
-    // Screen spots of every note on screen (filled below), so callouts and the combo line never park on one.
-    const noteMarks = [];
+    const noteMarks = collectNoteMarks();
 
     // ---- RADIALLY-OFFSET COMPACT 3D CALLOUTS (PUSHED OUTSIDE RING SO NEEDLE & TRACK STAY 100% VISIBLE!) ----
     if (state.chart) {
       const effB = state.effectiveBeat;
       const drawnHoldGroups = new Set();
       // (+0.78 lands exactly on the next ring out: inner 1.58+0.78 = mid 2.38, mid+0.78 = outer 3.16.)
-      for (let i = 0; i < state.chart.notes.length; i++) {
-        const m = state.chart.notes[i];
-        if (m.hit || m.missed) continue;
-        const ba = m.beat - effB;
-        if (m.kind !== 'catch' ? (ba > 4.2 || ba < -0.3) : (m.firstBeat - effB) > 4.2) continue;
-        const sc = state.orbitScale[m.orbit];
-        if (sc < 0.2) continue;
-        const mr = RING_SPECS[m.orbit].radius * sc;
-        const [mx, my, mz] = orbitPoint3D(m.orbit, Math.cos(m.angle) * mr, Math.sin(m.angle) * mr, 0.34);
-        const ms = gfx.project3D(mx, my, mz);
-        if (ms) noteMarks.push({ n: m, x: ms.x, y: ms.y });
-      }
       const PILL_OFFS = [0.78, 1.22, -0.42];
       const drawOffsetPill = (orbit, ang, rad, bw, bh, bgCol, borderCol, borderW, fontSz, label, self) => {
         const [ax, ay, az] = orbitPoint3D(orbit, Math.cos(ang) * rad, Math.sin(ang) * rad, 0.34);
@@ -6809,17 +6854,8 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       // On small phones the outer ring's bottom runs right through this line: if a live note gem sits
       // under the text, ghost it down so the gem stays readable (eases back once the note is gone).
       const cTxt = `${state.combo}× COMBO`;
-      const cHalfW = hud.measureText(cTxt).width * 0.5 + 14, cHalfH = cSz * 0.5 + 14;
-      let covered = 0;
-      for (const mk of noteMarks) {
-        const gx = Math.abs(mk.x - W * 0.5) - cHalfW, gy = Math.abs(mk.y - btnTopY) - cHalfH;
-        const over = clamp(-Math.max(gx, gy) / 10, 0, 1);   // 0 = clear, 1 = gem well inside the box
-        if (over > covered) covered = over;
-      }
-      const cdt = clamp(nowSec - (state.comboGhostT || nowSec), 0, 0.1);
-      state.comboGhostT = nowSec;
-      state.comboGhost = (state.comboGhost || 0) + (covered - (state.comboGhost || 0)) * Math.min(1, cdt * 14);
-      const ghost = state.comboGhost;
+      const ghost = easeGhost('comboGhost',
+        gemCover(noteMarks, W * 0.5, btnTopY, hud.measureText(cTxt).width * 0.5 + 14, cSz * 0.5 + 14, Infinity), nowSec);
       hud.globalAlpha = 1 - ghost * 0.74;
       hud.shadowColor = state.combo >= 16 ? pal.cssAccent : pal.cssPrimary;
       hud.shadowBlur = 14 * (1 - ghost);
