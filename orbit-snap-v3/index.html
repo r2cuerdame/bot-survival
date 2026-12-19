@@ -5261,6 +5261,22 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       const effB = state.effectiveBeat;
       const syncGroups = new Map();
       const syncHoldGroups = new Map();
+      // Screen spots of the notes about to be hit. A later gem on another ring that lands on one of them
+      // sinks and shrinks so the note to hit now stays whole (the inner ring sits z+0.26 nearer the camera,
+      // so a tall inner gem 2 beats out otherwise paints over the top of the mid-ring gem under it).
+      const soonMarks = [];
+      for (let i = 0; i < state.chart.notes.length; i++) {
+        const m = state.chart.notes[i];
+        if (m.hit || m.missed) continue;
+        const ba = m.beat - effB;
+        if (ba > 1.6 || ba < -0.3) continue;
+        const sc = state.orbitScale[m.orbit];
+        if (sc < 0.2) continue;
+        const mr = RING_SPECS[m.orbit].radius * sc;
+        const [mx, my, mz] = orbitPoint3D(m.orbit, Math.cos(m.angle) * mr, Math.sin(m.angle) * mr, 0.34);
+        const ms = gfx.project3D(mx, my, mz);
+        if (ms) soonMarks.push({ n: m, ba, x: ms.x, y: ms.y });
+      }
 
       for (let i = 0; i < state.chart.notes.length; i++) {
         const n = state.chart.notes[i];
@@ -5280,6 +5296,26 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
         const rad = spec.radius * sc;
         const g = state.gimbal[n.orbit];
 
+        // Yield to a sooner note on another ring under this gem on screen (eases in with distance and with
+        // how close that note is; eases back out over ~0.2 s once it is hit, no pop)
+        let yieldT = 0;
+        if (n.kind !== 'hold' && soonMarks.length) {
+          let sx = 0, sy = 0, have = false;
+          for (const mk of soonMarks) {
+            if (mk.n === n || mk.n.orbit === n.orbit || mk.ba > beatsAway - 0.5) continue;
+            if (!have) {
+              const [px3, py3, pz3] = orbitPoint3D(n.orbit, Math.cos(n.angle) * rad, Math.sin(n.angle) * rad, 0.34);
+              const ps = gfx.project3D(px3, py3, pz3);
+              if (!ps) break;
+              sx = ps.x; sy = ps.y; have = true;
+            }
+            const d = Math.hypot(mk.x - sx, mk.y - sy);
+            yieldT = Math.max(yieldT, clamp((52 - d) / 20, 0, 1) * clamp((1.6 - mk.ba) / 0.5, 0, 1));
+          }
+        }
+        n._yield = Math.max(yieldT, (n._yield || 0) - dt * 5);
+        const yieldK = smoothstep(clamp(n._yield, 0, 1));
+
         // Render note directly in its ring's 3D Gimbal space!
         gfx.setModelMatrix(g.mat, g.zOff);
 
@@ -5287,7 +5323,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
         const approach = n.kind === 'catch'
           ? clamp(1 - Math.max(0, Math.min(n.firstBeat - effB, beatsAway)) / 3.8, 0.55, 1)
           : clamp(1 - beatsAway / 3.8, 0, 1);
-        const riseH = 0.14 + smoothstep(approach) * (n.kind === 'clamp' || n.kind === 'timelock' ? 0.56 : n.kind === 'catch' ? 0.52 : n.kind === 'hold' ? 0.48 : 0.44);
+        const riseH = (0.14 + smoothstep(approach) * (n.kind === 'clamp' || n.kind === 'timelock' ? 0.56 : n.kind === 'catch' ? 0.52 : n.kind === 'hold' ? 0.48 : 0.44)) * lerp(1, 0.55, yieldK);
         const halfArc = (n.kind === 'clamp' || n.kind === 'timelock' ? 0.25 : n.kind === 'catch' ? 0.23 : n.kind === 'flip' ? 0.22 : n.kind === 'sync' ? 0.21 : n.kind === 'hold' ? 0.19 : 0.18) * (1.58 / rad);
         const catchRem = n.kind === 'catch' ? Math.max(1, n.reqCatches - n.catchIdx) : 0;
         const col = n.kind === 'clamp' ? CLAMP_COLOR
@@ -5359,7 +5395,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
 
         // Place distinct Blender 5.3 beveled 3D sculpture directly on the note so EVERY gimmick has a unique silhouette!
         const nx3 = Math.cos(n.angle) * rad, ny3 = Math.sin(n.angle) * rad;
-        const meshScale = (0.26 + smoothstep(approach) * 0.12) * (n.kind === 'clamp' || n.kind === 'timelock' ? 1.24 : n.kind === 'catch' ? 1.18 : 1.04);
+        const meshScale = (0.26 + smoothstep(approach) * 0.12) * (n.kind === 'clamp' || n.kind === 'timelock' ? 1.24 : n.kind === 'catch' ? 1.18 : 1.04) * lerp(1, 0.6, yieldK);
         const meshZ = riseH * 0.58 + 0.18;
         if (n.kind === 'flip') {
           const dirAfter = state.chart.dirAt(n.beat);
