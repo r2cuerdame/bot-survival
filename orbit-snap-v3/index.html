@@ -6506,14 +6506,46 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     if (state.chart) {
       const effB = state.effectiveBeat;
       const drawnHoldGroups = new Set();
-      const drawOffsetPill = (orbit, ang, rad, bw, bh, bgCol, borderCol, borderW, fontSz, label) => {
+      // Screen spots of every note on screen, so a callout never parks on another ring's note.
+      // (+0.78 lands exactly on the next ring out: inner 1.58+0.78 = mid 2.38, mid+0.78 = outer 3.16.)
+      const noteMarks = [];
+      for (let i = 0; i < state.chart.notes.length; i++) {
+        const m = state.chart.notes[i];
+        if (m.hit || m.missed) continue;
+        const ba = m.beat - effB;
+        if (m.kind !== 'catch' ? (ba > 4.2 || ba < -0.3) : (m.firstBeat - effB) > 4.2) continue;
+        const sc = state.orbitScale[m.orbit];
+        if (sc < 0.2) continue;
+        const mr = RING_SPECS[m.orbit].radius * sc;
+        const [mx, my, mz] = orbitPoint3D(m.orbit, Math.cos(m.angle) * mr, Math.sin(m.angle) * mr, 0.34);
+        const ms = gfx.project3D(mx, my, mz);
+        if (ms) noteMarks.push({ n: m, x: ms.x, y: ms.y });
+      }
+      const PILL_OFFS = [0.78, 1.22, -0.42];
+      const drawOffsetPill = (orbit, ang, rad, bw, bh, bgCol, borderCol, borderW, fontSz, label, self) => {
         const [ax, ay, az] = orbitPoint3D(orbit, Math.cos(ang) * rad, Math.sin(ang) * rad, 0.34);
-        const [bx, by, bz] = orbitPoint3D(orbit, Math.cos(ang) * (rad + 0.78), Math.sin(ang) * (rad + 0.78), 0.42);
         const scA = gfx.project3D(ax, ay, az);
-        const scB = gfx.project3D(bx, by, bz);
-        if (!scA || !scB) return;
-        const px = clamp(scB.x, pad + bw * 0.5 + 2, W - pad - bw * 0.5 - 2);
-        const py = clamp(scB.y, pad + 72, H - 190);
+        if (!scA) return;
+        let px = 0, py = 0, best = -Infinity;
+        for (let oi = 0; oi < PILL_OFFS.length; oi++) {
+          const off = PILL_OFFS[oi];
+          const [bx, by, bz] = orbitPoint3D(orbit, Math.cos(ang) * (rad + off), Math.sin(ang) * (rad + off), 0.42);
+          const scB = gfx.project3D(bx, by, bz);
+          if (!scB) continue;
+          const cx = clamp(scB.x, pad + bw * 0.5 + 2, W - pad - bw * 0.5 - 2);
+          const cy = clamp(scB.y, pad + 72, H - 190);
+          // clearance = worst overlap with another orbit's note gem (~16 px radius); >= 0 means clear
+          let clear = 1e9;
+          for (const mk of noteMarks) {
+            const o = mk.n;
+            if (o === self || o.orbit === orbit) continue;
+            const gx = Math.abs(mk.x - cx) - (bw * 0.5 + 16), gy = Math.abs(mk.y - cy) - (bh * 0.5 + 16);
+            clear = Math.min(clear, Math.max(gx, gy));
+          }
+          if (clear > best) { best = clear; px = cx; py = cy; }
+          if (clear >= 0) break;
+        }
+        if (best === -Infinity) return;
         hud.save();
         // Sleek leader line connecting outer pill to the prism without covering the needle!
         hud.strokeStyle = borderCol;
@@ -6555,7 +6587,8 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
             engaged ? 'rgba(255, 28, 124, 0.94)' : 'rgba(22, 8, 30, 0.86)',
             '#ffd61f', engaged ? 2.2 : 1.5,
             engaged ? 12 : 10.5,
-            engaged ? `${t.callClampAct} ×${left}` : `${t.callClampWait} ×${left}`
+            engaged ? `${t.callClampAct} ×${left}` : `${t.callClampWait} ×${left}`,
+            n
           );
         } else if (n.kind === 'catch') {
           if ((n.firstBeat - effB) > 3.2) continue;
@@ -6569,7 +6602,8 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
             crit ? 'rgba(235, 76, 18, 0.92)' : 'rgba(42, 26, 4, 0.86)',
             crit ? '#fff28a' : '#ffca28', crit ? 2.0 : 1.4,
             crit ? 11.5 : 10.5,
-            `◈ ${t.callCatch} ×${rem}`
+            `◈ ${t.callCatch} ×${rem}`,
+            n
           );
         } else if (n.kind === 'timelock') {
           const beatsAway = n.beat - effB;
@@ -6586,7 +6620,8 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
             n.holding ? 'rgba(132, 38, 245, 0.94)' : 'rgba(28, 12, 54, 0.88)',
             n.holding ? '#70f5ff' : '#c084ff', n.holding ? 2.2 : 1.6,
             11,
-            n.holding ? `${t.callLockHold} ${dots}` : t.callLockWait
+            n.holding ? `${t.callLockHold} ${dots}` : t.callLockWait,
+            n
           );
         } else if (n.kind === 'hold') {
           if (n.groupId > 0) {
@@ -6609,7 +6644,8 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
             n.holding ? 'rgba(8, 178, 124, 0.92)' : 'rgba(6, 28, 24, 0.84)',
             n.holding ? '#ffe84a' : '#14ffb8', n.holding ? 2.0 : 1.5,
             11,
-            `${isSyncH ? t.callSyncHold : t.callHold} ${dots}`
+            `${isSyncH ? t.callSyncHold : t.callHold} ${dots}`,
+            n
           );
         }
       }
