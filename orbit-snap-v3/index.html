@@ -1034,6 +1034,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
           if (callbacks.onDrop) m.on('drop', (e) => { if (token === this.runToken) callbacks.onDrop(e); });
           if (callbacks.onLevel) m.on('level', (e) => { if (token === this.runToken) callbacks.onLevel(e); });
           if (callbacks.onBeat) m.on('beat', (e) => { if (token === this.runToken) callbacks.onBeat(e); });
+          if (callbacks.onTilt) m.on('tilt', (e) => { if (token === this.runToken) callbacks.onTilt(e); });
         }
 
         m.start();
@@ -1255,9 +1256,10 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
 
     // ---- TACTILE MECHANICAL SWITCH, HOLD, GIMBAL & CLAMP SFX ----
     sfxGimbalTilt(ring = 0, dir = 1, beats = 2) {
-      if (!this.ctx || !store.sfxOn) return null;
+      if (!this.ctx) return null;
       if (this.edm && typeof this.edm.tilt === 'function') {
         try {
+          // EdmLoop v0.5 checks PREFS.sfx internally: muted audio still emits 'tilt' + haptic!
           return this.edm.tilt({ ring, dir, beats });
         } catch (_) {}
       }
@@ -2532,6 +2534,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       { tilt: 0.10, prec: 4.5,  dir:  1, zOff: RING_SPECS[2].z, mat: new Float32Array([1,0,0, 0,1,0, 0,0,1]) }
     ],
     gimbalKick: 0,
+    tiltLandCount: 0,
     flipSpinDir: 1,
     tunnelZ: 0,
     tunnelRoll: 0,
@@ -2812,6 +2815,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       gimbalMat3(state.gimbal[o].mat, state.gimbal[o].prec, state.gimbal[o].tilt);
     }
     state.gimbalKick = 0;
+    state.tiltLandCount = 0;
 
     const pal = PALETTES[PHASES[state.phaseIdx].palette];
     state.curBg = [...pal.bg];
@@ -2841,6 +2845,15 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
         if (state.mode === 'playing') {
           state.camZoomPunch = Math.max(state.camZoomPunch, 0.12);
         }
+      },
+      onTilt: (ev) => {
+        if (state.mode !== 'playing') return;
+        const r = clamp((ev && typeof ev.ring === 'number') ? ev.ring : 0, 0, 2);
+        state.tiltLandCount++;
+        state.gimbalKick = Math.max(state.gimbalKick, 0.24);
+        state.camZoomPunch = Math.max(state.camZoomPunch, 0.34);
+        triggerPostShock(0.76, 0.72, 0.16);
+        spawnShockRing(0, 0, RING_SPECS[r].z, state.curAxis[r], RING_SPECS[r].radius * 1.25);
       }
     }, dSeed);
     state.bpm = Math.round(audio.getBpm());
@@ -5147,6 +5160,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       gimbalTilts: state.gimbal.map(g => Number(g.tilt.toFixed(4))),
       gimbalPrecs: state.gimbal.map(g => Number(g.prec.toFixed(4))),
       gimbalActiveCount: state.gimbal.filter((g, i) => i < PHASES[state.phaseIdx].orbits && g.tilt > 0.15).length,
+      tiltLandCount: state.tiltLandCount,
       ctxState: audio.ctx ? audio.ctx.state : null,
       activeOrbits: PHASES[state.phaseIdx].orbits,
       notesCount: state.chart ? state.chart.notes.length : 0,
@@ -5167,7 +5181,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     openOptions: (b = true) => openOptions(b),
     setPref: (k, v) => setUserPref(k, v),
     testHaptic: (kind = 'tap') => fireHaptic(kind),
-    testGimbalTilt: (ring = 0, dir = 1) => audio.sfxGimbalTilt(ring, dir, 1.5),
+    testGimbalTilt: (ring = 0, dir = 1, beats = 1.5) => audio.sfxGimbalTilt(ring, dir, beats),
     forceGameOver: () => triggerGameOver(),
     getEdm: () => audio.edm,
     musicalSecAt: (b) => audio.musicalSecAt(b)
