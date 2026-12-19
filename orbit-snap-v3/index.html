@@ -2863,6 +2863,9 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
 
     // Render genuine Blender 5.3 sculpted & beveled 3D mesh from window.BLENDER_MESHES!
     pushBlenderMesh(meshName, cx, cy, cz, sx, sy, sz, rotX, rotY, rotZ, col, alpha = 1, additive = false) {
+      // Gimmick notes call the short 11-arg form (name, x, y, z, scale, tilt, 0, yaw, col, alpha, additive).
+      // Without this, rotY got the color array -> NaN verts and every gimmick mesh was invisible since v4.0.
+      if (arguments.length === 11) return this.pushBlenderMesh(meshName, cx, cy, cz, sx, sx, sx, sy, sz, rotX, rotY, rotZ, col);
       const pack = window.BLENDER_MESHES;
       const arr = pack && pack[meshName];
       if (!arr || !arr.length) return false;
