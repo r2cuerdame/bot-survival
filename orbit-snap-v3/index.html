@@ -5811,7 +5811,8 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
 
   function drawCornerGlyph(x, y, w, h, label, activeCol, id, action) {
     hud.save();
-    skewRect(hud, x, y, w, h, 8);
+    const drawShape = id === 'gomenu' ? drawChamferPath : skewRect;
+    drawShape(hud, x, y, w, h, 8);
     hud.fillStyle = 'rgba(5, 8, 18, 0.62)';
     hud.fill();
     hud.strokeStyle = activeCol;
@@ -6157,13 +6158,13 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
   }
 
   // Tactile extruded 3D arcade bar button (used for Title DROP IN and Game Over RETRY)
-  function drawTactileTriggerBar(cx, cy, w, h, label, col, pulse, id, action) {
+  function drawTactileTriggerBar(cx, cy, w, h, label, col, pulse, id, action, drawShape = skewRect) {
     const x = cx - w * 0.5;
     const y = cy - h * 0.5;
     const depth = 7;
     hud.save();
     // Recessed metallic housing base
-    skewRect(hud, x, y + depth, w, h, 14);
+    drawShape(hud, x, y + depth, w, h, 14);
     hud.fillStyle = 'rgba(4, 7, 16, 0.92)';
     hud.fill();
     hud.strokeStyle = 'rgba(255,255,255,0.18)';
@@ -6171,14 +6172,14 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     hud.stroke();
 
     // Glowing side skirt (3D keycap wall)
-    skewRect(hud, x, y + 3, w, h, 14);
+    drawShape(hud, x, y + 3, w, h, 14);
     hud.fillStyle = col;
     hud.globalAlpha = 0.28 + pulse * 0.14;
     hud.fill();
     hud.globalAlpha = 1;
 
     // Top tactile face
-    skewRect(hud, x, y, w, h, 14);
+    drawShape(hud, x, y, w, h, 14);
     const grad = hud.createLinearGradient(x, y, x, y + h);
     grad.addColorStop(0, 'rgba(255,255,255,0.22)');
     grad.addColorStop(0.45, 'rgba(14, 24, 48, 0.85)');
@@ -7252,12 +7253,6 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
 
     hud.save();
     hud.globalAlpha = reveal;
-    drawCornerGlyph(W - pad - 68, pad, 68, 30, t.menu, 'rgba(255,255,255,0.85)', 'gomenu', () => {
-      audio.sfxUiTick();
-      state.mode = 'title';
-      state.titleAnim = 0;
-    });
-
     const cardW = Math.min(W - pad * 2, isMobile ? 356 : 468);
     const shortH = H < 640;
     const hasHeroine = Boolean(SP() && storyAssets.focus);
@@ -7267,8 +7262,15 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     const cardY = Math.max(pad + 34, (H - cardH - 80) * 0.5);
     const bx = cx - cardW * 0.5;
 
+    drawCornerGlyph(bx + cardW - 68, Math.max(pad, cardY - 38), 68, 30, t.menu, 'rgba(255,255,255,0.85)', 'gomenu', () => {
+      audio.sfxUiTick();
+      state.mode = 'title';
+      state.titleAnim = 0;
+    });
+
     // Sleek dark obsidian-glass result chassis
-    skewRect(hud, bx, cardY, cardW, cardH * reveal, 14);
+    const visibleCardH = cardH * reveal;
+    drawChamferPath(hud, bx, cardY, cardW, visibleCardH, Math.min(14, visibleCardH / 2));
     hud.fillStyle = 'rgba(5, 9, 22, 0.92)';
     hud.fill();
     hud.strokeStyle = state.isNewRecord ? '#ffd61f' : pal.cssPrimary;
@@ -7409,7 +7411,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     const bump = clamp(rc.bumpFlash || 0, 0, 1.5);
 
     hud.save();
-    skewRect(hud, lbX, lbY, lbW, lbH, 10);
+    drawChamferPath(hud, lbX, lbY, lbW, lbH, 10);
     hud.fillStyle = 'rgba(3, 6, 16, 0.86)';
     hud.fill();
     hud.strokeStyle = (climbDone && rc.isNewBest)
@@ -7448,13 +7450,12 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     const drawRecordRow = (yCenter, rankLabel, mainLabel, subLabel, scoreNum, isYou, isOvertaken) => {
       const rx = lbX + 9;
       const rw = lbW - 18;
-      const rh = rowH * (isYou ? 0.90 : 0.80);
+      const rh = rowH * 0.8;
+      const cut = Math.min(6, rh / 4);
       if (isYou) {
-        const sc = 1 + bump * 0.032;
         hud.save();
         hud.translate(rx + rw * 0.5, yCenter);
-        hud.scale(sc, sc);
-        skewRect(hud, -rw * 0.5, -rh * 0.5, rw, rh, 8);
+        drawChamferPath(hud, -rw * 0.5, -rh * 0.5, rw, rh, cut);
         hud.fillStyle = 'rgba(7, 13, 28, 0.98)';
         hud.fill();
         const yGrad = hud.createLinearGradient(-rw * 0.5, 0, rw * 0.5, 0);
@@ -7492,11 +7493,12 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
         hud.fillText(Number(scoreNum).toLocaleString(), rw * 0.5 - 10, 0);
         hud.restore();
       } else {
+        drawChamferPath(hud, rx, yCenter - rh * 0.5, rw, rh, cut);
         hud.fillStyle = isOvertaken ? 'rgba(255,255,255,0.025)' : 'rgba(255,255,255,0.065)';
-        hud.fillRect(rx, yCenter - rh * 0.5, rw, rh);
+        hud.fill();
         hud.strokeStyle = isOvertaken ? 'rgba(255,255,255,0.06)' : 'rgba(13,245,255,0.16)';
         hud.lineWidth = 1;
-        hud.strokeRect(rx, yCenter - rh * 0.5, rw, rh);
+        hud.stroke();
 
         hud.textBaseline = 'middle';
         hud.textAlign = 'left';
@@ -7583,12 +7585,12 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       const ctaY = H - (isMobile ? 54 : 56) + (1 - btnIn) * 34;
       hud.save();
       hud.globalAlpha = btnIn;
-      drawTactileTriggerBar(W * 0.5, ctaY, Math.min(W - pad * 2, 310), 48, t.retry, '#0df5ff', pulse, 'retry-cta', () => {
+      drawTactileTriggerBar(cx, ctaY, cardW, 48, t.retry, '#0df5ff', pulse, 'retry-cta', () => {
         if (performance.now() >= state.deathLockUntil) {
           pressTactileButton(true, '#0df5ff');
           startRun(state.tierIdx);
         }
-      });
+      }, drawChamferPath);
       hud.restore();
     }
   }
