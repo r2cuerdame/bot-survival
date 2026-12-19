@@ -5557,7 +5557,8 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
         // Lands on the gem's outline exactly on the beat (it used to shrink inside the gem ~0.5 beat early, so the
         // hit moment had no cue). The very next note to hit gets a bolder ring; later ones stay faint.
         if (n.kind !== 'clamp' && !n.holding && beatsAway > -0.15 && beatsAway < 2.2) {
-          const landR = meshScale * 0.72;
+          // per-kind draw scale of the mesh above (flip/timelock/catch/sync meshes are drawn larger than tap)
+          const landR = meshScale * 0.72 * (n.kind === 'flip' ? 1.18 : n.kind === 'sync' ? 1.12 : n.kind === 'catch' ? 1.08 : n.kind === 'timelock' ? 1.05 : 1);
           const retR = landR + Math.max(0, beatsAway) * 0.30;
           const isNext = beatsAway < 1.6 && soonMarks.every(mk => mk.n === n || mk.ba < -0.15 || mk.ba >= beatsAway - 0.01);
           const close = clamp(1 - beatsAway / 1.6, 0, 1);
