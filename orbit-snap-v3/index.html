@@ -5367,15 +5367,19 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
           gfx.pushArcPrism(true, rad - 0.155, rad + 0.155, ribH + 0.11, ribH + 0.16, n.endAngle - halfArc * 0.68, n.endAngle + halfArc * 0.68, 4, [1, 1, 1], 0.78);
 
           // Converging reticle onto head before hold starts
+          // (lands on the head's outline on the beat; bolder when this is the very next note, as for other kinds)
           if (!n.holding && beatsAway > -0.15 && beatsAway < 2.0) {
-            const retR = 0.13 + Math.max(0, beatsAway) * 0.24;
+            const retR = 0.22 + Math.max(0, beatsAway) * 0.26;
+            const isNext = beatsAway < 1.6 && soonMarks.every(mk => mk.n === n || mk.ba < -0.15 || mk.ba >= beatsAway - 0.01);
+            const close = clamp(1 - beatsAway / 1.6, 0, 1);
             const cx = Math.cos(n.angle) * rad, cy = Math.sin(n.angle) * rad, cz = ribH + 0.12;
-            for (let s = 0; s < 12; s++) {
-              const a0 = (s / 12) * TAU, a1 = ((s + 1) / 12) * TAU;
+            for (let s = 0; s < 16; s++) {
+              const a0 = (s / 16) * TAU, a1 = ((s + 1) / 16) * TAU;
               gfx.pushBeam(
                 [cx + Math.cos(a0) * retR, cy + Math.sin(a0) * retR, cz],
                 [cx + Math.cos(a1) * retR, cy + Math.sin(a1) * retR, cz],
-                0.015, HOLD_COLOR, clamp(1 - beatsAway / 2.0, 0.18, 0.85)
+                isNext ? lerp(0.018, 0.032, close) : 0.015, HOLD_COLOR,
+                isNext ? lerp(0.45, 1, close) : clamp(1 - beatsAway / 2.0, 0.18, 0.6)
               );
             }
           }
@@ -5550,16 +5554,23 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
         }
 
         // Converging 3D Approach Reticle Ring (shrinking cleanly onto the prism!)
+        // Lands on the gem's outline exactly on the beat (it used to shrink inside the gem ~0.5 beat early, so the
+        // hit moment had no cue). The very next note to hit gets a bolder ring; later ones stay faint.
         if (n.kind !== 'clamp' && !n.holding && beatsAway > -0.15 && beatsAway < 2.2) {
-          const retR = 0.14 + Math.max(0, beatsAway) * 0.28;
+          const landR = meshScale * 0.72;
+          const retR = landR + Math.max(0, beatsAway) * 0.30;
+          const isNext = beatsAway < 1.6 && soonMarks.every(mk => mk.n === n || mk.ba < -0.15 || mk.ba >= beatsAway - 0.01);
+          const close = clamp(1 - beatsAway / 1.6, 0, 1);
+          const width = isNext ? lerp(0.018, 0.032, close) : 0.016;
+          const alpha = (isNext ? lerp(0.45, 1, close) : clamp(1 - beatsAway / 2.2, 0.15, 0.6)) * lerp(1, 0.4, yieldK);
           const cx = Math.cos(n.angle) * rad, cy = Math.sin(n.angle) * rad, cz = riseH + 0.08;
-          const segs = 12;
+          const segs = 16;
           for (let s = 0; s < segs; s++) {
             const a0 = (s / segs) * TAU, a1 = ((s + 1) / segs) * TAU;
             gfx.pushBeam(
               [cx + Math.cos(a0) * retR, cy + Math.sin(a0) * retR, cz],
               [cx + Math.cos(a1) * retR, cy + Math.sin(a1) * retR, cz],
-              0.016, col, clamp(1 - beatsAway / 2.2, 0.15, 0.9)
+              width, col, alpha
             );
           }
         }
