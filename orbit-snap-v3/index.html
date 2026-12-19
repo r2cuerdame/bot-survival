@@ -35,6 +35,8 @@
 <body>
 <canvas id="gl"></canvas>
 <canvas id="hud"></canvas>
+<script src="./assets/orbit-meshes.js"></script>
+<script src="./assets/prism-nebula.js"></script>
 <script>
 // Embedded unmodified: claude/candidates/c05-edm-loop/index.html (EdmLoop v0.6.1)
 (function(){
@@ -702,16 +704,267 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     }
   ];
 
-  // Endless Phase Progression: Phases 1-3 stay crisp & planar (2D flat), then late-game Phases 4-6
-  // unfold progressive 3D Gimbal rotation (Inner -> Mid -> Outer) aligned to exact 32-beat EDM drops!
+  // Endless Phase Progression: Strict Step-by-Step Gimmick Unlock per Phase!
+  // P1: TAP+FLIP -> P2: +HOLD -> P3: +TIME-LOCK & 2nd Ring -> P4: +CLAMP & Inner 3D Gimbal -> P5: +CATCH/SYNC & 3rd Ring -> P6: FULL MIX!
   const PHASES = [
-    { name: 'IGNITION',      orbits: 1, palette: 0, musicLayer: 0, edmLevel: 1, speeds: [1.0, 0.75, 0.625], gimbalTilts: [0.00, 0.00, 0.00], gimbalLabel: 'PLANAR LOCK',        minBeat: 0,   minSec: 0  },
-    { name: 'DUAL AXIS',     orbits: 2, palette: 1, musicLayer: 1, edmLevel: 2, speeds: [1.0, 0.75, 0.625], gimbalTilts: [0.00, 0.00, 0.00], gimbalLabel: 'DUAL PLANAR',        minBeat: 32,  minSec: 15 },
-    { name: 'FLIP DRIVE',    orbits: 2, palette: 2, musicLayer: 2, edmLevel: 3, speeds: [1.0, 0.75, 0.625], gimbalTilts: [0.00, 0.00, 0.00], gimbalLabel: 'PLANAR OVERDRIVE',   minBeat: 64,  minSec: 30 },
-    { name: 'TRIPLE PRISM',  orbits: 3, palette: 3, musicLayer: 3, edmLevel: 4, speeds: [1.0, 1.5,  0.625], gimbalTilts: [0.38, 0.00, 0.00], gimbalLabel: 'INNER GIMBAL 3D',    minBeat: 96,  minSec: 44 },
-    { name: 'HYPER CORE',    orbits: 3, palette: 4, musicLayer: 4, edmLevel: 5, speeds: [1.0, 1.5,  0.625], gimbalTilts: [0.56, 0.30, 0.00], gimbalLabel: 'DUAL GIMBAL 3D',     minBeat: 128, minSec: 59 },
-    { name: 'SINGULARITY ∞', orbits: 3, palette: 2, musicLayer: 4, edmLevel: 6, speeds: [1.25, 1.5, 0.75],  gimbalTilts: [0.70, 0.46, 0.24], gimbalLabel: 'TRIPLE GIMBAL 3D',   minBeat: 160, minSec: 74 }
+    { name: 'IGNITION',      orbits: 1, palette: 0, musicLayer: 0, edmLevel: 1, speeds: [1.0, 0.75, 0.625], gimbalTilts: [0.00, 0.00, 0.00], gimbalLabel: 'PLANAR LOCK',        unlockKey: 'p1', minBeat: 0,   minSec: 0  },
+    { name: 'HOLD FLOW',     orbits: 1, palette: 1, musicLayer: 1, edmLevel: 2, speeds: [1.0, 0.75, 0.625], gimbalTilts: [0.00, 0.00, 0.00], gimbalLabel: 'HOLD UNLOCKED',      unlockKey: 'p2', minBeat: 32,  minSec: 15 },
+    { name: 'CHRONO AXIS',   orbits: 2, palette: 2, musicLayer: 2, edmLevel: 3, speeds: [1.0, 0.75, 0.625], gimbalTilts: [0.00, 0.00, 0.00], gimbalLabel: 'TIME-LOCK + DUAL',   unlockKey: 'p3', minBeat: 64,  minSec: 30 },
+    { name: 'SHATTER 3D',    orbits: 2, palette: 3, musicLayer: 3, edmLevel: 4, speeds: [1.0, 1.5,  0.625], gimbalTilts: [0.38, 0.00, 0.00], gimbalLabel: 'CLAMP + INNER 3D',   unlockKey: 'p4', minBeat: 96,  minSec: 44 },
+    { name: 'HYPER SYNC',    orbits: 3, palette: 4, musicLayer: 4, edmLevel: 5, speeds: [1.0, 1.5,  0.625], gimbalTilts: [0.56, 0.30, 0.00], gimbalLabel: 'CATCH · SYNC · 3D',  unlockKey: 'p5', minBeat: 128, minSec: 59 },
+    { name: 'SINGULARITY ∞', orbits: 3, palette: 2, musicLayer: 4, edmLevel: 6, speeds: [1.25, 1.5, 0.75],  gimbalTilts: [0.70, 0.46, 0.24], gimbalLabel: 'TRIPLE GIMBAL ∞',    unlockKey: 'p6', minBeat: 160, minSec: 74 }
   ];
+
+  // Multi-Language i18n Dictionary (KR / EN / JP) — auto-detected & user-switchable!
+  const LANG_ORDER = ['ko', 'en', 'ja'];
+  const detectDefaultLang = () => {
+    try {
+      const nl = String((navigator && (navigator.language || (navigator.languages && navigator.languages[0]))) || 'en').toLowerCase();
+      if (nl.startsWith('ko')) return 'ko';
+      if (nl.startsWith('ja')) return 'ja';
+    } catch (_) {}
+    return 'en';
+  };
+  const I18N = {
+    ko: {
+      code: 'KR',
+      subtitle: '3D 프리즘 리듬 리액터  //  단계별 기믹 해금 · 셰이더 3D',
+      dailyOn: (d, s) => `★ 오늘의 곡 ${d} · ${s}`,
+      dailyOff: '클래식 엔드리스  ⇄  탭해서 오늘의 곡',
+      dailyDesc: '오늘 전 세계 같은 곡 · 같은 차트',
+      bestLine: (s, r, sub) => `최고 ${s}s  //  랭크 ${r}  //  ${sub}`,
+      todayBest: (s, r) => `오늘 최고 ${s}s  //  랭크 ${r}`,
+      soundRec: (sub) => `${sub}  //  소리 켜고 플레이 추천`,
+      dropIn: '▶  드롭 인 · 시작하기',
+      dropInDaily: '▶  오늘의 곡 플레이',
+      optTitle: '설정 및 언어 // OPTIONS',
+      optLang: 'LANGUAGE // 언어 선택',
+      optLangSub: '한국어 · English · 日本語',
+      optHaptic: 'HAPTIC // 진동 피드백',
+      optMusic: 'MUSIC // EDM 배경음',
+      optMusicSub: 'EdmLoop 사운드트랙',
+      optSfx: 'SFX // 타격 효과음',
+      optSfxSub: '스냅·홀드·브레이크 타격음',
+      optFx: 'SCREEN FX // 셰이더 연출',
+      optFxSub: '블룸·색수차·충격파·흔들림',
+      hapVib: '진동 지원 (VIBRATE)',
+      hapIos: '진동 지원 (iOS)',
+      hapNone: '미지원 기기 (DESKTOP)',
+      done: '✓ 완료',
+      paused: '일시정지',
+      resume: '▶ 계속하기',
+      options: '⚙ 설정 · 언어',
+      restart: '↻ 다시 시작',
+      titleBtn: '✕ 타이틀로',
+      menu: '메뉴',
+      retry: '↻  한 판 더 도전',
+      guideBtn: '? 기믹',
+      guideTitle: '기믹 도감 // HOW TO PLAY',
+      guideRows: [
+        { icon: '◆', col: '#0df5ff', name: '스냅 (TAP)', desc: '다이아몬드 블록에 닿을 때 1회 탭' },
+        { icon: '⇄', col: '#ff6b14', name: '역회전 (FLIP)', desc: '화살표 날개 블록 — 탭하면 회전 반전' },
+        { icon: '━', col: '#14ffb8', name: '레일 홀드 (HOLD)', desc: '초록 레일 끝까지 꾹 누르고 유지' },
+        { icon: '◎', col: '#a855ff', name: '제자리 홀드 (LOCK)', desc: '모래시계에 바늘 고정! 4박 채울 때까지 꾹 누르기' },
+        { icon: '⚡', col: '#ff2e9e', name: '고정 연타 (CLAMP)', desc: '가시 자물쇠에 걸림! 빠르게 연타해서 격파' },
+        { icon: '◈', col: '#ffd61f', name: '다중 포획 · 동시 (CATCH/SYNC)', desc: '방패 보석은 여러 바퀴 타격 · 번개는 동시 스냅' }
+      ],
+      unlock: {
+        p1: { title: 'PHASE 1 // 점화', sub: '◆ 다이아 탭 + ⇄ 화살표 역회전' },
+        p2: { title: 'NEW GIMMICK // 레일 홀드', sub: '━ 초록 레일 끝까지 꾹 누르기!' },
+        p3: { title: 'NEW GIMMICK // 제자리 홀드', sub: '◎ 모래시계 정지 → 4박 채울 때까지 꾹 유지!' },
+        p4: { title: 'NEW GIMMICK // 고정 연타', sub: '⚡ 자물쇠에 걸리면 빠르게 연타해 격파!' },
+        p5: { title: 'NEW GIMMICK // 다중 포획 · 동시', sub: '◈ 방패 보석 + ⚡ 번개 동시 스냅!' },
+        p6: { title: 'PHASE 6 // SINGULARITY ∞', sub: '3축 3D 짐벌 · 전 기믹 총동원!' }
+      },
+      callHold: '꾹 유지',
+      callSyncHold: '동시 홀드',
+      callLockWait: '▼ 제자리 꾹!',
+      callLockHold: '꾹 유지',
+      callClampWait: '연타 준비',
+      callClampAct: '⚡ 연타!',
+      callCatch: '포획',
+      btnSnap: 'SNAP',
+      btnTapHold: '탭 · 홀드',
+      btnOverdrive: '오버드라이브',
+      btnHold: '꾹 유지!',
+      btnSyncHold: '동시 홀드!',
+      btnTimeLock: '제자리 꾹!',
+      btnBreak: '연타 격파!',
+      legend: '◆ 탭 · ⇄ 반전 · ━ 홀드 · ◎ 제자리꾹 · ⚡ 연타 · ◈ 포획',
+      newRecord: '★ 최고 기록 경신! ★',
+      signalLost: '코어 파손 // 런 종료',
+      rankClimbing: '글로벌 아케이드 랭킹 갱신 중...',
+      rankFinal: (up) => up > 0 ? `▲ ${up}계단 상승! 랭킹 등극` : '아케이드 리더보드 등재',
+      youTag: 'YOU (내 기록)',
+      bestShort: '최고',
+      scoreShort: '점수',
+      comboShort: '콤보',
+      accShort: '정확도',
+      calTitle: '오디오 싱크 보정',
+      calSub: '비트에 맞춰 화면을 8번 탭하세요'
+    },
+    en: {
+      code: 'EN',
+      subtitle: '3D PRISM RHYTHM REACTOR  //  PHASE UNLOCK · SHADER 3D',
+      dailyOn: (d, s) => `★ DAILY ${d} · ${s}`,
+      dailyOff: 'CLASSIC ENDLESS  ⇄  TAP FOR DAILY TRACK',
+      dailyDesc: 'SAME SONG & CHART FOR EVERYONE TODAY',
+      bestLine: (s, r, sub) => `BEST ${s}s  //  RANK ${r}  //  ${sub}`,
+      todayBest: (s, r) => `TODAY BEST ${s}s  //  RANK ${r}`,
+      soundRec: (sub) => `${sub}  //  SOUND ON RECOMMENDED`,
+      dropIn: '▶  PRESS TO DROP IN',
+      dropInDaily: '▶  DROP IN · TODAY\'S TRACK',
+      optTitle: 'OPTIONS & LANGUAGE',
+      optLang: 'LANGUAGE // 언어 · 言語',
+      optLangSub: '한국어 · English · 日本語',
+      optHaptic: 'HAPTIC // VIBRATION',
+      optMusic: 'MUSIC // EDM SOUNDTRACK',
+      optMusicSub: 'EdmLoop Live Synth',
+      optSfx: 'SFX // TACTILE HITS',
+      optSfxSub: 'Snap · Hold · Break Audio',
+      optFx: 'SCREEN FX // SHADERS',
+      optFxSub: 'Bloom · Chroma · Shockwave',
+      hapVib: 'SUPPORTED (VIBRATE)',
+      hapIos: 'SUPPORTED (iOS)',
+      hapNone: 'NOT SUPPORTED (DESKTOP)',
+      done: '✓ DONE',
+      paused: 'PAUSED',
+      resume: '▶ RESUME',
+      options: '⚙ OPTIONS',
+      restart: '↻ RESTART',
+      titleBtn: '✕ TITLE',
+      menu: 'MENU',
+      retry: '↻  ONE MORE RUN',
+      guideBtn: '? GUIDE',
+      guideTitle: 'GIMMICK GUIDE // HOW TO PLAY',
+      guideRows: [
+        { icon: '◆', col: '#0df5ff', name: 'SNAP (TAP)', desc: 'Tap once when needle hits diamond prism' },
+        { icon: '⇄', col: '#ff6b14', name: 'REVERSE (FLIP)', desc: 'Winged arrow blade — reverses orbit spin' },
+        { icon: '━', col: '#14ffb8', name: 'RAIL HOLD', desc: 'Press & hold smoothly along emerald rail' },
+        { icon: '◎', col: '#a855ff', name: 'IN-PLACE HOLD (LOCK)', desc: 'Hourglass stops needle — HOLD DOWN till full!' },
+        { icon: '⚡', col: '#ff2e9e', name: 'TRAP MASH (CLAMP)', desc: 'Spiked cage locks needle — RAPID TAP to break!' },
+        { icon: '◈', col: '#ffd61f', name: 'CATCH · SYNC', desc: 'Armor gem takes multi-laps · Lightning = sync tap' }
+      ],
+      unlock: {
+        p1: { title: 'PHASE 1 // IGNITION', sub: '◆ DIAMOND TAP + ⇄ ARROW FLIP' },
+        p2: { title: 'NEW GIMMICK // RAIL HOLD', sub: '━ HOLD DOWN ALONG EMERALD RAIL!' },
+        p3: { title: 'NEW GIMMICK // IN-PLACE HOLD', sub: '◎ NEEDLE STOPS — HOLD DOWN UNTIL 4 DOTS FILL!' },
+        p4: { title: 'NEW GIMMICK // CLAMP BREAK', sub: '⚡ TRAPPED! RAPID TAP TO SHATTER THE CAGE!' },
+        p5: { title: 'NEW GIMMICK // CATCH & SYNC', sub: '◈ MULTI-LAP ARMOR + ⚡ LIGHTNING SYNC!' },
+        p6: { title: 'PHASE 6 // SINGULARITY ∞', sub: 'TRIPLE 3D GIMBAL · ALL GIMMICKS LIVE!' }
+      },
+      callHold: 'HOLD',
+      callSyncHold: 'SYNC HOLD',
+      callLockWait: '▼ HOLD HERE!',
+      callLockHold: 'KEEP HOLD',
+      callClampWait: 'TAP READY',
+      callClampAct: '⚡ TAP!',
+      callCatch: 'CATCH',
+      btnSnap: 'SNAP',
+      btnTapHold: 'TAP · HOLD',
+      btnOverdrive: 'OVERDRIVE',
+      btnHold: 'KEEP HOLD!',
+      btnSyncHold: 'SYNC HOLD!',
+      btnTimeLock: 'HOLD HERE!',
+      btnBreak: 'RAPID TAP!',
+      legend: '◆ TAP · ⇄ FLIP · ━ HOLD · ◎ HOLD HERE · ⚡ MASH · ◈ CATCH',
+      newRecord: '★ NEW PERSONAL RECORD ★',
+      signalLost: 'SIGNAL LOST // CORE SHATTERED',
+      rankClimbing: 'CLIMBING ARCADE LEADERBOARD...',
+      rankFinal: (up) => up > 0 ? `▲ CLIMBED +${up} RANKS!` : 'RANK RECORDED',
+      youTag: 'YOU',
+      bestShort: 'BEST',
+      scoreShort: 'SCORE',
+      comboShort: 'COMBO',
+      accShort: 'ACC',
+      calTitle: 'AUDIO SYNC CALIBRATION',
+      calSub: 'TAP 8 TIMES ON THE BEAT'
+    },
+    ja: {
+      code: 'JP',
+      subtitle: '3D プリズムリズムリアクター  //  段階ギミック解放',
+      dailyOn: (d, s) => `★ デイリー ${d} · ${s}`,
+      dailyOff: 'クラシックエンドレス  ⇄  タップで本日の曲',
+      dailyDesc: '今日は全員同じ曲・同じ譜面で挑戦',
+      bestLine: (s, r, sub) => `ベスト ${s}s  //  ランク ${r}  //  ${sub}`,
+      todayBest: (s, r) => `本日ベスト ${s}s  //  ランク ${r}`,
+      soundRec: (sub) => `${sub}  //  サウンドON推奨`,
+      dropIn: '▶  ドロップイン · スタート',
+      dropInDaily: '▶  本日の曲をプレイ',
+      optTitle: 'オプション・言語 // OPTIONS',
+      optLang: 'LANGUAGE // 言語切替',
+      optLangSub: '한국어 · English · 日本語',
+      optHaptic: 'HAPTIC // 振動フィードバック',
+      optMusic: 'MUSIC // EDM BGM',
+      optMusicSub: 'EdmLoop サウンドトラック',
+      optSfx: 'SFX // ヒット効果音',
+      optSfxSub: 'スナップ・ホールド・破壊音',
+      optFx: 'SCREEN FX // シェーダー演出',
+      optFxSub: 'ブルーム・色収差・衝撃波',
+      hapVib: '振動対応 (VIBRATE)',
+      hapIos: '振動対応 (iOS)',
+      hapNone: '非対応デバイス',
+      done: '✓ 完了',
+      paused: 'ポーズ中',
+      resume: '▶ 再開',
+      options: '⚙ 設定・言語',
+      restart: '↻ リスタート',
+      titleBtn: '✕ タイトルへ',
+      menu: 'メニュー',
+      retry: '↻  もう一度挑戦',
+      guideBtn: '? 解説',
+      guideTitle: 'ギミック図鑑 // HOW TO PLAY',
+      guideRows: [
+        { icon: '◆', col: '#0df5ff', name: 'スナップ (TAP)', desc: 'ダイヤ結晶に重なる瞬間にタップ' },
+        { icon: '⇄', col: '#ff6b14', name: 'リバース (FLIP)', desc: '矢印ブレード — タップで回転反転' },
+        { icon: '━', col: '#14ffb8', name: 'レール長押し (HOLD)', desc: '緑レールに沿って最後まで長押し' },
+        { icon: '◎', col: '#a855ff', name: 'その場長押し (LOCK)', desc: '砂時計で針停止！4拍満タンまで長押し' },
+        { icon: '⚡', col: '#ff2e9e', name: '拘束連打 (CLAMP)', desc: 'トゲ檻で拘束！素早く連打して破壊' },
+        { icon: '◈', col: '#ffd61f', name: '多段捕獲・同時', desc: '鎧宝石は複数周回・雷は同時スナップ' }
+      ],
+      unlock: {
+        p1: { title: 'PHASE 1 // 点火', sub: '◆ ダイヤタップ + ⇄ 矢印リバース' },
+        p2: { title: 'NEW GIMMICK // レール長押し', sub: '━ 緑レールに沿って長押し！' },
+        p3: { title: 'NEW GIMMICK // その場長押し', sub: '◎ 砂時計で停止 → 満タンまで長押しキープ！' },
+        p4: { title: 'NEW GIMMICK // 拘束連打', sub: '⚡ 檻に捕まったら連打で破壊！' },
+        p5: { title: 'NEW GIMMICK // 多段捕獲・同時', sub: '◈ 鎧宝石 + ⚡ 雷同時スナップ！' },
+        p6: { title: 'PHASE 6 // SINGULARITY ∞', sub: '3軸3Dジンバル · 全ギミック解禁！' }
+      },
+      callHold: '長押し',
+      callSyncHold: '同時長押し',
+      callLockWait: '▼ その場長押し!',
+      callLockHold: 'キープ!',
+      callClampWait: '連打準備',
+      callClampAct: '⚡ 連打!',
+      callCatch: '捕獲',
+      btnSnap: 'SNAP',
+      btnTapHold: 'タップ・長押し',
+      btnOverdrive: 'オーバードライブ',
+      btnHold: '長押しキープ!',
+      btnSyncHold: '同時長押し!',
+      btnTimeLock: 'その場長押し!',
+      btnBreak: '連打で破壊!',
+      legend: '◆ タップ · ⇄ 反転 · ━ 長押し · ◎ その場長押し · ⚡ 連打',
+      newRecord: '★ 自己ベスト更新！ ★',
+      signalLost: 'コア破損 // ラン終了',
+      rankClimbing: 'アーケードランキング上昇中...',
+      rankFinal: (up) => up > 0 ? `▲ ${up}ランク上昇！` : 'リーダーボード登録完了',
+      youTag: 'YOU (自分)',
+      bestShort: 'ベスト',
+      scoreShort: 'スコア',
+      comboShort: 'コンボ',
+      accShort: '精度',
+      calTitle: 'オーディオ同期補正',
+      calSub: 'ビートに合わせて8回タップ'
+    }
+  };
+  function L() { return I18N[store.lang] || I18N.en; }
+  function cycleLang() {
+    const idx = LANG_ORDER.indexOf(store.lang);
+    store.lang = LANG_ORDER[(idx + 1) % LANG_ORDER.length];
+    saveStore(store);
+    try { document.documentElement.lang = store.lang; } catch (_) {}
+  }
 
   // Super Hexagon survival ranks
   const RANKS = [
@@ -757,7 +1010,9 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     musicOn: true,
     fxOn: true,
     dailyMode: false,
-    dailyBest: { date: '', sec: 0, score: 0 }
+    dailyBest: { date: '', sec: 0, score: 0 },
+    lang: detectDefaultLang(),
+    bestRank: 999
   });
   const loadStore = () => {
     try {
@@ -767,6 +1022,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       const legacyMuted = Boolean(parsed.muted);
       const sfxOn = parsed.sfxOn !== undefined ? Boolean(parsed.sfxOn) : !legacyMuted;
       const musicOn = parsed.musicOn !== undefined ? Boolean(parsed.musicOn) : !legacyMuted;
+      const lang = LANG_ORDER.includes(parsed.lang) ? parsed.lang : detectDefaultLang();
       return {
         bestSec: Array.isArray(parsed.bestSec) ? parsed.bestSec : [0, 0, 0],
         bestScore: Array.isArray(parsed.bestScore) ? parsed.bestScore : [0, 0, 0],
@@ -779,7 +1035,9 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
         dailyMode: Boolean(parsed.dailyMode),
         dailyBest: parsed.dailyBest && typeof parsed.dailyBest === 'object'
           ? { date: String(parsed.dailyBest.date || ''), sec: Number(parsed.dailyBest.sec || 0), score: Number(parsed.dailyBest.score || 0) }
-          : { date: '', sec: 0, score: 0 }
+          : { date: '', sec: 0, score: 0 },
+        lang,
+        bestRank: typeof parsed.bestRank === 'number' && parsed.bestRank >= 1 ? parsed.bestRank : 999
       };
     } catch (_) {
       return defaultStore();
@@ -1786,6 +2044,90 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     }
   `;
 
+  const BG_VS = `
+    attribute vec2 aPos;
+    varying vec2 vUv;
+    void main() {
+      vUv = aPos * 0.5 + 0.5;
+      gl_Position = vec4(aPos, 0.999, 1.0);
+    }
+  `;
+
+  // Custom GLSL Volumetric Cosmic Prism Nebula + Audio-Reactive Caustic Refraction Backdrop
+  const BG_FS = `
+    precision mediump float;
+    varying vec2 vUv;
+    uniform sampler2D uNebulaTex;
+    uniform float uHasNebula;
+    uniform float uTime;
+    uniform float uBeat;
+    uniform float uBass;
+    uniform float uAspect;
+    uniform vec3 uBgCol;
+    uniform vec3 uPriCol;
+    uniform vec3 uAccCol;
+
+    float hash21(vec2 p) {
+      p = fract(p * vec2(123.34, 456.21));
+      p += dot(p, p + 45.32);
+      return fract(p.x * p.y);
+    }
+
+    float vnoise(vec2 p) {
+      vec2 i = floor(p), f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      float a = hash21(i), b = hash21(i + vec2(1.0, 0.0));
+      float c = hash21(i + vec2(0.0, 1.0)), d = hash21(i + vec2(1.0, 1.0));
+      return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+    }
+
+    mat2 rot2(float a) {
+      float s = sin(a), c = cos(a);
+      return mat2(c, -s, s, c);
+    }
+
+    void main() {
+      vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0);
+      float r = length(p);
+      float ang = atan(p.y, p.x);
+
+      // Beat-reactive volumetric prism rays radiating from reactor core
+      float rays = pow(0.5 + 0.5 * sin(ang * 8.0 + uTime * 0.55 + r * 3.5), 4.0);
+      float rays2 = pow(0.5 + 0.5 * cos(ang * 12.0 - uTime * 0.38 - r * 2.2), 5.0);
+      float radialMask = smoothstep(0.08, 0.42, r) * (1.0 - smoothstep(0.55, 1.18, r));
+
+      // Counter-rotating Nano Banana cosmic prism nebula sampling
+      vec3 neb = vec3(0.0);
+      if (uHasNebula > 0.5) {
+        vec2 nuv1 = rot2(uTime * 0.07) * (p * (0.84 - uBass * 0.06)) + 0.5;
+        vec2 nuv2 = rot2(-uTime * 0.045) * (p * (1.12 + sin(uTime * 0.4) * 0.04)) + 0.5;
+        vec3 t1 = texture2D(uNebulaTex, clamp(nuv1, 0.01, 0.99)).rgb;
+        vec3 t2 = texture2D(uNebulaTex, clamp(nuv2, 0.01, 0.99)).rgb;
+        neb = (t1 * 0.85 + t2 * 0.55) * (0.95 + uBeat * 0.35 + uBass * 0.45);
+      }
+
+      // Procedural FBM caustic aurora wisps blended with current phase palette
+      vec2 fp = rot2(uTime * 0.09) * p * 3.4;
+      float n1 = vnoise(fp + vec2(uTime * 0.15, -uTime * 0.11));
+      float n2 = vnoise(fp * 2.1 - vec2(uTime * 0.22, uTime * 0.18));
+      float aurora = smoothstep(0.32, 0.88, n1 * 0.62 + n2 * 0.38);
+
+      vec3 col = uBgCol * 0.92;
+      col += neb * (0.68 + 0.32 * uPriCol);
+      col += mix(uPriCol, uAccCol, 0.5 + 0.5 * sin(ang * 2.0 + uTime * 0.6)) * aurora * radialMask * (0.14 + uBass * 0.14);
+      col += uPriCol * rays * radialMask * (0.10 + uBeat * 0.12);
+      col += uAccCol * rays2 * radialMask * (0.07 + uBass * 0.09);
+
+      // Subtle holographic ring dust shimmer in deep void
+      float ringPulse = exp(-pow((r - fract(uTime * 0.22) * 1.15) * 18.0, 2.0)) * (0.08 + uBeat * 0.08);
+      col += uPriCol * ringPulse * smoothstep(0.15, 0.4, r);
+
+      // Keep dead-center ultra-clean dark obsidian so foreground 3D rings & notes stay 100% razor-sharp!
+      float centerCalm = mix(0.45, 1.0, smoothstep(0.12, 0.48, r));
+      gl_FragColor = vec4(col * centerCalm, 1.0);
+    }
+  `;
+
   const SCENE_FS = `
     precision mediump float;
     varying vec4 vCol;
@@ -1794,24 +2136,29 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     uniform vec3 uCamPos;
     uniform vec3 uFogCol;
     uniform float uUnlit;
+    uniform float uTime;
     void main() {
       vec3 col = vCol.rgb;
       vec3 toCam = uCamPos - vWorldPos;
       float depth = length(toCam);
       if (uUnlit < 0.5) {
         vec3 N = normalize(vNorm);
-        vec3 L1 = normalize(vec3(0.35, 0.65, 0.85));
-        vec3 L2 = normalize(vec3(-0.6, -0.4, 0.5));
+        vec3 L1 = normalize(vec3(0.40, 0.72, 0.88));
+        vec3 L2 = normalize(vec3(-0.65, -0.35, 0.55));
         vec3 V = toCam / max(depth, 0.0001);
-        float diff = max(dot(N, L1), 0.0) * 0.72 + max(dot(N, L2), 0.0) * 0.25 + 0.28;
-        vec3 H = normalize(L1 + V);
-        float spec = pow(max(dot(N, H), 0.0), 22.0) * 0.45;
-        float rim = pow(1.0 - max(dot(N, V), 0.0), 2.4) * 0.42;
-        col = col * diff + vec3(spec) + col * rim;
+        float ndv = clamp(dot(N, V), 0.0, 1.0);
+        float diff = max(dot(N, L1), 0.0) * 0.78 + max(dot(N, L2), 0.0) * 0.30 + 0.24;
+        vec3 H1 = normalize(L1 + V);
+        vec3 H2 = normalize(L2 + V);
+        float spec = pow(max(dot(N, H1), 0.0), 42.0) * 0.72 + pow(max(dot(N, H2), 0.0), 18.0) * 0.28;
+        // Thin-film Iridescent Crystal Fresnel dispersion along beveled Blender edges!
+        float fres = pow(1.0 - ndv, 2.3);
+        vec3 irid = 0.55 + 0.45 * cos(vec3(0.0, 2.094, 4.188) + (1.0 - ndv) * 4.8 + uTime * 1.1 + vWorldPos.z * 0.6);
+        col = col * diff + vec3(spec) + mix(col, irid, 0.52) * fres * 0.68;
       }
       // Atmospheric tunnel depth fog
-      float fog = clamp((depth - 7.5) / 36.0, 0.0, 0.92);
-      col = mix(col, uFogCol, fog * (1.0 - uUnlit * 0.35));
+      float fog = clamp((depth - 8.2) / 35.0, 0.0, 0.88);
+      col = mix(col, uFogCol, fog * (1.0 - uUnlit * 0.40));
       gl_FragColor = vec4(col, vCol.a);
     }
   `;
@@ -1862,20 +2209,23 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       base.g = sampleScene(uv).g;
       base.b = sampleScene(uv - dir * ca).b;
 
-      // Dual-Radius Neon Bloom Pass (8-tap glow halo)
+      // Dual-Radius Neon Bloom + Subtle Anamorphic Prism Streak Pass (10-tap GPU glow)
       vec3 glow = vec3(0.0);
       vec2 t1 = uTexel * 2.8;
-      vec2 t2 = uTexel * 6.5;
-      glow += max(sampleScene(uv + vec2( t1.x,  0.0)) - 0.34, 0.0);
-      glow += max(sampleScene(uv + vec2(-t1.x,  0.0)) - 0.34, 0.0);
-      glow += max(sampleScene(uv + vec2( 0.0,  t1.y)) - 0.34, 0.0);
-      glow += max(sampleScene(uv + vec2( 0.0, -t1.y)) - 0.34, 0.0);
-      glow += max(sampleScene(uv + vec2( t2.x,  t2.y)) - 0.38, 0.0) * 0.7;
-      glow += max(sampleScene(uv + vec2(-t2.x,  t2.y)) - 0.38, 0.0) * 0.7;
-      glow += max(sampleScene(uv + vec2( t2.x, -t2.y)) - 0.38, 0.0) * 0.7;
-      glow += max(sampleScene(uv + vec2(-t2.x, -t2.y)) - 0.38, 0.0) * 0.7;
+      vec2 t2 = uTexel * 6.8;
+      vec2 t3 = vec2(uTexel.x * 13.5, 0.0);
+      glow += max(sampleScene(uv + vec2( t1.x,  0.0)) - 0.32, 0.0);
+      glow += max(sampleScene(uv + vec2(-t1.x,  0.0)) - 0.32, 0.0);
+      glow += max(sampleScene(uv + vec2( 0.0,  t1.y)) - 0.32, 0.0);
+      glow += max(sampleScene(uv + vec2( 0.0, -t1.y)) - 0.32, 0.0);
+      glow += max(sampleScene(uv + vec2( t2.x,  t2.y)) - 0.36, 0.0) * 0.72;
+      glow += max(sampleScene(uv + vec2(-t2.x,  t2.y)) - 0.36, 0.0) * 0.72;
+      glow += max(sampleScene(uv + vec2( t2.x, -t2.y)) - 0.36, 0.0) * 0.72;
+      glow += max(sampleScene(uv + vec2(-t2.x, -t2.y)) - 0.36, 0.0) * 0.72;
+      glow += max(sampleScene(uv + t3) - 0.58, 0.0) * 0.55;
+      glow += max(sampleScene(uv - t3) - 0.58, 0.0) * 0.55;
 
-      vec3 col = base + glow * 0.24;
+      vec3 col = base + glow * 0.27;
 
       // Subtle modern arcade scanline sheen & corner vignette
       float scan = 0.965 + 0.035 * sin(vUv.y * 780.0 + uTime * 3.0);
@@ -1902,11 +2252,13 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       this.modelTz = 0;
 
       // Interleaved vertex buffers: 10 floats per vertex (pos3, norm3, col4)
-      this.MAX_VERTS = 42000;
+      this.MAX_VERTS = 96000;
       this.litBuf = new Float32Array(this.MAX_VERTS * 10);
       this.litCount = 0;
       this.addBuf = new Float32Array(this.MAX_VERTS * 10);
       this.addCount = 0;
+      this.nebulaTex = null;
+      this.hasNebula = false;
 
       this._initGL();
     }
@@ -1951,9 +2303,24 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
         if (!gl) return;
         this.gl = gl;
 
+        this.bgProg = this._link(BG_VS, BG_FS);
         this.sceneProg = this._link(SCENE_VS, SCENE_FS);
         this.postProg = this._link(POST_VS, POST_FS);
-        if (!this.sceneProg || !this.postProg) return;
+        if (!this.bgProg || !this.sceneProg || !this.postProg) return;
+
+        // Backdrop shader locations
+        this.bgLoc = {
+          aPos: gl.getAttribLocation(this.bgProg, 'aPos'),
+          uNebulaTex: gl.getUniformLocation(this.bgProg, 'uNebulaTex'),
+          uHasNebula: gl.getUniformLocation(this.bgProg, 'uHasNebula'),
+          uTime: gl.getUniformLocation(this.bgProg, 'uTime'),
+          uBeat: gl.getUniformLocation(this.bgProg, 'uBeat'),
+          uBass: gl.getUniformLocation(this.bgProg, 'uBass'),
+          uAspect: gl.getUniformLocation(this.bgProg, 'uAspect'),
+          uBgCol: gl.getUniformLocation(this.bgProg, 'uBgCol'),
+          uPriCol: gl.getUniformLocation(this.bgProg, 'uPriCol'),
+          uAccCol: gl.getUniformLocation(this.bgProg, 'uAccCol')
+        };
 
         // Scene locations
         this.loc = {
@@ -1963,8 +2330,29 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
           uVP: gl.getUniformLocation(this.sceneProg, 'uVP'),
           uCamPos: gl.getUniformLocation(this.sceneProg, 'uCamPos'),
           uFogCol: gl.getUniformLocation(this.sceneProg, 'uFogCol'),
-          uUnlit: gl.getUniformLocation(this.sceneProg, 'uUnlit')
+          uUnlit: gl.getUniformLocation(this.sceneProg, 'uUnlit'),
+          uTime: gl.getUniformLocation(this.sceneProg, 'uTime')
         };
+
+        // Upload Nano Banana generated cosmic prism nebula texture if available
+        this.nebulaTex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, this.nebulaTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([4, 7, 18, 255]));
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        if (window.PRISM_NEBULA_URI) {
+          const img = new Image();
+          img.onload = () => {
+            if (!this.gl) return;
+            const g = this.gl;
+            g.bindTexture(g.TEXTURE_2D, this.nebulaTex);
+            g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, img);
+            this.hasNebula = true;
+          };
+          img.src = window.PRISM_NEBULA_URI;
+        }
 
         // Post locations
         this.postLoc = {
@@ -2205,6 +2593,31 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       }
     }
 
+    // Render genuine Blender 5.3 sculpted & beveled 3D mesh from window.BLENDER_MESHES!
+    pushBlenderMesh(meshName, cx, cy, cz, sx, sy, sz, rotX, rotY, rotZ, col, alpha = 1, additive = false) {
+      const pack = window.BLENDER_MESHES;
+      const arr = pack && pack[meshName];
+      if (!arr || !arr.length) return false;
+      const cxr = Math.cos(rotX), sxr = Math.sin(rotX);
+      const cyr = Math.cos(rotY), syr = Math.sin(rotY);
+      const czr = Math.cos(rotZ), szr = Math.sin(rotZ);
+      const xform = (x, y, z, scale) => {
+        if (scale) { x *= sx; y *= sy; z *= sz; }
+        const y1 = y * cxr - z * sxr, z1 = y * sxr + z * cxr;
+        const x2 = x * cyr + z1 * syr, z2 = -x * syr + z1 * cyr;
+        const x3 = x2 * czr - y1 * szr, y3 = x2 * szr + y1 * czr;
+        return scale ? [cx + x3, cy + y3, cz + z2] : [x3, y3, z2];
+      };
+      for (let i = 0; i < arr.length; i += 12) {
+        const p0 = xform(arr[i],     arr[i + 1], arr[i + 2], true);
+        const p1 = xform(arr[i + 3], arr[i + 4], arr[i + 5], true);
+        const p2 = xform(arr[i + 6], arr[i + 7], arr[i + 8], true);
+        const n  = xform(arr[i + 9], arr[i + 10], arr[i + 11], false);
+        this.pushTri(additive, p0, p1, p2, n, col, alpha);
+      }
+      return true;
+    }
+
     project3D(x, y, z) {
       const m = this.vp;
       const cx = m[0]*x + m[4]*y + m[8]*z  + m[12];
@@ -2222,16 +2635,39 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       if (!this.ok) return;
       const gl = this.gl;
 
-      // PASS 1: Render 3D world to offscreen FBO
+      // PASS 1: Render volumetric nebula backdrop + 3D world to offscreen FBO
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
       gl.viewport(0, 0, this.w, this.h);
       gl.clearColor(bgCol[0], bgCol[1], bgCol[2], 1.0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
+      // 1.0: Custom GLSL Volumetric Cosmic Prism Nebula Backdrop (Nano Banana texture + procedural aurora rays!)
+      gl.disable(gl.DEPTH_TEST);
+      gl.depthMask(false);
+      gl.disable(gl.BLEND);
+      gl.useProgram(this.bgProg);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.nebulaTex);
+      gl.uniform1i(this.bgLoc.uNebulaTex, 0);
+      gl.uniform1f(this.bgLoc.uHasNebula, this.hasNebula ? 1.0 : 0.0);
+      gl.uniform1f(this.bgLoc.uTime, postParams.time || 0);
+      gl.uniform1f(this.bgLoc.uBeat, postParams.beat || 0);
+      gl.uniform1f(this.bgLoc.uBass, postParams.bass || 0);
+      gl.uniform1f(this.bgLoc.uAspect, this.w / this.h);
+      gl.uniform3fv(this.bgLoc.uBgCol, bgCol);
+      gl.uniform3fv(this.bgLoc.uPriCol, postParams.priCol || [0.05, 0.96, 1.0]);
+      gl.uniform3fv(this.bgLoc.uAccCol, postParams.accCol || [1.0, 0.18, 0.65]);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.quadVbo);
+      gl.enableVertexAttribArray(this.bgLoc.aPos);
+      gl.vertexAttribPointer(this.bgLoc.aPos, 2, gl.FLOAT, false, 0, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      gl.depthMask(true);
+
       gl.useProgram(this.sceneProg);
       gl.uniformMatrix4fv(this.loc.uVP, false, this.vp);
       gl.uniform3fv(this.loc.uCamPos, this.camPos);
       gl.uniform3fv(this.loc.uFogCol, bgCol);
+      gl.uniform1f(this.loc.uTime, postParams.time || 0);
 
       gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
       const stride = 40; // 10 floats * 4 bytes
@@ -2328,6 +2764,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       this.generatedUpToBeat = 4; // beats 0..3.99 = 4-beat count-in
       this.currentDir = 1;
       this.phraseCount = 0;
+      this.phasePhraseCounts = [0, 0, 0, 0, 0, 0];
       this.lastPhaseOrbits = PHASES[startPhaseIdx].orbits;
       this.speeds = [...PHASES[startPhaseIdx].speeds];
       this.speedChanges = [{ beat: 0, speeds: [...this.speeds] }];
@@ -2527,112 +2964,148 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     }
 
     _generatePhrase(phaseIdx) {
-      const p = PHASES[Math.min(phaseIdx, PHASES.length - 1)];
       const b0 = this.generatedUpToBeat;
-      const orbits = p.orbits;
+      const tierStartBeat = PHASES[this.startPhaseIdx] ? PHASES[this.startPhaseIdx].minBeat : 0;
+      const absBeat = b0 + tierStartBeat;
+      // Compute the EXACT phase at phrase start beat `b0` so each gimmick unlocks strictly at its Phase Drop!
+      let effPhase = Math.max(this.startPhaseIdx, phaseIdx);
+      for (let pi = PHASES.length - 1; pi >= this.startPhaseIdx; pi--) {
+        if (absBeat >= PHASES[pi].minBeat) { effPhase = pi; break; }
+      }
+      const p = PHASES[Math.min(effPhase, PHASES.length - 1)];
       const k = this.phraseCount++;
+      const pk = this.phasePhraseCounts[effPhase]++;
       let advance = 8;
 
-      // Phrase templates are musical 8-beat / 16-beat EDM blocks with STRICT BEAT-GRID ALIGNMENT:
-      // Every CLAMP, HOLD, SYNC HOLD & TIME-LOCK starts on an integer beat and lasts an exact
-      // 2.0 beats so needle lock/release ALWAYS lands right on the kick drum with zero phase drift!
-      if (orbits === 1) {
-        // PHASE 1: Crisp 1-axis ignition introducing FLIP, CLAMP ×3, HOLD, CATCH ×2 & 2-BEAT TIME-LOCK!
-        const sub = k === 0 ? -1 : (k <= 4 ? k : 1 + ((k - 1) % 4));
-        if (sub === -1) {
+      // STRICT PHASE-BY-PHASE GIMMICK UNLOCK PROGRESSION (Owner feedback!):
+      // Phase 1 (effPhase 0, 1 Ring):  TAP + FLIP only! Pure rhythmic hook, zero overload.
+      // Phase 2 (effPhase 1, 1 Ring):  + HOLD (moving emerald rail hold) unlocked & mixed!
+      // Phase 3 (effPhase 2, 2 Rings): + TIME-LOCK (in-place hourglass hold) & 2nd ring unlocked!
+      // Phase 4 (effPhase 3, 2 Rings): + CLAMP (trapped needle rapid-tap break) & 1st 3D Gimbal unlocked!
+      // Phase 5 (effPhase 4, 3 Rings): + CATCH (multi-lap armor) & SYNC / SYNC HOLD & 3rd ring unlocked!
+      // Phase 6 (effPhase 5, 3 Rings): ALL gimmicks dynamically woven across 3D Triple Gimbal!
+      if (effPhase === 0) {
+        // PHASE 1 — IGNITION: Pure TAP + FLIP only!
+        const sub = pk % 4;
+        if (sub === 0) {
           this._pushNote(b0 + 0, 0, 'tap');
           this._pushNote(b0 + 2, 0, 'tap');
           this._pushNote(b0 + 4, 0, 'tap');
           this._pushNote(b0 + 6, 0, 'tap');
         } else if (sub === 1) {
-          // Beat 12 FLIP -> Beat 14 CLAMP ×3 (exact 2.0-beat lock: 14..16) -> Beat 17 release tap!
-          this._pushNote(b0 + 0, 0, 'flip');
-          this._pushNote(b0 + 2, 0, 'clamp', 0, { lockDur: 2.0, reqHits: 3 });
-          this._pushNote(b0 + 5, 0, 'tap');
-          this._pushNote(b0 + 6.5, 0, 'flip');
+          this._pushNote(b0 + 0, 0, 'tap');
+          this._pushNote(b0 + 2, 0, 'flip');
+          this._pushNote(b0 + 4, 0, 'tap');
+          this._pushNote(b0 + 6, 0, 'flip');
         } else if (sub === 2) {
-          // Single-Needle Signature HOLD LONG-NOTE (exact 2.0 beats: b0+2..b0+4!)
+          this._pushNote(b0 + 0, 0, 'tap');
+          this._pushNote(b0 + 1.5, 0, 'tap');
+          this._pushNote(b0 + 3, 0, 'flip');
+          this._pushNote(b0 + 5, 0, 'double');
+          this._pushNote(b0 + 5.5, 0, 'double');
+          this._pushNote(b0 + 7, 0, 'tap');
+        } else {
           this._pushNote(b0 + 0, 0, 'tap');
           this._pushNote(b0 + 1, 0, 'tap');
-          this._pushNote(b0 + 2, 0, 'hold', 0, { holdDur: 2.0 });
-          this._pushNote(b0 + 5.5, 0, 'flip');
-          this._pushNote(b0 + 7, 0, 'tap');
-        } else if (sub === 3) {
-          // Multi-Catch Armored Target CATCH ×2 (same 3D crystal caught across 2 laps: b0+0 & b0+4!)
-          this._pushNote(b0 + 0, 0, 'catch', 0, { catchBeats: [b0 + 0, b0 + 4], reqCatches: 2 });
-          this._pushNote(b0 + 2, 0, 'tap');
-          this._pushNote(b0 + 6, 0, 'double');
-          this._pushNote(b0 + 6.5, 0, 'double');
-        } else {
-          // Beat-Locked TIME-LOCK (exact 2.0 beats: b0+2..b0+4 -> releases right on downbeat b0+4!)
-          this._pushNote(b0 + 0, 0, 'tap');
-          this._pushNote(b0 + 2, 0, 'timelock', 0, { lockBeats: 2 });
+          this._pushNote(b0 + 2.5, 0, 'flip');
+          this._pushNote(b0 + 4.5, 0, 'tap');
           this._pushNote(b0 + 6, 0, 'flip');
           this._pushNote(b0 + 7, 0, 'tap');
         }
-      } else if (orbits === 2) {
-        // PHASE 2 & 3: Dual-Axis planar groove + CLAMP + CATCH ×3 + 2-BEAT TIME-LOCK + DUAL SYNC HOLD!
-        const mode = this._pickMode(k, 5);
-        if (mode === 0) {
+      } else if (effPhase === 1) {
+        // PHASE 2 — HOLD FLOW: Unlocks HOLD (emerald rail) + mixes cleanly with TAP & FLIP!
+        const sub = pk % 3;
+        if (sub === 0) {
+          this._pushNote(b0 + 0, 0, 'tap');
+          this._pushNote(b0 + 2, 0, 'hold', 0, { holdDur: 2.0 });
+          this._pushNote(b0 + 6, 0, 'tap');
+          this._pushNote(b0 + 7, 0, 'tap');
+        } else if (sub === 1) {
+          this._pushNote(b0 + 0, 0, 'flip');
+          this._pushNote(b0 + 2, 0, 'hold', 0, { holdDur: 2.0 });
+          this._pushNote(b0 + 5.5, 0, 'flip');
+          this._pushNote(b0 + 7, 0, 'tap');
+        } else {
+          this._pushNote(b0 + 0, 0, 'double');
+          this._pushNote(b0 + 0.5, 0, 'double');
+          this._pushNote(b0 + 2, 0, 'tap');
+          this._pushNote(b0 + 4, 0, 'hold', 0, { holdDur: 2.0 });
+          this._pushNote(b0 + 7, 0, 'flip');
+        }
+      } else if (effPhase === 2) {
+        // PHASE 3 — CHRONO AXIS: Unlocks TIME-LOCK (in-place hold) + 2nd Orbit Ring!
+        const sub = pk % 4;
+        if (sub === 0) {
+          this._pushNote(b0 + 0, 0, 'tap');
+          this._pushNote(b0 + 2, 0, 'timelock', 0, { lockBeats: 2 });
+          this._pushNote(b0 + 6, 1, 'tap');
+          this._pushNote(b0 + 7, 0, 'tap');
+        } else if (sub === 1) {
           this._pushNote(b0 + 0, 0, 'tap');
           this._pushNote(b0 + 1.5, 1, 'tap');
           this._pushNote(b0 + 3, 0, 'flip');
-          this._pushNote(b0 + 4.5, 1, 'tap');
-          const gid = this.nextGroupId++;
-          this._pushNote(b0 + 6, 0, 'sync', gid);
-          this._pushNote(b0 + 6, 1, 'sync', gid);
-        } else if (mode === 1) {
-          // Exact 2.0-beat CLAMP on Ring 1 (b0+2..b0+4)
+          this._pushNote(b0 + 4, 1, 'hold', 0, { holdDur: 2.0 });
+          this._pushNote(b0 + 7, 0, 'tap');
+        } else if (sub === 2) {
           this._pushNote(b0 + 0, 1, 'tap');
-          this._pushNote(b0 + 1, 0, 'flip');
-          this._pushNote(b0 + 2, 1, 'clamp', 0, { lockDur: 2.0, reqHits: 3 });
-          this._pushNote(b0 + 6, 0, 'tap');
-          this._pushNote(b0 + 7, 1, 'tap');
-        } else if (mode === 2) {
-          // 16-Beat Dual-Ring CATCH ×3 Boss Weave: chip armored inner crystal across 3 laps while juggling outer ring!
-          this._pushNote(b0 + 0, 0, 'catch', 0, { catchBeats: [b0 + 0, b0 + 4, b0 + 8], reqCatches: 3 });
-          this._pushNote(b0 + 1.5, 1, 'tap');
-          this._pushNote(b0 + 2.5, 1, 'tap');
-          this._pushNote(b0 + 5.5, 1, 'double');
-          this._pushNote(b0 + 6.0, 1, 'double');
-          this._pushNote(b0 + 10, 0, 'flip');
-          this._pushNote(b0 + 11.5, 1, 'tap');
-          this._pushNote(b0 + 13, 0, 'tap');
-          const gid = this.nextGroupId++;
-          this._pushNote(b0 + 14.5, 0, 'sync', gid);
-          this._pushNote(b0 + 14.5, 1, 'sync', gid);
-          advance = 16;
-        } else if (mode === 3) {
-          // Beat-Locked 2-Beat TIME-LOCK on Outer Orbit (exact b0+2..b0+4, zero conflicting notes!)
-          this._pushNote(b0 + 0, 0, 'tap');
           this._pushNote(b0 + 2, 1, 'timelock', 0, { lockBeats: 2 });
           this._pushNote(b0 + 6, 0, 'flip');
           this._pushNote(b0 + 7, 1, 'tap');
         } else {
-          // DUAL-RING SYNC HOLD (exact b0+2..b0+4!) -> SYNC climax!
           this._pushNote(b0 + 0, 0, 'tap');
           this._pushNote(b0 + 1, 1, 'flip');
           const hgid = this.nextGroupId++;
           this._pushNote(b0 + 2, 0, 'hold', hgid, { holdDur: 2.0 });
           this._pushNote(b0 + 2, 1, 'hold', hgid, { holdDur: 2.0 });
-          const gid = this.nextGroupId++;
-          this._pushNote(b0 + 6, 0, 'sync', gid);
-          this._pushNote(b0 + 6, 1, 'sync', gid);
+          this._pushNote(b0 + 6, 0, 'tap');
+          this._pushNote(b0 + 7, 1, 'tap');
         }
-      } else {
-        // PHASE 4+: TRIPLE PRISM & SINGULARITY ∞ — Late-Game 3D Gimbal + Beat-Locked CLAMP/CATCH/TIME-LOCK/SYNC HOLD!
-        const mode = this._pickMode(k, 5);
-        if (mode === 0) {
+      } else if (effPhase === 3) {
+        // PHASE 4 — SHATTER 3D: Unlocks CLAMP (trapped needle rapid tap!) + 1st 3D Gimbal Tilt!
+        const sub = pk % 4;
+        if (sub === 0) {
+          this._pushNote(b0 + 0, 1, 'tap');
+          this._pushNote(b0 + 2, 0, 'clamp', 0, { lockDur: 2.0, reqHits: 3 });
+          this._pushNote(b0 + 6, 1, 'tap');
+          this._pushNote(b0 + 7, 0, 'flip');
+        } else if (sub === 1) {
+          this._pushNote(b0 + 0, 0, 'tap');
+          this._pushNote(b0 + 2, 1, 'timelock', 0, { lockBeats: 2 });
+          this._pushNote(b0 + 6, 0, 'flip');
+          this._pushNote(b0 + 7, 1, 'tap');
+        } else if (sub === 2) {
+          this._pushNote(b0 + 0, 0, 'flip');
+          this._pushNote(b0 + 2, 1, 'clamp', 0, { lockDur: 2.0, reqHits: 3 });
+          this._pushNote(b0 + 6, 0, 'double');
+          this._pushNote(b0 + 6.5, 0, 'double');
+        } else {
           this._pushNote(b0 + 0, 0, 'tap');
           this._pushNote(b0 + 1, 1, 'tap');
-          this._pushNote(b0 + 2, 2, 'flip');
-          this._pushNote(b0 + 3.5, 0, 'tap');
-          this._pushNote(b0 + 4.5, 1, 'tap');
+          const hgid = this.nextGroupId++;
+          this._pushNote(b0 + 2, 0, 'hold', hgid, { holdDur: 2.0 });
+          this._pushNote(b0 + 2, 1, 'hold', hgid, { holdDur: 2.0 });
+          this._pushNote(b0 + 6, 0, 'flip');
+          this._pushNote(b0 + 7, 1, 'tap');
+        }
+      } else {
+        // PHASE 5 & 6 — HYPER SYNC & SINGULARITY ∞: Unlocks CATCH ×2/×3, SYNC Lightning & Full 3-Ring 3D Mix!
+        const mode = pk === 0 ? 0 : this._pickMode(pk, 5);
+        if (mode === 0) {
+          // Multi-lap Armored CATCH ×3 + outer/mid weave + SYNC finale!
+          this._pushNote(b0 + 0, 0, 'catch', 0, { catchBeats: [b0 + 0, b0 + 4, b0 + 8], reqCatches: 3 });
+          this._pushNote(b0 + 1.5, 1, 'tap');
+          this._pushNote(b0 + 2.5, 2, 'tap');
+          this._pushNote(b0 + 5.5, 1, 'double');
+          this._pushNote(b0 + 6.0, 1, 'double');
+          this._pushNote(b0 + 10, 2, 'flip');
+          this._pushNote(b0 + 11.5, 1, 'tap');
           const gid = this.nextGroupId++;
-          this._pushNote(b0 + 6, 0, 'sync', gid);
-          this._pushNote(b0 + 6, 2, 'sync', gid);
+          this._pushNote(b0 + 14, 0, 'sync', gid);
+          this._pushNote(b0 + 14, 1, 'sync', gid);
+          this._pushNote(b0 + 14, 2, 'sync', gid);
+          advance = 16;
         } else if (mode === 1) {
-          // Exact 2.0-beat CLAMP ×4 (b0+0..b0+2 -> zero offbeat drift!)
+          // 3D Outer Ring CLAMP ×4 -> Triple SYNC payoff!
           this._pushNote(b0 + 0, 2, 'clamp', 0, { lockDur: 2.0, reqHits: 4 });
           this._pushNote(b0 + 3, 0, 'flip');
           this._pushNote(b0 + 4.5, 1, 'flip');
@@ -2641,24 +3114,16 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
           this._pushNote(b0 + 6, 1, 'sync', gid);
           this._pushNote(b0 + 6, 2, 'sync', gid);
         } else if (mode === 2) {
-          // 16-Beat Triple-Axis CATCH ×3 Boss Weave: armored inner crystal across 3 laps + outer/mid weave!
-          this._pushNote(b0 + 0, 0, 'catch', 0, { catchBeats: [b0 + 0, b0 + 4, b0 + 8], reqCatches: 3 });
-          this._pushNote(b0 + 1.5, 1, 'tap');
-          this._pushNote(b0 + 2.5, 2, 'tap');
-          this._pushNote(b0 + 5.5, 1, 'double');
-          this._pushNote(b0 + 6.0, 1, 'double');
-          this._pushNote(b0 + 6.5, 2, 'tap');
-          this._pushNote(b0 + 10, 2, 'flip');
-          this._pushNote(b0 + 11.5, 1, 'tap');
-          this._pushNote(b0 + 13, 0, 'double');
-          this._pushNote(b0 + 13.5, 0, 'double');
+          this._pushNote(b0 + 0, 0, 'tap');
+          this._pushNote(b0 + 1, 1, 'tap');
+          this._pushNote(b0 + 2, 2, 'flip');
+          this._pushNote(b0 + 3.5, 0, 'tap');
+          this._pushNote(b0 + 4.5, 1, 'tap');
           const gid = this.nextGroupId++;
-          this._pushNote(b0 + 14.5, 0, 'sync', gid);
-          this._pushNote(b0 + 14.5, 1, 'sync', gid);
-          this._pushNote(b0 + 14.5, 2, 'sync', gid);
-          advance = 16;
+          this._pushNote(b0 + 6, 0, 'sync', gid);
+          this._pushNote(b0 + 6, 2, 'sync', gid);
         } else if (mode === 3) {
-          // Late-Game 3D Outer Gimbal Beat-Locked 2-Beat TIME-LOCK (exact b0+2..b0+4) -> Triple SYNC payoff!
+          // 3D Outer Gimbal TIME-LOCK -> Triple SYNC payoff!
           this._pushNote(b0 + 0, 1, 'tap');
           this._pushNote(b0 + 2, 2, 'timelock', 0, { lockBeats: 2 });
           const gid = this.nextGroupId++;
@@ -2666,7 +3131,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
           this._pushNote(b0 + 6, 1, 'sync', gid);
           this._pushNote(b0 + 6, 2, 'sync', gid);
         } else {
-          // TRIPLE-RING SYNC HOLD (exact b0+2..b0+4!) -> Triple SYNC finale!
+          // TRIPLE-RING SYNC HOLD -> Triple SYNC climax!
           this._pushNote(b0 + 0, 0, 'tap');
           this._pushNote(b0 + 1, 1, 'flip');
           const hgid = this.nextGroupId++;
@@ -2716,6 +3181,8 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     activeTimeLock: null,
     optionsOpen: false,
     optionsAnim: 0,
+    guideOpen: false,
+    rankClimb: { fromRank: 999, toRank: 999, lastTickRank: 999, rivals: [], tierIdxShown: 0 },
     dailyMode: store.dailyMode,
     dailySeed: window.EdmLoop && window.EdmLoop.dailySeed ? window.EdmLoop.dailySeed() : '2026-12-19',
     dailySongInfo: window.EdmLoop && window.EdmLoop.songInfo && window.EdmLoop.dailySeed
@@ -3178,6 +3645,34 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
         store.bestScore[state.tierIdx] = state.score;
       }
     }
+    // Compute thrilling Arcade Leaderboard Rank Climb (#999 -> #1 APEX!)
+    const prevBestRank = store.bestRank || 999;
+    const perfPoints = state.score + Math.round(state.playSeconds * 420) + state.maxCombo * 45 + state.breaks * 160;
+    const targetRank = clamp(Math.round(980 * Math.exp(-perfPoints / 8800)) + 1, 1, 999);
+    const startRank = Math.max(targetRank + Math.min(260, Math.max(18, Math.round((999 - targetRank) * 0.55))), Math.min(999, prevBestRank));
+    const RIVAL_POOL = [
+      'ZERO_INF', 'SOLAR_88', 'PRISM_K', 'NOVA_X', 'NEON_VEX', 'HYPER_09',
+      'KINETIC', 'ORBIT_77', 'PULSE_R', 'CYBER_M', 'FLUX_24', 'ASTRAL',
+      'ECHO_99', 'VORTEX', 'SYNTH_V', 'LUMINA', 'DRIFT_04', 'QUASAR'
+    ];
+    const rivals = [];
+    for (let r = Math.max(1, targetRank - 3); r <= Math.min(999, startRank + 3); r++) {
+      if (r === targetRank) continue;
+      // Sparse milestones along climb so animation feels lightning-fast & crisp
+      if (Math.abs(r - targetRank) <= 5 || Math.abs(r - startRank) <= 2 || r % Math.max(1, Math.floor((startRank - targetRank) / 14)) === 0) {
+        const rScore = Math.max(100, Math.round(perfPoints * (0.65 + (targetRank / Math.max(1, r)) * 0.36)));
+        rivals.push({ rank: r, name: RIVAL_POOL[(r * 7 + 3) % RIVAL_POOL.length], score: rScore });
+      }
+    }
+    state.rankClimb = {
+      fromRank: startRank,
+      toRank: targetRank,
+      lastTickRank: startRank,
+      rivals,
+      tierIdxShown: 0,
+      isBestRank: targetRank < prevBestRank
+    };
+    if (targetRank < prevBestRank) store.bestRank = targetRank;
     saveStore(store);
   }
 
@@ -3753,7 +4248,8 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       }
       triggerPostShock(1.0, 0.72, 0.16);
       const pal = PALETTES[p.palette];
-      triggerBanner(`PHASE ${state.phaseIdx + 1} // ${p.name}`, `${p.orbits} AXIS · ${p.gimbalLabel}`, pal.cssPrimary);
+      const uInfo = L().unlock[p.unlockKey] || { title: `PHASE ${state.phaseIdx + 1} // ${p.name}`, sub: p.gimbalLabel };
+      triggerBanner(uInfo.title, uInfo.sub, pal.cssPrimary);
     }
 
     // Super Hexagon Rank Milestone notification!
@@ -4105,15 +4601,22 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       gfx.pushBeam([st.x, st.y, st.z], [st.x, st.y, st.z - st.len * speedFactor], 0.018, state.curRib, a);
     }
 
-    // ---- D. 3D CENTER CORE CRYSTAL (OR SHATTERED SHARDS ON GAMEOVER) ----
+    // ---- D. 3D BLENDER-SCULPTED STAR-PRISM REACTOR CORE (OR SHATTERED SHARDS ON GAMEOVER) ----
     if (state.mode !== 'gameover') {
-      const coreScale = 0.56 + kickPulse * 0.16 + audio.bassEnergy * 0.1;
+      const coreScale = 0.54 + kickPulse * 0.14 + audio.bassEnergy * 0.10;
+      const drewCore = gfx.pushBlenderMesh(
+        'core', 0, 0, 0.34,
+        coreScale, coreScale, coreScale * 1.15,
+        nowSec * 0.95, nowSec * 1.35 * state.flipSpinDir, nowSec * 0.55,
+        [state.curCore[0] * 0.72, state.curCore[1] * 0.78, state.curCore[2] * 0.85], 1.0, false
+      );
+      // Translucent iridescent outer prism halo framing the sculpted core
       gfx.pushOctahedron(
-        0, 0, 0.32,
-        coreScale, coreScale, coreScale * 1.25,
-        nowSec * 1.15, nowSec * 1.6 * state.flipSpinDir, nowSec * 0.7,
-        [state.curCore[0] * 0.55, state.curCore[1] * 0.55, state.curCore[2] * 0.55],
-        state.curCore
+        0, 0, 0.34,
+        coreScale * 1.16, coreScale * 1.16, coreScale * 1.38,
+        -nowSec * 0.7, -nowSec * 1.1 * state.flipSpinDir, nowSec * 0.4,
+        [state.curCore[0] * 0.35, state.curCore[1] * 0.35, state.curCore[2] * 0.35],
+        drewCore ? state.curRib : state.curCore
       );
     } else {
       for (let i = 0; i < state.shards.length; i++) {
@@ -4415,15 +4918,58 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
           continue;
         }
 
-        // Solid 3D Extruded Crystal Prism Block
+        // Solid 3D Extruded Crystal Base Pedestal + UNMISTAKABLE BLENDER 5.3 SCULPTED GIMMICK MESH!
         const flashMix = n.kind === 'catch' && n.crackFlash > 0 ? n.crackFlash : 0;
         const drawCol = flashMix > 0 ? [lerp(col[0], 1, flashMix), lerp(col[1], 1, flashMix), lerp(col[2], 1, flashMix)] : col;
-        gfx.pushArcPrism(false, rad - 0.14, rad + 0.14, 0.02, riseH * 0.85, n.angle - halfArc, n.angle + halfArc, 5, drawCol, 1.0);
-        // Radiant Glowing Crown Top (skip tall vertical beacon on TIME-LOCK & CLAMP to keep playfield crystal-clear!)
-        gfx.pushArcPrism(true, rad - 0.155, rad + 0.155, riseH * 0.85, riseH * 0.85 + 0.055, n.angle - halfArc, n.angle + halfArc, 5, [1, 1, 1], 0.55 + approach * 0.32);
+        gfx.pushArcPrism(false, rad - 0.13, rad + 0.13, 0.02, riseH * 0.52, n.angle - halfArc, n.angle + halfArc, 5, [drawCol[0] * 0.65, drawCol[1] * 0.65, drawCol[2] * 0.65], 1.0);
+        gfx.pushArcPrism(true, rad - 0.145, rad + 0.145, riseH * 0.52, riseH * 0.52 + 0.045, n.angle - halfArc, n.angle + halfArc, 5, [1, 1, 1], 0.48 + approach * 0.32);
+
+        // Place distinct Blender 5.3 beveled 3D sculpture directly on the note so EVERY gimmick has a unique silhouette!
+        const nx3 = Math.cos(n.angle) * rad, ny3 = Math.sin(n.angle) * rad;
+        const meshScale = (0.26 + smoothstep(approach) * 0.12) * (n.kind === 'clamp' || n.kind === 'timelock' ? 1.24 : n.kind === 'catch' ? 1.18 : 1.04);
+        const meshZ = riseH * 0.58 + 0.18;
+        if (n.kind === 'flip') {
+          const dirAfter = state.chart.dirAt(n.beat);
+          // Point swept twin-wing arrowhead directly along the reversal tangent!
+          const tangentYaw = n.angle + (dirAfter < 0 ? Math.PI : 0);
+          gfx.pushBlenderMesh('flip', nx3, ny3, meshZ, meshScale * 1.18, 0.15, 0, tangentYaw, drawCol, 1.0, false);
+          gfx.pushBlenderMesh('flip', nx3, ny3, meshZ + 0.05, meshScale * 0.85, 0.15, 0, tangentYaw, [1, 0.92, 0.72], 0.55, true);
+        } else if (n.kind === 'timelock') {
+          // Iconic rotating 3D Hourglass Chrono-Anchor!
+          const tlSpin = n.holding ? nowSec * 3.8 : nowSec * 1.6;
+          gfx.pushBlenderMesh('timelock', nx3, ny3, meshZ + 0.06, meshScale * 1.05, 0.25, 0, tlSpin, n.holding ? TIMELOCK_GLOW : drawCol, 1.0, false);
+          // Inward-contracting "HOLD HERE!" radar pulse before lock engages
+          if (!n.holding && beatsAway > -0.1 && beatsAway < 2.8) {
+            const pWave = 1 - ((nowSec * 1.8) % 1);
+            const rRad = 0.22 + pWave * 0.48;
+            for (let s = 0; s < 12; s++) {
+              const a0 = (s / 12) * TAU, a1 = ((s + 1) / 12) * TAU;
+              gfx.pushBeam(
+                [nx3 + Math.cos(a0) * rRad, ny3 + Math.sin(a0) * rRad, meshZ + 0.04],
+                [nx3 + Math.cos(a1) * rRad, ny3 + Math.sin(a1) * rRad, meshZ + 0.04],
+                0.022, TIMELOCK_GLOW, (1 - pWave) * 0.85
+              );
+            }
+          }
+        } else if (n.kind === 'clamp') {
+          // Spiked Hex-Cage Padlock Crystal — jitters violently & cracks brighter on each mash hit!
+          const dmgRatio = clamp((n.hitsDone || 0) / Math.max(1, n.reqHits), 0, 1);
+          const jitter = (effB >= n.beat - 0.02) ? Math.sin(nowSec * 72) * 0.06 : 0;
+          const cCol = [lerp(drawCol[0], 1.0, dmgRatio * 0.6), lerp(drawCol[1], 0.88, dmgRatio * 0.7), lerp(drawCol[2], 0.22, dmgRatio * 0.7)];
+          gfx.pushBlenderMesh('clamp', nx3 + jitter, ny3 - jitter, meshZ + 0.05, meshScale * (1.06 - dmgRatio * 0.14), 0.18, 0, nowSec * 2.2, cCol, 1.0, false);
+        } else if (n.kind === 'catch') {
+          // Multi-Tiered Armored Crown Fortress Gem!
+          gfx.pushBlenderMesh('catch', nx3, ny3, meshZ + 0.04, meshScale * 1.08, 0.14, 0, nowSec * 1.4, drawCol, 1.0, false);
+        } else if (n.kind === 'sync') {
+          // High-Voltage Twin-Spire Bolt Crystal!
+          gfx.pushBlenderMesh('sync', nx3, ny3, meshZ + 0.06, meshScale * 1.12, 0.2, 0, nowSec * 3.2, drawCol, 1.0, false);
+          gfx.pushBlenderMesh('sync', nx3, ny3, meshZ + 0.06, meshScale * 1.24, 0.2, 0, -nowSec * 2.1, [1, 1, 1], 0.35, true);
+        } else {
+          // Classic TAP / DOUBLE Beveled Diamond Gem!
+          gfx.pushBlenderMesh('tap', nx3, ny3, meshZ, meshScale, 0.22, 0, n.angle + nowSec * 1.8, drawCol, 1.0, false);
+        }
         if (approach > 0.35 && n.kind !== 'timelock' && n.kind !== 'clamp') {
-          const bx = Math.cos(n.angle) * rad, by = Math.sin(n.angle) * rad;
-          gfx.pushBeam([bx, by, riseH * 0.85], [bx, by, riseH * 0.85 + 0.38 * approach], 0.022, drawCol, approach * 0.52);
+          gfx.pushBeam([nx3, ny3, riseH * 0.85], [nx3, ny3, riseH * 0.85 + 0.36 * approach], 0.020, drawCol, approach * 0.48);
         }
 
         // MULTI-CATCH ARMORED TARGET: Orbiting Hexagonal Armor Shield Segments (3 -> 2 -> 1)!
@@ -4644,13 +5190,17 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       }
     }
 
-    // Flush 3D scene + Post-Processing Bloom/Chromatic/Shockwave Shader!
+    // Flush 3D scene + Volumetric Cosmic Nebula + Anamorphic Bloom/Chromatic/Shockwave Shader!
     gfx.endFrame(state.curBg, {
       chroma: store.fxOn ? state.chroma : 0.04,
       shockR: state.shockR,
       shockAmp: store.fxOn ? state.shockAmp : 0.0,
       flash: store.fxOn ? state.flash : 0.0,
-      time: nowSec
+      time: nowSec,
+      beat: kickPulse,
+      bass: audio.bassEnergy || 0,
+      priCol: state.curAxis[0],
+      accCol: state.curAxis[1]
     });
   }
 
@@ -4774,9 +5324,11 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       drawCalibrationHUD(W, H, pad, isMobile, pal, nowSec);
     }
 
-    // ---- 4. FEEDBACK & HAPTIC OPTIONS DRAWER (TITLE & PAUSE) ----
+    // ---- 4. FEEDBACK & HAPTIC OPTIONS DRAWER / GIMMICK GUIDE OVERLAY ----
     if (state.optionsOpen) {
       drawOptionsOverlay(W, H, pad, isMobile, pal);
+    } else if (state.guideOpen) {
+      drawGuideOverlay(W, H, pad, isMobile, pal);
     }
   }
 
@@ -4798,36 +5350,50 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
   }
 
   function drawTitleArcadeUI(W, H, pad, isMobile, pal, nowSec) {
+    const t = L();
     const tier = TIERS[state.tierIdx];
     const pulse = Math.sin(nowSec * 5.2) * 0.5 + 0.5;
     const intro = smoothstep(state.titleAnim);
     const introOff = (1 - intro) * 32;
 
-    // Top-right sleek angled arcade utility glyphs (OPTIONS / OFFSET)
-    const gw = W < 360 ? 50 : 56, gh = 28;
-    const optX = W - pad - gw;
-    const calW = W < 360 ? 54 : gw + 4;
-    const calX = optX - calW - 8;
+    // Top-right sleek angled arcade utility glyphs (OPTIONS / LANG / GUIDE) — GUARANTEED 0px OVERLAP at 320px!
+    const compact = W < 360;
+    const gh = 28;
+    const optW = compact ? 46 : 54;
+    const langW = compact ? 34 : 38;
+    const guideW = compact ? 44 : 56;
+    const gapG = compact ? 5 : 7;
+    const optX = W - pad - optW;
+    const langX = optX - langW - gapG;
+    const guideX = langX - guideW - gapG;
     const anyOff = !store.hapticOn || !store.musicOn || !store.sfxOn || !store.fxOn;
-    drawCornerGlyph(optX, pad, gw, gh, '⚙ OPT', anyOff ? '#ffd61f' : pal.cssPrimary, 'options', () => {
+    drawCornerGlyph(optX, pad, optW, gh, '⚙ OPT', anyOff ? '#ffd61f' : pal.cssPrimary, 'options', () => {
+      state.guideOpen = false;
       openOptions(true);
     });
-    drawCornerGlyph(calX, pad, calW, gh, `${store.offsetMs >= 0 ? '+' : ''}${store.offsetMs}ms`, '#ffd61f', 'cal', () => {
-      startCalibrationMode();
+    drawCornerGlyph(langX, pad, langW, gh, t.code, '#14ffb8', 'lang', () => {
+      cycleLang();
+      audio.sfxUiTick();
+      triggerPostShock(0.32, 0.28, 0.05);
+    });
+    drawCornerGlyph(guideX, pad, guideW, gh, compact ? '?' : t.guideBtn, '#ffd61f', 'guide', () => {
+      state.optionsOpen = false;
+      state.guideOpen = !state.guideOpen;
+      audio.sfxUiTick();
     });
 
     // Top-left minimal build telemetry tag — GUARANTEED 0px OVERLAP even at 320px!
     hud.save();
-    hud.font = `700 ${W < 360 ? 9.5 : 10}px "Segoe UI", monospace`;
-    hud.fillStyle = 'rgba(255,255,255,0.56)';
+    hud.font = `700 ${compact ? 9.2 : 10}px "Segoe UI", monospace`;
+    hud.fillStyle = 'rgba(255,255,255,0.58)';
     hud.textAlign = 'left';
-    const maxTagW = Math.max(40, calX - pad - 10);
-    let tagText = 'HYPER-PRISM 3D v3.5 // EdmLoop v0.6.1';
-    if (hud.measureText(tagText).width > maxTagW) tagText = 'HYPER-PRISM v3.5 // EdmLoop 0.6.1';
-    if (hud.measureText(tagText).width > maxTagW) tagText = 'v3.5 // EdmLoop 0.6.1';
-    if (hud.measureText(tagText).width > maxTagW) tagText = 'v3.5 // EDM 0.6';
+    const maxTagW = Math.max(40, guideX - pad - 8);
+    let tagText = 'PRISM 3D v4.0 // BLENDER + SHADER';
+    if (hud.measureText(tagText).width > maxTagW) tagText = 'PRISM 3D v4.0 // SHADER';
+    if (hud.measureText(tagText).width > maxTagW) tagText = 'v4.0 // PRISM 3D';
+    if (hud.measureText(tagText).width > maxTagW) tagText = 'v4.0 3D';
     hud.fillText(tagText, pad, pad + 16);
-    state._titleHeaderGap = calX - (pad + hud.measureText(tagText).width);
+    state._titleHeaderGap = guideX - (pad + hud.measureText(tagText).width);
     hud.restore();
 
     // HERO 3D TITLE LOGO floating directly over the live spinning 3D reactor!
@@ -4852,9 +5418,9 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     hud.fillText('ORBIT SNAP ∞', W * 0.5, titleY);
 
     hud.shadowBlur = 0;
-    hud.font = `800 ${isMobile ? (W < 360 ? 9.5 : 10.5) : 12.5}px "Segoe UI", monospace`;
+    hud.font = `800 ${isMobile ? (compact ? 9.5 : 10.5) : 12.5}px "Segoe UI", monospace`;
     hud.fillStyle = pal.cssPrimary;
-    hud.fillText('3D GIMBAL RHYTHM REACTOR  //  SNAP · CATCH · LOCK · HOLD', W * 0.5, titleY + titleSz * 0.60, W - pad * 2);
+    hud.fillText(t.subtitle, W * 0.5, titleY + titleSz * 0.60, W - pad * 2);
     hud.restore();
 
     // DAILY TRACK (EdmLoop v0.3) ↔ CLASSIC MODE TOGGLE PILL
@@ -4876,9 +5442,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     hud.font = `800 ${isMobile ? 10.5 : 11.5}px "Segoe UI", monospace`;
     hud.fillStyle = state.dailyMode ? '#aeff1f' : 'rgba(255,255,255,0.82)';
     const songName = state.dailySongInfo ? state.dailySongInfo.name : 'DAILY SEED';
-    const pillLabel = state.dailyMode
-      ? `★ DAILY ${state.dailySeed} · ${songName}`
-      : `CLASSIC ENDLESS  ⇄  TAP FOR DAILY TRACK`;
+    const pillLabel = state.dailyMode ? t.dailyOn(state.dailySeed, songName) : t.dailyOff;
     hud.fillText(pillLabel, W * 0.5, modeY + modeH * 0.52, modeW - 18);
     hud.restore();
     uiHitRegions.push({
@@ -4921,7 +5485,6 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       hud.stroke();
       hud.shadowBlur = 0;
 
-      // Animated neon scan wipe on tier switch
       if (selected && state.tierSwipe > 0.02) {
         hud.save();
         skewRect(hud, tx, ty, tabW, tabH, 10);
@@ -4965,11 +5528,11 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     hud.globalAlpha = intro;
     hud.textAlign = 'center';
     hud.font = `700 ${isMobile ? 10.5 : 12}px "Segoe UI", monospace`;
-    hud.fillStyle = 'rgba(255,255,255,0.7)';
+    hud.fillStyle = 'rgba(255,255,255,0.72)';
     const bestStr = state.dailyMode
-      ? (bestS > 0 ? `TODAY BEST ${bestS.toFixed(2)}s  //  RANK ${bestRank.label}` : `SAME SONG & CHART FOR EVERYONE TODAY`)
-      : (bestS > 0 ? `BEST ${bestS.toFixed(2)}s  //  RANK ${bestRank.label}  //  ${tier.sub}` : `${tier.sub}  //  SOUND ON RECOMMENDED`);
-    hud.fillText(bestStr, W * 0.5, stripY - 12);
+      ? (bestS > 0 ? t.todayBest(bestS.toFixed(2), bestRank.label) : t.dailyDesc)
+      : (bestS > 0 ? t.bestLine(bestS.toFixed(2), bestRank.label, tier.sub) : t.soundRec(tier.sub));
+    hud.fillText(bestStr, W * 0.5, stripY - 12, W - pad * 2);
     hud.restore();
 
     // TACTILE 3D ARCADE "DROP IN" TRIGGER BUTTON
@@ -4977,7 +5540,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     const ctaW = Math.min(W - pad * 2, 326);
     const ctaH = 50;
     const ctaCol = state.dailyMode ? '#aeff1f' : pal.cssPrimary;
-    drawTactileTriggerBar(W * 0.5, ctaY, ctaW, ctaH, state.dailyMode ? '▶  DROP IN · TODAY\'S TRACK' : '▶  PRESS TO DROP IN', ctaCol, pulse, 'start-cta', () => {
+    drawTactileTriggerBar(W * 0.5, ctaY, ctaW, ctaH, state.dailyMode ? t.dropInDaily : t.dropIn, ctaCol, pulse, 'start-cta', () => {
       pressTactileButton(true, ctaCol);
       startRun(state.tierIdx);
     });
@@ -5195,6 +5758,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       }
     };
 
+    const t = L();
     if (isTL) {
       const totalDots = Math.max(2, Math.round(activeTL.lockDur * 2));
       const litDots = clamp(1 + Math.floor(Math.max(0, state.effectiveBeat - activeTL.beat) * 2), 1, totalDots);
@@ -5211,40 +5775,42 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
         hud.stroke();
       }
       hud.restore();
-      hud.font = '900 italic 11.5px "Segoe UI", "Arial Black", sans-serif';
+      hud.font = '900 italic 11px "Segoe UI", "Arial Black", sans-serif';
       hud.shadowColor = 'rgba(10, 4, 24, 0.9)';
       hud.shadowBlur = 4;
       hud.fillStyle = '#a8f8ff';
-      hud.fillText('TIME-LOCK', 0, -13);
+      hud.fillText(t.btnTimeLock, 0, -13);
       hud.shadowBlur = 0;
       drawBeatDotRow(7, totalDots, litDots, '#70f5ff', 'rgba(192, 132, 255, 0.72)');
     } else if (isHold) {
       const totalDots = Math.max(2, Math.round(activeHold.holdDur * 2));
       const litDots = clamp(1 + Math.floor(Math.max(0, state.effectiveBeat - activeHold.beat) * 2), 1, totalDots);
-      hud.font = `900 italic ${isSyncHold ? 10.5 : 12.5}px "Segoe UI", "Arial Black", sans-serif`;
+      hud.font = `900 italic ${isSyncHold ? 10.5 : 12}px "Segoe UI", "Arial Black", sans-serif`;
       hud.fillStyle = '#ffe84a';
-      hud.fillText(isSyncHold ? 'SYNC HOLD' : 'HOLD', 0, -13);
+      hud.fillText(isSyncHold ? t.btnSyncHold : t.btnHold, 0, -13);
       drawBeatDotRow(7, totalDots, litDots, '#ffe84a', 'rgba(20, 255, 184, 0.72)');
     } else if (isClamp) {
       const left = Math.max(1, activeClamp.reqHits - activeClamp.hitsDone);
-      hud.font = '900 italic 13px "Segoe UI", "Arial Black", sans-serif';
+      // Animated bounce inviting unmistakable RAPID TAPS!
+      const bounceY = Math.sin(nowSec * 36) * 2.8;
+      hud.font = '900 italic 12px "Segoe UI", "Arial Black", sans-serif';
       hud.fillStyle = '#ffd61f';
-      hud.fillText('BREAK!', 0, -10);
+      hud.fillText(t.btnBreak, 0, -11 + bounceY);
       hud.font = '900 italic 24px "Segoe UI", "Arial Black", monospace';
       hud.shadowColor = '#ffd61f';
       hud.shadowBlur = 12;
       hud.fillStyle = '#ffffff';
-      hud.fillText(`×${left}`, 0, 12);
+      hud.fillText(`×${left}`, 0, 12 + bounceY * 0.5);
     } else {
       hud.font = `900 italic ${isMobile ? 18 : 19}px "Segoe UI", "Arial Black", sans-serif`;
       hud.shadowColor = baseCol;
       hud.shadowBlur = 10;
       hud.fillStyle = '#ffffff';
-      hud.fillText('SNAP', 0, -3);
+      hud.fillText(t.btnSnap, 0, -3);
       hud.shadowBlur = 0;
       hud.font = '800 9px "Segoe UI", monospace';
       hud.fillStyle = fever ? pal.cssAccent : 'rgba(255,255,255,0.62)';
-      hud.fillText(fever ? 'OVERDRIVE' : 'TAP · HOLD', 0, 15);
+      hud.fillText(fever ? t.btnOverdrive : t.btnTapHold, 0, 15);
     }
     hud.restore();
 
@@ -5300,6 +5866,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
         hud.restore();
       };
 
+      const t = L();
       for (let i = 0; i < state.chart.notes.length; i++) {
         const n = state.chart.notes[i];
         if (n.hit || n.missed) continue;
@@ -5312,11 +5879,11 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
           const engaged = effB >= n.beat - 0.05;
           drawOffsetPill(
             n.orbit, n.angle, rad,
-            engaged ? 74 : 64, 20,
-            engaged ? 'rgba(255, 28, 124, 0.90)' : 'rgba(18, 8, 28, 0.82)',
-            '#ffd61f', engaged ? 2.0 : 1.4,
+            engaged ? 86 : 78, 22,
+            engaged ? 'rgba(255, 28, 124, 0.94)' : 'rgba(22, 8, 30, 0.86)',
+            '#ffd61f', engaged ? 2.2 : 1.5,
             engaged ? 12 : 10.5,
-            engaged ? `MASH ×${left}` : `LOCK ×${left}`
+            engaged ? `${t.callClampAct} ×${left}` : `${t.callClampWait} ×${left}`
           );
         } else if (n.kind === 'catch') {
           if ((n.firstBeat - effB) > 3.2) continue;
@@ -5326,11 +5893,11 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
           const crit = rem === 1;
           drawOffsetPill(
             n.orbit, n.angle, rad,
-            74, 20,
-            crit ? 'rgba(235, 76, 18, 0.90)' : 'rgba(42, 26, 4, 0.84)',
+            80, 21,
+            crit ? 'rgba(235, 76, 18, 0.92)' : 'rgba(42, 26, 4, 0.86)',
             crit ? '#fff28a' : '#ffca28', crit ? 2.0 : 1.4,
             crit ? 11.5 : 10.5,
-            `CATCH ×${rem}`
+            `◈ ${t.callCatch} ×${rem}`
           );
         } else if (n.kind === 'timelock') {
           const beatsAway = n.beat - effB;
@@ -5343,11 +5910,11 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
           for (let d = 0; d < totalDots; d++) dots += (d < litDots ? '●' : '○');
           drawOffsetPill(
             n.orbit, n.angle, rad,
-            n.holding ? 78 : 78, 20,
-            n.holding ? 'rgba(132, 38, 245, 0.92)' : 'rgba(22, 10, 42, 0.84)',
-            n.holding ? '#70f5ff' : '#c084ff', n.holding ? 2.0 : 1.4,
+            n.holding ? 92 : 96, 22,
+            n.holding ? 'rgba(132, 38, 245, 0.94)' : 'rgba(28, 12, 54, 0.88)',
+            n.holding ? '#70f5ff' : '#c084ff', n.holding ? 2.2 : 1.6,
             11,
-            `LOCK ${dots}`
+            n.holding ? `${t.callLockHold} ${dots}` : t.callLockWait
           );
         } else if (n.kind === 'hold') {
           if (n.groupId > 0) {
@@ -5366,11 +5933,11 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
           const isSyncH = n.groupId > 0;
           drawOffsetPill(
             n.orbit, anchorA, rad,
-            isSyncH ? 86 : 80, 20,
-            n.holding ? 'rgba(8, 178, 124, 0.90)' : 'rgba(6, 28, 24, 0.82)',
-            n.holding ? '#ffe84a' : '#14ffb8', n.holding ? 2.0 : 1.4,
+            isSyncH ? 96 : 88, 21,
+            n.holding ? 'rgba(8, 178, 124, 0.92)' : 'rgba(6, 28, 24, 0.84)',
+            n.holding ? '#ffe84a' : '#14ffb8', n.holding ? 2.0 : 1.5,
             11,
-            `${isSyncH ? 'SYNC' : 'HOLD'} ${dots}`
+            `${isSyncH ? t.callSyncHold : t.callHold} ${dots}`
           );
         }
       }
@@ -5459,15 +6026,16 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     // ---- TACTILE 3D ARCADE SNAP BUTTON ----
     drawTactileSnapButton(W, H, isMobile, pal, nowSec);
 
-    // Ultra-clean micro gimmick telemetry cleanly BELOW the tactile button socket
+    // Ultra-clean localized micro gimmick telemetry cleanly BELOW the tactile button socket
     hud.textAlign = 'center';
     hud.font = `700 ${isMobile ? 9.5 : 10.5}px "Segoe UI", monospace`;
-    hud.fillStyle = 'rgba(255,255,255,0.46)';
-    hud.fillText('◆ CATCH · ◎ LOCK · ━ HOLD · × MASH · ⇄ FLIP · ⚡ SYNC', W * 0.5, H - 14, W - pad * 2);
+    hud.fillStyle = 'rgba(255,255,255,0.48)';
+    hud.fillText(L().legend, W * 0.5, H - 14, W - pad * 2);
     hud.restore();
   }
 
   function drawPauseOverlay(W, H, isMobile, pal) {
+    const t = L();
     const anim = smoothstep(state.overlayAnim);
     hud.save();
     hud.fillStyle = `rgba(3, 5, 14, ${(0.76 * anim).toFixed(3)})`;
@@ -5491,10 +6059,10 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     hud.shadowColor = pal.cssPrimary;
     hud.shadowBlur = 20;
     hud.fillStyle = '#ffffff';
-    hud.fillText('PAUSED', W * 0.5, H * 0.31);
+    hud.fillText(t.paused, W * 0.5, H * 0.31);
     hud.shadowBlur = 0;
 
-    const bw = 216, bh = 42;
+    const bw = 220, bh = 42;
     const drawBtn = (y, label, col, id, fn) => {
       skewRect(hud, W * 0.5 - bw * 0.5, y, bw, bh, 12);
       hud.fillStyle = 'rgba(255,255,255,0.1)';
@@ -5502,7 +6070,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       hud.strokeStyle = col;
       hud.lineWidth = 2;
       hud.stroke();
-      hud.font = '900 italic 15.5px "Segoe UI", "Arial Black", sans-serif';
+      hud.font = '900 italic 15px "Segoe UI", "Arial Black", sans-serif';
       hud.fillStyle = '#ffffff';
       hud.textBaseline = 'middle';
       hud.fillText(label, W * 0.5, y + bh * 0.52);
@@ -5510,22 +6078,91 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     };
 
     const y0 = H * 0.39;
-    drawBtn(y0,       '▶ RESUME',  pal.cssPrimary, 'resume',  () => togglePause());
-    drawBtn(y0 + 54,  '⚙ OPTIONS', '#14ffb8',      'p-opt',   () => openOptions(true));
-    drawBtn(y0 + 108, '↻ RESTART', '#ffd61f',      'restart', () => { audio.sfxUiTick(); startRun(state.tierIdx); });
-    drawBtn(y0 + 162, '✕ TITLE',   '#ff4866',      'menu',    () => { audio.stopSong(); audio.sfxUiTick(); state.mode = 'title'; state.titleAnim = 0; });
+    drawBtn(y0,       t.resume,   pal.cssPrimary, 'resume',  () => togglePause());
+    drawBtn(y0 + 54,  t.options,  '#14ffb8',      'p-opt',   () => openOptions(true));
+    drawBtn(y0 + 108, t.restart,  '#ffd61f',      'restart', () => { audio.sfxUiTick(); startRun(state.tierIdx); });
+    drawBtn(y0 + 162, t.titleBtn, '#ff4866',      'menu',    () => { audio.stopSong(); audio.sfxUiTick(); state.mode = 'title'; state.titleAnim = 0; });
     hud.restore();
   }
 
-  // FEEDBACK & HAPTIC OPTIONS DRAWER (Owner feedback: user-controllable Haptic / Audio / FX toggles!)
-  function drawOptionsOverlay(W, H, pad, isMobile, pal) {
-    // Clear underlying hit regions so taps only interact with Options modal!
+  // VISUAL GIMMICK GUIDE OVERLAY (Instant beginner clarity for every sculpted 3D block!)
+  function drawGuideOverlay(W, H, pad, isMobile, pal) {
     uiHitRegions = [];
+    const t = L();
+    const panelW = Math.min(W - pad * 2, isMobile ? 344 : 440);
+    const rows = t.guideRows;
+    const rowH = isMobile ? 46 : 48;
+    const rowGap = 7;
+    const panelH = 114 + rows.length * (rowH + rowGap);
+    const px = (W - panelW) * 0.5;
+    const py = Math.max(pad, (H - panelH) * 0.5);
+
+    hud.save();
+    hud.fillStyle = 'rgba(3, 5, 14, 0.88)';
+    hud.fillRect(0, 0, W, H);
+
+    skewRect(hud, px, py, panelW, panelH, 14);
+    hud.fillStyle = 'rgba(8, 14, 30, 0.97)';
+    hud.fill();
+    hud.strokeStyle = '#ffd61f';
+    hud.lineWidth = 2.2;
+    hud.shadowColor = '#ffd61f';
+    hud.shadowBlur = 16;
+    hud.stroke();
+    hud.shadowBlur = 0;
+
+    hud.textAlign = 'center';
+    hud.textBaseline = 'middle';
+    hud.font = `900 italic ${isMobile ? 17 : 21}px "Segoe UI", "Arial Black", sans-serif`;
+    hud.fillStyle = '#ffffff';
+    hud.fillText(t.guideTitle, W * 0.5, py + 30);
+
+    const innerPad = 14;
+    const rX = px + innerPad;
+    const rW = panelW - innerPad * 2;
+    let curY = py + 54;
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      skewRect(hud, rX, curY, rW, rowH, 8);
+      hud.fillStyle = 'rgba(255,255,255,0.05)';
+      hud.fill();
+      hud.strokeStyle = r.col;
+      hud.lineWidth = 1.4;
+      hud.stroke();
+
+      hud.textAlign = 'center';
+      hud.font = '900 18px "Segoe UI", sans-serif';
+      hud.fillStyle = r.col;
+      hud.fillText(r.icon, rX + 22, curY + rowH * 0.52);
+
+      hud.textAlign = 'left';
+      hud.font = `800 ${isMobile ? 11.5 : 13}px "Segoe UI", sans-serif`;
+      hud.fillStyle = '#ffffff';
+      hud.fillText(r.name, rX + 42, curY + rowH * 0.34, rW - 52);
+
+      hud.font = `600 ${isMobile ? 9.8 : 11}px "Segoe UI", sans-serif`;
+      hud.fillStyle = 'rgba(255,255,255,0.74)';
+      hud.fillText(r.desc, rX + 42, curY + rowH * 0.72, rW - 52);
+
+      curY += rowH + rowGap;
+    }
+
+    drawCornerGlyph(rX, py + panelH - 48, rW, 36, t.done, '#14ffb8', 'guide-close', () => {
+      state.guideOpen = false;
+      audio.sfxUiTick();
+    });
+    hud.restore();
+  }
+
+  // FEEDBACK, HAPTIC & MULTI-LANGUAGE OPTIONS DRAWER
+  function drawOptionsOverlay(W, H, pad, isMobile, pal) {
+    uiHitRegions = [];
+    const t = L();
     const anim = smoothstep(state.optionsAnim);
-    const panelW = Math.min(W - pad * 2, isMobile ? 336 : 410);
-    const rowH = isMobile ? 46 : 50;
-    const rowGap = 10;
-    const panelH = isMobile ? 356 : 386;
+    const panelW = Math.min(W - pad * 2, isMobile ? 338 : 416);
+    const rowH = isMobile ? 42 : 46;
+    const rowGap = 8;
+    const panelH = isMobile ? 392 : 420;
     const px = (W - panelW) * 0.5;
     const py = (H - panelH) * 0.5;
 
@@ -5534,7 +6171,6 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     hud.fillRect(0, 0, W, H);
 
     hud.globalAlpha = anim;
-    // Sleek angled arcade options housing
     skewRect(hud, px, py, panelW, panelH, 14);
     hud.fillStyle = 'rgba(8, 14, 30, 0.96)';
     hud.fill();
@@ -5547,26 +6183,59 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
 
     hud.textAlign = 'center';
     hud.textBaseline = 'middle';
-    hud.font = `900 italic ${isMobile ? 20 : 24}px "Segoe UI", "Arial Black", sans-serif`;
+    hud.font = `900 italic ${isMobile ? 18 : 22}px "Segoe UI", "Arial Black", sans-serif`;
     hud.fillStyle = '#ffffff';
-    hud.fillText('FEEDBACK OPTIONS', W * 0.5, py + 32);
+    hud.fillText(t.optTitle, W * 0.5, py + 28);
 
-    const hapSup = getHapticSupport();
-    const hapSub = hapSup === 'vibrate' ? '진동 지원 (VIBRATE)'
-                 : hapSup === 'ios-switch' ? '진동 지원 (iOS)'
-                 : '미지원 기기 (DESKTOP / iOS)';
-
-    const rows = [
-      { key: 'hapticOn', title: 'HAPTIC // 진동',      sub: hapSub,                  val: store.hapticOn, col: '#14ffb8' },
-      { key: 'musicOn',  title: 'MUSIC // EDM 배경음', sub: 'EdmLoop 사운드트랙',     val: store.musicOn,  col: pal.cssPrimary },
-      { key: 'sfxOn',    title: 'SFX // 손맛 효과음',  sub: '버튼·홀드·클램프 타격음', val: store.sfxOn,    col: '#ffd61f' },
-      { key: 'fxOn',     title: 'SCREEN FX // 연출',   sub: '화면 흔들림·섬광·색수차', val: store.fxOn,     col: '#ff4ad2' }
-    ];
-
-    const innerPad = 18;
+    const innerPad = 16;
     const rX = px + innerPad;
     const rW = panelW - innerPad * 2;
-    let curY = py + 62;
+    let curY = py + 54;
+
+    // Language Selector Row (KR | EN | JP)
+    skewRect(hud, rX, curY, rW, rowH, 8);
+    hud.fillStyle = 'rgba(20, 255, 184, 0.08)';
+    hud.fill();
+    hud.strokeStyle = '#14ffb8';
+    hud.lineWidth = 1.6;
+    hud.stroke();
+
+    hud.textAlign = 'left';
+    hud.font = `800 ${isMobile ? 11.5 : 13}px "Segoe UI", monospace`;
+    hud.fillStyle = '#ffffff';
+    hud.fillText(t.optLang, rX + 12, curY + rowH * 0.36);
+    hud.font = `600 ${isMobile ? 9 : 10}px "Segoe UI", sans-serif`;
+    hud.fillStyle = 'rgba(255,255,255,0.68)';
+    hud.fillText(t.optLangSub, rX + 12, curY + rowH * 0.72);
+
+    const swW = 68, swH = 26;
+    const swX = rX + rW - swW - 10;
+    const swY = curY + (rowH - swH) * 0.5;
+    skewRect(hud, swX, swY, swW, swH, 6);
+    hud.fillStyle = '#14ffb8';
+    hud.fill();
+    hud.textAlign = 'center';
+    hud.font = '900 11.5px "Segoe UI", monospace';
+    hud.fillStyle = '#030812';
+    hud.fillText(`🌐 ${t.code}`, swX + swW * 0.5, swY + swH * 0.53);
+    uiHitRegions.push({
+      id: 'opt-lang',
+      x: rX, y: curY, w: rW, h: rowH,
+      action: () => {
+        cycleLang();
+        audio.sfxUiTick();
+      }
+    });
+    curY += rowH + rowGap;
+
+    const hapSup = getHapticSupport();
+    const hapSub = hapSup === 'vibrate' ? t.hapVib : hapSup === 'ios-switch' ? t.hapIos : t.hapNone;
+    const rows = [
+      { key: 'hapticOn', title: t.optHaptic, sub: hapSub,        val: store.hapticOn, col: '#14ffb8' },
+      { key: 'musicOn',  title: t.optMusic,  sub: t.optMusicSub, val: store.musicOn,  col: pal.cssPrimary },
+      { key: 'sfxOn',    title: t.optSfx,    sub: t.optSfxSub,   val: store.sfxOn,    col: '#ffd61f' },
+      { key: 'fxOn',     title: t.optFx,     sub: t.optFxSub,    val: store.fxOn,     col: '#ff4ad2' }
+    ];
 
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
@@ -5578,19 +6247,18 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       hud.stroke();
 
       hud.textAlign = 'left';
-      hud.font = `800 ${isMobile ? 12.5 : 14}px "Segoe UI", monospace`;
+      hud.font = `800 ${isMobile ? 11.5 : 13.5}px "Segoe UI", monospace`;
       hud.fillStyle = row.val ? '#ffffff' : 'rgba(255,255,255,0.48)';
-      hud.fillText(row.title, rX + 14, curY + rowH * 0.36);
+      hud.fillText(row.title, rX + 12, curY + rowH * 0.36);
 
-      hud.font = `600 ${isMobile ? 9.5 : 10.5}px "Segoe UI", sans-serif`;
+      hud.font = `600 ${isMobile ? 9 : 10}px "Segoe UI", sans-serif`;
       hud.fillStyle = row.val ? 'rgba(255,255,255,0.68)' : 'rgba(255,255,255,0.36)';
-      hud.fillText(row.sub, rX + 14, curY + rowH * 0.72);
+      hud.fillText(row.sub, rX + 12, curY + rowH * 0.72);
 
-      // Tactile ON / OFF pill switch on the right
-      const swW = 58, swH = 26;
-      const swX = rX + rW - swW - 12;
-      const swY = curY + (rowH - swH) * 0.5;
-      skewRect(hud, swX, swY, swW, swH, 6);
+      const tSwW = 56, tSwH = 24;
+      const tSwX = rX + rW - tSwW - 10;
+      const tSwY = curY + (rowH - tSwH) * 0.5;
+      skewRect(hud, tSwX, tSwY, tSwW, tSwH, 6);
       hud.fillStyle = row.val ? row.col : 'rgba(255, 58, 92, 0.25)';
       hud.fill();
       hud.strokeStyle = row.val ? '#ffffff' : '#ff4866';
@@ -5598,9 +6266,9 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       hud.stroke();
 
       hud.textAlign = 'center';
-      hud.font = '900 11.5px "Segoe UI", monospace';
+      hud.font = '900 11px "Segoe UI", monospace';
       hud.fillStyle = row.val ? '#030812' : '#ff6b86';
-      hud.fillText(row.val ? 'ON' : 'OFF', swX + swW * 0.5, swY + swH * 0.53);
+      hud.fillText(row.val ? 'ON' : 'OFF', tSwX + tSwW * 0.5, tSwY + tSwH * 0.53);
 
       uiHitRegions.push({
         id: `opt-${row.key}`,
@@ -5615,26 +6283,27 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       curY += rowH + rowGap;
     }
 
-    // Bottom buttons: SYNC OFFSET (on title) + DONE
-    const btnY = py + panelH - 52;
-    const btnH = 38;
+    const btnY = py + panelH - 48;
+    const btnH = 36;
     if (state.mode === 'title') {
       const halfW = (rW - 10) * 0.5;
       drawCornerGlyph(rX, btnY, halfW, btnH, `SYNC ${store.offsetMs >= 0 ? '+' : ''}${store.offsetMs}ms`, '#ffd61f', 'opt-cal', () => {
         state.optionsOpen = false;
         startCalibrationMode();
       });
-      drawCornerGlyph(rX + halfW + 10, btnY, halfW, btnH, '✓ DONE', '#14ffb8', 'opt-done', () => openOptions(false));
+      drawCornerGlyph(rX + halfW + 10, btnY, halfW, btnH, t.done, '#14ffb8', 'opt-done', () => openOptions(false));
     } else {
-      drawCornerGlyph(rX, btnY, rW, btnH, '✓ DONE', '#14ffb8', 'opt-done', () => openOptions(false));
+      drawCornerGlyph(rX, btnY, rW, btnH, t.done, '#14ffb8', 'opt-done', () => openOptions(false));
     }
 
     hud.restore();
   }
 
+  // SHOWSTOPPING ANIMATED ROLLING RANK-UP RESULT SCREEN ("내 랭킹·기록 갱신이 주루룩 올라가는 연출!")
   function drawGameOverHUD(W, H, pad, isMobile, pal, nowSec) {
+    const t = L();
     const dtDeath = state.deathT;
-    const rank = getCurrentRank(state.playSeconds);
+    const finalRank = getCurrentRank(state.playSeconds);
     const bestS = state.dailyMode
       ? ((store.dailyBest && store.dailyBest.date === state.dailySeed) ? store.dailyBest.sec : state.playSeconds)
       : (store.bestSec[state.tierIdx] || state.playSeconds);
@@ -5642,7 +6311,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     const acc = total > 0 ? Math.round(((state.perfects + state.greats * 0.75 + state.oks * 0.45) / total) * 100) : 0;
     const pulse = Math.sin(nowSec * 6.0) * 0.5 + 0.5;
 
-    // PHASE 1 OF DEATH MOTION GRAPHICS (0.0s..1.4s): Jagged Fracture Glass Cracks & Red Glitch Scan!
+    // PHASE 1: Jagged Fracture Glass Cracks & Red Glitch Scan
     const crackAlpha = clamp(1.15 - dtDeath * 0.72, 0, 1);
     if (crackAlpha > 0.01 && state.cracks.length) {
       const origin = gfx.project3D(0, 0, 0.25) || { x: W * 0.5, y: H * 0.48 };
@@ -5664,7 +6333,6 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
         hud.shadowBlur = 12;
         hud.stroke();
       }
-      // Brief crimson glitch tear bars during tape-stop collapse
       if (dtDeath < 0.65) {
         const tearA = (1 - dtDeath / 0.65) * 0.42;
         hud.fillStyle = `rgba(255, 36, 84, ${tearA.toFixed(3)})`;
@@ -5676,83 +6344,195 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       hud.restore();
     }
 
-    // PHASE 2 OF DEATH MOTION GRAPHICS (0.36s+): Kinetic Telemetry Ribbon Slice & Count-Up Reveal!
-    const reveal = smoothstep(clamp((dtDeath - 0.34) / 0.38, 0, 1));
+    // PHASE 2+: Kinetic Telemetry Card + Odometer Rollup + Animated Rolling Leaderboard Climb!
+    const reveal = smoothstep(clamp((dtDeath - 0.30) / 0.34, 0, 1));
     if (reveal <= 0.01) return;
 
-    // Top-right corner MENU glyph to switch tier or calibrate
     hud.save();
     hud.globalAlpha = reveal;
-    drawCornerGlyph(W - pad - 68, pad, 68, 30, 'MENU', 'rgba(255,255,255,0.85)', 'gomenu', () => {
+    drawCornerGlyph(W - pad - 68, pad, 68, 30, t.menu, 'rgba(255,255,255,0.85)', 'gomenu', () => {
       audio.sfxUiTick();
       state.mode = 'title';
       state.titleAnim = 0;
     });
 
-    const cy = H * 0.46;
-    const bandH = (isMobile ? 220 : 238) * reveal;
-    const bandW = W * smoothstep(clamp((dtDeath - 0.32) / 0.28, 0, 1));
-    const bx0 = (W - bandW) * 0.5;
-    const bx1 = bx0 + bandW;
+    const cardW = Math.min(W - pad * 2, isMobile ? 352 : 460);
+    const cardH = isMobile ? 368 : 396;
+    const cx = W * 0.5;
+    const cardY = Math.max(pad + 38, (H - cardH - 86) * 0.5);
+    const bx = cx - cardW * 0.5;
 
-    hud.fillStyle = 'rgba(5, 7, 16, 0.84)';
-    hud.beginPath();
-    hud.moveTo(bx0, cy - bandH * 0.5 + 18);
-    hud.lineTo(bx1, cy - bandH * 0.5 - 18);
-    hud.lineTo(bx1, cy + bandH * 0.5 - 18);
-    hud.lineTo(bx0, cy + bandH * 0.5 + 18);
-    hud.closePath();
+    // Sleek dark obsidian-glass result chassis
+    skewRect(hud, bx, cardY, cardW, cardH * reveal, 14);
+    hud.fillStyle = 'rgba(5, 9, 22, 0.90)';
     hud.fill();
-
-    // Accent top & bottom neon slash lines
-    hud.strokeStyle = state.isNewRecord ? '#ffd61f' : '#ff2e4c';
-    hud.lineWidth = 2.6;
-    hud.beginPath();
-    hud.moveTo(bx0, cy - bandH * 0.5 + 18);
-    hud.lineTo(bx1, cy - bandH * 0.5 - 18);
-    hud.moveTo(bx0, cy + bandH * 0.5 + 18);
-    hud.lineTo(bx1, cy + bandH * 0.5 - 18);
+    hud.strokeStyle = state.isNewRecord ? '#ffd61f' : pal.cssPrimary;
+    hud.lineWidth = 2.4;
+    hud.shadowColor = state.isNewRecord ? '#ffd61f' : pal.cssPrimary;
+    hud.shadowBlur = 18;
     hud.stroke();
+    hud.shadowBlur = 0;
 
-    const textAlpha = smoothstep(clamp((dtDeath - 0.46) / 0.26, 0, 1));
-    const countProg = smoothstep(clamp((dtDeath - 0.48) / 0.52, 0, 1));
+    const textAlpha = smoothstep(clamp((dtDeath - 0.40) / 0.24, 0, 1));
+    const countProg = smoothstep(clamp((dtDeath - 0.42) / 0.68, 0, 1));
     const shownSec = state.playSeconds * countProg;
     const shownScore = Math.round(state.score * countProg);
+    const liveRankTier = getCurrentRank(shownSec);
+
+    // Rising rank-climb curve (0.58s -> 1.95s): eases rapidly up through overtaken ranks!
+    const rc = state.rankClimb || { fromRank: 500, toRank: 500, lastTickRank: 500, rivals: [] };
+    const climbT = clamp((dtDeath - 0.58) / 1.35, 0, 1);
+    const climbEase = 1 - Math.pow(1 - climbT, 3.2);
+    const curRankFloat = lerp(rc.fromRank, rc.toRank, climbEase);
+    const curRankNum = Math.max(rc.toRank, Math.round(curRankFloat));
+    const climbedSoFar = Math.max(0, rc.fromRank - curRankNum);
+    const climbDone = climbT >= 0.995;
+
+    // Play crisp rising audio ticks as player rockets up the leaderboard!
+    if (climbT > 0.02 && !climbDone && curRankNum < rc.lastTickRank - Math.max(1, Math.floor((rc.fromRank - rc.toRank) / 16))) {
+      rc.lastTickRank = curRankNum;
+      audio.sfxUiTick();
+    }
 
     hud.globalAlpha = textAlpha;
     hud.textAlign = 'center';
-    hud.font = `900 italic ${isMobile ? 15 : 19}px "Segoe UI", monospace`;
-    hud.fillStyle = state.isNewRecord ? '#ffd61f' : '#ff2e4c';
-    const glitchX = dtDeath < 0.72 ? Math.sin(nowSec * 85) * 3.5 : 0;
-    hud.fillText(state.isNewRecord ? '★ NEW SURVIVAL RECORD ★' : 'SIGNAL LOST // CORE SHATTERED', W * 0.5 + glitchX, cy - 72);
+    hud.textBaseline = 'middle';
 
-    hud.font = `900 italic ${isMobile ? 52 : 68}px "Segoe UI", "Arial Black", monospace`;
-    hud.shadowColor = rank.color;
-    hud.shadowBlur = 22;
+    // Header banner
+    hud.font = `900 italic ${isMobile ? 13.5 : 16}px "Segoe UI", monospace`;
+    hud.fillStyle = state.isNewRecord ? '#ffd61f' : '#ff4066';
+    const glitchX = dtDeath < 0.72 ? Math.sin(nowSec * 85) * 3.0 : 0;
+    hud.fillText(state.isNewRecord ? t.newRecord : t.signalLost, cx + glitchX, cardY + 24);
+
+    // Big Survival Time + Live Morphing Tier Rank Pill
+    hud.font = `900 italic ${isMobile ? 46 : 56}px "Segoe UI", "Arial Black", monospace`;
+    hud.shadowColor = liveRankTier.color;
+    hud.shadowBlur = 20;
     hud.fillStyle = '#ffffff';
-    hud.fillText(`${shownSec.toFixed(2)}s`, W * 0.5, cy - 14);
+    hud.fillText(`${shownSec.toFixed(2)}s`, cx, cardY + 66);
     hud.shadowBlur = 0;
 
-    hud.font = `900 italic ${isMobile ? 16.5 : 21}px "Segoe UI", "Arial Black", sans-serif`;
-    hud.fillStyle = rank.color;
-    hud.fillText(`RANK // ${rank.label}   ·   BEST ${bestS.toFixed(2)}s`, W * 0.5, cy + 32);
+    // Dynamic Tier Badge with pop scale whenever tier levels up during rollup!
+    const tierPop = 1 + (1 - countProg) * 0.12 + (climbDone ? pulse * 0.04 : 0);
+    hud.save();
+    hud.translate(cx, cardY + 106);
+    hud.scale(tierPop, tierPop);
+    hud.font = `900 italic ${isMobile ? 15 : 18}px "Segoe UI", "Arial Black", sans-serif`;
+    hud.fillStyle = liveRankTier.color;
+    hud.fillText(`RANK // ${liveRankTier.label}   ·   ${t.bestShort} ${bestS.toFixed(2)}s`, 0, 0);
+    hud.restore();
 
-    // Staggered kinetic stat chips
-    const statsAlpha = smoothstep(clamp((dtDeath - 0.62) / 0.28, 0, 1));
-    hud.globalAlpha = statsAlpha;
-    const statY = cy + 66 + (1 - statsAlpha) * 14;
-    hud.font = `700 ${isMobile ? 11 : 13}px "Segoe UI", monospace`;
+    // Compact stat strip
+    hud.font = `700 ${isMobile ? 10.5 : 12}px "Segoe UI", monospace`;
     hud.fillStyle = 'rgba(255,255,255,0.82)';
-    hud.fillText(`SCORE ${shownScore.toLocaleString()}  ·  COMBO ${state.maxCombo}  ·  BREAK ${state.breaks}  ·  ACC ${acc}%`, W * 0.5, statY);
+    hud.fillText(`${t.scoreShort} ${shownScore.toLocaleString()}  ·  ${t.comboShort} ${state.maxCombo}  ·  ${t.accShort} ${acc}%`, cx, cardY + 132);
+
+    // ---- ANIMATED ROLLING LEADERBOARD VIEWPORT ("내 랭킹이 주루룩 올라가는 연출!") ----
+    const lbPad = 14;
+    const lbX = bx + lbPad;
+    const lbY = cardY + 150;
+    const lbW = cardW - lbPad * 2;
+    const lbH = isMobile ? 196 : 218;
+
+    hud.save();
+    skewRect(hud, lbX, lbY, lbW, lbH, 10);
+    hud.fillStyle = 'rgba(3, 6, 16, 0.84)';
+    hud.fill();
+    hud.strokeStyle = climbDone ? (state.isNewRecord ? '#ffd61f' : '#14ffb8') : 'rgba(13, 245, 255, 0.55)';
+    hud.lineWidth = climbDone ? 2.0 : 1.4;
+    hud.stroke();
+
+    // Leaderboard sub-header with live ▲ +N climb counter
+    hud.textAlign = 'left';
+    hud.font = `800 ${isMobile ? 10 : 11}px "Segoe UI", monospace`;
+    hud.fillStyle = climbDone ? '#14ffb8' : '#0df5ff';
+    hud.fillText(climbDone ? t.rankFinal(rc.fromRank - rc.toRank) : t.rankClimbing, lbX + 12, lbY + 16);
+
+    hud.textAlign = 'right';
+    hud.font = `900 italic ${isMobile ? 12 : 13.5}px "Segoe UI", monospace`;
+    hud.fillStyle = '#ffd61f';
+    hud.fillText(`#${curRankNum}  ▲ +${climbedSoFar}`, lbX + lbW - 12, lbY + 16);
+
+    // Clip scrolling rival track cleanly inside the leaderboard window!
+    const listTop = lbY + 30;
+    const listH = lbH - 38;
+    const rowH = Math.floor(listH / 4);
+    hud.save();
+    hud.beginPath();
+    hud.rect(lbX + 6, listTop, lbW - 12, listH);
+    hud.clip();
+
+    const RIVAL_NAMES = ['ZERO_INF', 'SOLAR_88', 'PRISM_K', 'NOVA_X', 'NEON_VEX', 'HYPER_09', 'KINETIC', 'ORBIT_77', 'PULSE_R', 'CYBER_M', 'FLUX_24', 'ASTRAL'];
+    const fracOffset = curRankFloat - Math.floor(curRankFloat);
+    const centerSlotY = listTop + rowH * 1.5;
+
+    // Draw neighboring rival slots scrolling smoothly DOWNWARD as YOU climb UPWARD!
+    for (let d = -2; d <= 3; d++) {
+      const rNum = Math.floor(curRankFloat) + d;
+      if (rNum < 1 || rNum > 999) continue;
+      const ry = centerSlotY + (d - fracOffset) * rowH;
+      if (ry < listTop - rowH || ry > listTop + listH + rowH) continue;
+      // Skip the slot occupied by YOU once settled
+      if (climbDone && rNum === rc.toRank) continue;
+      const overtaken = rNum > curRankNum;
+      const rName = RIVAL_NAMES[(rNum * 7 + 3) % RIVAL_NAMES.length];
+      const rScore = Math.max(120, Math.round(9800 * Math.log(999 / Math.max(1, rNum)) * 0.42));
+
+      hud.fillStyle = overtaken ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.06)';
+      hud.fillRect(lbX + 10, ry - rowH * 0.42, lbW - 20, rowH * 0.84);
+
+      hud.textAlign = 'left';
+      hud.font = `800 ${isMobile ? 11 : 12}px "Segoe UI", monospace`;
+      hud.fillStyle = overtaken ? 'rgba(255,255,255,0.34)' : 'rgba(255,255,255,0.72)';
+      hud.fillText(`#${rNum}`, lbX + 20, ry);
+      hud.fillText(rName, lbX + 68, ry);
+
+      hud.textAlign = 'right';
+      hud.fillStyle = overtaken ? 'rgba(255,255,255,0.28)' : 'rgba(13,245,255,0.75)';
+      hud.fillText(rScore.toLocaleString(), lbX + lbW - 20, ry);
+    }
+
+    // Draw YOUR glowing rocket-climbing card locked at the hero focal slot (opaque obsidian backing so rivals never bleed through!)
+    const youGlow = climbDone ? (0.85 + pulse * 0.15) : 1.0;
+    const youWobble = climbDone ? 0 : Math.sin(nowSec * 45) * 1.4;
+    const youY = centerSlotY + youWobble;
+    skewRect(hud, lbX + 8, youY - rowH * 0.46, lbW - 16, rowH * 0.92, 8);
+    hud.fillStyle = 'rgba(7, 13, 28, 0.97)';
+    hud.fill();
+    const yGrad = hud.createLinearGradient(lbX, youY, lbX + lbW, youY);
+    yGrad.addColorStop(0, state.isNewRecord ? 'rgba(255, 214, 31, 0.36)' : 'rgba(13, 245, 255, 0.32)');
+    yGrad.addColorStop(1, 'rgba(20, 255, 184, 0.24)');
+    hud.fillStyle = yGrad;
+    hud.fill();
+    hud.strokeStyle = state.isNewRecord ? '#ffd61f' : '#14ffb8';
+    hud.lineWidth = 2.2;
+    hud.shadowColor = hud.strokeStyle;
+    hud.shadowBlur = 14 * youGlow;
+    hud.stroke();
+    hud.shadowBlur = 0;
+
+    hud.textAlign = 'left';
+    hud.font = `900 italic ${isMobile ? 13 : 14.5}px "Segoe UI", monospace`;
+    hud.fillStyle = '#ffffff';
+    hud.fillText(`#${curRankNum}`, lbX + 18, youY);
+    hud.fillStyle = state.isNewRecord ? '#ffd61f' : '#14ffb8';
+    hud.fillText(`★ ${t.youTag}`, lbX + 68, youY);
+
+    hud.textAlign = 'right';
+    hud.fillStyle = '#ffffff';
+    hud.fillText(`${shownScore.toLocaleString()}`, lbX + lbW - 18, youY);
+
+    hud.restore();
+    hud.restore();
     hud.restore();
 
     // Tactile RETRY trigger button popping in with spring bounce!
-    const btnIn = smoothstep(clamp((dtDeath - 0.54) / 0.28, 0, 1));
+    const btnIn = smoothstep(clamp((dtDeath - 0.50) / 0.28, 0, 1));
     if (btnIn > 0.05) {
-      const ctaY = H - (isMobile ? 74 : 72) + (1 - btnIn) * 34;
+      const ctaY = H - (isMobile ? 54 : 56) + (1 - btnIn) * 34;
       hud.save();
       hud.globalAlpha = btnIn;
-      drawTactileTriggerBar(W * 0.5, ctaY, Math.min(W - pad * 2, 300), 50, '↻  ONE MORE RUN', '#0df5ff', pulse, 'retry-cta', () => {
+      drawTactileTriggerBar(W * 0.5, ctaY, Math.min(W - pad * 2, 310), 48, t.retry, '#0df5ff', pulse, 'retry-cta', () => {
         if (performance.now() >= state.deathLockUntil) {
           pressTactileButton(true, '#0df5ff');
           startRun(state.tierIdx);
@@ -5865,9 +6645,14 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       }
     }
 
-    // If Options modal is open, tapping backdrop closes it cleanly
+    // If Options or Guide modal is open, tapping backdrop closes it cleanly
     if (state.optionsOpen) {
       openOptions(false);
+      return;
+    }
+    if (state.guideOpen) {
+      state.guideOpen = false;
+      audio.sfxUiTick();
       return;
     }
 
@@ -5895,6 +6680,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       e.preventDefault();
       audio.init();
       if (state.optionsOpen) { openOptions(false); return; }
+      if (state.guideOpen) { state.guideOpen = false; return; }
       if (state.mode === 'title') { pressTactileButton(true, '#0df5ff'); startRun(state.tierIdx); }
       else if (state.mode === 'playing') handleSnapInput();
       else if (state.mode === 'gameover' && performance.now() >= state.deathLockUntil) { pressTactileButton(true, '#0df5ff'); startRun(state.tierIdx); }
@@ -5902,6 +6688,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       else if (state.mode === 'paused') togglePause();
     } else if (e.code === 'Escape' || e.code === 'KeyP') {
       if (state.optionsOpen) openOptions(false);
+      else if (state.guideOpen) state.guideOpen = false;
       else if (state.mode === 'playing' || state.mode === 'paused') togglePause();
       else if (state.mode === 'calibrate') exitCalibrationMode();
     } else if (e.code === 'ArrowLeft' && state.mode === 'title' && !state.optionsOpen) {
@@ -6015,9 +6802,18 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       camZoomPunch: Number(state.camZoomPunch.toFixed(4)),
       ctxState: audio.ctx ? audio.ctx.state : null,
       activeOrbits: PHASES[state.phaseIdx].orbits,
+      lang: store.lang,
+      guideOpen: state.guideOpen,
+      hasBlenderMeshes: Boolean(window.BLENDER_MESHES && window.BLENDER_MESHES.core),
+      blenderMeshNames: window.BLENDER_MESHES ? Object.keys(window.BLENDER_MESHES).filter(k => k !== 'meta') : [],
+      hasNebulaTex: Boolean(gfx.hasNebula),
+      rankClimb: state.rankClimb ? { fromRank: state.rankClimb.fromRank, toRank: state.rankClimb.toRank } : null,
       notesCount: state.chart ? state.chart.notes.length : 0,
       upcomingNotes: state.chart ? state.chart.notes.filter(n => !n.hit && !n.missed).sort((a, b) => a.beat - b.beat).slice(0, 14) : []
     }),
+    setLang: (code) => { if (LANG_ORDER.includes(code)) { store.lang = code; saveStore(store); } },
+    openGuide: (b = true) => { state.guideOpen = Boolean(b); },
+    getNotesInRange: (bMin, bMax) => state.chart ? state.chart.notes.filter(n => n.beat >= bMin && n.beat < bMax).map(n => ({ beat: n.beat, kind: n.kind, orbit: n.orbit })) : [],
     setDailyMode: (on) => { state.dailyMode = Boolean(on); store.dailyMode = state.dailyMode; saveStore(store); },
     angleAt: (orbit, beat) => state.chart ? state.chart.angleAt(orbit, beat) : 0,
     freeAngleAt: (orbit, beat) => state.chart ? state.chart.freeAngleAt(orbit, beat) : 0,
