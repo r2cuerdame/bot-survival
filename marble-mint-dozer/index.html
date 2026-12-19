@@ -5,22 +5,24 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>MARBLE MINT : COIN DOZER · 오르골 조폐 공방</title>
 <script id="coin-audio">
-/* CoinAudioHook v0.1 (claude c09). 이 script 블록 하나만 통째로 복사해 붙이면 됨.
+/* CoinAudioHook v0.2 (claude c09). 이 script 블록 하나만 통째로 복사해 붙이면 됨.
    외부 파일·네트워크 없음. 게임은 window.CoinAudioHook?.onXxx() 만 부르면 됨.
    훅이 있으면 게임은 자기 진동을 건너뛰므로 진동·소리 끄기는 이 훅이 책임진다 → setPrefs({sound, haptic}) 로 게임 설정을 알려 줄 것.
    동전이 악기: 모든 음은 D 장조 펜타토닉(D E F# A B) 위에 있다. 떨어지는 동전마다 다음 음, 콤보가 오르면 음이 오름,
-   우르르 = 하프 글리산도, 세트 완성 = 그 세트만의 짧은 모티프. */
+   우르르 = 하프 글리산도, 세트 완성 = 그 세트만의 짧은 모티프.
+   v0.2 오르골 캐비닛: setOrgelLayers(snap) 를 부르면 게임 오르골 대신 이 훅이 오디오 시계로 미리 예약해 연주한다(8마디 64스텝 한 곡).
+   음이 실제로 나는 순간 on('orgel', fn) 으로 {layer, step, midi} 를 알려 준다. */
 (function () {
   'use strict';
-  var VERSION = '0.1';
-  var MAX_COIN_VOICES = 12;
+  var VERSION = '0.2';
+  var MAX_COIN_VOICES = 12, MAX_LOW_VOICES = 8; // 짤랑(onClink) 같은 낮은 우선 소리는 8개까지만 → 우르르·낙하 몫 4개 남김
   var PENTA = [0, 2, 4, 7, 9];
   var root = 74; // D5
   var prefs = { sound: true, haptic: true };
   var ctx = null, out = null, external = false, noiseBuf = null;
   var voices = [], notes = [];
   var lastVib = 0, lastIdx = 0;
-  var stats = { strikes: 0, dropped: 0 };
+  var stats = { strikes: 0, dropped: 0, lowDropped: 0 };
 
   function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
   function sm(i) { i = Math.max(0, i | 0); return root + 12 * Math.floor(i / 5) + PENTA[i % 5]; }
@@ -38,7 +40,8 @@
     noiseBuf = c.createBuffer(1, Math.floor(c.sampleRate * 0.5), c.sampleRate);
     var ch = noiseBuf.getChannelData(0);
     for (var i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
-    voices = []; notes = []; stats = { strikes: 0, dropped: 0 }; lastIdx = 0;
+    voices = []; notes = []; stats = { strikes: 0, dropped: 0, lowDropped: 0 }; lastIdx = 0;
+    orgReset(c);
   }
   function ensure() {
     if (!prefs.sound) return null;
@@ -53,13 +56,14 @@
 
   // 동시 발음 상한: 이미 예약된 소리와 겹치는 모든 시점에서 12개 이하일 때만 받는다
   function conc(p) { var n = 0; for (var i = 0; i < voices.length; i++) { var v = voices[i]; if (v.s <= p && v.e > p) n++; } return n; }
-  function alloc(s, e, force) {
+  function alloc(s, e, force, low) {
     var now = ctx.currentTime;
     if (voices.length > 48) voices = voices.filter(function (v) { return v.e > now; });
     if (!force) {
+      var cap = low ? MAX_LOW_VOICES : MAX_COIN_VOICES;
       var pts = [s];
       for (var i = 0; i < voices.length; i++) { var v = voices[i]; if (v.s > s && v.s < e) pts.push(v.s); }
-      for (var j = 0; j < pts.length; j++) if (conc(pts[j]) + 1 > MAX_COIN_VOICES) { stats.dropped++; return false; }
+      for (var j = 0; j < pts.length; j++) if (conc(pts[j]) + 1 > cap) { stats.dropped++; if (low) stats.lowDropped++; return false; }
     }
     voices.push({ s: s, e: e, f: !!force }); stats.strikes++;
     return true;
@@ -78,7 +82,7 @@
     var end = t + dec * 1.25 + 0.02;
     if (o.until && end > o.until) { end = o.until; dec = Math.max(0.03, (end - t - 0.02) / 1.25); }
     if (end <= t + 0.01) return false;
-    if (!alloc(t, end, o.force)) return false;
+    if (!alloc(t, end, o.force, o.low)) return false;
     var vg = ctx.createGain(); vg.gain.value = o.g;
     if (ctx.createStereoPanner) {
       var p = ctx.createStereoPanner(); p.pan.value = o.pan == null ? rnd(-0.35, 0.35) : clamp(o.pan, -1, 1);
@@ -166,6 +170,170 @@
     try { nav.vibrate(p); } catch (e) {}
   }
 
+  // ===== v0.2 오르골 캐비닛: 오디오 시계 미리 예약 + 64스텝 한 곡 + 미리 계산한 버퍼 음색 =====
+  var LAYERS = ['botanical', 'royal', 'cosmos', 'clockwork'];
+  var ORG_LOOK = 0.12, ORG_TICK = 25, ORG_BUS = 0.55;
+  var org = { n: { botanical: 0, royal: 0, cosmos: 0, clockwork: 0 }, muted: {}, enabled: false, feverFlag: false, feverUntil: 0 };
+  var orgBus = null, orgTimer = null, orgNext = 0, orgStep = 0, orgRunning = false, orgStopAt = -9;
+  var orgBufs = {}, orgPend = [], orgLog = [], orgSt = { notes: 0, events: 0, skipped: 0, starts: 0 };
+  var listeners = {};
+  // 곡: D – Bm – G – A 두 번(뒤 4마디 변주). 한 마디 8스텝(8분음)
+  var BAR_CH = [0, 1, 2, 3, 0, 1, 2, 3];
+  var ARP = [[50, 57, 62, 66, 69], [47, 54, 59, 62, 66], [43, 50, 55, 59, 62], [45, 52, 57, 61, 64]];
+  var ARP7 = [45, 52, 55, 61, 64]; // 마지막 마디 A7
+  var ARP_PAT = [[0, 1, 2, 3, 4, 3, 2, 1], [0, 2, 3, 4, 1, 3, 4, 2]];
+  var MEL = [81, 0, 78, 81, 86, 0, 85, 86, 83, 0, 78, 83, 86, 0, 83, 81, 79, 0, 83, 79, 86, 0, 83, 81, 76, 0, 81, 85, 88, 0, 85, 81,
+             86, 85, 86, 81, 78, 0, 81, 83, 86, 0, 83, 78, 74, 0, 78, 81, 83, 81, 79, 81, 83, 0, 86, 83, 81, 0, 85, 88, 85, 81, 76, 0];
+  var CHIME = [{ 3: 93, 7: 90 }, { 3: 95, 7: 90 }, { 3: 91, 7: 95 }, { 3: 93, 7: 97 }, { 2: 98, 5: 93, 7: 90 }, { 2: 95, 5: 90, 7: 86 }, { 2: 95, 5: 91, 7: 98 }, { 2: 93, 5: 97, 7: 93 }];
+  var BASS = [[38, 45], [35, 42], [43, 50], [45, 40]];
+
+  function isOffline(c) { return typeof OfflineAudioContext !== 'undefined' && c instanceof OfflineAudioContext; }
+  function orgReset(c) {
+    if (orgTimer) { clearInterval(orgTimer); orgTimer = null; }
+    orgRunning = false; orgPend = []; orgLog = []; orgBufs = {}; orgSt = { notes: 0, events: 0, skipped: 0, starts: 0 };
+    orgBus = c.createGain(); orgBus.gain.value = ORG_BUS; orgBus.connect(out);
+  }
+  function wOf(step) { return step % 4 === 0 ? 1 : step % 2 === 0 ? 2 : 3; }
+  function stepDurAt(t) { return 60 / (t < org.feverUntil ? 114 : 94) / 2; }
+  function active() {
+    if (!org.enabled || !prefs.sound) return false;
+    for (var i = 0; i < LAYERS.length; i++) if (org.n[LAYERS[i]] > 0 && !org.muted[LAYERS[i]]) return true;
+    return false;
+  }
+  // 음색 버퍼(음높이별 캐시)
+  function mkBuf(kind, midi) {
+    var key = kind + midi; if (orgBufs[key]) return orgBufs[key];
+    var sr = ctx.sampleRate, f = midi ? mtof(midi) : 0, lim = sr * 0.45;
+    var dur = { comb: 1.5, harp: 1.5, chime: 2.0, bass: 1.0, tick: 0.03, tock: 0.03 }[kind];
+    var N = Math.floor(sr * dur), b = ctx.createBuffer(1, N, sr), d = b.getChannelData(0), i, t, pk = 0;
+    if (kind === 'comb') { // 외팔보 빗살: 1 : 6.27 : 17.55 + 미세 디튠 쌍 + 핀 튕김 딸깍
+      var P = [[1, 1, 0.75], [1.0011, 0.5, 0.62], [6.27, 0.22, 0.09], [17.55, 0.07, 0.02]];
+      for (i = 0; i < N; i++) { t = i / sr; var y = 0;
+        for (var k = 0; k < P.length; k++) { if (f * P[k][0] > lim) continue; y += P[k][1] * Math.sin(6.283185307 * f * P[k][0] * t) * Math.exp(-t / P[k][2]); }
+        if (t < 0.008) y += (Math.random() * 2 - 1) * 0.3 * Math.exp(-t / 0.0015);
+        d[i] = y * Math.min(1, t / 0.0015); }
+    } else if (kind === 'chime') { // 종 부분음
+      var C = [[1, 1, 1.6], [2, 0.35, 0.9], [2.76, 0.25, 0.5], [5.4, 0.12, 0.25]];
+      for (i = 0; i < N; i++) { t = i / sr; var z = 0;
+        for (var q = 0; q < C.length; q++) { if (f * C[q][0] > lim) continue; z += C[q][1] * Math.sin(6.283185307 * f * C[q][0] * t) * Math.exp(-t / C[q][2]); }
+        d[i] = z * Math.min(1, t / 0.002); }
+    } else if (kind === 'harp' || kind === 'bass') { // Karplus-Strong (JS로 계산, DelayNode 피드백은 128샘플 하한이라 안 씀)
+      var dark = kind === 'bass', L = Math.max(2, Math.round(sr / f - (dark ? 1 : 0.5))), x = new Float32Array(L), lp = 0, damp = dark ? 0.994 : 0.996;
+      for (i = 0; i < L; i++) { lp += ((Math.random() * 2 - 1) - lp) * (dark ? 0.35 : 0.7); x[i] = lp; }
+      for (i = 0; i < N; i++) { var a = i % L, b1 = (i + 1) % L;
+        d[i] = x[a];
+        x[a] = dark ? damp * (0.25 * x[a] + 0.5 * x[b1] + 0.25 * x[(i + 2) % L]) : damp * 0.5 * (x[a] + x[b1]); }
+      for (i = 0; i < 64 && i < N; i++) d[i] *= i / 64;
+    } else { // 태엽 틱·톡: 짧은 필터 노이즈 두 음높이
+      var fc = kind === 'tick' ? 3100 : 2300;
+      for (i = 0; i < N; i++) { t = i / sr; d[i] = Math.sin(6.283185307 * fc * t) * Math.exp(-t / 0.004) + (Math.random() * 2 - 1) * 0.5 * Math.exp(-t / 0.0018); }
+    }
+    for (i = 0; i < N; i++) { var av = Math.abs(d[i]); if (av > pk) pk = av; }
+    if (pk > 0) for (i = 0; i < N; i++) d[i] /= pk;
+    var tail = Math.min(N, Math.floor(sr * 0.02)); for (i = 0; i < tail; i++) d[N - 1 - i] *= i / tail;
+    orgBufs[key] = b; return b;
+  }
+  function emit(name, e) { var ls = listeners[name]; if (!ls) return; ls = ls.slice(); for (var i = 0; i < ls.length; i++) { try { ls[i](e); } catch (er) {} } }
+  function orgNote(t, layer, step, kind, midi, g, pan, orn, rate) {
+    var src = ctx.createBufferSource(); src.buffer = mkBuf(kind, midi);
+    if (rate) src.playbackRate.value = rate;
+    var vg = ctx.createGain(); vg.gain.value = g * rnd(0.9, 1.1);
+    if (ctx.createStereoPanner) { var p = ctx.createStereoPanner(); p.pan.value = pan; src.connect(vg); vg.connect(p); p.connect(orgBus); }
+    else { src.connect(vg); vg.connect(orgBus); }
+    src.start(t);
+    orgPend.push({ src: src, t: t });
+    orgSt.notes++;
+    if (orgLog.length < 6000) orgLog.push({ t: t, layer: layer, step: step, midi: rate === 2 && midi ? midi + 12 : midi, kind: kind, orn: !!orn });
+    if (!orn && listeners.orgel && listeners.orgel.length && !isOffline(ctx)) {
+      var ev = { layer: layer, step: step, midi: midi || null }, rec = orgLog[orgLog.length - 1];
+      setTimeout(function () { if (rec && rec.cut) return; orgSt.events++; emit('orgel', ev); }, Math.max(0, (t - ctx.currentTime) * 1000));
+    }
+  }
+  function schedStep(s, t) {
+    var bar = (s >> 3) & 7, bs = s & 7, gs = s & 63, w = wOf(bs), n = org.n, M = org.muted, k, amt;
+    var ch = BAR_CH[bar], lv;
+    // botanical = 주선율(빗 건반)
+    lv = n.botanical; if (lv > 0 && !M.botanical && MEL[gs] && w <= Math.min(lv, 3)) {
+      amt = 0.2 * (0.85 + 0.05 * lv);
+      orgNote(t, 'botanical', gs, 'comb', MEL[gs], amt, -0.18);
+      if (lv >= 4 && w === 1) orgNote(t, 'botanical', gs, 'comb', MEL[gs], amt * 0.3, -0.3, true, 2);
+    }
+    // royal = 하프 아르페지오 화음
+    lv = n.royal; if (lv > 0 && !M.royal && w <= Math.min(lv, 3)) {
+      var tones = bar === 7 ? ARP7 : ARP[ch], m = tones[ARP_PAT[bar < 4 ? 0 : 1][bs]];
+      amt = 0.2 * (0.85 + 0.05 * lv);
+      orgNote(t, 'royal', gs, 'harp', m, amt, 0.22);
+      if (lv >= 4 && w === 1) orgNote(t, 'royal', gs, 'harp', tones[4], amt * 0.45, 0.35, true);
+    }
+    // cosmos = 고음 차임 대선율 (마디 안 순서로 밀도)
+    lv = n.cosmos; if (lv > 0 && !M.cosmos && CHIME[bar][bs]) {
+      var ord = 0; for (k in CHIME[bar]) if (+k <= bs) ord++;
+      if (ord <= Math.min(lv, 3)) {
+        amt = 0.075 * (0.85 + 0.05 * lv);
+        orgNote(t, 'cosmos', gs, 'chime', CHIME[bar][bs], amt, bs % 2 ? -0.35 : 0.35);
+        if (lv >= 4) orgNote(t + stepDurAt(t), 'cosmos', gs, 'chime', CHIME[bar][bs], amt * 0.3, bs % 2 ? 0.35 : -0.35, true);
+      }
+    }
+    // clockwork = 베이스 + 태엽 틱톡
+    lv = n.clockwork; if (lv > 0 && !M.clockwork) {
+      amt = 0.26 * (0.85 + 0.05 * lv);
+      if (bs === 0 || bs === 4) {
+        var bm = BASS[ch][bs ? 1 : 0];
+        orgNote(t, 'clockwork', gs, 'bass', bm, amt, 0);
+        if (lv >= 4 && bs === 0) orgNote(t, 'clockwork', gs, 'bass', bm, amt * 0.25, 0, true, 2);
+      } else if (w <= Math.min(lv, 3)) {
+        orgNote(t, 'clockwork', gs, bs === 2 ? 'tick' : bs === 6 ? 'tock' : (bs & 2 ? 'tock' : 'tick'), 0, w === 2 ? 0.06 : 0.03, 0.08);
+      }
+    }
+  }
+  function orgTick(nowArg) {
+    if (!ctx || !orgRunning) return;
+    var now = nowArg != null ? nowArg : ctx.currentTime;
+    if (orgPend.length > 64) orgPend = orgPend.filter(function (p) { return p.t > now - 0.05; });
+    // 밀렸으면 몰아치지 않고 다음 격자로 건너뜀
+    while (orgNext < now + 0.003) { orgNext += stepDurAt(orgNext); orgStep++; orgSt.skipped++; }
+    while (orgNext < now + ORG_LOOK) { schedStep(orgStep, orgNext); orgNext += stepDurAt(orgNext); orgStep++; }
+  }
+  function orgUpdate() {
+    if (active()) {
+      if (orgRunning) return;
+      if (!ensure() || !orgBus) return;
+      var now = ctx.currentTime;
+      orgBus.gain.cancelScheduledValues(now); orgBus.gain.setValueAtTime(ORG_BUS, now);
+      if (now - orgStopAt > 2) orgStep = 0; // 잠깐 멈췄다 돌아오면 곡 위치 유지
+      orgNext = now + 0.06; orgRunning = true; orgSt.starts++;
+      if (!isOffline(ctx)) orgTimer = setInterval(function () { orgTick(); }, ORG_TICK);
+      orgTick();
+    } else if (orgRunning) {
+      var n2 = ctx.currentTime;
+      orgRunning = false; orgStopAt = n2;
+      if (orgTimer) { clearInterval(orgTimer); orgTimer = null; }
+      for (var i = 0; i < orgPend.length; i++) if (orgPend[i].t > n2) { try { orgPend[i].src.stop(n2); } catch (e) {} }
+      for (var j = orgLog.length - 1; j >= 0 && orgLog[j].t > n2; j--) orgLog[j].cut = true;
+      orgPend = [];
+      orgBus.gain.cancelScheduledValues(n2); orgBus.gain.setValueAtTime(orgBus.gain.value, n2); orgBus.gain.setTargetAtTime(0, n2, 0.06); // 0.25초 페이드
+    }
+  }
+  function setOrgel(s) {
+    s = s || {};
+    for (var i = 0; i < LAYERS.length; i++) { var k = LAYERS[i]; if (k in s) org.n[k] = clamp(s[k] | 0, 0, 4); }
+    if ('muted' in s) { org.muted = {}; for (var m in (s.muted || {})) if (s.muted[m]) org.muted[m] = true; }
+    if ('enabled' in s) org.enabled = !!s.enabled;
+    var now = ctx ? ctx.currentTime : 0;
+    if (typeof s.feverLeft === 'number') { org.feverUntil = s.feverLeft > 0 ? now + s.feverLeft : 0; org.feverFlag = s.feverLeft > 0; }
+    else if ('fever' in s) {
+      if (s.fever) { if (!org.feverFlag || now > org.feverUntil + 2) org.feverUntil = now + 10.5; org.feverFlag = true; } // agy 피버 10초 + 여유
+      else { org.feverFlag = false; org.feverUntil = 0; }
+    }
+    orgUpdate();
+    return getOrgel();
+  }
+  function getOrgel() {
+    var fv = !!(ctx && ctx.currentTime < org.feverUntil);
+    return { n: { botanical: org.n.botanical, royal: org.n.royal, cosmos: org.n.cosmos, clockwork: org.n.clockwork }, muted: Object.assign({}, org.muted),
+      enabled: org.enabled, playing: orgRunning, fever: fv, bpm: fv ? 114 : 94, step: orgStep & 63 };
+  }
+
   var H = {
     version: VERSION,
     // 동전 넣기: coin | bullion | split | pulse
@@ -184,7 +352,7 @@
     onClink: function (speed) {
       var c = ensure(); if (!c) return;
       var s = clamp(+speed || 1, 0, 6);
-      strike(c.currentTime + 0.003, { f: mtof(sm(5 + Math.floor(rnd(0, 6)))), mat: Math.random() < 0.5 ? 'silver' : 'gold', g: Math.min(0.14, 0.035 + s * 0.02), d: 0.3, click: 0.6 });
+      strike(c.currentTime + 0.003, { f: mtof(sm(5 + Math.floor(rnd(0, 6)))), mat: Math.random() < 0.5 ? 'silver' : 'gold', g: Math.min(0.14, 0.035 + s * 0.02), d: 0.3, click: 0.6, low: true });
     },
     // 벼랑에서 떨어져 점수: 콤보마다 펜타토닉 다음 음, val ≥ 10 화음 2개, ≥ 50 화음 3개
     onCascade: function (combo, val) {
@@ -289,6 +457,7 @@
       if (p && 'sound' in p) prefs.sound = !!p.sound;
       if (p && 'haptic' in p) prefs.haptic = !!p.haptic;
       if (ctx && out) { try { out.gain.setTargetAtTime(prefs.sound ? 0.9 : 0, ctx.currentTime, 0.015); } catch (e) {} }
+      orgUpdate();
       return H.getPrefs();
     },
     getPrefs: function () { return { sound: prefs.sound, haptic: prefs.haptic }; },
@@ -297,9 +466,17 @@
     // 남의 AudioContext·노드로 보내기: attach({ctx, dest})
     attach: function (o) { o = o || {}; build(o.ctx, o.dest || null); external = !!o.ctx; return H; },
     setKey: function (midi) { root = midi | 0; },
+    // v0.2 오르골: 게임 스냅숏 {botanical, royal, cosmos, clockwork: 0~4, muted: {id:true}, enabled, fever | feverLeft(초)}
+    setOrgelLayers: setOrgel,
+    getOrgel: getOrgel,
+    on: function (name, fn) { if (typeof fn === 'function') (listeners[name] = listeners[name] || []).push(fn); return H; },
+    off: function (name, fn) { var ls = listeners[name]; if (ls) listeners[name] = fn ? ls.filter(function (f) { return f !== fn; }) : []; return H; },
+    _orgPump: function (now) { orgTick(now); },
+    _orgNotes: function () { return orgLog.slice(); },
+    _orgStats: function () { return Object.assign({}, orgSt); },
     _voices: function () { return voices.slice(); },
     _notes: function () { return notes.slice(); },
-    _stats: function () { return { strikes: stats.strikes, dropped: stats.dropped, max: MAX_COIN_VOICES }; }
+    _stats: function () { return { strikes: stats.strikes, dropped: stats.dropped, lowDropped: stats.lowDropped, max: MAX_COIN_VOICES, maxLow: MAX_LOW_VOICES }; }
   };
   Object.defineProperty(H, 'ctx', { get: function () { return ctx; } });
   Object.defineProperty(H, 'out', { get: function () { return out; } });
@@ -758,11 +935,13 @@ h1.title{
   border-color:rgba(255,222,126,0.65);
 }
 .relic-orb{
-  width:24px;height:24px;margin:0 auto 2px;border-radius:50%;
+  width:32px;height:32px;margin:0 auto 2px;border-radius:50%;
   display:grid;place-items:center;
   background:#18100a;border:1.5px solid rgba(255,255,255,0.12);
 }
-.relic-cell:not(.owned) .relic-orb{filter:grayscale(1) brightness(0.4);}
+.relic-orb.has-img{background:none;border-color:transparent;}
+.relic-orb img{width:40px;height:40px;object-fit:contain;display:block;pointer-events:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.55));}
+.relic-cell:not(.owned) .relic-orb{filter:grayscale(1) brightness(0.42);}
 .relic-cell .r-stars{font-size:8px;color:#ffd766;line-height:1;}
 .relic-cell .r-name{font-size:9px;font-weight:800;color:#e6d7bb;margin-top:2px;line-height:1.15;word-break:keep-all;}
 .relic-cell:not(.owned) .r-name{color:#78654b;}
@@ -1138,8 +1317,12 @@ h1.title{
   const dateKey = getKstDateKey();
   let rng = mulberry32(hashStr('MARBLE_MINT_DOZER_' + dateKey));
 
-  // ===== BLENDER SPRITE PACK LOADER (window.DozerAssetPack — c07 v0.1 coins + c07 v0.2 drop-in ready) =====
+  // ===== BLENDER SPRITE PACK LOADER (window.DozerAssetPack — c07 v0.2: 7 coins + 16 relics) =====
   const spriteCache = { coins: {}, relics: {} };
+  const COIN_SPRITE_ALIAS = {
+    bronze: 'coin_gold', silver: 'coin_silver', bullion: 'coin_mint',
+    split: 'coin_split', pulse: 'coin_pulse', magnet: 'coin_magnet', ruby: 'coin_ruby'
+  };
   function loadAssetPack() {
     const pack = window.DozerAssetPack;
     if (!pack) return;
@@ -1149,6 +1332,11 @@ h1.title{
         const img = new Image();
         img.src = src;
         spriteCache.coins[k] = img;
+      }
+      for (const [gameKind, c07Key] of Object.entries(COIN_SPRITE_ALIAS)) {
+        if (!spriteCache.coins[gameKind] && spriteCache.coins[c07Key]) {
+          spriteCache.coins[gameKind] = spriteCache.coins[c07Key];
+        }
       }
     }
     if (pack.relics) {
@@ -1335,6 +1523,14 @@ h1.title{
     if (window.CoinAudioHook?.setOrgelLayers) {
       try { window.CoinAudioHook.setOrgelLayers(getOrgelLayerSnapshot()); } catch (_) {}
     }
+  }
+  if (window.CoinAudioHook?.on) {
+    try {
+      window.CoinAudioHook.on('orgel', (e) => {
+        hookStats.orgelNotes++;
+        if (e && e.layer) pulseOrgelPip(e.layer);
+      });
+    } catch (_) {}
   }
   function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
 
@@ -2813,11 +3009,11 @@ h1.title{
     ctx.stroke();
     ctx.globalAlpha = 1;
 
-    // Optional Blender c07 v0.2 sprite override
+    // Blender c07 v0.2 raytraced glass orb / relic sprite (diameter ~74% of frame -> sz = r * 2.70!)
     const spImg = spriteCache.relics[c.relicId];
     if (spImg && spImg.complete && spImg.naturalWidth > 0) {
-      const sz = r * 2.75;
-      ctx.drawImage(spImg, -sz * 0.5, -sz * 0.52, sz, sz);
+      const sz = r * 2.70;
+      ctx.drawImage(spImg, -sz * 0.5, -sz * 0.5, sz, sz);
     } else {
       // High-craft glass/crystal orb with internal musical core & specular highlight
       ctx.beginPath();
@@ -2880,15 +3076,15 @@ h1.title{
       : 0.9;
     const ry = r * (c.layer === 'falling' ? (0.65 + 0.35 * Math.abs(Math.cos(c.rot))) : lipTilt);
 
-    // Use claude c07 Blender 5.3 metallic sprite when available!
-    const spImg = spriteCache.coins[c.kind];
+    // Use claude c07 v0.2 Blender 5.3 metallic sprite (7 coins, uniform 74% diameter -> sz = r * 2.70!)
+    const spImg = spriteCache.coins[c.kind] || spriteCache.coins['coin_' + c.kind];
     if (spImg && spImg.complete && spImg.naturalWidth > 0) {
-      const sz = r * 2.58; // Solid coin width is 0.78125 of 256px sprite frame -> matches physical r!
+      const sz = r * 2.70;
       const syScale = (c.layer === 'falling' ? (0.72 + 0.28 * Math.abs(Math.cos(c.rot))) : (lipTilt / 0.9));
       ctx.save();
       ctx.translate(c.x, c.y);
       ctx.scale(1, syScale);
-      ctx.drawImage(spImg, -sz * 0.5, -sz * 0.515, sz, sz);
+      ctx.drawImage(spImg, -sz * 0.5, -sz * 0.5, sz, sz);
       ctx.restore();
       return;
     }
@@ -3069,10 +3265,12 @@ h1.title{
         const owned = (save.relics[p.id] || 0) > 0;
         const cell = document.createElement('div');
         cell.className = 'relic-cell' + (owned ? ' owned' : '');
+        const rSrc = window.DozerAssetPack?.relics?.[p.id];
+        const orbHtml = rSrc
+          ? `<div class="relic-orb has-img"><img src="${rSrc}" alt="${p.name}"></div>`
+          : `<div class="relic-orb" style="background:radial-gradient(circle at 32% 32%, #fff, ${p.c1} 26%, ${p.c2} 70%, ${p.c3});"><span style="font-size:11px;font-weight:900;color:#fff;text-shadow:0 1px 2px #000;">♪</span></div>`;
         cell.innerHTML = `
-          <div class="relic-orb" style="background:radial-gradient(circle at 32% 32%, #fff, ${p.c1} 26%, ${p.c2} 70%, ${p.c3});">
-            <span style="font-size:11px;font-weight:900;color:#fff;text-shadow:0 1px 2px #000;">♪</span>
-          </div>
+          ${orbHtml}
           <div class="r-stars">${'★'.repeat(p.rarity + 1)}</div>
           <div class="r-name">${p.name}</div>
         `;
@@ -3299,6 +3497,8 @@ h1.title{
         hookPrefs: window.CoinAudioHook?.getPrefs?.() || null,
         hookStats: { ...hookStats },
         spritesLoaded: Object.keys(spriteCache.coins).filter(k => spriteCache.coins[k].complete && spriteCache.coins[k].naturalWidth > 0),
+        relicSpritesLoaded: Object.keys(spriteCache.relics).filter(k => spriteCache.relics[k].complete && spriteCache.relics[k].naturalWidth > 0),
+        assetPackVersion: window.DozerAssetPack ? window.DozerAssetPack.version : null,
         upgrades: { ...state.upgrades },
         prefs: { ...save.prefs }
       };
