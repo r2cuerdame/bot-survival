@@ -4197,6 +4197,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
         const [hx, hy, hz] = orbitPoint3D(hn.orbit, Math.cos(hn.angle) * spec.radius, Math.sin(hn.angle) * spec.radius, 0.18);
         spawnParticles(hx, hy, hz, HOLD_COLOR, isSyncHold ? 14 : 16, 4.6);
         spawnShockRing(hx, hy, hz, HOLD_COLOR, isSyncHold ? 2.4 : 2.0);
+        spawnHitFlash(hx, hy, hz, HOLD_COLOR, headGrade === 'PERFECT' ? 1.15 : 0.95);
       }
       const mainSpec = RING_SPECS[bestNote.orbit];
       const [mx, my, mz] = orbitPoint3D(bestNote.orbit, Math.cos(bestNote.angle) * mainSpec.radius, Math.sin(bestNote.angle) * mainSpec.radius, 0.22);
@@ -4295,6 +4296,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
         }
         spawnParticles(cx, cy, cz, CATCH_COLOR, 14, 4.4);
         spawnShockRing(cx, cy, cz, CATCH_COLOR, 1.9);
+        spawnHitFlash(cx, cy, cz, rem === 1 ? CATCH_CRACK : CATCH_COLOR, grade === 'PERFECT' ? 1.2 : 1.0);
         state.camZoomPunch = 0.30;
         if (store.fxOn) state.chroma = Math.max(state.chroma, 0.32);
         spawnPopup(cx, cy, cz + 0.12, `CATCH ×${rem}`, '#ffd046', false);
@@ -4322,6 +4324,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
         }
         spawnParticles(cx, cy, cz, CATCH_COLOR, 22, 5.8);
         spawnShockRing(cx, cy, cz, CATCH_COLOR, 2.5);
+        spawnHitFlash(cx, cy, cz, CATCH_CRACK, 1.6);
         triggerPostShock(0.95, 0.62, 0.15);
         state.camZoomPunch = 0.48;
         if (store.fxOn) state.shake = 0.20;
