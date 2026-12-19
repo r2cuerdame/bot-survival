@@ -680,6 +680,10 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
   const CLAMP_JAW   = [1.0, 0.82, 0.16]; // High-Tension Gold Pincers
   const HOLD_COLOR  = [0.06, 1.0, 0.72]; // Luminous Emerald-Cyan Hold Ribbon
   const HOLD_TAIL   = [1.0, 0.92, 0.28]; // Radiant Gold Release Cap
+  const CATCH_COLOR = [1.0, 0.78, 0.14]; // Armored Solar-Gold Multi-Catch Crystal
+  const CATCH_CRACK = [1.0, 0.34, 0.08]; // Critical Molten Core (Final Catch!)
+  const TIMELOCK_COLOR = [0.64, 0.24, 1.0]; // Chrono-Violet Timed Needle Trap
+  const TIMELOCK_GLOW  = [0.38, 0.95, 1.0]; // Electric Cyan-White Stasis Arc
 
   // =========================================================================
   // 2. SAFE PERSISTENT STORAGE & FEEDBACK PREFERENCES (HAPTIC / AUDIO / FX)
@@ -1447,6 +1451,36 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       o.start(t); o.stop(t + 0.11);
     }
 
+    sfxCatchCrack(done, req) {
+      if (!this.ctx || !store.sfxOn) return;
+      const t = this.ctx.currentTime;
+      const ratio = done / Math.max(1, req);
+      const baseFreq = 580 + ratio * 520;
+      const o = this.ctx.createOscillator();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(baseFreq, t);
+      o.frequency.exponentialRampToValueAtTime(baseFreq * 1.5, t + 0.065);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.24, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.085);
+      o.connect(g); g.connect(this.master);
+      o.start(t); o.stop(t + 0.09);
+    }
+
+    sfxTimeLockEngage() {
+      if (!this.ctx || !store.sfxOn) return;
+      const t = this.ctx.currentTime;
+      const o = this.ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(640, t);
+      o.frequency.exponentialRampToValueAtTime(240, t + 0.11);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.22, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+      o.connect(g); g.connect(this.master);
+      o.start(t); o.stop(t + 0.14);
+    }
+
     sfxClampHit(step, req) {
       if (!this.ctx || !store.sfxOn) return;
       const t = this.ctx.currentTime;
@@ -2201,11 +2235,13 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
   }
 
   class EndlessChart {
-    constructor(startPhaseIdx, dailySeed = null) {
+    constructor(startPhaseIdx, dailySeed = null, baseBpm = 132) {
       this.startPhaseIdx = startPhaseIdx;
       this.dailySeed = dailySeed;
+      this.baseBpm = baseBpm || 132;
+      this.liveBpm = this.baseBpm;
       this.rng = dailySeed ? seedRng(dailySeed) : null;
-      this.notes = [];          // { id, beat, orbit, kind: 'tap'|'flip'|'double'|'sync'|'clamp'|'hold', groupId, lockDur, reqHits, hitsDone, holdDur, endAngle, holding, holdProgress, holdLastTick, headGrade, engaged, hit, missed, grade, cuePlayed, angle }
+      this.notes = [];          // { id, beat, orbit, kind: 'tap'|'flip'|'double'|'sync'|'clamp'|'hold'|'catch'|'timelock', ... }
       this.flips = [];          // sorted list of { beat, dirAfter } (dir is +1 or -1)
       this.locks = [[], [], []]; // per-orbit sorted list of { start, end, noteId }
       this.nextNoteId = 1;
@@ -2287,6 +2323,17 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       return null;
     }
 
+    // Returns active TIME-LOCK holding `orbit` needle in chrono-stasis at `beat` (or null)
+    activeTimeLockOn(orbit, beat) {
+      for (let i = 0; i < this.notes.length; i++) {
+        const n = this.notes[i];
+        if (n.kind === 'timelock' && n.orbit === orbit && !n.hit && !n.missed) {
+          if (beat >= n.beat - 0.02 && beat <= n.beat + n.lockDur + 0.12) return n;
+        }
+      }
+      return null;
+    }
+
     // Returns any currently engaged/engaging unbroken clamp across all orbits
     activeAnyClamp(beat) {
       for (let i = 0; i < this.notes.length; i++) {
@@ -2298,7 +2345,8 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       return null;
     }
 
-    ensureGenerated(currentBeat, phaseIdx) {
+    ensureGenerated(currentBeat, phaseIdx, liveBpm = null) {
+      if (liveBpm && liveBpm > 60) this.liveBpm = liveBpm;
       const horizonBeat = currentBeat + 24;
       while (this.generatedUpToBeat < horizonBeat) {
         this._generatePhrase(phaseIdx);
@@ -2316,6 +2364,9 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       let reqHits = 1;
       let holdDur = 0;
       let endAngle = angle;
+      let catchBeats = null;
+      let reqCatches = 1;
+      let targetSec = 0;
       if (kind === 'clamp') {
         lockDur = clampOpts && clampOpts.lockDur ? clampOpts.lockDur : 2.0;
         reqHits = clampOpts && clampOpts.reqHits ? clampOpts.reqHits : 3;
@@ -2323,10 +2374,25 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       } else if (kind === 'hold') {
         holdDur = clampOpts && clampOpts.holdDur ? clampOpts.holdDur : 2.0;
         endAngle = this.angleAt(orbit, beat + holdDur);
+      } else if (kind === 'catch') {
+        const lap = 4.0 / (this.speeds[orbit] || 1.0);
+        reqCatches = clampOpts && clampOpts.reqCatches ? clampOpts.reqCatches : 2;
+        if (clampOpts && Array.isArray(clampOpts.catchBeats) && clampOpts.catchBeats.length >= 2) {
+          catchBeats = [...clampOpts.catchBeats];
+          reqCatches = catchBeats.length;
+        } else {
+          catchBeats = [];
+          for (let ci = 0; ci < reqCatches; ci++) catchBeats.push(beat + ci * lap);
+        }
+      } else if (kind === 'timelock') {
+        targetSec = clampOpts && clampOpts.targetSec ? clampOpts.targetSec : 1.5;
+        lockDur = Math.max(1.5, Number((targetSec * (this.liveBpm / 60)).toFixed(3)));
+        this.locks[orbit].push({ start: beat, end: beat + lockDur, noteId: id });
       }
       this.notes.push({
         id,
         beat,
+        firstBeat: beat,
         orbit,
         kind,
         groupId,
@@ -2335,6 +2401,14 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
         hitsDone: 0,
         holdDur,
         endAngle,
+        catchBeats,
+        reqCatches,
+        catchIdx: 0,
+        catchesDone: 0,
+        crackFlash: 0,
+        targetSec,
+        heldSec: 0,
+        catchStartBeat: beat,
         holding: false,
         holdProgress: 0,
         holdLastTick: 0,
@@ -2358,44 +2432,47 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       const b0 = this.generatedUpToBeat;
       const orbits = p.orbits;
       const k = this.phraseCount++;
+      let advance = 8;
 
-      // Phrase templates are musical 8-beat EDM blocks tailored to current Endless phase!
-      // Strict 1-button invariant: NO other notes overlap during any HOLD [beat, beat + holdDur + 0.5].
+      // Phrase templates are musical 8-beat / 16-beat EDM blocks tailored to current Endless phase!
+      // Owner guidance: single-ring HOLD belongs in 1-needle Phase 1; multi-ring phases elevate to
+      // simultaneous MULTI-RING SYNC HOLD, plus persistent N-hit CATCH targets & timed TIME-LOCK holds!
       if (orbits === 1) {
-        // PHASE 1: Crisp 1-axis ignition + early signature FLIP, CLAMP LOCK & HOLD LONG-NOTE!
-        if (k === 0) {
+        // PHASE 1: Crisp 1-axis ignition introducing FLIP, CLAMP ×3, HOLD, CATCH ×2 & TIME-LOCK 1.2s!
+        const sub = k === 0 ? -1 : (k <= 4 ? k : 1 + ((k - 1) % 4));
+        if (sub === -1) {
           this._pushNote(b0 + 0, 0, 'tap');
           this._pushNote(b0 + 2, 0, 'tap');
           this._pushNote(b0 + 4, 0, 'tap');
           this._pushNote(b0 + 6, 0, 'tap');
-        } else if (k === 1 || k % 4 === 1) {
+        } else if (sub === 1) {
           // Beat 12 FLIP -> Beat 14 CLAMP ×3 (holds needle beats 14..16!) -> Beat 17 release tap!
           this._pushNote(b0 + 0, 0, 'flip');
           this._pushNote(b0 + 2, 0, 'clamp', 0, { lockDur: 2.0, reqHits: 3 });
           this._pushNote(b0 + 5, 0, 'tap');
           this._pushNote(b0 + 6.5, 0, 'flip');
-        } else if (k === 2 || k % 4 === 2) {
-          // Signature HOLD LONG-NOTE (2.0 beats smooth sustained sweep!)
+        } else if (sub === 2) {
+          // Single-Needle Signature HOLD LONG-NOTE (2.0 beats smooth sustained sweep!)
           this._pushNote(b0 + 0, 0, 'tap');
           this._pushNote(b0 + 1, 0, 'tap');
           this._pushNote(b0 + 2, 0, 'hold', 0, { holdDur: 2.0 });
           this._pushNote(b0 + 5.5, 0, 'flip');
           this._pushNote(b0 + 7, 0, 'tap');
-        } else if (k % 4 === 3) {
-          this._pushNote(b0 + 0, 0, 'tap');
-          this._pushNote(b0 + 1, 0, 'tap');
-          this._pushNote(b0 + 2, 0, 'double');
-          this._pushNote(b0 + 3, 0, 'double');
-          this._pushNote(b0 + 5, 0, 'flip');
-          this._pushNote(b0 + 7, 0, 'tap');
+        } else if (sub === 3) {
+          // Multi-Catch Armored Target CATCH ×2 (same 3D crystal caught across 2 laps: b0+0 & b0+4!)
+          this._pushNote(b0 + 0, 0, 'catch', 0, { catchBeats: [b0 + 0, b0 + 4], reqCatches: 2 });
+          this._pushNote(b0 + 2, 0, 'tap');
+          this._pushNote(b0 + 6, 0, 'double');
+          this._pushNote(b0 + 6.5, 0, 'double');
         } else {
+          // Timed Needle Catch TIME-LOCK 1.2s (catch & hold needle frozen for exact 1.20 seconds!)
           this._pushNote(b0 + 0, 0, 'tap');
-          this._pushNote(b0 + 2, 0, 'flip');
-          this._pushNote(b0 + 4, 0, 'clamp', 0, { lockDur: 2.0, reqHits: 3 });
+          this._pushNote(b0 + 1.5, 0, 'timelock', 0, { targetSec: 1.2 });
+          this._pushNote(b0 + 6, 0, 'flip');
           this._pushNote(b0 + 7, 0, 'tap');
         }
       } else if (orbits === 2) {
-        // PHASE 2 & 3: Dual-Axis poly-orbit groove + FLIP + CLAMP LOCK + HOLD + Electric SYNC!
+        // PHASE 2 & 3: Dual-Axis poly-orbit groove + CLAMP + CATCH ×3 + TIME-LOCK 1.5s + DUAL SYNC HOLD!
         const mode = this._pickMode(k, 5);
         if (mode === 0) {
           this._pushNote(b0 + 0, 0, 'tap');
@@ -2413,31 +2490,38 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
           this._pushNote(b0 + 6, 0, 'tap');
           this._pushNote(b0 + 7, 1, 'tap');
         } else if (mode === 2) {
-          this._pushNote(b0 + 0, 0, 'flip');
+          // 16-Beat Dual-Ring CATCH ×3 Boss Weave: chip armored inner crystal across 3 laps while juggling outer ring!
+          this._pushNote(b0 + 0, 0, 'catch', 0, { catchBeats: [b0 + 0, b0 + 4, b0 + 8], reqCatches: 3 });
           this._pushNote(b0 + 1.5, 1, 'tap');
-          this._pushNote(b0 + 3, 1, 'flip');
-          this._pushNote(b0 + 4, 0, 'tap');
-          this._pushNote(b0 + 5, 0, 'tap');
+          this._pushNote(b0 + 2.5, 1, 'tap');
+          this._pushNote(b0 + 5.5, 1, 'double');
+          this._pushNote(b0 + 6.0, 1, 'double');
+          this._pushNote(b0 + 10, 0, 'flip');
+          this._pushNote(b0 + 11.5, 1, 'tap');
+          this._pushNote(b0 + 13, 0, 'tap');
           const gid = this.nextGroupId++;
-          this._pushNote(b0 + 6.5, 0, 'sync', gid);
-          this._pushNote(b0 + 6.5, 1, 'sync', gid);
+          this._pushNote(b0 + 14.5, 0, 'sync', gid);
+          this._pushNote(b0 + 14.5, 1, 'sync', gid);
+          advance = 16;
         } else if (mode === 3) {
-          this._pushNote(b0 + 0, 0, 'clamp', 0, { lockDur: 2.0, reqHits: 3 });
-          this._pushNote(b0 + 3, 1, 'double');
-          this._pushNote(b0 + 3.5, 1, 'double');
-          this._pushNote(b0 + 5, 0, 'flip');
-          this._pushNote(b0 + 6.5, 1, 'tap');
+          // Timed Needle Catch TIME-LOCK 1.5s on Outer Orbit (zero conflicting notes while holding needle!)
+          this._pushNote(b0 + 0, 0, 'tap');
+          this._pushNote(b0 + 1.0, 1, 'timelock', 0, { targetSec: 1.5 });
+          this._pushNote(b0 + 6.0, 0, 'flip');
+          this._pushNote(b0 + 7.0, 1, 'tap');
         } else {
-          // Dual-Axis HOLD sweep on outer track -> SYNC climax!
+          // DUAL-RING SYNC HOLD: BOTH rings sweep luminous emerald ribbons simultaneously -> SYNC climax!
           this._pushNote(b0 + 0, 0, 'tap');
           this._pushNote(b0 + 1.5, 1, 'flip');
-          this._pushNote(b0 + 3, 1, 'hold', 0, { holdDur: 2.0 });
+          const hgid = this.nextGroupId++;
+          this._pushNote(b0 + 3, 0, 'hold', hgid, { holdDur: 2.0 });
+          this._pushNote(b0 + 3, 1, 'hold', hgid, { holdDur: 2.0 });
           const gid = this.nextGroupId++;
           this._pushNote(b0 + 6.5, 0, 'sync', gid);
           this._pushNote(b0 + 6.5, 1, 'sync', gid);
         }
       } else {
-        // PHASE 4+: TRIPLE PRISM & SINGULARITY ∞ — 3-Axis 3D Orchestra + Heavy CLAMP ×4 + Deep HOLD!
+        // PHASE 4+: TRIPLE PRISM & SINGULARITY ∞ — 3-Axis 3D Orchestra + CLAMP ×4 + CATCH ×3 + TIME-LOCK 1.6s + TRIPLE SYNC HOLD!
         const mode = this._pickMode(k, 5);
         if (mode === 0) {
           this._pushNote(b0 + 0, 0, 'tap');
@@ -2457,27 +2541,38 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
           this._pushNote(b0 + 6.5, 1, 'sync', gid);
           this._pushNote(b0 + 6.5, 2, 'sync', gid);
         } else if (mode === 2) {
-          this._pushNote(b0 + 0, 0, 'double');
-          this._pushNote(b0 + 0.5, 0, 'double');
-          this._pushNote(b0 + 2, 2, 'tap');
-          this._pushNote(b0 + 3, 1, 'flip');
-          this._pushNote(b0 + 4, 0, 'clamp', 0, { lockDur: 2.0, reqHits: 4 });
-          this._pushNote(b0 + 7, 2, 'flip');
-        } else if (mode === 3) {
-          this._pushNote(b0 + 0, 1, 'tap');
-          this._pushNote(b0 + 1, 2, 'tap');
+          // 16-Beat Triple-Axis CATCH ×3 Boss Weave: armored inner crystal across 3 laps + outer/mid weave!
+          this._pushNote(b0 + 0, 0, 'catch', 0, { catchBeats: [b0 + 0, b0 + 4, b0 + 8], reqCatches: 3 });
+          this._pushNote(b0 + 1.5, 1, 'tap');
+          this._pushNote(b0 + 2.5, 2, 'tap');
+          this._pushNote(b0 + 5.5, 1, 'double');
+          this._pushNote(b0 + 6.0, 1, 'double');
+          this._pushNote(b0 + 6.5, 2, 'tap');
+          this._pushNote(b0 + 10, 2, 'flip');
+          this._pushNote(b0 + 11.5, 1, 'tap');
+          this._pushNote(b0 + 13, 0, 'double');
+          this._pushNote(b0 + 13.5, 0, 'double');
           const gid = this.nextGroupId++;
-          this._pushNote(b0 + 2.5, 1, 'sync', gid);
-          this._pushNote(b0 + 2.5, 2, 'sync', gid);
-          this._pushNote(b0 + 4, 0, 'flip');
-          this._pushNote(b0 + 5, 0, 'double');
-          this._pushNote(b0 + 5.5, 0, 'double');
-          this._pushNote(b0 + 7, 2, 'tap');
+          this._pushNote(b0 + 14.5, 0, 'sync', gid);
+          this._pushNote(b0 + 14.5, 1, 'sync', gid);
+          this._pushNote(b0 + 14.5, 2, 'sync', gid);
+          advance = 16;
+        } else if (mode === 3) {
+          // 3D Outer Gimbal TIME-LOCK 1.6s -> Triple SYNC payoff!
+          this._pushNote(b0 + 0, 1, 'tap');
+          this._pushNote(b0 + 1.0, 2, 'timelock', 0, { targetSec: 1.6 });
+          const gid = this.nextGroupId++;
+          this._pushNote(b0 + 6.5, 0, 'sync', gid);
+          this._pushNote(b0 + 6.5, 1, 'sync', gid);
+          this._pushNote(b0 + 6.5, 2, 'sync', gid);
         } else {
-          // 3D Outer Orbit HOLD 2.5 beats -> Triple SYNC finale!
+          // TRIPLE-RING SYNC HOLD: ALL 3 gimbal rings sweep emerald ribbons simultaneously -> Triple SYNC finale!
           this._pushNote(b0 + 0, 0, 'tap');
           this._pushNote(b0 + 1, 1, 'flip');
-          this._pushNote(b0 + 2.5, 2, 'hold', 0, { holdDur: 2.5 });
+          const hgid = this.nextGroupId++;
+          this._pushNote(b0 + 2.5, 0, 'hold', hgid, { holdDur: 2.0 });
+          this._pushNote(b0 + 2.5, 1, 'hold', hgid, { holdDur: 2.0 });
+          this._pushNote(b0 + 2.5, 2, 'hold', hgid, { holdDur: 2.0 });
           const gid = this.nextGroupId++;
           this._pushNote(b0 + 6.5, 0, 'sync', gid);
           this._pushNote(b0 + 6.5, 1, 'sync', gid);
@@ -2485,7 +2580,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
         }
       }
 
-      this.generatedUpToBeat += 8;
+      this.generatedUpToBeat += advance;
     }
   }
 
@@ -2513,7 +2608,12 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     misses: 0,
     breaks: 0,
     holdsCompleted: 0,
+    syncHoldsCompleted: 0,
+    catchesCleared: 0,
+    timeLocksCleared: 0,
     activeHoldNote: null,
+    activeHoldGroup: [],
+    activeTimeLock: null,
     optionsOpen: false,
     optionsAnim: 0,
     dailyMode: store.dailyMode,
@@ -2771,7 +2871,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     state.mode = 'playing';
     state.phaseIdx = useDaily ? 0 : tier.startPhase;
     state.bpm = useDaily && state.dailySongInfo ? state.dailySongInfo.bpm : tier.bpm;
-    state.chart = new EndlessChart(state.phaseIdx, dSeed);
+    state.chart = new EndlessChart(state.phaseIdx, dSeed, state.bpm);
     state.rawBeat = 0;
     state.effectiveBeat = 0;
     state.playSeconds = 0;
@@ -2786,7 +2886,12 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     state.misses = 0;
     state.breaks = 0;
     state.holdsCompleted = 0;
+    state.syncHoldsCompleted = 0;
+    state.catchesCleared = 0;
+    state.timeLocksCleared = 0;
     state.activeHoldNote = null;
+    state.activeHoldGroup = [];
+    state.activeTimeLock = null;
     state.optionsOpen = false;
     state.isNewRecord = false;
     state.manualBeatOverride = null;
@@ -2824,7 +2929,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     state.curRib = [...pal.rib];
     state.curCore = [...pal.core];
 
-    state.chart.ensureGenerated(0, state.phaseIdx);
+    state.chart.ensureGenerated(0, state.phaseIdx, state.bpm);
     audio.startSong(state.bpm, PHASES[state.phaseIdx].edmLevel, {
       onDrop: (ev) => {
         if (state.mode !== 'playing') return;
@@ -2888,8 +2993,14 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       state.overlayAnim = 0;
       state.pauseAtTime = audio.now();
       if (state.activeHoldNote) {
+        state.activeHoldGroup.forEach((h) => { h.holding = false; });
         state.activeHoldNote.holding = false;
         state.activeHoldNote = null;
+        state.activeHoldGroup = [];
+      }
+      if (state.activeTimeLock) {
+        state.activeTimeLock.holding = false;
+        state.activeTimeLock = null;
       }
       audio.sfxUiTick();
       audio.pauseSong();
@@ -2905,8 +3016,14 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     state.mode = 'gameover';
     state.optionsOpen = false;
     if (state.activeHoldNote) {
+      state.activeHoldGroup.forEach((h) => { h.holding = false; });
       state.activeHoldNote.holding = false;
       state.activeHoldNote = null;
+      state.activeHoldGroup = [];
+    }
+    if (state.activeTimeLock) {
+      state.activeTimeLock.holding = false;
+      state.activeTimeLock = null;
     }
     state.bannerLife = 0;
     state.deathT = 0;
@@ -3022,7 +3139,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       }
     }
 
-    // 2. STANDARD TIMING JUDGMENT (TAP / DOUBLE / FLIP / SYNC / HOLD HEAD)
+    // 2. STANDARD TIMING JUDGMENT (TAP / DOUBLE / FLIP / SYNC / HOLD HEAD / CATCH / TIME-LOCK)
     let bestNote = null;
     let bestAbsSec = Infinity;
     for (let i = 0; i < state.chart.notes.length; i++) {
@@ -3030,7 +3147,8 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       if (n.hit || n.missed || n.holding || n.kind === 'clamp') continue;
       const diffSec = beatDeltaSec(effBeat, n.beat);
       const absSec = Math.abs(diffSec);
-      if (absSec <= WIN_OK && absSec < bestAbsSec) {
+      const winLimit = n.kind === 'timelock' && diffSec >= 0 ? (WIN_OK + 0.08) : WIN_OK;
+      if (absSec <= winLimit && absSec < bestAbsSec) {
         bestAbsSec = absSec;
         bestNote = n;
       }
@@ -3056,40 +3174,168 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       return { grade: 'MISS', deltaMs: Math.round(nearest * 1000) };
     }
 
-    // 2B. HOLD (LONG-NOTE) HEAD LOCK-IN! Keep holding until tail cap!
+    // 2B. HOLD / MULTI-RING SYNC HOLD HEAD LOCK-IN! Keep holding until tail cap!
     if (bestNote.kind === 'hold') {
       let headGrade = 'OK';
       let headPts = 100;
       if (bestAbsSec <= WIN_PERFECT) { headGrade = 'PERFECT'; headPts = 180; }
       else if (bestAbsSec <= WIN_GREAT) { headGrade = 'GREAT'; headPts = 140; }
 
-      bestNote.holding = true;
-      bestNote.engaged = true;
-      bestNote.headGrade = headGrade;
-      bestNote.holdProgress = clamp((effBeat - bestNote.beat) / bestNote.holdDur, 0, 1);
-      bestNote.holdLastTick = 0;
+      const holdGroup = bestNote.groupId > 0
+        ? state.chart.notes.filter(n => n.groupId === bestNote.groupId && n.kind === 'hold' && !n.hit && !n.missed)
+        : [bestNote];
+      const prog0 = clamp((effBeat - bestNote.beat) / bestNote.holdDur, 0, 1);
+      for (let i = 0; i < holdGroup.length; i++) {
+        const hn = holdGroup[i];
+        hn.holding = true;
+        hn.engaged = true;
+        hn.headGrade = headGrade;
+        hn.holdProgress = prog0;
+        hn.holdLastTick = 0;
+      }
       state.activeHoldNote = bestNote;
+      state.activeHoldGroup = holdGroup;
 
       state.combo++;
       if (state.combo > state.maxCombo) state.maxCombo = state.combo;
       const tierMult = state.dailyMode ? 1.25 : TIERS[state.tierIdx].scoreMult;
-      state.score += Math.round(headPts * (1 + Math.min(state.combo, 60) * 0.03) * tierMult);
+      const isSyncHold = holdGroup.length > 1;
+      state.score += Math.round(headPts * (isSyncHold ? 1.4 : 1.0) * (1 + Math.min(state.combo, 60) * 0.03) * tierMult);
 
-      const spec = RING_SPECS[bestNote.orbit];
-      const [hx, hy, hz] = orbitPoint3D(bestNote.orbit, Math.cos(bestNote.angle) * spec.radius, Math.sin(bestNote.angle) * spec.radius, 0.18);
-      spawnParticles(hx, hy, hz, HOLD_COLOR, 16, 4.6);
-      spawnShockRing(hx, hy, hz, HOLD_COLOR, 2.0);
+      for (let i = 0; i < holdGroup.length; i++) {
+        const hn = holdGroup[i];
+        const spec = RING_SPECS[hn.orbit];
+        const [hx, hy, hz] = orbitPoint3D(hn.orbit, Math.cos(hn.angle) * spec.radius, Math.sin(hn.angle) * spec.radius, 0.18);
+        spawnParticles(hx, hy, hz, HOLD_COLOR, isSyncHold ? 14 : 16, 4.6);
+        spawnShockRing(hx, hy, hz, HOLD_COLOR, isSyncHold ? 2.4 : 2.0);
+      }
+      const mainSpec = RING_SPECS[bestNote.orbit];
+      const [mx, my, mz] = orbitPoint3D(bestNote.orbit, Math.cos(bestNote.angle) * mainSpec.radius, Math.sin(bestNote.angle) * mainSpec.radius, 0.22);
       pressTactileButton(true, '#14ffb8', 'perfect');
       audio.startHoldNote(bestNote.holdDur, bestNote.beat);
-      state.camZoomPunch = 0.28;
-      spawnPopup(hx, hy, hz + 0.12, 'HOLD!', '#14ffb8', false);
+      state.camZoomPunch = isSyncHold ? 0.36 : 0.28;
+      spawnPopup(mx, my, mz, isSyncHold ? `⚡ ${holdGroup.length}× SYNC HOLD!` : 'HOLD!', '#14ffb8', isSyncHold);
       return {
         grade: 'HOLD_START',
         headGrade,
         kind: 'hold',
+        syncHold: isSyncHold,
+        ringCount: holdGroup.length,
         holdDur: bestNote.holdDur,
         deltaMs: Math.round(beatDeltaSec(effBeat, bestNote.beat) * 1000)
       };
+    }
+
+    // 2C. TIME-LOCK (TIMED NEEDLE CATCH): Catch & hold the frozen needle for exact targetSec seconds!
+    if (bestNote.kind === 'timelock') {
+      let headGrade = 'OK';
+      if (bestAbsSec <= WIN_PERFECT) headGrade = 'PERFECT';
+      else if (bestAbsSec <= WIN_GREAT) headGrade = 'GREAT';
+
+      bestNote.holding = true;
+      bestNote.engaged = true;
+      bestNote.headGrade = headGrade;
+      bestNote.catchStartBeat = effBeat;
+      bestNote.heldSec = 0;
+      bestNote.holdProgress = 0;
+      bestNote.holdLastTick = 0;
+      state.activeTimeLock = bestNote;
+
+      state.combo++;
+      if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+      const tierMult = state.dailyMode ? 1.25 : TIERS[state.tierIdx].scoreMult;
+      state.score += Math.round(160 * (1 + Math.min(state.combo, 60) * 0.03) * tierMult);
+
+      const spec = RING_SPECS[bestNote.orbit];
+      const [tx, ty, tz] = orbitPoint3D(bestNote.orbit, Math.cos(bestNote.angle) * spec.radius, Math.sin(bestNote.angle) * spec.radius, 0.2);
+      spawnParticles(tx, ty, tz, TIMELOCK_COLOR, 16, 4.8);
+      spawnParticles(tx, ty, tz, TIMELOCK_GLOW, 10, 4.0);
+      spawnShockRing(tx, ty, tz, TIMELOCK_COLOR, 2.2);
+      pressTactileButton(true, '#b45cff', 'perfect');
+      audio.startHoldNote(bestNote.lockDur, bestNote.beat);
+      state.camZoomPunch = 0.34;
+      spawnPopup(tx, ty, tz + 0.14, `HOLD ${bestNote.targetSec.toFixed(1)}s!`, '#c57aff', true);
+      return {
+        grade: 'TIMELOCK_START',
+        headGrade,
+        kind: 'timelock',
+        targetSec: bestNote.targetSec,
+        deltaMs: Math.round(beatDeltaSec(effBeat, bestNote.beat) * 1000)
+      };
+    }
+
+    // 2D. MULTI-CATCH (N-HIT PERSISTENT ARMORED TARGET): Crack ×3 -> ×2 -> ×1 -> SHATTER!
+    if (bestNote.kind === 'catch') {
+      let grade = 'OK';
+      let basePts = 140;
+      if (bestAbsSec <= WIN_PERFECT) { grade = 'PERFECT'; basePts = 280; state.perfects++; }
+      else if (bestAbsSec <= WIN_GREAT) { grade = 'GREAT'; basePts = 210; state.greats++; }
+      else { state.oks++; }
+
+      const deltaMs = Math.round(beatDeltaSec(effBeat, bestNote.beat) * 1000);
+      bestNote.catchesDone++;
+      bestNote.crackFlash = 1.0;
+
+      state.combo++;
+      if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+      if (state.combo > 0 && state.combo % 16 === 0 && state.shield < state.maxShield) {
+        state.shield++;
+        spawnPopup(0, 0.3, 0.7, '+1 SHIELD', '#52ff8a', false);
+      }
+
+      const tierMult = state.dailyMode ? 1.25 : TIERS[state.tierIdx].scoreMult;
+      const spec = RING_SPECS[bestNote.orbit];
+      const [cx, cy, cz] = orbitPoint3D(bestNote.orbit, Math.cos(bestNote.angle) * spec.radius, Math.sin(bestNote.angle) * spec.radius, 0.22);
+      const isFinalPass = bestNote.catchIdx >= bestNote.catchBeats.length - 1;
+
+      if (!isFinalPass) {
+        bestNote.catchIdx++;
+        bestNote.beat = bestNote.catchBeats[bestNote.catchIdx];
+        const rem = bestNote.reqCatches - bestNote.catchIdx;
+        state.score += Math.round(basePts * (1 + Math.min(state.combo, 60) * 0.04) * tierMult);
+        pressTactileButton(true, '#ffbe26', 'perfect');
+        audio.sfxSnap(grade, state.combo, 'tap');
+        audio.sfxCatchCrack(bestNote.catchesDone, bestNote.reqCatches);
+        spawnParticles(cx, cy, cz, CATCH_COLOR, 18, 5.2);
+        spawnShockRing(cx, cy, cz, CATCH_COLOR, 2.2);
+        state.camZoomPunch = 0.38;
+        if (store.fxOn) state.chroma = Math.max(state.chroma, 0.42);
+        spawnPopup(cx, cy, cz + 0.12, `CATCH ×${rem}`, '#ffd046', false);
+        return {
+          grade: 'CATCH_HIT',
+          hitGrade: grade,
+          kind: 'catch',
+          catchesDone: bestNote.catchesDone,
+          reqCatches: bestNote.reqCatches,
+          nextBeat: bestNote.beat,
+          deltaMs
+        };
+      } else {
+        bestNote.hit = true;
+        bestNote.grade = grade;
+        const fullClear = bestNote.catchesDone >= bestNote.reqCatches;
+        if (fullClear) state.catchesCleared++;
+        state.score += Math.round((fullClear ? 520 : 300) * (1 + Math.min(state.combo, 60) * 0.04) * tierMult);
+        pressTactileButton(true, '#ffd61f', 'break');
+        audio.sfxSnap('PERFECT', state.combo, 'sync');
+        audio.sfxClampBreak();
+        spawnParticles(cx, cy, cz, CATCH_COLOR, 32, 7.2);
+        spawnParticles(cx, cy, cz, CATCH_CRACK, 20, 5.8);
+        spawnShockRing(cx, cy, cz, CATCH_COLOR, 3.5);
+        triggerPostShock(1.16, 1.05, 0.22);
+        state.camZoomPunch = 0.68;
+        if (store.fxOn) state.shake = 0.26;
+        spawnPopup(cx, cy, cz + 0.14, fullClear ? '★ CATCH SHATTER!' : 'CATCH CLEAR!', '#ffd61f', true);
+        return {
+          grade: 'CATCH_SHATTER',
+          hitGrade: grade,
+          kind: 'catch',
+          catchesDone: bestNote.catchesDone,
+          reqCatches: bestNote.reqCatches,
+          fullClear,
+          deltaMs
+        };
+      }
     }
 
     // Collect either the single note OR all notes in the same SYNC group (no double-scoring!)
@@ -3158,13 +3404,24 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
 
   function completeHoldNote(n, cleanRelease = false) {
     if (!n || n.hit || n.missed) return null;
-    n.holding = false;
-    n.hit = true;
-    n.holdProgress = 1;
-    n.grade = n.headGrade || 'PERFECT';
-    if (state.activeHoldNote === n) state.activeHoldNote = null;
+    const group = (state.activeHoldGroup && state.activeHoldGroup.length > 0 && state.activeHoldGroup.includes(n))
+      ? state.activeHoldGroup
+      : [n];
+    const isSyncHold = group.length > 1;
+    for (let i = 0; i < group.length; i++) {
+      const hn = group[i];
+      hn.holding = false;
+      hn.hit = true;
+      hn.holdProgress = 1;
+      hn.grade = hn.headGrade || 'PERFECT';
+    }
+    if (state.activeHoldNote === n || group.includes(state.activeHoldNote)) {
+      state.activeHoldNote = null;
+      state.activeHoldGroup = [];
+    }
 
     state.holdsCompleted++;
+    if (isSyncHold) state.syncHoldsCompleted++;
     state.perfects++;
     state.combo++;
     if (state.combo > state.maxCombo) state.maxCombo = state.combo;
@@ -3173,35 +3430,99 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       spawnPopup(0, 0.3, 0.7, '+1 SHIELD', '#52ff8a', false);
     }
     const tierMult = state.dailyMode ? 1.25 : TIERS[state.tierIdx].scoreMult;
-    state.score += Math.round((cleanRelease ? 480 : 440) * (1 + Math.min(state.combo, 60) * 0.04) * tierMult);
+    const baseBonus = (cleanRelease ? 480 : 440) * (isSyncHold ? 1.5 : 1.0);
+    state.score += Math.round(baseBonus * (1 + Math.min(state.combo, 60) * 0.04) * tierMult);
 
-    const spec = RING_SPECS[n.orbit];
-    const [ex, ey, ez] = orbitPoint3D(n.orbit, Math.cos(n.endAngle) * spec.radius, Math.sin(n.endAngle) * spec.radius, 0.2);
     audio.endHoldNote(true);
     fireHaptic('break');
-    spawnParticles(ex, ey, ez, HOLD_COLOR, 26, 6.4);
-    spawnParticles(ex, ey, ez, HOLD_TAIL, 16, 5.2);
-    spawnShockRing(ex, ey, ez, HOLD_COLOR, 3.2);
-    triggerPostShock(1.05, 0.92, 0.18);
-    state.camZoomPunch = 0.56;
-    if (store.fxOn) state.shake = 0.18;
-    spawnPopup(ex, ey, ez + 0.12, '★ HOLD PERFECT!', '#14ffb8', true);
-    return { grade: 'HOLD_PERFECT', kind: 'hold' };
+    for (let i = 0; i < group.length; i++) {
+      const hn = group[i];
+      const spec = RING_SPECS[hn.orbit];
+      const [ex, ey, ez] = orbitPoint3D(hn.orbit, Math.cos(hn.endAngle) * spec.radius, Math.sin(hn.endAngle) * spec.radius, 0.2);
+      spawnParticles(ex, ey, ez, HOLD_COLOR, isSyncHold ? 20 : 26, 6.4);
+      spawnParticles(ex, ey, ez, HOLD_TAIL, isSyncHold ? 12 : 16, 5.2);
+      spawnShockRing(ex, ey, ez, HOLD_COLOR, isSyncHold ? 3.5 : 3.2);
+    }
+    const mainSpec = RING_SPECS[n.orbit];
+    const [mx, my, mz] = orbitPoint3D(n.orbit, Math.cos(n.endAngle) * mainSpec.radius, Math.sin(n.endAngle) * mainSpec.radius, 0.26);
+    triggerPostShock(isSyncHold ? 1.22 : 1.05, isSyncHold ? 1.08 : 0.92, isSyncHold ? 0.22 : 0.18);
+    state.camZoomPunch = isSyncHold ? 0.68 : 0.56;
+    if (store.fxOn) state.shake = isSyncHold ? 0.24 : 0.18;
+    spawnPopup(mx, my, mz, isSyncHold ? '⚡ SYNC HOLD PERFECT!' : '★ HOLD PERFECT!', '#14ffb8', true);
+    return { grade: 'HOLD_PERFECT', kind: 'hold', syncHold: isSyncHold, ringCount: group.length };
+  }
+
+  function completeTimeLock(n, cleanRelease = false) {
+    if (!n || n.hit || n.missed) return null;
+    n.holding = false;
+    n.hit = true;
+    n.holdProgress = 1;
+    n.heldSec = n.targetSec;
+    n.grade = n.headGrade || 'PERFECT';
+    if (state.activeTimeLock === n) state.activeTimeLock = null;
+
+    state.timeLocksCleared++;
+    state.perfects++;
+    state.combo++;
+    if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+    if (state.combo > 0 && state.combo % 16 === 0 && state.shield < state.maxShield) {
+      state.shield++;
+      spawnPopup(0, 0.3, 0.7, '+1 SHIELD', '#52ff8a', false);
+    }
+    const tierMult = state.dailyMode ? 1.25 : TIERS[state.tierIdx].scoreMult;
+    state.score += Math.round((cleanRelease ? 540 : 500) * (1 + Math.min(state.combo, 60) * 0.04) * tierMult);
+
+    const spec = RING_SPECS[n.orbit];
+    const [tx, ty, tz] = orbitPoint3D(n.orbit, Math.cos(n.angle) * spec.radius, Math.sin(n.angle) * spec.radius, 0.22);
+    audio.endHoldNote(true);
+    fireHaptic('break');
+    spawnParticles(tx, ty, tz, TIMELOCK_COLOR, 28, 6.8);
+    spawnParticles(tx, ty, tz, TIMELOCK_GLOW, 20, 5.6);
+    spawnShockRing(tx, ty, tz, TIMELOCK_GLOW, 3.5);
+    triggerPostShock(1.16, 1.02, 0.22);
+    state.camZoomPunch = 0.64;
+    if (store.fxOn) state.shake = 0.22;
+    spawnPopup(tx, ty, tz + 0.14, `★ ${n.targetSec.toFixed(1)}s CLEAR!`, '#70f5ff', true);
+    return { grade: 'TIMELOCK_CLEAR', kind: 'timelock', targetSec: n.targetSec, heldSec: n.targetSec };
   }
 
   function handleSnapRelease() {
     releaseTactileButton();
-    if (state.mode !== 'playing' || !state.activeHoldNote) return null;
+    if (state.mode !== 'playing') return null;
+
+    // 1. Check active TIME-LOCK (Timed Needle Catch)
+    if (state.activeTimeLock) {
+      const tl = state.activeTimeLock;
+      const effBeat = computeEffectiveBeat();
+      tl.heldSec = Math.max(tl.heldSec, beatDeltaSec(effBeat, tl.catchStartBeat));
+      if (tl.heldSec >= tl.targetSec - 0.10) {
+        return completeTimeLock(tl, true);
+      }
+      tl.holding = false;
+      tl.missed = true;
+      state.activeTimeLock = null;
+      audio.endHoldNote(false);
+      fireHaptic('fail');
+      registerMiss(tl, 'LOCK BROKEN');
+      return { grade: 'TIMELOCK_BREAK', kind: 'timelock', heldSec: Number(tl.heldSec.toFixed(2)), targetSec: tl.targetSec };
+    }
+
+    // 2. Check active HOLD / MULTI-RING SYNC HOLD
+    if (!state.activeHoldNote) return null;
     const n = state.activeHoldNote;
+    const group = (state.activeHoldGroup && state.activeHoldGroup.length > 0) ? state.activeHoldGroup : [n];
     const effBeat = computeEffectiveBeat();
     const remSec = beatDeltaSec(n.beat + n.holdDur, effBeat);
     if (remSec <= WIN_GREAT + 0.03) {
       return completeHoldNote(n, true);
     }
     // Released too early -> HOLD BREAK!
-    n.holding = false;
-    n.missed = true;
+    for (let i = 0; i < group.length; i++) {
+      group[i].holding = false;
+      group[i].missed = true;
+    }
     state.activeHoldNote = null;
+    state.activeHoldGroup = [];
     audio.endHoldNote(false);
     fireHaptic('fail');
     registerMiss(n, 'HOLD BREAK');
@@ -3275,8 +3596,8 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       }
     }
 
-    // Generate endless notes seamlessly ahead
-    state.chart.ensureGenerated(Math.max(0, effBeat), state.phaseIdx);
+    // Generate endless notes seamlessly ahead (passing live BPM so TIME-LOCK durations stay exact!)
+    state.chart.ensureGenerated(Math.max(0, effBeat), state.phaseIdx, state.bpm);
 
     // Smoothly expand newly unlocked 3D orbits
     const activeOrbits = PHASES[state.phaseIdx].orbits;
@@ -3323,22 +3644,82 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
         continue;
       }
 
-      // HOLD (LONG-NOTE): Track live progress, rhythmic pulses & auto-complete at tail!
+      // HOLD / MULTI-RING SYNC HOLD: Track live progress, rhythmic pulses & auto-complete at tail!
       if (n.kind === 'hold' && n.holding) {
-        n.holdProgress = clamp((effBeat - n.beat) / n.holdDur, 0, 1);
-        const ticks = Math.floor((effBeat - n.beat) * 2);
-        if (ticks > n.holdLastTick && ticks > 0 && effBeat < n.beat + n.holdDur - 0.05) {
-          n.holdLastTick = ticks;
-          audio.tickHoldNote(ticks);
-          fireHaptic('hold');
-          const curA = state.chart.angleAt(n.orbit, effBeat);
-          const spec = RING_SPECS[n.orbit];
-          const [hx, hy, hz] = orbitPoint3D(n.orbit, Math.cos(curA) * spec.radius, Math.sin(curA) * spec.radius, 0.2);
-          spawnParticles(hx, hy, hz, HOLD_COLOR, 7, 3.6);
-          state.camZoomPunch = Math.max(state.camZoomPunch, 0.16);
+        const prog = clamp((effBeat - n.beat) / n.holdDur, 0, 1);
+        n.holdProgress = prog;
+        if (n === state.activeHoldNote) {
+          const group = state.activeHoldGroup && state.activeHoldGroup.length ? state.activeHoldGroup : [n];
+          for (let gIdx = 0; gIdx < group.length; gIdx++) group[gIdx].holdProgress = prog;
+          const ticks = Math.floor((effBeat - n.beat) * 2);
+          if (ticks > n.holdLastTick && ticks > 0 && effBeat < n.beat + n.holdDur - 0.05) {
+            n.holdLastTick = ticks;
+            audio.tickHoldNote(ticks);
+            fireHaptic('hold');
+            for (let gIdx = 0; gIdx < group.length; gIdx++) {
+              const hn = group[gIdx];
+              const curA = state.chart.angleAt(hn.orbit, effBeat);
+              const spec = RING_SPECS[hn.orbit];
+              const [hx, hy, hz] = orbitPoint3D(hn.orbit, Math.cos(curA) * spec.radius, Math.sin(curA) * spec.radius, 0.2);
+              spawnParticles(hx, hy, hz, HOLD_COLOR, 6, 3.6);
+            }
+            state.camZoomPunch = Math.max(state.camZoomPunch, 0.16);
+          }
+          if (effBeat >= n.beat + n.holdDur - 0.03) {
+            completeHoldNote(n, false);
+          }
         }
-        if (effBeat >= n.beat + n.holdDur - 0.03) {
-          completeHoldNote(n, false);
+        continue;
+      }
+
+      // TIME-LOCK (TIMED NEEDLE CATCH): Hold frozen needle for exact targetSec seconds!
+      if (n.kind === 'timelock') {
+        if (n.holding) {
+          n.heldSec = Math.max(0, beatDeltaSec(effBeat, n.catchStartBeat));
+          n.holdProgress = clamp(n.heldSec / n.targetSec, 0, 1);
+          const ticks = Math.floor(n.heldSec / 0.3);
+          if (ticks > n.holdLastTick && ticks > 0 && n.heldSec < n.targetSec - 0.04) {
+            n.holdLastTick = ticks;
+            audio.tickHoldNote(ticks);
+            fireHaptic('hold');
+            const spec = RING_SPECS[n.orbit];
+            const [tx, ty, tz] = orbitPoint3D(n.orbit, Math.cos(n.angle) * spec.radius, Math.sin(n.angle) * spec.radius, 0.22);
+            spawnParticles(tx, ty, tz, TIMELOCK_GLOW, 8, 4.0);
+            state.camZoomPunch = Math.max(state.camZoomPunch, 0.18);
+          }
+          if (n.heldSec >= n.targetSec - 0.02) {
+            completeTimeLock(n, false);
+          }
+          continue;
+        }
+        if (!n.engaged && effBeat >= n.beat - 0.02) {
+          n.engaged = true;
+          audio.sfxTimeLockEngage();
+          const spec = RING_SPECS[n.orbit];
+          const [tx, ty, tz] = orbitPoint3D(n.orbit, Math.cos(n.angle) * spec.radius, Math.sin(n.angle) * spec.radius, 0.18);
+          spawnParticles(tx, ty, tz, TIMELOCK_COLOR, 10, 3.4);
+        }
+        if (beatDeltaSec(effBeat, n.beat) > WIN_MISS + 0.08) {
+          n.missed = true;
+          registerMiss(n, 'ESCAPED!');
+          if (state.mode !== 'playing') return;
+        }
+        continue;
+      }
+
+      // MULTI-CATCH (N-HIT PERSISTENT TARGET): Decay crack flash & advance pass if slipped!
+      if (n.kind === 'catch') {
+        if (n.crackFlash > 0) n.crackFlash = Math.max(0, n.crackFlash - dt * 3.5);
+        const lateCatchSec = beatDeltaSec(effBeat, n.beat);
+        if (lateCatchSec > WIN_MISS) {
+          registerMiss(n, 'SLIPPED');
+          if (n.catchIdx < n.catchBeats.length - 1) {
+            n.catchIdx++;
+            n.beat = n.catchBeats[n.catchIdx];
+          } else {
+            n.missed = true;
+          }
+          if (state.mode !== 'playing') return;
         }
         continue;
       }
@@ -3361,10 +3742,10 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       }
     }
 
-    // Prune very old notes to keep endless memory flat forever
+    // Prune very old completed/missed notes to keep endless memory flat forever
     if (state.chart.notes.length > 90) {
       const cutBeat = effBeat - 12;
-      while (state.chart.notes.length > 40 && state.chart.notes[0].beat < cutBeat) {
+      while (state.chart.notes.length > 40 && (state.chart.notes[0].hit || state.chart.notes[0].missed) && state.chart.notes[0].beat < cutBeat) {
         state.chart.notes.shift();
       }
     }
@@ -3663,12 +4044,18 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
         gfx.pushBeam(pA, pB, 0.018, col, 0.45 * (1 - state.ringCollapse * 0.6));
       }
 
-      // 3D Laser Striker Arm + Sweeping Volumetric Trail Ribbon (vibrates under torque when CLAMPED!)
+      // 3D Laser Striker Arm + Sweeping Volumetric Trail Ribbon (vibrates under torque when CLAMPED or TIME-LOCKED!)
       if (state.mode !== 'gameover') {
         const activeClamp = (state.mode === 'playing' || state.mode === 'paused') && state.chart
           ? state.chart.activeClampOn(o, Math.max(0, state.effectiveBeat))
           : null;
-        const torqueJitter = activeClamp ? Math.sin(nowSec * 92) * 0.055 : 0;
+        const activeTL = !activeClamp && (state.mode === 'playing' || state.mode === 'paused') && state.chart
+          ? state.chart.activeTimeLockOn(o, Math.max(0, state.effectiveBeat))
+          : null;
+        const isHeldNeedle = Boolean(activeClamp || activeTL);
+        const torqueJitter = activeClamp
+          ? Math.sin(nowSec * 92) * 0.055
+          : (activeTL && activeTL.holding ? Math.sin(nowSec * 78) * (0.025 + activeTL.holdProgress * 0.045) : 0);
 
         const curAngle = ((state.mode === 'playing' || state.mode === 'paused') && state.chart
           ? state.chart.angleAt(o, Math.max(0, state.effectiveBeat))
@@ -3680,14 +4067,14 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
         const tip = [Math.cos(curAngle) * rad, Math.sin(curAngle) * rad, 0.14];
         const tipOuter = [Math.cos(curAngle) * (rad + 0.22), Math.sin(curAngle) * (rad + 0.22), 0.14];
         const root = [Math.cos(curAngle) * 0.48, Math.sin(curAngle) * 0.48, 0.06];
-        const armCol = activeClamp ? CLAMP_JAW : col;
+        const armCol = activeClamp ? CLAMP_JAW : activeTL ? TIMELOCK_GLOW : col;
 
         // Laser blade arm from Core to Ring (tilts inside ring's 3D Gimbal plane!)
-        gfx.pushBeam(root, tipOuter, activeClamp ? 0.058 : 0.042, armCol, 0.95);
+        gfx.pushBeam(root, tipOuter, isHeldNeedle ? 0.058 : 0.042, armCol, 0.95);
         gfx.pushBeam(root, tipOuter, 0.02, [1, 1, 1], 0.98);
 
-        // Sweeping 3D Volumetric Trail Ribbon (compresses into torque spark halo when clamped!)
-        if (!activeClamp) {
+        // Sweeping 3D Volumetric Trail Ribbon (compresses into torque spark halo when clamped/time-locked!)
+        if (!isHeldNeedle) {
           const trailArc = 0.72 * curDir;
           const trailSegs = 12;
           for (let t = 0; t < trailSegs; t++) {
@@ -3704,35 +4091,42 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
           }
         } else {
           // Sparks & tension arcs bursting off the trapped striker!
-          const sparkA = nowSec * 18;
+          const sparkCol = activeClamp ? CLAMP_JAW : TIMELOCK_GLOW;
+          const sparkA = nowSec * (activeClamp ? 18 : 22);
           for (let sp = 0; sp < 4; sp++) {
             const sa = sparkA + sp * HALF_PI;
             gfx.pushBeam(
               tip,
               [tip[0] + Math.cos(sa) * 0.34, tip[1] + Math.sin(sa) * 0.34, tip[2] + 0.22],
-              0.022, CLAMP_JAW, 0.9
+              0.022, sparkCol, 0.92
             );
           }
         }
 
         // Bright Striker Diamond Head
-        gfx.pushBox(true, tip[0], tip[1], 0.06, 0.26, activeClamp ? 0.13 : 0.10, activeClamp ? 0.13 : 0.10, curAngle + Math.PI * 0.25, activeClamp ? CLAMP_JAW : [1, 1, 1], 0.98);
+        gfx.pushBox(true, tip[0], tip[1], 0.06, 0.26, isHeldNeedle ? 0.13 : 0.10, isHeldNeedle ? 0.13 : 0.10, curAngle + Math.PI * 0.25, activeClamp ? CLAMP_JAW : activeTL ? TIMELOCK_GLOW : [1, 1, 1], 0.98);
       }
 
       gfx.clearModelMatrix();
     }
 
-    // ---- F. 3D EXTRUDED PRISM NOTES, CLAMP LOCK CAGES & ELECTRIC SYNC ARCS ----
+    // ---- F. 3D EXTRUDED PRISM NOTES, CATCH ARMOR, TIME-LOCK, CLAMP & ELECTRIC SYNC ARCS ----
     if ((state.mode === 'playing' || state.mode === 'paused') && state.chart) {
       const effB = state.effectiveBeat;
       const syncGroups = new Map();
+      const syncHoldGroups = new Map();
 
       for (let i = 0; i < state.chart.notes.length; i++) {
         const n = state.chart.notes[i];
         if (n.hit || n.missed) continue;
         const beatsAway = n.beat - effB;
-        const maxPast = n.kind === 'clamp' ? -(n.lockDur + 0.25) : n.kind === 'hold' ? -(n.holdDur + 0.35) : -0.6;
-        if (beatsAway > 4.2 || beatsAway < maxPast) continue;
+        const maxPast = (n.kind === 'clamp' || n.kind === 'timelock') ? -(n.lockDur + 0.35) : n.kind === 'hold' ? -(n.holdDur + 0.35) : -0.6;
+        // Persistent CATCH targets stay anchored on their ring from first appearance until shattered!
+        if (n.kind === 'catch') {
+          if ((n.firstBeat - effB) > 4.2) continue;
+        } else if (beatsAway > 4.2 || beatsAway < maxPast) {
+          continue;
+        }
 
         const spec = RING_SPECS[n.orbit];
         const sc = state.orbitScale[n.orbit];
@@ -3744,12 +4138,22 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
         gfx.setModelMatrix(g.mat, g.zOff);
 
         // Smooth 3D pop-up extrusion as the striker approaches!
-        const approach = clamp(1 - beatsAway / 3.8, 0, 1);
-        const riseH = 0.14 + smoothstep(approach) * (n.kind === 'clamp' ? 0.56 : n.kind === 'hold' ? 0.48 : 0.44);
-        const halfArc = (n.kind === 'clamp' ? 0.25 : n.kind === 'flip' ? 0.22 : n.kind === 'sync' ? 0.21 : n.kind === 'hold' ? 0.19 : 0.18) * (1.58 / rad);
-        const col = n.kind === 'clamp' ? CLAMP_COLOR : n.kind === 'hold' ? HOLD_COLOR : n.kind === 'flip' ? FLIP_COLOR : n.kind === 'sync' ? SYNC_COLOR : n.kind === 'double' ? DBL_COLOR : state.curAxis[n.orbit];
+        const approach = n.kind === 'catch'
+          ? clamp(1 - Math.max(0, Math.min(n.firstBeat - effB, beatsAway)) / 3.8, 0.55, 1)
+          : clamp(1 - beatsAway / 3.8, 0, 1);
+        const riseH = 0.14 + smoothstep(approach) * (n.kind === 'clamp' || n.kind === 'timelock' ? 0.56 : n.kind === 'catch' ? 0.52 : n.kind === 'hold' ? 0.48 : 0.44);
+        const halfArc = (n.kind === 'clamp' || n.kind === 'timelock' ? 0.25 : n.kind === 'catch' ? 0.23 : n.kind === 'flip' ? 0.22 : n.kind === 'sync' ? 0.21 : n.kind === 'hold' ? 0.19 : 0.18) * (1.58 / rad);
+        const catchRem = n.kind === 'catch' ? Math.max(1, n.reqCatches - n.catchIdx) : 0;
+        const col = n.kind === 'clamp' ? CLAMP_COLOR
+          : n.kind === 'timelock' ? TIMELOCK_COLOR
+          : n.kind === 'catch' ? (catchRem === 1 ? CATCH_CRACK : CATCH_COLOR)
+          : n.kind === 'hold' ? HOLD_COLOR
+          : n.kind === 'flip' ? FLIP_COLOR
+          : n.kind === 'sync' ? SYNC_COLOR
+          : n.kind === 'double' ? DBL_COLOR
+          : state.curAxis[n.orbit];
 
-        // HOLD (LONG-NOTE) 3D LUMINOUS ENERGY RIBBON + GOLDEN RELEASE TAIL CAP!
+        // HOLD / MULTI-RING SYNC HOLD 3D LUMINOUS ENERGY RIBBON + GOLDEN RELEASE TAIL CAP!
         if (n.kind === 'hold') {
           const curHeadA = n.holding ? state.chart.angleAt(n.orbit, clamp(effB, n.beat, n.beat + n.holdDur)) : n.angle;
           const aMin = Math.min(curHeadA, n.endAngle);
@@ -3790,16 +4194,72 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
             }
           }
           gfx.clearModelMatrix();
+          if (n.groupId > 0) {
+            if (!syncHoldGroups.has(n.groupId)) syncHoldGroups.set(n.groupId, []);
+            syncHoldGroups.get(n.groupId).push(orbitPoint3D(n.orbit, Math.cos(curHeadA) * rad, Math.sin(curHeadA) * rad, ribH + 0.08));
+          }
           continue;
         }
 
         // Solid 3D Extruded Crystal Prism Block
-        gfx.pushArcPrism(false, rad - 0.16, rad + 0.16, 0.02, riseH, n.angle - halfArc, n.angle + halfArc, 5, col, 1.0);
+        const flashMix = n.kind === 'catch' && n.crackFlash > 0 ? n.crackFlash : 0;
+        const drawCol = flashMix > 0 ? [lerp(col[0], 1, flashMix), lerp(col[1], 1, flashMix), lerp(col[2], 1, flashMix)] : col;
+        gfx.pushArcPrism(false, rad - 0.16, rad + 0.16, 0.02, riseH, n.angle - halfArc, n.angle + halfArc, 5, drawCol, 1.0);
         // Radiant Glowing Crown Top & Vertical Beacon Spire
         gfx.pushArcPrism(true, rad - 0.18, rad + 0.18, riseH, riseH + 0.07, n.angle - halfArc, n.angle + halfArc, 5, [1, 1, 1], 0.6 + approach * 0.38);
         if (approach > 0.35) {
           const bx = Math.cos(n.angle) * rad, by = Math.sin(n.angle) * rad;
-          gfx.pushBeam([bx, by, riseH], [bx, by, riseH + 0.55 * approach], 0.028, col, approach * 0.65);
+          gfx.pushBeam([bx, by, riseH], [bx, by, riseH + 0.55 * approach], 0.028, drawCol, approach * 0.65);
+        }
+
+        // MULTI-CATCH ARMORED TARGET: Orbiting Hexagonal Armor Shield Segments (3 -> 2 -> 1)!
+        if (n.kind === 'catch') {
+          const cx = Math.cos(n.angle) * rad, cy = Math.sin(n.angle) * rad, cz = riseH + 0.14;
+          const shieldR = 0.38 + (catchRem === 1 ? Math.sin(nowSec * 24) * 0.04 : 0);
+          const spinBase = nowSec * (catchRem === 1 ? 4.2 : 2.0);
+          for (let sh = 0; sh < catchRem; sh++) {
+            const aCenter = spinBase + (sh / Math.max(1, catchRem)) * TAU;
+            const segSpan = (TAU / Math.max(3, n.reqCatches)) * 0.68;
+            const a0 = aCenter - segSpan * 0.5;
+            const a1 = aCenter + segSpan * 0.5;
+            const p0 = [cx + Math.cos(a0) * shieldR, cy + Math.sin(a0) * shieldR, cz];
+            const pm = [cx + Math.cos(aCenter) * (shieldR + 0.06), cy + Math.sin(aCenter) * (shieldR + 0.06), cz + 0.05];
+            const p1 = [cx + Math.cos(a1) * shieldR, cy + Math.sin(a1) * shieldR, cz];
+            gfx.pushBeam(p0, pm, 0.036, catchRem === 1 ? CATCH_CRACK : CATCH_COLOR, 0.98);
+            gfx.pushBeam(pm, p1, 0.036, catchRem === 1 ? CATCH_CRACK : CATCH_COLOR, 0.98);
+            gfx.pushBeam(p0, pm, 0.015, [1, 1, 1], 0.9);
+          }
+        }
+
+        // TIME-LOCK CHRONO-STASIS CAGE: Twin Rotating Clockwork Rings + Live 3D Seconds Charge Arc!
+        if (n.kind === 'timelock') {
+          const cx = Math.cos(n.angle) * rad, cy = Math.sin(n.angle) * rad, cz = riseH + 0.14;
+          const held = Boolean(n.holding);
+          const outerR = held ? 0.48 + Math.sin(nowSec * 30) * 0.03 : 0.36;
+          const segs = 16;
+          // Outer faint chrono ring
+          for (let s = 0; s < segs; s++) {
+            const a0 = (s / segs) * TAU - nowSec * 1.4;
+            const a1 = ((s + 1) / segs) * TAU - nowSec * 1.4;
+            gfx.pushBeam(
+              [cx + Math.cos(a0) * outerR, cy + Math.sin(a0) * outerR, cz],
+              [cx + Math.cos(a1) * outerR, cy + Math.sin(a1) * outerR, cz],
+              0.022, TIMELOCK_COLOR, held ? 0.55 : 0.82
+            );
+          }
+          // Live filling bright cyan-white countdown charge ring (0 -> 100%) while holding the needle!
+          if (held) {
+            const fillSegs = Math.max(1, Math.ceil(segs * clamp(n.holdProgress, 0.04, 1)));
+            for (let s = 0; s < fillSegs; s++) {
+              const a0 = HALF_PI - (s / segs) * TAU;
+              const a1 = HALF_PI - ((s + 1) / segs) * TAU;
+              gfx.pushBeam(
+                [cx + Math.cos(a0) * (outerR + 0.06), cy + Math.sin(a0) * (outerR + 0.06), cz + 0.07],
+                [cx + Math.cos(a1) * (outerR + 0.06), cy + Math.sin(a1) * (outerR + 0.06), cz + 0.07],
+                0.042, TIMELOCK_GLOW, 0.98
+              );
+            }
+          }
         }
 
         // CLAMP LOCK CAGE: Twin Glowing Magnetic Jaws + Draining Overload Ring!
@@ -3833,7 +4293,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
         }
 
         // Converging 3D Approach Reticle Ring (shrinking cleanly onto the prism!)
-        if (n.kind !== 'clamp' && beatsAway > -0.15 && beatsAway < 2.2) {
+        if (n.kind !== 'clamp' && !n.holding && beatsAway > -0.15 && beatsAway < 2.2) {
           const retR = 0.14 + Math.max(0, beatsAway) * 0.28;
           const cx = Math.cos(n.angle) * rad, cy = Math.sin(n.angle) * rad, cz = riseH + 0.08;
           const segs = 12;
@@ -3894,6 +4354,27 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
             ];
             gfx.pushBeam(prev, next, 0.036, SYNC_COLOR, 0.95);
             gfx.pushBeam(prev, next, 0.015, [1, 1, 1], 1.0);
+            prev = next;
+          }
+        }
+      });
+
+      // Draw Luminous Emerald-Gold Energy Bridges linking Multi-Ring SYNC HOLD ribbons!
+      syncHoldGroups.forEach((pts) => {
+        for (let i = 0; i < pts.length - 1; i++) {
+          const A = pts[i], B = pts[i + 1];
+          const steps = 6;
+          let prev = A;
+          for (let s = 1; s <= steps; s++) {
+            const t = s / steps;
+            const jitter = (s === steps) ? 0 : 0.12;
+            const next = [
+              lerp(A[0], B[0], t) + (Math.random() - 0.5) * jitter,
+              lerp(A[1], B[1], t) + (Math.random() - 0.5) * jitter,
+              lerp(A[2], B[2], t) + (Math.random() - 0.5) * jitter
+            ];
+            gfx.pushBeam(prev, next, 0.032, HOLD_COLOR, 0.92);
+            gfx.pushBeam(prev, next, 0.014, HOLD_TAIL, 0.98);
             prev = next;
           }
         }
@@ -4091,10 +4572,10 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     hud.fillStyle = 'rgba(255,255,255,0.56)';
     hud.textAlign = 'left';
     const maxTagW = Math.max(40, calX - pad - 10);
-    let tagText = 'HYPER-PRISM 3D v3.2 // EdmLoop v0.5';
-    if (hud.measureText(tagText).width > maxTagW) tagText = 'HYPER-PRISM v3.2 // EdmLoop 0.5';
-    if (hud.measureText(tagText).width > maxTagW) tagText = 'v3.2 // EdmLoop 0.5';
-    if (hud.measureText(tagText).width > maxTagW) tagText = 'v3.2 // EDM 0.5';
+    let tagText = 'HYPER-PRISM 3D v3.3 // EdmLoop v0.5';
+    if (hud.measureText(tagText).width > maxTagW) tagText = 'HYPER-PRISM v3.3 // EdmLoop 0.5';
+    if (hud.measureText(tagText).width > maxTagW) tagText = 'v3.3 // EdmLoop 0.5';
+    if (hud.measureText(tagText).width > maxTagW) tagText = 'v3.3 // EDM 0.5';
     hud.fillText(tagText, pad, pad + 16);
     state._titleHeaderGap = calX - (pad + hud.measureText(tagText).width);
     hud.restore();
@@ -4123,7 +4604,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     hud.shadowBlur = 0;
     hud.font = `800 ${isMobile ? (W < 360 ? 9.5 : 10.5) : 12.5}px "Segoe UI", monospace`;
     hud.fillStyle = pal.cssPrimary;
-    hud.fillText('3D GIMBAL RHYTHM REACTOR  //  SNAP · HOLD · FLIP · CLAMP', W * 0.5, titleY + titleSz * 0.60, W - pad * 2);
+    hud.fillText('3D GIMBAL RHYTHM REACTOR  //  SNAP · CATCH · LOCK · HOLD', W * 0.5, titleY + titleSz * 0.60, W - pad * 2);
     hud.restore();
 
     // DAILY TRACK (EdmLoop v0.3) ↔ CLASSIC MODE TOGGLE PILL
@@ -4305,12 +4786,15 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     uiHitRegions.push({ id, x, y, w, h: h + depth, action });
   }
 
-  // ADDICTIVE PHYSICAL 3D TACTILE ARCADE SNAP / HOLD / BREAK PAD (Thumb-reach center-bottom!)
+  // ADDICTIVE PHYSICAL 3D TACTILE ARCADE SNAP / HOLD / TIME-LOCK / BREAK PAD (Thumb-reach center-bottom!)
   function drawTactileSnapButton(W, H, isMobile, pal, nowSec) {
     const activeClamp = state.chart ? state.chart.activeAnyClamp(state.effectiveBeat) : null;
     const activeHold = state.activeHoldNote && state.activeHoldNote.holding ? state.activeHoldNote : null;
+    const activeTL = state.activeTimeLock && state.activeTimeLock.holding ? state.activeTimeLock : null;
+    const isSyncHold = Boolean(activeHold && state.activeHoldGroup && state.activeHoldGroup.length > 1);
     const isClamp = Boolean(activeClamp);
     const isHold = Boolean(activeHold);
+    const isTL = Boolean(activeTL);
     const fever = state.combo >= 12;
 
     const slideIn = smoothstep(1 - state.warpDive);
@@ -4320,9 +4804,9 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     const plunge = clamp(state.btnPress, -0.06, 1.15) * 11; // crisp 11px mechanical travel!
     const travelMax = 11;
 
-    const baseCol = isHold ? '#14ffb8' : isClamp ? '#ff2e9e' : fever ? pal.cssAccent : pal.cssPrimary;
-    const rimCol = isHold ? '#ffe84a' : isClamp ? '#ffd61f' : baseCol;
-    const pulse = Math.sin(nowSec * (isClamp ? 26 : isHold ? 18 : 8)) * 0.5 + 0.5;
+    const baseCol = isTL ? '#a855ff' : isHold ? '#14ffb8' : isClamp ? '#ff2e9e' : fever ? pal.cssAccent : pal.cssPrimary;
+    const rimCol = isTL ? '#70f5ff' : isHold ? '#ffe84a' : isClamp ? '#ffd61f' : baseCol;
+    const pulse = Math.sin(nowSec * (isClamp ? 26 : (isHold || isTL) ? 18 : 8)) * 0.5 + 0.5;
 
     hud.save();
 
@@ -4338,7 +4822,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     }
     hud.globalAlpha = 1;
 
-    // 2. Outer Recessed Arcade Socket + Combo/Shield/HOLD/CLAMP Bezel Gauge
+    // 2. Outer Recessed Arcade Socket + Combo/Shield/HOLD/TIME-LOCK/CLAMP Bezel Gauge
     hud.beginPath();
     hud.arc(cx, cy + travelMax, rOuter + 10, 0, TAU);
     hud.fillStyle = 'rgba(3, 6, 16, 0.88)';
@@ -4347,17 +4831,19 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     hud.lineWidth = 2;
     hud.stroke();
 
-    // Radial Charge Ring (HOLD charge 0->100%, CLAMP drain, or +1 SHIELD every 16 combo!)
-    const gaugeFrac = isHold
-      ? clamp(activeHold.holdProgress, 0.02, 1)
-      : isClamp
-        ? clamp(1 - (Math.max(0, state.effectiveBeat - activeClamp.beat)) / activeClamp.lockDur, 0, 1)
-        : ((state.combo % 16) / 16);
+    // Radial Charge Ring (TIME-LOCK seconds 0->100%, HOLD charge 0->100%, CLAMP drain, or +1 SHIELD!)
+    const gaugeFrac = isTL
+      ? clamp(activeTL.holdProgress, 0.02, 1)
+      : isHold
+        ? clamp(activeHold.holdProgress, 0.02, 1)
+        : isClamp
+          ? clamp(1 - (Math.max(0, state.effectiveBeat - activeClamp.beat)) / activeClamp.lockDur, 0, 1)
+          : ((state.combo % 16) / 16);
     if (gaugeFrac > 0.01) {
       hud.beginPath();
       hud.arc(cx, cy + travelMax, rOuter + 10, -HALF_PI, -HALF_PI + TAU * gaugeFrac);
-      hud.strokeStyle = isHold ? '#14ffb8' : isClamp ? '#ffd61f' : (fever ? pal.cssAccent : pal.cssPrimary);
-      hud.lineWidth = (isHold || isClamp) ? 4.8 : 3.2;
+      hud.strokeStyle = isTL ? '#70f5ff' : isHold ? '#14ffb8' : isClamp ? '#ffd61f' : (fever ? pal.cssAccent : pal.cssPrimary);
+      hud.lineWidth = (isTL || isHold || isClamp) ? 4.8 : 3.2;
       hud.shadowColor = hud.strokeStyle;
       hud.shadowBlur = 12;
       hud.stroke();
@@ -4367,7 +4853,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     // 3. 3D Extruded Mechanical Keycap Side-Wall (shrinks as you plunge it down!)
     const wallGrad = hud.createLinearGradient(cx - rOuter, cy, cx + rOuter, cy);
     wallGrad.addColorStop(0, '#0a1024');
-    wallGrad.addColorStop(0.5, isHold ? '#0d6b4e' : isClamp ? '#7a114d' : '#0f3654');
+    wallGrad.addColorStop(0.5, isTL ? '#4b1a8a' : isHold ? '#0d6b4e' : isClamp ? '#7a114d' : '#0f3654');
     wallGrad.addColorStop(1, '#080d1c');
     hud.beginPath();
     hud.arc(cx, cy + travelMax, rOuter, 0, Math.PI);
@@ -4383,6 +4869,10 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       capGrad.addColorStop(0, '#ffffff');
       capGrad.addColorStop(0.45, state.btnFlashCol || baseCol);
       capGrad.addColorStop(1, '#0a1228');
+    } else if (isTL) {
+      capGrad.addColorStop(0, '#e5b8ff');
+      capGrad.addColorStop(0.42, '#7d2ae8');
+      capGrad.addColorStop(1, '#1c0738');
     } else if (isHold) {
       capGrad.addColorStop(0, '#96ffdf');
       capGrad.addColorStop(0.42, '#0aa876');
@@ -4403,16 +4893,16 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
 
     // Glowing Bezel Ring
     hud.strokeStyle = rimCol;
-    hud.lineWidth = (isHold || isClamp) ? 3.6 : (2.6 + state.btnFlash * 2.0);
+    hud.lineWidth = (isTL || isHold || isClamp) ? 3.6 : (2.6 + state.btnFlash * 2.0);
     hud.shadowColor = rimCol;
-    hud.shadowBlur = 14 + state.btnFlash * 18 + ((isHold || isClamp) ? pulse * 14 : 0);
+    hud.shadowBlur = 14 + state.btnFlash * 18 + ((isTL || isHold || isClamp) ? pulse * 14 : 0);
     hud.stroke();
     hud.shadowBlur = 0;
 
     // Inner Mechanical Grip Ring + Glass Top Specular Arc
     hud.beginPath();
     hud.arc(cx, capY, rOuter * 0.76, 0, TAU);
-    hud.strokeStyle = isHold ? 'rgba(20,255,184,0.65)' : isClamp ? 'rgba(255,214,31,0.55)' : 'rgba(255,255,255,0.18)';
+    hud.strokeStyle = isTL ? 'rgba(112,245,255,0.65)' : isHold ? 'rgba(20,255,184,0.65)' : isClamp ? 'rgba(255,214,31,0.55)' : 'rgba(255,255,255,0.18)';
     hud.lineWidth = 1.4;
     hud.stroke();
 
@@ -4422,18 +4912,28 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     hud.lineWidth = 2.0;
     hud.stroke();
 
-    // 5. Dynamic Tactile Button Typography ("SNAP", "HOLD 64%", or "BREAK ×3"!)
+    // 5. Dynamic Tactile Button Typography ("SNAP", "LOCK 0.84s", "SYNC HOLD 64%", or "BREAK ×3"!)
     const txtScale = 1 + state.btnLabelPulse * 0.14;
     hud.save();
     hud.translate(cx, capY);
     hud.scale(txtScale, txtScale);
     hud.textAlign = 'center';
     hud.textBaseline = 'middle';
-    if (isHold) {
+    if (isTL) {
+      const remSec = Math.max(0, activeTL.targetSec - activeTL.heldSec);
+      hud.font = '900 italic 11.5px "Segoe UI", "Arial Black", sans-serif';
+      hud.fillStyle = '#70f5ff';
+      hud.fillText('HOLD LOCK', 0, -11);
+      hud.font = '900 italic 20px "Segoe UI", "Arial Black", monospace';
+      hud.shadowColor = '#a855ff';
+      hud.shadowBlur = 12;
+      hud.fillStyle = '#ffffff';
+      hud.fillText(`${remSec.toFixed(2)}s`, 0, 12);
+    } else if (isHold) {
       const pct = Math.round(clamp(activeHold.holdProgress, 0, 1) * 100);
-      hud.font = '900 italic 13px "Segoe UI", "Arial Black", sans-serif';
+      hud.font = `900 italic ${isSyncHold ? 11 : 13}px "Segoe UI", "Arial Black", sans-serif`;
       hud.fillStyle = '#ffe84a';
-      hud.fillText('HOLD', 0, -10);
+      hud.fillText(isSyncHold ? 'SYNC HOLD' : 'HOLD', 0, -10);
       hud.font = '900 italic 21px "Segoe UI", "Arial Black", monospace';
       hud.shadowColor = '#14ffb8';
       hud.shadowBlur = 12;
@@ -4478,9 +4978,10 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     const enter = smoothstep(1 - state.warpDive);
     const topOff = (1 - enter) * -48;
 
-    // ---- PROJECTED 3D BADGES FOR UPCOMING / ACTIVE CLAMP LOCK & HOLD NOTES ----
+    // ---- PROJECTED 3D BADGES FOR UPCOMING / ACTIVE CLAMP, CATCH, TIME-LOCK & HOLD NOTES ----
     if (state.chart) {
       const effB = state.effectiveBeat;
+      const drawnHoldGroups = new Set();
       for (let i = 0; i < state.chart.notes.length; i++) {
         const n = state.chart.notes[i];
         if (n.hit || n.missed) continue;
@@ -4508,7 +5009,57 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
           hud.fillStyle = '#ffffff';
           hud.fillText(engaged ? `MASH ×${left}` : `LOCK ×${left}`, sc.x, sc.y + 1);
           hud.restore();
+        } else if (n.kind === 'catch') {
+          if ((n.firstBeat - effB) > 3.6) continue;
+          const spec = RING_SPECS[n.orbit];
+          const rad = spec.radius * state.orbitScale[n.orbit];
+          const [bx, by, bz] = orbitPoint3D(n.orbit, Math.cos(n.angle) * rad, Math.sin(n.angle) * rad, 0.96);
+          const sc = gfx.project3D(bx, by, bz);
+          if (!sc) continue;
+          const rem = Math.max(1, n.reqCatches - n.catchIdx);
+          const crit = rem === 1;
+          hud.save();
+          hud.textAlign = 'center';
+          hud.textBaseline = 'middle';
+          const bw = 82, bh = 22;
+          skewRect(hud, sc.x - bw * 0.5, sc.y - bh * 0.5, bw, bh, 6);
+          hud.fillStyle = crit ? 'rgba(235, 76, 18, 0.94)' : 'rgba(42, 26, 4, 0.90)';
+          hud.fill();
+          hud.strokeStyle = crit ? '#fff28a' : '#ffca28';
+          hud.lineWidth = crit ? 2.2 : 1.6;
+          hud.stroke();
+          hud.font = `900 italic ${crit ? 12.5 : 11.5}px "Segoe UI", monospace`;
+          hud.fillStyle = '#ffffff';
+          hud.fillText(`CATCH ×${rem}`, sc.x, sc.y + 1);
+          hud.restore();
+        } else if (n.kind === 'timelock') {
+          const beatsAway = n.beat - effB;
+          if (beatsAway > 3.6 || beatsAway < -(n.lockDur + 0.25)) continue;
+          const spec = RING_SPECS[n.orbit];
+          const rad = spec.radius * state.orbitScale[n.orbit];
+          const [bx, by, bz] = orbitPoint3D(n.orbit, Math.cos(n.angle) * rad, Math.sin(n.angle) * rad, 0.96);
+          const sc = gfx.project3D(bx, by, bz);
+          if (!sc) continue;
+          const remSec = Math.max(0, n.targetSec - n.heldSec);
+          hud.save();
+          hud.textAlign = 'center';
+          hud.textBaseline = 'middle';
+          const bw = n.holding ? 92 : 84, bh = 22;
+          skewRect(hud, sc.x - bw * 0.5, sc.y - bh * 0.5, bw, bh, 6);
+          hud.fillStyle = n.holding ? 'rgba(132, 38, 245, 0.94)' : 'rgba(22, 10, 42, 0.88)';
+          hud.fill();
+          hud.strokeStyle = n.holding ? '#70f5ff' : '#c084ff';
+          hud.lineWidth = n.holding ? 2.2 : 1.6;
+          hud.stroke();
+          hud.font = `900 italic ${n.holding ? 12.5 : 11.5}px "Segoe UI", monospace`;
+          hud.fillStyle = '#ffffff';
+          hud.fillText(n.holding ? `LOCK ${remSec.toFixed(2)}s` : `HOLD ${n.targetSec.toFixed(1)}s`, sc.x, sc.y + 1);
+          hud.restore();
         } else if (n.kind === 'hold') {
+          if (n.groupId > 0) {
+            if (drawnHoldGroups.has(n.groupId)) continue;
+            drawnHoldGroups.add(n.groupId);
+          }
           const beatsAway = n.beat - effB;
           if (beatsAway > 3.6 || beatsAway < -(n.holdDur + 0.15)) continue;
           const spec = RING_SPECS[n.orbit];
@@ -4518,19 +5069,25 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
           const sc = gfx.project3D(bx, by, bz);
           if (!sc) continue;
           const pct = Math.round(clamp(n.holdProgress, 0, 1) * 100);
+          const isSyncH = n.groupId > 0;
           hud.save();
           hud.textAlign = 'center';
           hud.textBaseline = 'middle';
-          const bw = n.holding ? 86 : 64, bh = 22;
+          const bw = isSyncH ? (n.holding ? 102 : 88) : (n.holding ? 86 : 64), bh = 22;
           skewRect(hud, sc.x - bw * 0.5, sc.y - bh * 0.5, bw, bh, 6);
           hud.fillStyle = n.holding ? 'rgba(8, 178, 124, 0.92)' : 'rgba(6, 28, 24, 0.86)';
           hud.fill();
           hud.strokeStyle = n.holding ? '#ffe84a' : '#14ffb8';
           hud.lineWidth = n.holding ? 2.2 : 1.5;
           hud.stroke();
-          hud.font = `900 italic ${n.holding ? 12.5 : 11.5}px "Segoe UI", monospace`;
+          hud.font = `900 italic ${n.holding ? 12 : 11}px "Segoe UI", monospace`;
           hud.fillStyle = '#ffffff';
-          hud.fillText(n.holding ? `HOLD ${pct}%` : 'HOLD ━', sc.x, sc.y + 1);
+          hud.fillText(
+            n.holding
+              ? (isSyncH ? `SYNC ${pct}%` : `HOLD ${pct}%`)
+              : (isSyncH ? 'SYNC HOLD' : 'HOLD ━'),
+            sc.x, sc.y + 1
+          );
           hud.restore();
         }
       }
@@ -4623,7 +5180,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     hud.textAlign = 'center';
     hud.font = `700 ${isMobile ? 9.5 : 10.5}px "Segoe UI", monospace`;
     hud.fillStyle = 'rgba(255,255,255,0.46)';
-    hud.fillText(`⇄ FLIP  ·  ━ HOLD  ·  🔒 CLAMP  ·  ⚡ SYNC`, W * 0.5, H - 14);
+    hud.fillText('◆ CATCH · ◎ LOCK · ━ HOLD · × MASH · ⇄ FLIP · ⚡ SYNC', W * 0.5, H - 14, W - pad * 2);
     hud.restore();
   }
 
@@ -5130,8 +5687,15 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       misses: state.misses,
       breaks: state.breaks,
       holdsCompleted: state.holdsCompleted,
+      syncHoldsCompleted: state.syncHoldsCompleted,
+      catchesCleared: state.catchesCleared,
+      timeLocksCleared: state.timeLocksCleared,
       activeHold: Boolean(state.activeHoldNote && state.activeHoldNote.holding),
+      activeHoldCount: state.activeHoldGroup ? state.activeHoldGroup.length : 0,
       activeHoldProgress: state.activeHoldNote ? state.activeHoldNote.holdProgress : 0,
+      activeTimeLock: Boolean(state.activeTimeLock && state.activeTimeLock.holding),
+      activeTimeLockHeldSec: state.activeTimeLock ? Number(state.activeTimeLock.heldSec.toFixed(3)) : 0,
+      activeTimeLockTargetSec: state.activeTimeLock ? state.activeTimeLock.targetSec : 0,
       optionsOpen: state.optionsOpen,
       prefs: {
         hapticOn: store.hapticOn,
@@ -5164,7 +5728,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       ctxState: audio.ctx ? audio.ctx.state : null,
       activeOrbits: PHASES[state.phaseIdx].orbits,
       notesCount: state.chart ? state.chart.notes.length : 0,
-      upcomingNotes: state.chart ? state.chart.notes.filter(n => !n.hit && !n.missed).slice(0, 12) : []
+      upcomingNotes: state.chart ? state.chart.notes.filter(n => !n.hit && !n.missed).sort((a, b) => a.beat - b.beat).slice(0, 14) : []
     }),
     setDailyMode: (on) => { state.dailyMode = Boolean(on); store.dailyMode = state.dailyMode; saveStore(store); },
     angleAt: (orbit, beat) => state.chart ? state.chart.angleAt(orbit, beat) : 0,
