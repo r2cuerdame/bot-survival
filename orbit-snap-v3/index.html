@@ -36,7 +36,7 @@
 <canvas id="gl"></canvas>
 <canvas id="hud"></canvas>
 <script>
-// Embedded unmodified: claude/candidates/c05-edm-loop/index.html (EdmLoop v0.2)
+// Embedded unmodified: claude/candidates/c05-edm-loop/index.html (EdmLoop v0.5)
 (function(){
 'use strict';
 var SCALE=[0,2,3,5,7,8,10];
@@ -50,16 +50,76 @@ var LEADS=[
 var TEMPO_ADD=[0,0,0,0,0,8,12,16];
 var KEY_ADD=[0,0,0,0,1,1,2,2];
 var ARP=[0,1,2,3,1,2,3,4,2,3,4,5,3,4,5,4];
-var LOOK=0.12, TICK=25, MG=0.5;
+// v0.3 seed songs: no seed = the original song above, untouched
+var DEF_SONG={seed:null,name:'A minor · i-VI-III-VII',key:'Am',bpm:128,tr:0,prog:'i-VI-III-VII',chords:CHORDS,roots:ROOTS,leads:LEADS,arp:ARP};
+var PROGS=[[0,5,2,6],[0,6,5,6],[0,3,5,4],[5,2,6,0],[0,5,3,6],[3,5,6,0],[0,2,6,5],[5,6,0,0]];
+var RN=['i','ii°','III','iv','v','VI','VII'];
+var ARPS=[ARP,[0,1,2,3,4,5,4,3,2,1,0,1,2,3,4,5],[0,2,4,2,1,3,5,3,0,2,4,2,1,3,5,3],[0,1,2,1,3,2,4,3,5,4,3,2,1,2,3,4]];
+var RHY=[["x-x-x-x-","x-x-xx-x","x--xx-x-","x-xx-x--"],["x.x.x.x.","x.x.xxx.","xx.x.x.x","x.xx.x.x"],["xxxx-x-x","xx-xxx-x","x-xxx-x-","xxx-x-x-"]];
+var PCN=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+function hashStr(s){s=String(s);var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+function rng(a){return function(){a=(a+0x6D2B79F5)|0;var t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296}}
+function win(n,lo){return lo+(((n-lo)%12)+12)%12}
+function makeSong(seed){
+  var R=rng(hashStr(seed)),pick=function(a){return a[Math.floor(R()*a.length)]};
+  var tr=Math.floor(R()*9)-5,prog=pick(PROGS),bpm=124+2*Math.floor(R()*8),arp=pick(ARPS);
+  var chords=[],roots=[],cdeg=[];
+  for(var p=0;p<8;p++){var d=prog[p>>1];cdeg.push(d);
+    chords.push([0,2,4].map(function(k){return win(deg(d+k)-12+tr,52)}).sort(function(x,y){return x-y}));
+    roots.push(win(deg(d)-48+tr,29))}
+  var leads=[0,1,2].map(function(li){
+    var lo=li===2?4:0,hi=li===2?11:9,prev=li===2?7:4,out=[],rh=pick(RHY[li]),rh2=pick(RHY[li]);
+    for(var b=0;b<8;b++){var r=(b%2?rh2:rh),s='',ct=[0,2,4,7,9,11].map(function(k){return cdeg[b]+k}).filter(function(x){return x>=lo&&x<=hi});
+      for(var e=0;e<8;e++){var c=r.charAt(e);
+        if(c!=='x'){s+=c;continue}
+        var n;
+        if(b===7&&e===0){n=ct.reduce(function(a,x){return Math.abs(x-prev)<Math.abs(a-prev)?x:a},ct[0])}
+        else if(e%4===0&&ct.length){var near=ct.filter(function(x){return Math.abs(x-prev)<=3});n=near.length?pick(near):pick(ct)}
+        else{n=prev+pick([-2,-1,-1,1,1,2]);if(n<lo)n=lo+1;if(n>hi)n=hi-1}
+        prev=n;s+=n.toString(36)}
+      out.push(s)}
+    if(li===0)out[7]=out[7].charAt(0)+'-------';
+    return out});
+  var kn=PCN[(9+tr+12)%12]+'m';
+  return {seed:String(seed),name:kn+' · '+prog.map(function(d){return RN[d]}).join('-')+' · '+bpm+' BPM',key:kn,bpm:bpm,tr:tr,prog:prog.map(function(d){return RN[d]}).join('-'),chords:chords,roots:roots,leads:leads,arp:arp};
+}
+function dailySeed(d){d=d||new Date();var k=new Date(d.getTime()+9*3600e3);return k.toISOString().slice(0,10)}
+var LOOK=0.12, TICK=25, MG=0.5, GRACE=0.1;
+// v0.4.1 prefs: player on/off switches shared by every instance, saved in localStorage 'edmloop.prefs'
+var PK='edmloop.prefs',PREFS={haptic:true,sfx:true,music:1,sfxVol:1},PL=[],INST=[];
+function vol01(v){v=+v;return isFinite(v)?Math.max(0,Math.min(1,v)):1}
+function fixPref(k,v){return (k==='music'||k==='sfxVol')?vol01(v):!!v}
+try{var sv=JSON.parse(localStorage.getItem(PK)||'null');if(sv&&typeof sv==='object')for(var pk in PREFS)if(pk in sv)PREFS[pk]=fixPref(pk,sv[pk])}catch(e){}
+function getPrefs(){return {haptic:PREFS.haptic,sfx:PREFS.sfx,music:PREFS.music,sfxVol:PREFS.sfxVol}}
+function setPref(k,v){
+  if(k&&typeof k==='object'){for(var kk in k)if(kk in PREFS)PREFS[kk]=fixPref(kk,k[kk])}
+  else if(k in PREFS)PREFS[k]=fixPref(k,v);
+  else return getPrefs();
+  try{localStorage.setItem(PK,JSON.stringify(PREFS))}catch(e){}
+  INST=INST.filter(function(r){var a=r.deref?r.deref():r;if(a&&a._applyPrefs){a._applyPrefs();return true}return false});
+  var p=getPrefs();PL.forEach(function(f){try{f(p)}catch(e){console.error(e)}});return p;
+}
+function sfxGain(){return PREFS.sfx?0.8*PREFS.sfxVol:0}
+function hapticSupport(){
+  try{
+    if(typeof navigator==='undefined')return 'none';
+    if(typeof navigator.vibrate==='function')return 'vibrate';
+    var ua=navigator.userAgent||'',v=ua.match(/OS (\d+)_\d+[_\d]* like Mac OS X/);
+    if(/iP(hone|ad|od)/.test(ua)&&v&&+v[1]>=18)return 'ios-switch';
+  }catch(e){}
+  return 'none';
+}
 function mtof(m){return 440*Math.pow(2,(m-69)/12)}
 function deg(d){return 69+12*Math.floor(d/7)+SCALE[d%7]}
 
 function create(opts){
   opts=opts||{};
+  var S=(opts.seed==null||opts.seed==='')?DEF_SONG:makeSong(opts.seed);
   var ctx=opts.ctx||(opts.dest&&opts.dest.context)||null, offline=!!opts.offline, g={}, built=false, dest=opts.dest||null;
   var paused=false, pb=0, pbpm=0, fresh=false, snaps=[], SN=256, LEAD=offline?0.05:0.12;
-  var baseBpm=opts.bpm||128, segs=[], nextStep=0, level=clampL(opts.level||0), pending=level, decided=null;
+  var baseBpm=opts.bpm||S.bpm, segs=[], nextStep=0, level=clampL(opts.level||0), pending=level, decided=null;
   var auto=false, running=false, timer=0, raf=0, evq=[], fired=[], offsetSec=0, muted=false, live=new Set(), L={};
+  var menu=false, hapticOn=opts.haptic!==false;
   function clampL(n){return Math.max(0,Math.min(7,n|0))}
   function bpmFor(l){return baseBpm+TEMPO_ADD[l]}
   function segB(b){var s=segs[0];for(var i=1;i<segs.length;i++){if(segs[i].b<=b)s=segs[i];else break}return s}
@@ -76,7 +136,11 @@ function create(opts){
     g.mute=ctx.createGain();g.mute.connect(dest||ctx.destination);
     g.comp=ctx.createDynamicsCompressor();g.comp.threshold.value=-16;g.comp.ratio.value=8;g.comp.knee.value=6;g.comp.attack.value=0.003;g.comp.release.value=0.2;g.comp.connect(g.mute);
     g.tape=ctx.createBiquadFilter();g.tape.type='lowpass';g.tape.frequency.value=20000;g.tape.connect(g.comp);
-    g.master=ctx.createGain();g.master.gain.value=MG;g.master.connect(g.tape);
+    g.mus=ctx.createGain();g.mus.gain.value=PREFS.music;g.mus.connect(g.tape);
+    g.hduck=ctx.createGain();g.hduck.connect(g.mus);
+    g.menuF=ctx.createBiquadFilter();g.menuF.type='lowpass';g.menuF.frequency.value=20000;g.menuF.Q.value=0.9;g.menuF.connect(g.hduck);
+    g.master=ctx.createGain();g.master.gain.value=MG;g.master.connect(g.menuF);
+    g.sfx=ctx.createGain();g.sfx.gain.value=sfxGain();g.sfx.connect(g.comp);
     g.drums=ctx.createGain();g.drums.connect(g.master);
     g.shaper=ctx.createWaveShaper();var cv=new Float32Array(1024);for(var i=0;i<1024;i++){var x=i/511.5-1;cv[i]=Math.tanh(3.5*x)}g.shaper.curve=cv;
     g.hardG=ctx.createGain();g.hardG.gain.value=0.75;g.shaper.connect(g.hardG);g.hardG.connect(g.drums);
@@ -100,7 +164,7 @@ function create(opts){
     srcs.forEach(function(s){
       s.connect(chain[0]);
       try{g.detune.connect(s.detune)}catch(e){}
-      s.start(t,s._off||0);s.stop(end);live.add(s);
+      s._t=t;s.start(t,s._off||0);s.stop(end);live.add(s);
       s.onended=function(){live.delete(s);try{g.detune.disconnect(s.detune)}catch(e){}s.disconnect();if(--left===0)chain.forEach(function(n){n.disconnect()})};
     });
   }
@@ -174,7 +238,7 @@ function create(opts){
     if(sp===0)evq.push({t:t,type:'phrase',d:{phrase:ph,beat:b,level:level}});
     if(s16%4===0)evq.push({t:t,type:'beat',d:{beat:b,bar:bar,inBar:(s16/4),level:level,bpm:60/spb}});
     if(quiet)return;
-    var lv=level,key=KEY_ADD[lv],chord=CHORDS[pb].map(function(n){return n+key}),root=ROOTS[pb]+key;
+    var lv=level,key=KEY_ADD[lv],chord=S.chords[pb].map(function(n){return n+key}),root=S.roots[pb]+key;
     if(s16===0)g.dly.delayTime.setValueAtTime(0.75*spb,t);
     if(fresh){fresh=false;g.dly.delayTime.setValueAtTime(0.75*spb,t);if(lv>=3&&s16!==0)supersaw(t,chord,(16-s16)*s);if(up&&rel>0)riser(t,(32-rel)*s)}
     if(s16%4===0&&!gap)kick(t,lv>=7,spb);
@@ -184,11 +248,11 @@ function create(opts){
     if(up&&rel>=0&&(rel<16?rel%4===0:rel<24?rel%2===0:true))snare(t,0.06+0.26*(rel/32));
     if(lv>=1&&s16%4===2)bass(t,root,spb*0.45);
     if(lv>=3&&s16%4===0&&!gap)bass(t,root+12,spb*0.18);
-    if(lv>=2&&!gap){var tones=chord.concat(chord.map(function(n){return n+12}));arp(t,tones[ARP[s16]]+12,s*0.9)}
+    if(lv>=2&&!gap){var tones=chord.concat(chord.map(function(n){return n+12}));arp(t,tones[S.arp[s16]]+12,s*0.9)}
     if(lv>=3&&s16===0)supersaw(t,chord,16*s);
     if(lv>=4&&s16%2===0&&!gap){
-      var li=lv<6?0:lv<7?1:[2,0,1][ph%3],str=LEADS[li][pb],e8=s16/2,c=str.charAt(e8);
-      if(c!=='.'&&c!=='-'){var n=1;while(e8+n<8&&str.charAt(e8+n)==='-')n++;lead(t,deg(parseInt(c,36))+key,n*2*s*0.95)}
+      var li=lv<6?0:lv<7?1:[2,0,1][ph%3],str=S.leads[li][pb],e8=s16/2,c=str.charAt(e8);
+      if(c!=='.'&&c!=='-'){var n=1;while(e8+n<8&&str.charAt(e8+n)==='-')n++;lead(t,deg(parseInt(c,36))+key+S.tr,n*2*s*0.95)}
     }
   }
   function pump(until){while(beatToTime(nextStep/4)<until){var t=beatToTime(nextStep/4);doStep(nextStep,!offline&&t<ctx.currentTime-0.03);nextStep++}}
@@ -224,6 +288,145 @@ function create(opts){
     g.detune.offset.cancelScheduledValues(t);g.detune.offset.setValueAtTime(0,t);
     g.duck.gain.cancelScheduledValues(t);g.duck.gain.setValueAtTime(1,t);
     g.mute.gain.setValueAtTime(muted?0:1,t);
+    g.hduck.gain.cancelScheduledValues(t);g.hduck.gain.setValueAtTime(menu?0.7:1,t);
+    g.menuF.frequency.cancelScheduledValues(t);g.menuF.frequency.setValueAtTime(menu?500:20000,t);
+  }
+  // ---- v0.4 feel kit: hit / hold / menu / stutter fail (all on the sfx bus, pitched from the chord you hear) ----
+  function ensureBuilt(){if(!built)build();if(ctx.resume&&ctx.state!=='running'&&!offline)ctx.resume()}
+  function chordAt(b){
+    b=Math.max(0,b||0);var st=Math.floor(b*4+1e-6),sn=snaps[st%SN],lv=(sn&&sn.step===st)?sn.level:level;
+    var pb=Math.floor(st/16)%8,key=KEY_ADD[lv];return S.chords[pb].map(function(n){return n+key});
+  }
+  function hearBeat(){return segs.length?Math.max(0,timeToBeat(ctx.currentTime)):0}
+  function ladder(ch,i){var c=ch.slice().sort(function(a,b){return a-b});i=Math.max(0,i|0)%12;return c[i%3]+12+12*Math.floor(i/3)%36}
+  function tone(t,m,type,peak,dur,bus,sends){
+    var o=ctx.createOscillator();o.type=type;o.frequency.setValueAtTime(mtof(m),t);
+    play(o,[filt('lowpass',6000,0.7),env(t,0.002,peak,dur)],bus,t,t+dur+0.03,sends);return o;
+  }
+  function hduckDip(t,depth,len){var p=g.hduck.gain,base=menu?0.7:1;p.cancelScheduledValues(t);p.setValueAtTime(base,t);p.linearRampToValueAtTime(base*depth,t+0.006);p.linearRampToValueAtTime(base,t+len)}
+  function hit(o){
+    o=o||{};ensureBuilt();
+    var t=ctx.currentTime+(offline?(o.at||0):0.004),perfect=o.grade!=='GOOD',combo=Math.max(0,o.combo|0),kind=o.kind||'tap';
+    var ch=chordAt(o.beat!=null?o.beat:hearBeat()),m1=ladder(ch,combo),v=perfect?1:0.55;
+    if(o.haptic!==false&&hapticOn)haptic(perfect?'perfect':'tap');
+    if(!PREFS.sfx)return {midi:m1,chord:ch,muted:true};
+    tone(t,m1,'triangle',0.32*v,0.22,g.sfx,[g.revIn]);
+    tone(t,m1,'square',0.07*v,0.09,g.sfx);
+    if(kind==='sync')tone(t,ladder(ch,combo+1),'triangle',0.22*v,0.2,g.sfx,[g.revIn]);
+    if(kind==='flip'){var f=ctx.createOscillator();f.type='sine';f.frequency.setValueAtTime(mtof(m1-12),t);f.frequency.exponentialRampToValueAtTime(mtof(m1+12),t+0.09);play(f,[env(t,0.002,0.12*v,0.1)],g.sfx,t,t+0.14)}
+    if(perfect&&combo>=8){var lay=Math.min(3,Math.floor(combo/8));tone(t,m1+12,'sine',0.05+0.03*lay,0.35,g.sfx,[g.dlyIn,g.revIn])}
+    if(perfect){
+      var n=noiseSrc();play(n,[filt('highpass',6000),env(t,0.0005,0.28,0.008)],g.sfx,t,t+0.02);
+      var s=ctx.createOscillator();s.type='sine';s.frequency.setValueAtTime(90,t);s.frequency.exponentialRampToValueAtTime(45,t+0.04);play(s,[env(t,0.001,0.5,0.045)],g.sfx,t,t+0.07);
+      hduckDip(t,0.794,0.06);
+    }
+    return {midi:m1,chord:ch};
+  }
+  // v0.5 gimbal tilt: tilt({ring:0..2, beat?, beats:2, dir:1|-1}) -> whoosh + servo glide sweeping across the stereo field, lands a chord stab + clunk on the target beat, emits 'tilt'
+  function tilt(o){
+    o=o||{};ensureBuilt();
+    var ring=Math.max(0,Math.min(2,o.ring|0)),N=Math.max(0.5,+o.beats||2),dir=o.dir<0?-1:1,spb=60/(api.bpmNow()||128);
+    var now=ctx.currentTime+(offline?(o.at||0):0.004),tl,lb=null;
+    if(!offline&&segs.length&&running){lb=o.beat!=null?o.beat:Math.ceil(hearBeat()+N);tl=beatToTime(lb)}else tl=now+N*spb;
+    var t0=Math.max(now,tl-N*spb);if(tl-t0<0.08)tl=t0+0.08;var D=tl-t0;
+    var ch=chordAt(lb!=null?lb:hearBeat()).slice().sort(function(a,b){return a-b}),root=ch[0]+12*(1-ring);
+    if(PREFS.sfx){
+      var n=noiseSrc(),bp=filt('bandpass',dir>0?300:4200,2.2),pn=ctx.createStereoPanner?ctx.createStereoPanner():ctx.createGain(),eg=ctx.createGain();
+      bp.frequency.setValueAtTime(dir>0?300:4200,t0);bp.frequency.exponentialRampToValueAtTime(dir>0?4200:300,tl);
+      if(pn.pan){pn.pan.setValueAtTime(-0.85*dir,t0);pn.pan.linearRampToValueAtTime(0.85*dir,tl)}
+      eg.gain.setValueAtTime(0.0001,t0);eg.gain.exponentialRampToValueAtTime(0.2,tl-0.01);eg.gain.exponentialRampToValueAtTime(0.0008,tl+0.12);
+      play(n,[bp,pn,eg],g.sfx,t0,tl+0.15,[g.revIn]);
+      var sv=ctx.createOscillator(),lp=filt('lowpass',900,4),se=ctx.createGain();sv.type='sawtooth';
+      sv.frequency.setValueAtTime(mtof(root-12),t0);sv.frequency.exponentialRampToValueAtTime(mtof(root),tl);
+      lp.frequency.setValueAtTime(500,t0);lp.frequency.exponentialRampToValueAtTime(3500,tl);
+      se.gain.setValueAtTime(0.0001,t0);se.gain.exponentialRampToValueAtTime(0.06,tl-0.01);se.gain.exponentialRampToValueAtTime(0.0008,tl+0.05);
+      play(sv,[lp,se],g.sfx,t0,tl+0.08);
+      ch.forEach(function(m){tone(tl,m+12*(1-ring)+12,'triangle',0.1,0.32,g.sfx,[g.revIn,g.dlyIn])});
+      var k=ctx.createOscillator();k.type='sine';k.frequency.setValueAtTime(130-25*ring,tl);k.frequency.exponentialRampToValueAtTime(48,tl+0.09);play(k,[env(tl,0.001,0.45,0.1)],g.sfx,tl,tl+0.14);
+      var c=noiseSrc();play(c,[filt('highpass',3500),env(tl,0.0005,0.2,0.02)],g.sfx,tl,tl+0.04);
+      hduckDip(tl,0.7,0.12);
+    }
+    if(!offline)setTimeout(function(){if(hapticOn)haptic('flip');emit('tilt',{ring:ring,beat:lb,dir:dir,beats:N})},Math.max(0,(tl+lat()-ctx.currentTime)*1000));
+    return {ring:ring,beat:lb,start:t0,land:tl,dur:D,muted:!PREFS.sfx};
+  }
+  var holds=new Set();
+  function killHolds(){holds.forEach(function(h){h.end(false)})}
+  // v0.4.1 hold note: holdStart({beats:N, beat?}) -> auto success on the end beat while still held ('holdok'), release() before that = fail
+  function holdStart(o){
+    o=o||{};ensureBuilt();
+    var snd=PREFS.sfx,t=ctx.currentTime+(offline?(o.at||0):0.004),ch=chordAt(o.beat!=null?o.beat:hearBeat()),r=Math.min.apply(null,ch)+12;
+    var spb=60/(api.bpmNow()||128),f=null,e=null,srcs=[],pitch=null,done=false,ok=false,iv=0,pEnd=0;
+    if(snd){
+      f=filt('lowpass',380,6);e=ctx.createGain();
+      e.gain.setValueAtTime(0.0001,t);e.gain.linearRampToValueAtTime(0.13,t+0.03);
+      [r,r+7,r-12].forEach(function(m,i){var s=ctx.createOscillator();s.type=i===2?'square':'sawtooth';s.frequency.setValueAtTime(mtof(m),t);s.detune.value=i===1?7:-5;srcs.push(s)});
+      for(var k=1;k<=32;k++){var tb=t+k*spb;f.frequency.setTargetAtTime(Math.min(7000,380*Math.pow(1.35,k)),tb,0.04);e.gain.setValueAtTime(0.16,tb);e.gain.linearRampToValueAtTime(0.11,tb+spb*0.5)}
+      pitch=ctx.createConstantSource();pitch.offset.setValueAtTime(0,t);pitch.offset.linearRampToValueAtTime(60,t+32*spb);pitch.start(t);srcs.forEach(function(s){pitch.connect(s.detune)});
+      play(srcs,[f,e],g.sfx,t,t+120,[g.revIn]);
+    }
+    if(hapticOn)haptic('hold');
+    var N=o.beats>0?+o.beats:0,clock=segs.length>0&&(running||paused),b0=o.beat!=null?+o.beat:(clock?api.beatNow():0);
+    function tOf(b){return clock?beatToTime(b):t+(b-b0)*spb}
+    var tEnd=N?tOf(b0+N):0,nextK=Math.floor(b0)+1,step=0;
+    function prog(){if(!N)return 0;var x=clock?(api.beatNow()-b0)/N:(ctx.currentTime-t)/(N*spb);return Math.max(0,Math.min(1,x))}
+    function finish(okv,tt){
+      if(done)return;pEnd=okv?1:prog();done=true;ok=okv;holds.delete(h);clearInterval(iv);
+      if(!snd)return;
+      if(okv){
+        e.gain.cancelScheduledValues(tt);e.gain.setValueAtTime(0.13,tt);e.gain.exponentialRampToValueAtTime(0.0008,tt+0.12);srcs.forEach(function(s){s.stop(tt+0.14)});
+        ch.forEach(function(m){tone(tt,m+24,'sawtooth',0.07,0.3,g.sfx,[g.revIn,g.dlyIn])});tone(tt,ch[0]+12,'square',0.08,0.25,g.sfx);
+        var n=noiseSrc(),bp=filt('bandpass',600,1.5);bp.frequency.setValueAtTime(600,tt);bp.frequency.exponentialRampToValueAtTime(9000,tt+0.3);play(n,[bp,env(tt,0.02,0.22,0.3)],g.sfx,tt,tt+0.36,[g.revIn]);
+        hduckDip(tt,0.7,0.12);
+      }else{
+        f.frequency.cancelScheduledValues(tt);f.frequency.setValueAtTime(f.frequency.value||600,tt);f.frequency.exponentialRampToValueAtTime(120,tt+0.3);
+        pitch.offset.cancelScheduledValues(tt);pitch.offset.setValueAtTime(0,tt);pitch.offset.linearRampToValueAtTime(-500,tt+0.3);
+        e.gain.cancelScheduledValues(tt);e.gain.setValueAtTime(0.12,tt);e.gain.exponentialRampToValueAtTime(0.0008,tt+0.32);srcs.forEach(function(s){s.stop(tt+0.34)});
+      }
+      pitch.stop(tt+0.4);
+    }
+    function poll(){
+      if(done||paused)return;var now=offline?Infinity:ctx.currentTime;
+      while(nextK<b0+N&&tOf(nextK)-now<=GRACE){var tk=offline?tOf(nextK):Math.max(now+0.004,tOf(nextK));step++;
+        if(snd)tone(tk,ladder(ch,step+2),'triangle',0.12,0.1,g.sfx,[g.revIn]);
+        if(hapticOn&&HSUP==='vibrate'&&!offline)setTimeout(function(){if(!done||ok)haptic('hold')},Math.max(0,(tk+lat()-now)*1000));
+        nextK++}
+      if(tEnd-now<=GRACE){var te=offline?tEnd:Math.max(now+0.004,tEnd);finish(true,te);
+        if(!offline)setTimeout(function(){if(hapticOn)haptic('success');emit('holdok',{beat:b0+N,startBeat:b0,beats:N,hold:h})},Math.max(0,(te+lat()-now)*1000))}
+    }
+    var h={
+      startBeat:b0, beats:N, endBeat:N?b0+N:null,
+      tick:function(n){if(done)return h;var tt=ctx.currentTime+0.004;if(snd){tone(tt,ladder(ch,(n|0)+3),'triangle',0.16,0.12,g.sfx,[g.revIn]);f.frequency.cancelScheduledValues(tt);f.frequency.setTargetAtTime(Math.min(7000,500*Math.pow(1.3,n|0)),tt,0.02)}if(hapticOn)haptic('hold');return h},
+      end:function(okv){if(done)return h;finish(!!okv,ctx.currentTime+(offline?(o.at||0)+0.5:0.004));if(okv&&hapticOn)haptic('perfect');return h},
+      release:function(){if(!done){finish(false,ctx.currentTime+0.004);return false}if(ok&&hapticOn&&HSUP==='ios-switch')haptic('success');return ok},
+      progress:function(){return done?pEnd:prog()},
+      isDone:function(){return done}, isOk:function(){return ok}
+    };
+    holds.add(h);
+    if(N){if(offline)poll();else{iv=setInterval(poll,TICK);poll()}}
+    return h;
+  }
+  function setMenu(on){
+    on=!!on;ensureBuilt();var t=ctx.currentTime,F=g.menuF.frequency,G=g.hduck.gain,spb=60/(api.bpmNow()||128);
+    F.cancelScheduledValues(t);G.cancelScheduledValues(t);F.setValueAtTime(Math.max(200,F.value||20000),t);G.setValueAtTime(G.value,t);
+    if(on){F.exponentialRampToValueAtTime(500,t+0.25);G.linearRampToValueAtTime(0.7,t+0.25)}
+    else{F.exponentialRampToValueAtTime(20000,t+spb);G.linearRampToValueAtTime(1,t+spb);if(menu&&running)riser(t,spb)}
+    menu=on;return api;
+  }
+  function failStutter(){
+    var t0=ctx.currentTime+0.01,b=Math.max(0,timeToBeat(t0)),spb=60/(segB(b).bpm||segB(b).pbpm||128),ch=chordAt(b),lv=level;
+    running=false;clearInterval(timer);cancelAnimationFrame(raf);killHolds();
+    live.forEach(function(s){if(s._t>t0)try{s.stop(t0)}catch(e){}});
+    var seq=[0.5,0.5,0.25,0.25,0.125,0.125,0.125,0.125],tt=t0;
+    seq.forEach(function(len){var d=len*spb;kick(tt,lv>=7,d*2);supersaw(tt,ch,d*0.85);hat(tt,false);tt+=d});
+    var D=tt-t0;
+    g.detune.offset.cancelScheduledValues(tt);g.detune.offset.setValueAtTime(0,tt);g.detune.offset.linearRampToValueAtTime(-2400,tt+0.6);
+    g.tape.frequency.cancelScheduledValues(tt);g.tape.frequency.setValueAtTime(20000,tt);g.tape.frequency.exponentialRampToValueAtTime(140,tt+0.6);
+    g.master.gain.cancelScheduledValues(t0);g.master.gain.setValueAtTime(MG,tt);g.master.gain.linearRampToValueAtTime(MG*0.6,tt+0.4);g.master.gain.linearRampToValueAtTime(0,tt+0.65);
+    var s=ctx.createOscillator();s.type='sine';s.frequency.setValueAtTime(70,tt);s.frequency.exponentialRampToValueAtTime(28,tt+0.5);play(s,[env(tt,0.002,0.7,0.5)],g.sfx,tt,tt+0.6);
+    if(hapticOn)haptic('fail');
+    emit('fail',{beat:timeToBeat(t0-lat()),stutter:true});
+    if(!offline)setTimeout(function(){emit('stop',{fail:true})},(D+0.65)*1000);
+    return api;
   }
   var api={
     get ctx(){return ctx},
@@ -238,12 +441,13 @@ function create(opts){
       emit('start',{level:level});return api;
     },
     stop:function(){
-      if(!running&&!paused)return api;running=false;paused=false;clearInterval(timer);cancelAnimationFrame(raf);
+      if(!running&&!paused)return api;running=false;paused=false;clearInterval(timer);cancelAnimationFrame(raf);killHolds();
       var t=ctx.currentTime;g.master.gain.cancelScheduledValues(t);g.master.gain.setValueAtTime(g.master.gain.value,t);g.master.gain.linearRampToValueAtTime(0,t+0.05);
       emit('stop',{fail:false});return api;
     },
-    fail:function(){
-      if(paused){paused=false;emit('fail',{beat:pb});emit('stop',{fail:true});return api}
+    fail:function(o){
+      if(o&&o.stutter&&running)return failStutter();
+      killHolds();if(paused){paused=false;emit('fail',{beat:pb});emit('stop',{fail:true});return api}
       if(!running)return api;running=false;clearInterval(timer);cancelAnimationFrame(raf);
       var t=ctx.currentTime;
       g.detune.offset.cancelScheduledValues(t);g.detune.offset.setValueAtTime(0,t);g.detune.offset.linearRampToValueAtTime(-2400,t+0.6);
@@ -274,13 +478,36 @@ function create(opts){
     on:function(type,fn){(L[type]=L[type]||[]).push(fn);return api},
     off:function(type,fn){var a=L[type];if(a){var i=a.indexOf(fn);if(i>=0)a.splice(i,1)}return api},
     activeVoices:function(){return live.size},
+    hit:hit, holdStart:holdStart, tilt:tilt, setMenu:setMenu, isMenu:function(){return menu},
+    chordNow:function(){return chordAt(hearBeat())}, chordAt:chordAt, setHaptic:function(on){hapticOn=!!on;return api},
+    _bus:function(){return built?{menuF:g.menuF.frequency.value,hduck:g.hduck.gain.value,sfx:g.sfx.gain.value,mus:g.mus.gain.value}:null},
+    _applyPrefs:function(){if(!built)return;var t=ctx.currentTime;[[g.mus.gain,PREFS.music],[g.sfx.gain,sfxGain()]].forEach(function(a){a[0].cancelScheduledValues(t);a[0].setValueAtTime(a[0].value,t);a[0].linearRampToValueAtTime(a[1],t+0.015)})},
+    openHolds:function(){return holds.size},
     tempoMap:function(){return segs.map(function(s){return s.bpm?{b:s.b,t:s.t,bpm:s.bpm}:{b:s.b,t:s.t,bpm:s.pbpm,hold:true}})},
+    song:{seed:S.seed,name:S.name,key:S.key,bpm:S.bpm,prog:S.prog},
     _pump:pump,
     _drain:function(){var a=evq;evq=[];return a}
   };
+  INST.push(typeof WeakRef==='function'?new WeakRef(api):api);if(INST.length>64)INST.shift();
   return api;
 }
-window.EdmLoop={create:create,version:'0.2'};
+// v0.4 haptics: Android vibrate, iOS 18+ switch-checkbox label click (only works inside a touch handler), else silent
+var HAP={tap:8,perfect:12,hold:6,flip:10,fail:[30,40,60],success:[10,30,14]},iosLab=null,HSUP=hapticSupport();
+function haptic(kind){
+  if(!PREFS.haptic)return 'off';
+  var p=HAP[kind]||8;
+  try{
+    if(typeof navigator!=='undefined'&&typeof navigator.vibrate==='function'){navigator.vibrate(p);return 'vibrate'}
+    if(typeof document!=='undefined'&&/iP(hone|ad|od)/.test(navigator.userAgent||'')){
+      if(!iosLab){iosLab=document.createElement('label');iosLab.setAttribute('aria-hidden','true');iosLab.style.cssText='position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;opacity:0';
+        var c=document.createElement('input');c.type='checkbox';c.setAttribute('switch','');iosLab.appendChild(c);document.body.appendChild(iosLab)}
+      var n=Array.isArray(p)?p.length:1;for(var i=0;i<n;i++)iosLab.click();return 'ios'}
+  }catch(e){}
+  return 'none';
+}
+window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:hapticSupport,setPref:setPref,getPrefs:getPrefs,
+  on:function(type,fn){if(type==='prefs'&&typeof fn==='function')PL.push(fn);return window.EdmLoop},off:function(type,fn){var i=PL.indexOf(fn);if(i>=0)PL.splice(i,1);return window.EdmLoop},
+  songInfo:function(seed){var x=seed==null?DEF_SONG:makeSong(seed);return {seed:x.seed,name:x.name,key:x.key,bpm:x.bpm,prog:x.prog}},version:'0.5'};
 })();
 </script>
 <script>
@@ -418,14 +645,14 @@ window.EdmLoop={create:create,version:'0.2'};
     }
   ];
 
-  // Endless Phase Progression (escalating axes, gimmicks, EdmLoop intensity 0..7)
+  // Endless Phase Progression (escalating axes, gimmicks, progressive 3D Gimbal inner->outer, EdmLoop intensity 0..7)
   const PHASES = [
-    { name: 'IGNITION',      orbits: 1, palette: 0, musicLayer: 0, edmLevel: 1, speeds: [1.0, 0.75, 0.625], minSec: 0  },
-    { name: 'DUAL AXIS',     orbits: 2, palette: 1, musicLayer: 1, edmLevel: 2, speeds: [1.0, 0.75, 0.625], minSec: 15 },
-    { name: 'FLIP DRIVE',    orbits: 2, palette: 2, musicLayer: 2, edmLevel: 3, speeds: [1.0, 0.75, 0.625], minSec: 32 },
-    { name: 'TRIPLE PRISM',  orbits: 3, palette: 3, musicLayer: 3, edmLevel: 4, speeds: [1.0, 1.5,  0.625], minSec: 50 },
-    { name: 'HYPER CORE',    orbits: 3, palette: 4, musicLayer: 4, edmLevel: 5, speeds: [1.0, 1.5,  0.625], minSec: 72 },
-    { name: 'SINGULARITY ∞', orbits: 3, palette: 2, musicLayer: 4, edmLevel: 6, speeds: [1.25, 1.5, 0.75], minSec: 96 }
+    { name: 'IGNITION',      orbits: 1, palette: 0, musicLayer: 0, edmLevel: 1, speeds: [1.0, 0.75, 0.625], gimbalTilts: [0.00, 0.00, 0.00], gimbalLabel: 'PLANAR LOCK',        minSec: 0  },
+    { name: 'DUAL AXIS',     orbits: 2, palette: 1, musicLayer: 1, edmLevel: 2, speeds: [1.0, 0.75, 0.625], gimbalTilts: [0.46, 0.00, 0.00], gimbalLabel: 'INNER GIMBAL 3D',    minSec: 15 },
+    { name: 'FLIP DRIVE',    orbits: 2, palette: 2, musicLayer: 2, edmLevel: 3, speeds: [1.0, 0.75, 0.625], gimbalTilts: [0.58, 0.28, 0.00], gimbalLabel: 'DUAL GIMBAL 3D',     minSec: 32 },
+    { name: 'TRIPLE PRISM',  orbits: 3, palette: 3, musicLayer: 3, edmLevel: 4, speeds: [1.0, 1.5,  0.625], gimbalTilts: [0.68, 0.42, 0.18], gimbalLabel: 'TRIPLE GIMBAL 3D',   minSec: 50 },
+    { name: 'HYPER CORE',    orbits: 3, palette: 4, musicLayer: 4, edmLevel: 5, speeds: [1.0, 1.5,  0.625], gimbalTilts: [0.76, 0.50, 0.26], gimbalLabel: 'HYPER GIMBAL 3D',    minSec: 72 },
+    { name: 'SINGULARITY ∞', orbits: 3, palette: 2, musicLayer: 4, edmLevel: 6, speeds: [1.25, 1.5, 0.75],  gimbalTilts: [0.84, 0.58, 0.34], gimbalLabel: 'SINGULARITY GIMBAL', minSec: 96 }
   ];
 
   // Super Hexagon survival ranks
@@ -449,30 +676,93 @@ window.EdmLoop={create:create,version:'0.2'};
   const FLIP_COLOR = [1.0, 0.42, 0.04]; // Hazard Neon Amber-Orange
   const SYNC_COLOR = [1.0, 0.92, 0.22]; // High-Voltage Gold-White
   const DBL_COLOR  = [0.45, 1.0, 0.85]; // Electric Mint
+  const CLAMP_COLOR = [1.0, 0.14, 0.68]; // Molten Hyper-Magenta Clamp Cage
+  const CLAMP_JAW   = [1.0, 0.82, 0.16]; // High-Tension Gold Pincers
+  const HOLD_COLOR  = [0.06, 1.0, 0.72]; // Luminous Emerald-Cyan Hold Ribbon
+  const HOLD_TAIL   = [1.0, 0.92, 0.28]; // Radiant Gold Release Cap
 
   // =========================================================================
-  // 2. SAFE PERSISTENT STORAGE
+  // 2. SAFE PERSISTENT STORAGE & FEEDBACK PREFERENCES (HAPTIC / AUDIO / FX)
   // =========================================================================
   const STORE_KEY = 'orbit_snap_inf_v3';
+  const defaultStore = () => ({
+    bestSec: [0, 0, 0],
+    bestScore: [0, 0, 0],
+    offsetMs: 0,
+    muted: false,
+    hapticOn: true,
+    sfxOn: true,
+    musicOn: true,
+    fxOn: true,
+    dailyMode: false,
+    dailyBest: { date: '', sec: 0, score: 0 }
+  });
   const loadStore = () => {
     try {
       const raw = localStorage.getItem(STORE_KEY);
-      if (!raw) return { bestSec: [0, 0, 0], bestScore: [0, 0, 0], offsetMs: 0, muted: false };
+      if (!raw) return defaultStore();
       const parsed = JSON.parse(raw);
+      const legacyMuted = Boolean(parsed.muted);
+      const sfxOn = parsed.sfxOn !== undefined ? Boolean(parsed.sfxOn) : !legacyMuted;
+      const musicOn = parsed.musicOn !== undefined ? Boolean(parsed.musicOn) : !legacyMuted;
       return {
         bestSec: Array.isArray(parsed.bestSec) ? parsed.bestSec : [0, 0, 0],
         bestScore: Array.isArray(parsed.bestScore) ? parsed.bestScore : [0, 0, 0],
         offsetMs: typeof parsed.offsetMs === 'number' ? Math.max(-150, Math.min(150, parsed.offsetMs)) : 0,
-        muted: Boolean(parsed.muted)
+        muted: !sfxOn && !musicOn,
+        hapticOn: parsed.hapticOn !== undefined ? Boolean(parsed.hapticOn) : true,
+        sfxOn,
+        musicOn,
+        fxOn: parsed.fxOn !== undefined ? Boolean(parsed.fxOn) : true,
+        dailyMode: Boolean(parsed.dailyMode),
+        dailyBest: parsed.dailyBest && typeof parsed.dailyBest === 'object'
+          ? { date: String(parsed.dailyBest.date || ''), sec: Number(parsed.dailyBest.sec || 0), score: Number(parsed.dailyBest.score || 0) }
+          : { date: '', sec: 0, score: 0 }
       };
     } catch (_) {
-      return { bestSec: [0, 0, 0], bestScore: [0, 0, 0], offsetMs: 0, muted: false };
+      return defaultStore();
     }
   };
   const saveStore = (st) => {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(st)); } catch (_) {}
   };
   const store = loadStore();
+  // Sync initial player preferences directly into EdmLoop v0.5
+  if (window.EdmLoop && typeof window.EdmLoop.setPref === 'function') {
+    try {
+      window.EdmLoop.setPref({
+        haptic: store.hapticOn,
+        sfx: store.sfxOn,
+        music: store.musicOn ? 1 : 0
+      });
+    } catch (_) {}
+  }
+
+  function getHapticSupport() {
+    if (window.EdmLoop && typeof window.EdmLoop.hapticSupport === 'function') {
+      return window.EdmLoop.hapticSupport();
+    }
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      return 'vibrate';
+    }
+    return 'none';
+  }
+
+  function fireHaptic(kind = 'tap') {
+    if (!store.hapticOn) return false;
+    if (window.EdmLoop && typeof window.EdmLoop.haptic === 'function' && typeof kind === 'string') {
+      try { window.EdmLoop.haptic(kind); return true; } catch (_) {}
+    }
+    const map = { tap: 8, perfect: 12, hold: 6, flip: 10, break: 18, fail: [30, 40, 60] };
+    const pat = typeof kind === 'string' ? (map[kind] || 10) : kind;
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(pat);
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
 
   // =========================================================================
   // 3. MATH & 3D MATRIX UTILITIES
@@ -536,24 +826,35 @@ window.EdmLoop={create:create,version:'0.2'};
     out[0] = c; out[1] = s; out[4] = -s; out[5] = c; out[10] = 1; out[15] = 1;
     return out;
   }
+  // Exact Rodrigues 3x3 rotation around equatorial precession axis u=(cos(prec), sin(prec), 0) by angle tilt
+  function gimbalMat3(out, prec, tilt) {
+    const ux = Math.cos(prec), uy = Math.sin(prec);
+    const c = Math.cos(tilt), s = Math.sin(tilt), k = 1 - c;
+    out[0] = c + ux * ux * k; out[1] = ux * uy * k;     out[2] = uy * s;
+    out[3] = uy * ux * k;     out[4] = c + uy * uy * k; out[5] = -ux * s;
+    out[6] = -uy * s;         out[7] = ux * s;          out[8] = c;
+    return out;
+  }
 
   // =========================================================================
-  // 4. AUDIO ROUTER & SFX ENGINE (POWERED BY EdmLoop v0.2 VIA opts.dest)
+  // 4. AUDIO ROUTER & SFX ENGINE (POWERED BY EdmLoop v0.5 VIA opts.dest)
   // =========================================================================
   const midiToHz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
   class EDMAudioEngine {
     constructor() {
       this.ctx = null;
-      this.master = null;     // SFX & calibration master gain -> comp -> analyser
-      this.bgmBus = null;     // EdmLoop v0.2 dest node -> analyser -> destination
+      this.master = null;     // Tactile UI/clamp/calibration bus -> comp -> analyser
+      this.bgmBus = null;     // EdmLoop v0.5 dest node (BGM + chord-matched SFX) -> analyser -> destination
       this.analyser = null;
       this.freqData = new Uint8Array(64);
       this.noiseBuf = null;
       this.satCurve = null;
-      this.muted = store.muted;
+      this.muted = !store.musicOn && !store.sfxOn;
       this.offsetMs = store.offsetMs;
       this.edm = null;
+      this.dyingEdm = null;
+      this.holdVoice = null;  // Active HOLD (long-note) handle via EdmLoop v0.5 holdStart()
       this.runToken = 0;
       this.countInOscs = [];
       this.running = false;
@@ -587,14 +888,14 @@ window.EdmLoop={create:create,version:'0.2'};
         this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
         this.analyser.connect(this.ctx.destination);
 
-        // EdmLoop v0.2 BGM bus -> Analyser (no double compression!)
+        // EdmLoop BGM+SFX bus -> Analyser (EdmLoop.setPref controls music vs sfx independently!)
         this.bgmBus = this.ctx.createGain();
-        this.bgmBus.gain.value = this.muted ? 0 : 1.08;
+        this.bgmBus.gain.value = (store.musicOn || store.sfxOn) ? 1.08 : 0;
         this.bgmBus.connect(this.analyser);
 
         // Tactile SFX & Calibration bus -> Compressor -> Analyser
         this.master = this.ctx.createGain();
-        this.master.gain.value = this.muted ? 0 : 0.85;
+        this.master.gain.value = store.sfxOn ? 0.85 : 0;
         const comp = this.ctx.createDynamicsCompressor();
         comp.threshold.value = -13;
         comp.knee.value = 14;
@@ -625,15 +926,35 @@ window.EdmLoop={create:create,version:'0.2'};
       }
     }
 
+    applyPrefs() {
+      this.muted = !store.musicOn && !store.sfxOn;
+      store.muted = this.muted;
+      if (this.ctx) {
+        if (this.master) this.master.gain.setTargetAtTime(store.sfxOn ? 0.85 : 0, this.ctx.currentTime, 0.015);
+        if (this.bgmBus) this.bgmBus.gain.setTargetAtTime((store.musicOn || store.sfxOn) ? 1.08 : 0, this.ctx.currentTime, 0.015);
+      }
+      if (this.edm) {
+        this.edm.setMuted(!store.musicOn && !store.sfxOn);
+        if (typeof this.edm.setHaptic === 'function') this.edm.setHaptic(store.hapticOn);
+      }
+      if (window.EdmLoop && typeof window.EdmLoop.setPref === 'function') {
+        try {
+          window.EdmLoop.setPref({
+            haptic: store.hapticOn,
+            sfx: store.sfxOn,
+            music: store.musicOn ? 1 : 0
+          });
+        } catch (_) {}
+      }
+      if (!store.sfxOn) this.endHoldNote(false, true);
+    }
+
     setMuted(m) {
-      this.muted = m;
+      store.musicOn = !m;
+      store.sfxOn = !m;
       store.muted = m;
       saveStore(store);
-      if (this.ctx) {
-        if (this.master) this.master.gain.setTargetAtTime(m ? 0 : 0.85, this.ctx.currentTime, 0.015);
-        if (this.bgmBus) this.bgmBus.gain.setTargetAtTime(m ? 0 : 1.08, this.ctx.currentTime, 0.015);
-      }
-      if (this.edm) this.edm.setMuted(m);
+      this.applyPrefs();
     }
 
     setOffset(ms) {
@@ -652,14 +973,28 @@ window.EdmLoop={create:create,version:'0.2'};
       this.countInOscs.length = 0;
     }
 
+    _flushDyingEdm() {
+      if (!this.dyingEdm) return;
+      const d = this.dyingEdm;
+      this.dyingEdm = null;
+      try { d.setMuted(true); d.stop(); } catch (_) {}
+      try { if (d.output) d.output.disconnect(); } catch (_) {}
+    }
+
     _releaseEdm(mode = 'stop') {
+      if (mode === 'stop') this._flushDyingEdm();
       if (!this.edm) return;
       const old = this.edm;
       this.edm = null;
       if (mode === 'fail') {
-        old.fail();
+        this._flushDyingEdm();
+        this.dyingEdm = old;
+        old.fail({ stutter: true });
         const out = old.output;
-        setTimeout(() => { try { if (out) out.disconnect(); } catch (_) {} }, 750);
+        setTimeout(() => {
+          if (this.dyingEdm === old) this.dyingEdm = null;
+          try { if (out) out.disconnect(); } catch (_) {}
+        }, 2600);
       } else {
         old.stop();
         const out = old.output;
@@ -667,7 +1002,7 @@ window.EdmLoop={create:create,version:'0.2'};
       }
     }
 
-    startSong(bpm, startLevel = 1, callbacks = null) {
+    startSong(bpm, startLevel = 1, callbacks = null, seed = null) {
       this.init();
       this.stopSong();
       this.bpm = bpm;
@@ -678,13 +1013,20 @@ window.EdmLoop={create:create,version:'0.2'};
       const token = ++this.runToken;
 
       if (this.ctx && this.bgmBus && window.EdmLoop) {
-        const m = window.EdmLoop.create({
+        const opts = {
           ctx: this.ctx,
           dest: this.bgmBus,
-          bpm,
           level: startLevel
-        });
-        m.setMuted(this.muted);
+        };
+        if (seed) {
+          opts.seed = seed; // Omit bpm so EdmLoop v0.3 uses m.song.bpm naturally!
+        } else {
+          opts.bpm = bpm;
+        }
+        const m = window.EdmLoop.create(opts);
+        if (m.song && m.song.bpm && seed) this.bpm = m.song.bpm;
+        m.setMuted(!store.musicOn && !store.sfxOn);
+        if (typeof m.setHaptic === 'function') m.setHaptic(store.hapticOn);
         m.setOffset(this.offsetMs);
         m.setAuto(true);
 
@@ -717,7 +1059,9 @@ window.EdmLoop={create:create,version:'0.2'};
       if (!this.running || this.paused) return;
       this.paused = true;
       this._clearCountIn();
+      this.endHoldNote(false, true);
       if (this.edm) {
+        if (typeof this.edm.setMenu === 'function') this.edm.setMenu(true);
         this.edm.pause();
       } else {
         this.pauseStartedAt = this.now();
@@ -729,6 +1073,7 @@ window.EdmLoop={create:create,version:'0.2'};
       this.paused = false;
       if (this.edm) {
         this.edm.resume();
+        if (typeof this.edm.setMenu === 'function') this.edm.setMenu(false);
       } else {
         this.songStartTime += (this.now() - this.pauseStartedAt);
       }
@@ -740,6 +1085,7 @@ window.EdmLoop={create:create,version:'0.2'};
 
     failSong() {
       this._clearCountIn();
+      this.endHoldNote(false, true);
       this.running = false;
       this.paused = false;
       this.calMode = false;
@@ -828,6 +1174,7 @@ window.EdmLoop={create:create,version:'0.2'};
 
     stopSong() {
       this._clearCountIn();
+      this.endHoldNote(false, true);
       this.running = false;
       this.paused = false;
       this.calMode = false;
@@ -906,9 +1253,257 @@ window.EdmLoop={create:create,version:'0.2'};
       o.start(time); o.stop(time + 0.06);
     }
 
-    // ---- TACTILE ARCADE GAMEPLAY SFX ----
+    // ---- TACTILE MECHANICAL SWITCH, HOLD, GIMBAL & CLAMP SFX ----
+    sfxGimbalTilt(ring = 0, dir = 1, beats = 2) {
+      if (!this.ctx || !store.sfxOn) return null;
+      if (this.edm && typeof this.edm.tilt === 'function') {
+        try {
+          return this.edm.tilt({ ring, dir, beats });
+        } catch (_) {}
+      }
+      return null;
+    }
+
+    startHoldNote(beats = 2.0, startBeat = null) {
+      this.endHoldNote(false, true);
+      if (!this.ctx || !store.sfxOn) return;
+      // Use EdmLoop v0.5 open-ended holdStart({ beat }) so pitch tracks Daily Song chord cleanly!
+      if (this.edm && typeof this.edm.holdStart === 'function') {
+        try {
+          const opts = startBeat !== null ? { beat: startBeat } : {};
+          this.holdVoice = { edmHandle: this.edm.holdStart(opts) };
+          return;
+        } catch (_) {}
+      }
+      const t = this.ctx.currentTime;
+      const dur = Math.max(0.25, beats * (60 / Math.max(80, this.getBpm())));
+      const baseHz = midiToHz(57); // A3 root aligned with EdmLoop
+      const o1 = this.ctx.createOscillator();
+      const o2 = this.ctx.createOscillator();
+      o1.type = 'sawtooth';
+      o2.type = 'triangle';
+      o1.frequency.setValueAtTime(baseHz, t);
+      o1.frequency.linearRampToValueAtTime(baseHz * 1.25, t + dur);
+      o2.frequency.setValueAtTime(baseHz * 1.5, t);
+      o2.frequency.linearRampToValueAtTime(baseHz * 2.0, t + dur);
+
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.Q.value = 3.2;
+      lp.frequency.setValueAtTime(420, t);
+      lp.frequency.exponentialRampToValueAtTime(2800, t + dur);
+
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.16, t + 0.035);
+      g.gain.linearRampToValueAtTime(0.22, t + dur);
+
+      o1.connect(lp); o2.connect(lp); lp.connect(g); g.connect(this.master);
+      o1.start(t); o2.start(t);
+      this.holdVoice = { o1, o2, lp, g };
+    }
+
+    tickHoldNote(step = 1) {
+      if (!this.ctx || !store.sfxOn) return;
+      if (this.holdVoice && this.holdVoice.edmHandle && typeof this.holdVoice.edmHandle.tick === 'function') {
+        try { this.holdVoice.edmHandle.tick(step); return; } catch (_) {}
+      }
+      const t = this.ctx.currentTime;
+      const freq = 520 + Math.min(step, 8) * 115;
+      const o = this.ctx.createOscillator();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(freq, t);
+      o.frequency.exponentialRampToValueAtTime(freq * 1.18, t + 0.04);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.14, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
+      o.connect(g); g.connect(this.master);
+      o.start(t); o.stop(t + 0.06);
+    }
+
+    endHoldNote(success = true, silent = false) {
+      const hv = this.holdVoice;
+      this.holdVoice = null;
+      if (hv) {
+        if (hv.edmHandle && typeof hv.edmHandle.end === 'function') {
+          try { hv.edmHandle.end(Boolean(success)); } catch (_) {}
+          return;
+        }
+        if (this.ctx) {
+          const t = this.ctx.currentTime;
+          try {
+            hv.g.gain.cancelScheduledValues(t);
+            hv.g.gain.setTargetAtTime(0.0001, t, 0.018);
+            hv.o1.stop(t + 0.07);
+            hv.o2.stop(t + 0.07);
+            setTimeout(() => {
+              try { hv.o1.disconnect(); hv.o2.disconnect(); hv.lp.disconnect(); hv.g.disconnect(); } catch (_) {}
+            }, 100);
+          } catch (_) {}
+        }
+      }
+      if (silent || !this.ctx || !store.sfxOn) return;
+      const t = this.ctx.currentTime;
+      if (success) {
+        // Bright emerald harmonic release chord!
+        [69, 76, 81, 88].forEach((m, idx) => {
+          const o = this.ctx.createOscillator();
+          o.type = 'triangle';
+          o.frequency.setValueAtTime(midiToHz(m), t + idx * 0.012);
+          const g = this.ctx.createGain();
+          g.gain.setValueAtTime(0.16, t + idx * 0.012);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+          o.connect(g); g.connect(this.master);
+          o.start(t + idx * 0.012); o.stop(t + 0.26);
+        });
+      } else {
+        // Soft filter-drop break cue
+        const o = this.ctx.createOscillator();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(280, t);
+        o.frequency.exponentialRampToValueAtTime(84, t + 0.14);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.2, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+        o.connect(g); g.connect(this.master);
+        o.start(t); o.stop(t + 0.17);
+      }
+    }
+
+    sfxButtonDown(intense = false) {
+      if (!this.ctx || !store.sfxOn) return;
+      const t = this.ctx.currentTime;
+      // Crisp micro-switch click transient
+      const n = this.ctx.createBufferSource();
+      n.buffer = this.noiseBuf;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(intense ? 4600 : 3800, t);
+      bp.Q.value = 1.8;
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(intense ? 0.28 : 0.2, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.014);
+      n.connect(bp); bp.connect(ng); ng.connect(this.master);
+      n.start(t); n.stop(t + 0.018);
+
+      // Deep bottom-out "THOCK" resonance
+      const o = this.ctx.createOscillator();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(intense ? 195 : 155, t);
+      o.frequency.exponentialRampToValueAtTime(52, t + 0.042);
+      const og = this.ctx.createGain();
+      og.gain.setValueAtTime(intense ? 0.3 : 0.22, t);
+      og.gain.exponentialRampToValueAtTime(0.001, t + 0.048);
+      o.connect(og); og.connect(this.master);
+      o.start(t); o.stop(t + 0.052);
+    }
+
+    sfxButtonUp() {
+      if (!this.ctx || !store.sfxOn) return;
+      const t = this.ctx.currentTime;
+      const o = this.ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(620, t);
+      o.frequency.exponentialRampToValueAtTime(980, t + 0.014);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.06, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.018);
+      o.connect(g); g.connect(this.master);
+      o.start(t); o.stop(t + 0.02);
+    }
+
+    sfxUiTick() {
+      if (!this.ctx || !store.sfxOn) return;
+      const t = this.ctx.currentTime;
+      const o = this.ctx.createOscillator();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(520, t);
+      o.frequency.exponentialRampToValueAtTime(840, t + 0.045);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.14, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
+      o.connect(g); g.connect(this.master);
+      o.start(t); o.stop(t + 0.06);
+    }
+
+    sfxClampEngage() {
+      if (!this.ctx || !store.sfxOn) return;
+      const t = this.ctx.currentTime;
+      // Heavy metallic magnetic jaw lock!
+      const o = this.ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(340, t);
+      o.frequency.exponentialRampToValueAtTime(95, t + 0.085);
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1100, t);
+      bp.Q.value = 3.2;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.34, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+      o.connect(bp); bp.connect(g); g.connect(this.master);
+      o.start(t); o.stop(t + 0.11);
+    }
+
+    sfxClampHit(step, req) {
+      if (!this.ctx || !store.sfxOn) return;
+      const t = this.ctx.currentTime;
+      const ratio = step / Math.max(1, req);
+      const freq = 420 + ratio * 660;
+      const o = this.ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(freq, t);
+      o.frequency.exponentialRampToValueAtTime(freq * 1.45, t + 0.055);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.28, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+      o.connect(g); g.connect(this.master);
+      o.start(t); o.stop(t + 0.075);
+    }
+
+    sfxClampBreak() {
+      if (!this.ctx || !store.sfxOn) return;
+      const t = this.ctx.currentTime;
+      // Euphoric crystal shatter chord tuned to live EdmLoop chord + bright noise burst!
+      const liveChord = (this.edm && typeof this.edm.chordNow === 'function')
+        ? this.edm.chordNow().map((m) => m + 12).concat([this.edm.chordNow()[0] + 24])
+        : [69, 76, 81, 88];
+      liveChord.forEach((m, idx) => {
+        const o = this.ctx.createOscillator();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(midiToHz(m), t + idx * 0.015);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.18, t + idx * 0.015);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+        o.connect(g); g.connect(this.master);
+        o.start(t + idx * 0.015); o.stop(t + 0.3);
+      });
+      const n = this.ctx.createBufferSource();
+      n.buffer = this.noiseBuf;
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.setValueAtTime(3200, t);
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(0.24, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+      n.connect(hp); hp.connect(ng); ng.connect(this.master);
+      n.start(t); n.stop(t + 0.18);
+    }
+
+    // ---- TACTILE ARCADE GAMEPLAY SFX (POWERED BY EdmLoop v0.5 m.hit() CHORD LADDER) ----
     sfxSnap(grade, combo, kind) {
-      if (!this.ctx || this.muted) return;
+      if (!this.ctx || !store.sfxOn) return;
+      if (this.edm && typeof this.edm.hit === 'function' && !this.calMode) {
+        try {
+          this.edm.hit({
+            grade: grade === 'PERFECT' ? 'PERFECT' : 'GOOD',
+            combo,
+            kind: kind === 'sync' ? 'sync' : kind === 'flip' ? 'flip' : 'tap',
+            haptic: false
+          });
+          return;
+        } catch (_) {}
+      }
       const t = this.ctx.currentTime;
       const pent = [0, 2, 4, 7, 9, 12, 14, 16];
       const semi = pent[combo % pent.length];
@@ -956,7 +1551,7 @@ window.EdmLoop={create:create,version:'0.2'};
     }
 
     sfxFlipCue() {
-      if (!this.ctx || this.muted) return;
+      if (!this.ctx || !store.sfxOn) return;
       const t = this.ctx.currentTime;
       const o = this.ctx.createOscillator();
       o.type = 'sine';
@@ -971,7 +1566,7 @@ window.EdmLoop={create:create,version:'0.2'};
     }
 
     sfxMiss() {
-      if (!this.ctx || this.muted) return;
+      if (!this.ctx || !store.sfxOn) return;
       const t = this.ctx.currentTime;
       const o = this.ctx.createOscillator();
       o.type = 'sawtooth';
@@ -985,7 +1580,7 @@ window.EdmLoop={create:create,version:'0.2'};
     }
 
     sfxPhaseUp() {
-      if (!this.ctx || this.muted) return;
+      if (!this.ctx || !store.sfxOn) return;
       const t = this.ctx.currentTime;
       const notes = [69, 72, 76, 81, 88]; // Am arpeggio aligned with EdmLoop
       notes.forEach((m, i) => {
@@ -1001,7 +1596,7 @@ window.EdmLoop={create:create,version:'0.2'};
     }
 
     sfxShatter() {
-      if (!this.ctx || this.muted) return;
+      if (!this.ctx || !store.sfxOn) return;
       const t = this.ctx.currentTime;
       const n = this.ctx.createBufferSource();
       n.buffer = this.noiseBuf;
@@ -1190,6 +1785,8 @@ window.EdmLoop={create:create,version:'0.2'};
       this.dpr = 1;
       this.vp = mat4Create();
       this.camPos = [0, 0, 10];
+      this.modelMat = null;
+      this.modelTz = 0;
 
       // Interleaved vertex buffers: 10 floats per vertex (pos3, norm3, col4)
       this.MAX_VERTS = 42000;
@@ -1316,6 +1913,18 @@ window.EdmLoop={create:create,version:'0.2'};
     beginFrame() {
       this.litCount = 0;
       this.addCount = 0;
+      this.modelMat = null;
+      this.modelTz = 0;
+    }
+
+    setModelMatrix(m3, tz = 0) {
+      this.modelMat = m3;
+      this.modelTz = tz;
+    }
+
+    clearModelMatrix() {
+      this.modelMat = null;
+      this.modelTz = 0;
     }
 
     pushTri(additive, p0, p1, p2, n, col, a = 1) {
@@ -1323,11 +1932,31 @@ window.EdmLoop={create:create,version:'0.2'};
       let cnt = additive ? this.addCount : this.litCount;
       if (cnt + 3 >= this.MAX_VERTS) return;
       let o = cnt * 10;
-      const nx = n[0], ny = n[1], nz = n[2];
+      const m = this.modelMat;
       const r = col[0], g = col[1], b = col[2];
-      buf[o]=p0[0]; buf[o+1]=p0[1]; buf[o+2]=p0[2]; buf[o+3]=nx; buf[o+4]=ny; buf[o+5]=nz; buf[o+6]=r; buf[o+7]=g; buf[o+8]=b; buf[o+9]=a; o+=10;
-      buf[o]=p1[0]; buf[o+1]=p1[1]; buf[o+2]=p1[2]; buf[o+3]=nx; buf[o+4]=ny; buf[o+5]=nz; buf[o+6]=r; buf[o+7]=g; buf[o+8]=b; buf[o+9]=a; o+=10;
-      buf[o]=p2[0]; buf[o+1]=p2[1]; buf[o+2]=p2[2]; buf[o+3]=nx; buf[o+4]=ny; buf[o+5]=nz; buf[o+6]=r; buf[o+7]=g; buf[o+8]=b; buf[o+9]=a;
+      if (m) {
+        const tz = this.modelTz;
+        const nx = m[0] * n[0] + m[1] * n[1] + m[2] * n[2];
+        const ny = m[3] * n[0] + m[4] * n[1] + m[5] * n[2];
+        const nz = m[6] * n[0] + m[7] * n[1] + m[8] * n[2];
+        buf[o]   = m[0]*p0[0] + m[1]*p0[1] + m[2]*p0[2];
+        buf[o+1] = m[3]*p0[0] + m[4]*p0[1] + m[5]*p0[2];
+        buf[o+2] = m[6]*p0[0] + m[7]*p0[1] + m[8]*p0[2] + tz;
+        buf[o+3]=nx; buf[o+4]=ny; buf[o+5]=nz; buf[o+6]=r; buf[o+7]=g; buf[o+8]=b; buf[o+9]=a; o+=10;
+        buf[o]   = m[0]*p1[0] + m[1]*p1[1] + m[2]*p1[2];
+        buf[o+1] = m[3]*p1[0] + m[4]*p1[1] + m[5]*p1[2];
+        buf[o+2] = m[6]*p1[0] + m[7]*p1[1] + m[8]*p1[2] + tz;
+        buf[o+3]=nx; buf[o+4]=ny; buf[o+5]=nz; buf[o+6]=r; buf[o+7]=g; buf[o+8]=b; buf[o+9]=a; o+=10;
+        buf[o]   = m[0]*p2[0] + m[1]*p2[1] + m[2]*p2[2];
+        buf[o+1] = m[3]*p2[0] + m[4]*p2[1] + m[5]*p2[2];
+        buf[o+2] = m[6]*p2[0] + m[7]*p2[1] + m[8]*p2[2] + tz;
+        buf[o+3]=nx; buf[o+4]=ny; buf[o+5]=nz; buf[o+6]=r; buf[o+7]=g; buf[o+8]=b; buf[o+9]=a;
+      } else {
+        const nx = n[0], ny = n[1], nz = n[2];
+        buf[o]=p0[0]; buf[o+1]=p0[1]; buf[o+2]=p0[2]; buf[o+3]=nx; buf[o+4]=ny; buf[o+5]=nz; buf[o+6]=r; buf[o+7]=g; buf[o+8]=b; buf[o+9]=a; o+=10;
+        buf[o]=p1[0]; buf[o+1]=p1[1]; buf[o+2]=p1[2]; buf[o+3]=nx; buf[o+4]=ny; buf[o+5]=nz; buf[o+6]=r; buf[o+7]=g; buf[o+8]=b; buf[o+9]=a; o+=10;
+        buf[o]=p2[0]; buf[o+1]=p2[1]; buf[o+2]=p2[2]; buf[o+3]=nx; buf[o+4]=ny; buf[o+5]=nz; buf[o+6]=r; buf[o+7]=g; buf[o+8]=b; buf[o+9]=a;
+      }
       if (additive) this.addCount = cnt + 3; else this.litCount = cnt + 3;
     }
 
@@ -1554,13 +2183,29 @@ window.EdmLoop={create:create,version:'0.2'};
   // =========================================================================
   // 6. ENDLESS PATTERN ENGINE & EXACT CLOSED-FORM ORBITAL ANGLE INTEGRATOR
   // =========================================================================
-  // Segments store piecewise spin direction changes so angleAt(orbit, beat) is
-  // mathematically continuous to 0.000000 rad across every FLIP forever!
+  // Segments store piecewise spin direction changes (FLIP) AND needle clamps
+  // (LOCK) so angleAt(orbit, beat) is mathematically continuous to 0.000000 rad!
+  function seedRng(str) {
+    let h = 2166136261;
+    const s = String(str || 'classic');
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    let a = h >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
   class EndlessChart {
-    constructor(startPhaseIdx) {
+    constructor(startPhaseIdx, dailySeed = null) {
       this.startPhaseIdx = startPhaseIdx;
-      this.notes = [];          // { id, beat, orbit, kind: 'tap'|'flip'|'double'|'sync', groupId, hit, missed, grade, cuePlayed, angle }
+      this.dailySeed = dailySeed;
+      this.rng = dailySeed ? seedRng(dailySeed) : null;
+      this.notes = [];          // { id, beat, orbit, kind: 'tap'|'flip'|'double'|'sync'|'clamp'|'hold', groupId, lockDur, reqHits, hitsDone, holdDur, endAngle, holding, holdProgress, holdLastTick, headGrade, engaged, hit, missed, grade, cuePlayed, angle }
       this.flips = [];          // sorted list of { beat, dirAfter } (dir is +1 or -1)
+      this.locks = [[], [], []]; // per-orbit sorted list of { start, end, noteId }
       this.nextNoteId = 1;
       this.nextGroupId = 1;
       this.generatedUpToBeat = 4; // beats 0..3.99 = 4-beat count-in
@@ -1572,21 +2217,51 @@ window.EdmLoop={create:create,version:'0.2'};
     }
 
     // Exact closed-form continuous angle for any orbit at any beat!
-    // One full revolution at speed 1.0 = 4 beats (TAU / 4 = HALF_PI rad/beat)
+    // One full revolution at speed 1.0 = 4 beats (TAU / 4 = HALF_PI rad/beat).
+    // During any CLAMP LOCK [start, end] on this orbit, angular velocity is 0 (needle held!).
     angleAt(orbit, beat) {
       let b = 0;
       let dir = 1;
       let angle = HALF_PI; // start at 12 o'clock (+Y)
-      const spd = this.speeds[orbit];
-      const rate = HALF_PI * spd;
-      for (let i = 0; i < this.flips.length; i++) {
-        const fl = this.flips[i];
-        if (beat <= fl.beat) break;
-        angle += (fl.beat - b) * dir * rate;
-        b = fl.beat;
-        dir = fl.dirAfter;
+      const rate = HALF_PI * this.speeds[orbit];
+      const flips = this.flips;
+      const locks = this.locks[orbit];
+      let fi = 0;
+      let li = 0;
+
+      while (b < beat) {
+        // Consume any flips at or before current b
+        while (fi < flips.length && flips[fi].beat <= b + 1e-9) {
+          dir = flips[fi].dirAfter;
+          fi++;
+        }
+        // Skip finished locks
+        while (li < locks.length && locks[li].end <= b + 1e-9) {
+          li++;
+        }
+
+        const curLock = (li < locks.length && locks[li].start <= b + 1e-9) ? locks[li] : null;
+        if (curLock) {
+          // Needle is CLAMPED — angle stays frozen until lock ends!
+          const nextB = Math.min(beat, curLock.end);
+          while (fi < flips.length && flips[fi].beat <= nextB + 1e-9) {
+            dir = flips[fi].dirAfter;
+            fi++;
+          }
+          b = nextB;
+          if (b >= curLock.end - 1e-9) li++;
+        } else {
+          const nextFlip = fi < flips.length ? flips[fi].beat : Infinity;
+          const nextLock = li < locks.length ? locks[li].start : Infinity;
+          const nextB = Math.min(beat, nextFlip, nextLock);
+          if (nextB > b) {
+            angle += (nextB - b) * dir * rate;
+            b = nextB;
+          } else {
+            break;
+          }
+        }
       }
-      angle += (beat - b) * dir * rate;
       return angle;
     }
 
@@ -1599,6 +2274,28 @@ window.EdmLoop={create:create,version:'0.2'};
       return dir;
     }
 
+    // Returns active unbroken clamp holding `orbit` at `beat` (or null)
+    activeClampOn(orbit, beat) {
+      for (let i = 0; i < this.notes.length; i++) {
+        const n = this.notes[i];
+        if (n.kind === 'clamp' && n.orbit === orbit && !n.hit && !n.missed) {
+          if (beat >= n.beat - 0.02 && beat <= n.beat + n.lockDur + 0.08) return n;
+        }
+      }
+      return null;
+    }
+
+    // Returns any currently engaged/engaging unbroken clamp across all orbits
+    activeAnyClamp(beat) {
+      for (let i = 0; i < this.notes.length; i++) {
+        const n = this.notes[i];
+        if (n.kind === 'clamp' && !n.hit && !n.missed) {
+          if (beat >= n.beat - 0.25 && beat <= n.beat + n.lockDur + 0.08) return n;
+        }
+      }
+      return null;
+    }
+
     ensureGenerated(currentBeat, phaseIdx) {
       const horizonBeat = currentBeat + 24;
       while (this.generatedUpToBeat < horizonBeat) {
@@ -1606,24 +2303,52 @@ window.EdmLoop={create:create,version:'0.2'};
       }
     }
 
-    _pushNote(beat, orbit, kind, groupId = 0) {
+    _pushNote(beat, orbit, kind, groupId = 0, clampOpts = null) {
+      const id = this.nextNoteId++;
       if (kind === 'flip') {
         this.currentDir = -this.currentDir;
         this.flips.push({ beat, dirAfter: this.currentDir });
       }
       const angle = this.angleAt(orbit, beat);
+      let lockDur = 0;
+      let reqHits = 1;
+      let holdDur = 0;
+      let endAngle = angle;
+      if (kind === 'clamp') {
+        lockDur = clampOpts && clampOpts.lockDur ? clampOpts.lockDur : 2.0;
+        reqHits = clampOpts && clampOpts.reqHits ? clampOpts.reqHits : 3;
+        this.locks[orbit].push({ start: beat, end: beat + lockDur, noteId: id });
+      } else if (kind === 'hold') {
+        holdDur = clampOpts && clampOpts.holdDur ? clampOpts.holdDur : 2.0;
+        endAngle = this.angleAt(orbit, beat + holdDur);
+      }
       this.notes.push({
-        id: this.nextNoteId++,
+        id,
         beat,
         orbit,
         kind,
         groupId,
+        lockDur,
+        reqHits,
+        hitsDone: 0,
+        holdDur,
+        endAngle,
+        holding: false,
+        holdProgress: 0,
+        holdLastTick: 0,
+        headGrade: null,
+        engaged: false,
         angle,
         hit: false,
         missed: false,
         grade: null,
         cuePlayed: false
       });
+    }
+
+    _pickMode(k, count) {
+      if (this.rng) return Math.floor(this.rng() * count);
+      return k % count;
     }
 
     _generatePhrase(phaseIdx) {
@@ -1633,31 +2358,43 @@ window.EdmLoop={create:create,version:'0.2'};
       const k = this.phraseCount++;
 
       // Phrase templates are musical 8-beat EDM blocks tailored to current Endless phase!
+      // Strict 1-button invariant: NO other notes overlap during any HOLD [beat, beat + holdDur + 0.5].
       if (orbits === 1) {
-        // PHASE 1: Crisp 1-axis ignition groove + signature FLIP introduction!
+        // PHASE 1: Crisp 1-axis ignition + early signature FLIP, CLAMP LOCK & HOLD LONG-NOTE!
         if (k === 0) {
-          // Immediate hook: beats 4, 6, 8, 10 (clean 2-beat groove) + FLIP at 12!
           this._pushNote(b0 + 0, 0, 'tap');
           this._pushNote(b0 + 2, 0, 'tap');
           this._pushNote(b0 + 4, 0, 'tap');
           this._pushNote(b0 + 6, 0, 'tap');
-        } else if (k % 2 === 1) {
-          this._pushNote(b0 + 0, 0, 'flip'); // First FLIP at beat 12!
-          this._pushNote(b0 + 2, 0, 'tap');
-          this._pushNote(b0 + 3, 0, 'tap');
+        } else if (k === 1 || k % 4 === 1) {
+          // Beat 12 FLIP -> Beat 14 CLAMP ×3 (holds needle beats 14..16!) -> Beat 17 release tap!
+          this._pushNote(b0 + 0, 0, 'flip');
+          this._pushNote(b0 + 2, 0, 'clamp', 0, { lockDur: 2.0, reqHits: 3 });
           this._pushNote(b0 + 5, 0, 'tap');
-          this._pushNote(b0 + 6, 0, 'flip');
-        } else {
+          this._pushNote(b0 + 6.5, 0, 'flip');
+        } else if (k === 2 || k % 4 === 2) {
+          // Signature HOLD LONG-NOTE (2.0 beats smooth sustained sweep!)
+          this._pushNote(b0 + 0, 0, 'tap');
+          this._pushNote(b0 + 1, 0, 'tap');
+          this._pushNote(b0 + 2, 0, 'hold', 0, { holdDur: 2.0 });
+          this._pushNote(b0 + 5.5, 0, 'flip');
+          this._pushNote(b0 + 7, 0, 'tap');
+        } else if (k % 4 === 3) {
           this._pushNote(b0 + 0, 0, 'tap');
           this._pushNote(b0 + 1, 0, 'tap');
           this._pushNote(b0 + 2, 0, 'double');
           this._pushNote(b0 + 3, 0, 'double');
           this._pushNote(b0 + 5, 0, 'flip');
           this._pushNote(b0 + 7, 0, 'tap');
+        } else {
+          this._pushNote(b0 + 0, 0, 'tap');
+          this._pushNote(b0 + 2, 0, 'flip');
+          this._pushNote(b0 + 4, 0, 'clamp', 0, { lockDur: 2.0, reqHits: 3 });
+          this._pushNote(b0 + 7, 0, 'tap');
         }
       } else if (orbits === 2) {
-        // PHASE 2 & 3: Dual-Axis poly-orbit groove + FLIP + Electric SYNC chords!
-        const mode = k % 4;
+        // PHASE 2 & 3: Dual-Axis poly-orbit groove + FLIP + CLAMP LOCK + HOLD + Electric SYNC!
+        const mode = this._pickMode(k, 5);
         if (mode === 0) {
           this._pushNote(b0 + 0, 0, 'tap');
           this._pushNote(b0 + 1.5, 1, 'tap');
@@ -1667,15 +2404,13 @@ window.EdmLoop={create:create,version:'0.2'};
           this._pushNote(b0 + 6, 0, 'sync', gid);
           this._pushNote(b0 + 6, 1, 'sync', gid);
         } else if (mode === 1) {
+          // Needle 1 gets CLAMPED while Needle 0 keeps spinning!
           this._pushNote(b0 + 0, 1, 'tap');
-          this._pushNote(b0 + 1, 0, 'double');
-          this._pushNote(b0 + 1.5, 0, 'double');
-          this._pushNote(b0 + 3, 1, 'flip');
-          this._pushNote(b0 + 4.5, 0, 'tap');
-          this._pushNote(b0 + 6, 1, 'tap');
-          this._pushNote(b0 + 7, 0, 'tap');
+          this._pushNote(b0 + 1.5, 0, 'flip');
+          this._pushNote(b0 + 3, 1, 'clamp', 0, { lockDur: 2.0, reqHits: 3 });
+          this._pushNote(b0 + 6, 0, 'tap');
+          this._pushNote(b0 + 7, 1, 'tap');
         } else if (mode === 2) {
-          // High-energy FLIP overdrive call & response!
           this._pushNote(b0 + 0, 0, 'flip');
           this._pushNote(b0 + 1.5, 1, 'tap');
           this._pushNote(b0 + 3, 1, 'flip');
@@ -1684,18 +2419,24 @@ window.EdmLoop={create:create,version:'0.2'};
           const gid = this.nextGroupId++;
           this._pushNote(b0 + 6.5, 0, 'sync', gid);
           this._pushNote(b0 + 6.5, 1, 'sync', gid);
-        } else {
-          this._pushNote(b0 + 0, 0, 'tap');
-          this._pushNote(b0 + 1, 1, 'tap');
-          this._pushNote(b0 + 2, 0, 'tap');
+        } else if (mode === 3) {
+          this._pushNote(b0 + 0, 0, 'clamp', 0, { lockDur: 2.0, reqHits: 3 });
           this._pushNote(b0 + 3, 1, 'double');
           this._pushNote(b0 + 3.5, 1, 'double');
           this._pushNote(b0 + 5, 0, 'flip');
           this._pushNote(b0 + 6.5, 1, 'tap');
+        } else {
+          // Dual-Axis HOLD sweep on outer track -> SYNC climax!
+          this._pushNote(b0 + 0, 0, 'tap');
+          this._pushNote(b0 + 1.5, 1, 'flip');
+          this._pushNote(b0 + 3, 1, 'hold', 0, { holdDur: 2.0 });
+          const gid = this.nextGroupId++;
+          this._pushNote(b0 + 6.5, 0, 'sync', gid);
+          this._pushNote(b0 + 6.5, 1, 'sync', gid);
         }
       } else {
-        // PHASE 4+: TRIPLE PRISM & SINGULARITY ∞ — 3-Axis 3D Orchestra!
-        const mode = k % 4;
+        // PHASE 4+: TRIPLE PRISM & SINGULARITY ∞ — 3-Axis 3D Orchestra + Heavy CLAMP ×4 + Deep HOLD!
+        const mode = this._pickMode(k, 5);
         if (mode === 0) {
           this._pushNote(b0 + 0, 0, 'tap');
           this._pushNote(b0 + 1, 1, 'tap');
@@ -1706,12 +2447,9 @@ window.EdmLoop={create:create,version:'0.2'};
           this._pushNote(b0 + 6, 0, 'sync', gid);
           this._pushNote(b0 + 6, 2, 'sync', gid);
         } else if (mode === 1) {
-          this._pushNote(b0 + 0, 2, 'tap');
-          this._pushNote(b0 + 1, 1, 'double');
-          this._pushNote(b0 + 1.5, 1, 'double');
+          this._pushNote(b0 + 0, 2, 'clamp', 0, { lockDur: 2.25, reqHits: 4 });
           this._pushNote(b0 + 3, 0, 'flip');
-          this._pushNote(b0 + 4, 2, 'tap');
-          this._pushNote(b0 + 5, 1, 'flip');
+          this._pushNote(b0 + 4.5, 1, 'flip');
           const gid = this.nextGroupId++;
           this._pushNote(b0 + 6.5, 0, 'sync', gid);
           this._pushNote(b0 + 6.5, 1, 'sync', gid);
@@ -1721,11 +2459,9 @@ window.EdmLoop={create:create,version:'0.2'};
           this._pushNote(b0 + 0.5, 0, 'double');
           this._pushNote(b0 + 2, 2, 'tap');
           this._pushNote(b0 + 3, 1, 'flip');
-          this._pushNote(b0 + 4, 0, 'tap');
-          this._pushNote(b0 + 5, 2, 'tap');
-          this._pushNote(b0 + 6, 1, 'tap');
-          this._pushNote(b0 + 7, 0, 'flip');
-        } else {
+          this._pushNote(b0 + 4, 0, 'clamp', 0, { lockDur: 2.0, reqHits: 4 });
+          this._pushNote(b0 + 7, 2, 'flip');
+        } else if (mode === 3) {
           this._pushNote(b0 + 0, 1, 'tap');
           this._pushNote(b0 + 1, 2, 'tap');
           const gid = this.nextGroupId++;
@@ -1735,6 +2471,15 @@ window.EdmLoop={create:create,version:'0.2'};
           this._pushNote(b0 + 5, 0, 'double');
           this._pushNote(b0 + 5.5, 0, 'double');
           this._pushNote(b0 + 7, 2, 'tap');
+        } else {
+          // 3D Outer Orbit HOLD 2.5 beats -> Triple SYNC finale!
+          this._pushNote(b0 + 0, 0, 'tap');
+          this._pushNote(b0 + 1, 1, 'flip');
+          this._pushNote(b0 + 2.5, 2, 'hold', 0, { holdDur: 2.5 });
+          const gid = this.nextGroupId++;
+          this._pushNote(b0 + 6.5, 0, 'sync', gid);
+          this._pushNote(b0 + 6.5, 1, 'sync', gid);
+          this._pushNote(b0 + 6.5, 2, 'sync', gid);
         }
       }
 
@@ -1764,16 +2509,53 @@ window.EdmLoop={create:create,version:'0.2'};
     greats: 0,
     oks: 0,
     misses: 0,
+    breaks: 0,
+    holdsCompleted: 0,
+    activeHoldNote: null,
+    optionsOpen: false,
+    optionsAnim: 0,
+    dailyMode: store.dailyMode,
+    dailySeed: window.EdmLoop && window.EdmLoop.dailySeed ? window.EdmLoop.dailySeed() : '2026-12-19',
+    dailySongInfo: window.EdmLoop && window.EdmLoop.songInfo && window.EdmLoop.dailySeed
+      ? window.EdmLoop.songInfo(window.EdmLoop.dailySeed())
+      : { name: 'A minor · 128 BPM', bpm: 128 },
     isNewRecord: false,
     deathLockUntil: 0,
     pauseAtTime: 0,
     manualBeatOverride: null, // for deterministic automated tests
     lastRankIdx: 0,
     orbitScale: [1, 0, 0], // smooth 3D expansion animation when Axis 2 & 3 unlock!
+    // Progressive 3D Gimbal Rotation State (Inner ring -> Mid -> Outer!)
+    gimbal: [
+      { tilt: 0.56, prec: 0.3,  dir:  1, zOff: RING_SPECS[0].z, mat: new Float32Array([1,0,0, 0,1,0, 0,0,1]) },
+      { tilt: 0.28, prec: 2.4,  dir: -1, zOff: RING_SPECS[1].z, mat: new Float32Array([1,0,0, 0,1,0, 0,0,1]) },
+      { tilt: 0.10, prec: 4.5,  dir:  1, zOff: RING_SPECS[2].z, mat: new Float32Array([1,0,0, 0,1,0, 0,0,1]) }
+    ],
+    gimbalKick: 0,
     flipSpinDir: 1,
     tunnelZ: 0,
     tunnelRoll: 0,
     titleTime: 0,
+
+    // Tactile Arcade Button Physics & Juice
+    btnPress: 0,        // 0..1 physical plunge depth
+    btnVel: 0,
+    btnHeld: false,
+    btnFlash: 0,
+    btnFlashCol: '#0df5ff',
+    btnLabelPulse: 0,
+    btnRipples: [],     // { r, maxR, alpha, col }
+    btnTotalPresses: 0,
+
+    // Menu, Warp-In & Death Motion Graphics Timelines
+    titleAnim: 0,       // 0..1 intro choreography
+    warpDive: 0,        // 1..0 hyperspace dive when dropping in / retrying
+    overlayAnim: 0,     // 0..1 pause/calibration spring reveal
+    tierSwipe: 0,       // 1..0 neon wipe on tier/mode switch
+    deathT: 0,          // seconds elapsed since core shatter
+    hitstop: 0,         // brief impact freeze-frame on death
+    cracks: [],         // jagged viewport glass shatter lines on death
+    ringCollapse: 0,    // 0..1 3D orbital decoupling & tilt during death slow-mo
 
     // Smoothly interpolated palette colors
     curBg: [...PALETTES[0].bg],
@@ -1838,6 +2620,17 @@ window.EdmLoop={create:create,version:'0.2'};
     state.bannerLife = 1.85;
   }
 
+  // Transform a local point on orbit `o` through its live 3D Gimbal rotation matrix into world space!
+  function orbitPoint3D(orbit, lx, ly, lz = 0) {
+    const g = state.gimbal[orbit] || state.gimbal[0];
+    const m = g.mat;
+    return [
+      m[0] * lx + m[1] * ly + m[2] * lz,
+      m[3] * lx + m[4] * ly + m[5] * lz,
+      m[6] * lx + m[7] * ly + m[8] * lz + g.zOff
+    ];
+  }
+
   function spawnParticles(x, y, z, col, count = 18, speed = 4.8) {
     for (let i = 0; i < count; i++) {
       const a = Math.random() * TAU;
@@ -1866,28 +2659,85 @@ window.EdmLoop={create:create,version:'0.2'};
 
   function spawnCoreShatter() {
     state.shards.length = 0;
-    for (let i = 0; i < 46; i++) {
+    for (let i = 0; i < 64; i++) {
       const a = Math.random() * TAU;
       const elev = (Math.random() - 0.5) * Math.PI;
-      const sp = 2.8 + Math.random() * 6.5;
+      const sp = 2.6 + Math.random() * 7.2;
       state.shards.push({
-        x: (Math.random() - 0.5) * 0.4,
-        y: (Math.random() - 0.5) * 0.4,
-        z: (Math.random() - 0.5) * 0.4,
+        x: (Math.random() - 0.5) * 0.45,
+        y: (Math.random() - 0.5) * 0.45,
+        z: (Math.random() - 0.5) * 0.45,
         vx: Math.cos(a) * Math.cos(elev) * sp,
         vy: Math.sin(a) * Math.cos(elev) * sp,
-        vz: Math.sin(elev) * sp + 1.8,
+        vz: Math.sin(elev) * sp + 2.0,
         rx: Math.random() * TAU,
         ry: Math.random() * TAU,
-        vrx: (Math.random() - 0.5) * 10,
-        vry: (Math.random() - 0.5) * 10,
-        size: 0.14 + Math.random() * 0.24,
-        col: i % 2 === 0 ? [...state.curCore] : [...state.curRib]
+        vrx: (Math.random() - 0.5) * 12,
+        vry: (Math.random() - 0.5) * 12,
+        size: 0.12 + Math.random() * 0.25,
+        col: i % 3 === 0 ? [1.0, 0.22, 0.42] : (i % 2 === 0 ? [...state.curCore] : [...state.curRib])
       });
+    }
+    // Generate jagged HUD glass-fracture motion-graphic crack lines radiating from center!
+    state.cracks.length = 0;
+    const rays = 11;
+    for (let i = 0; i < rays; i++) {
+      const baseA = (i / rays) * TAU + (Math.random() - 0.5) * 0.28;
+      const pts = [{ r: 0.04, a: baseA }];
+      let r = 0.04;
+      let a = baseA;
+      for (let s = 0; s < 5; s++) {
+        r += 0.12 + Math.random() * 0.16;
+        a += (Math.random() - 0.5) * 0.22;
+        pts.push({ r, a });
+      }
+      state.cracks.push({ pts, width: 1.4 + Math.random() * 2.0, col: i % 2 === 0 ? '#ff2e4c' : '#ffffff' });
     }
   }
 
+  function setUserPref(key, val) {
+    if (key === 'hapticOn' || key === 'haptic') store.hapticOn = Boolean(val);
+    else if (key === 'sfxOn' || key === 'sfx') store.sfxOn = Boolean(val);
+    else if (key === 'musicOn' || key === 'music') store.musicOn = Boolean(val);
+    else if (key === 'fxOn' || key === 'fx') store.fxOn = Boolean(val);
+    else return;
+    store.muted = !store.musicOn && !store.sfxOn;
+    saveStore(store);
+    audio.applyPrefs();
+  }
+
+  function openOptions(open) {
+    state.optionsOpen = Boolean(open);
+    if (state.optionsOpen) state.optionsAnim = 0;
+    audio.sfxUiTick();
+  }
+
+  function pressTactileButton(intense = false, flashCol = null, hapticKind = null) {
+    state.btnHeld = true;
+    state.btnPress = Math.min(1.18, Math.max(state.btnPress, intense ? 1.12 : 0.95));
+    state.btnVel = intense ? 5.2 : 3.6;
+    state.btnFlash = intense ? 1.0 : 0.72;
+    if (flashCol) state.btnFlashCol = flashCol;
+    state.btnLabelPulse = 1.0;
+    state.btnTotalPresses++;
+    state.btnRipples.push({
+      r: 36,
+      maxR: intense ? 132 : 98,
+      alpha: intense ? 0.92 : 0.65,
+      col: flashCol || state.btnFlashCol
+    });
+    audio.sfxButtonDown(intense);
+    fireHaptic(hapticKind || (intense ? 'perfect' : 'tap'));
+  }
+
+  function releaseTactileButton() {
+    if (!state.btnHeld) return;
+    state.btnHeld = false;
+    audio.sfxButtonUp();
+  }
+
   function triggerPostShock(amp = 0.9, chroma = 0.85, flash = 0.14) {
+    if (!store.fxOn) return;
     state.shockR = 0.02;
     state.shockAmp = Math.max(state.shockAmp, amp);
     state.chroma = Math.max(state.chroma, chroma);
@@ -1908,22 +2758,33 @@ window.EdmLoop={create:create,version:'0.2'};
   function startRun(tierIdx = state.tierIdx) {
     state.tierIdx = tierIdx;
     const tier = TIERS[tierIdx];
+    const useDaily = Boolean(state.dailyMode && window.EdmLoop && window.EdmLoop.dailySeed);
+    const dSeed = useDaily ? window.EdmLoop.dailySeed() : null;
+    if (dSeed) {
+      state.dailySeed = dSeed;
+      state.dailySongInfo = window.EdmLoop.songInfo(dSeed);
+    }
+
     state.mode = 'playing';
-    state.phaseIdx = tier.startPhase;
-    state.bpm = tier.bpm;
-    state.chart = new EndlessChart(tier.startPhase);
+    state.phaseIdx = useDaily ? 0 : tier.startPhase;
+    state.bpm = useDaily && state.dailySongInfo ? state.dailySongInfo.bpm : tier.bpm;
+    state.chart = new EndlessChart(state.phaseIdx, dSeed);
     state.rawBeat = 0;
     state.effectiveBeat = 0;
     state.playSeconds = 0;
     state.score = 0;
     state.combo = 0;
     state.maxCombo = 0;
-    state.maxShield = tier.maxShield;
-    state.shield = tier.maxShield;
+    state.maxShield = useDaily ? 5 : tier.maxShield;
+    state.shield = state.maxShield;
     state.perfects = 0;
     state.greats = 0;
     state.oks = 0;
     state.misses = 0;
+    state.breaks = 0;
+    state.holdsCompleted = 0;
+    state.activeHoldNote = null;
+    state.optionsOpen = false;
     state.isNewRecord = false;
     state.manualBeatOverride = null;
     state.lastRankIdx = 0;
@@ -1933,11 +2794,26 @@ window.EdmLoop={create:create,version:'0.2'};
     state.rings.length = 0;
     state.popups.length = 0;
     state.shards.length = 0;
+    state.cracks.length = 0;
+    state.btnRipples.length = 0;
+    state.warpDive = 1.0;
+    state.deathT = 0;
+    state.hitstop = 0;
+    state.ringCollapse = 0;
 
-    const initOrbits = PHASES[tier.startPhase].orbits;
+    const initOrbits = PHASES[state.phaseIdx].orbits;
     state.orbitScale = [1, initOrbits >= 2 ? 1 : 0, initOrbits >= 3 ? 1 : 0];
+    const initTilts = PHASES[state.phaseIdx].gimbalTilts;
+    for (let o = 0; o < 3; o++) {
+      state.gimbal[o].tilt = initTilts[o];
+      state.gimbal[o].prec = o * 2.1;
+      state.gimbal[o].dir = o === 1 ? -1 : 1;
+      state.gimbal[o].zOff = RING_SPECS[o].z;
+      gimbalMat3(state.gimbal[o].mat, state.gimbal[o].prec, state.gimbal[o].tilt);
+    }
+    state.gimbalKick = 0;
 
-    const pal = PALETTES[PHASES[tier.startPhase].palette];
+    const pal = PALETTES[PHASES[state.phaseIdx].palette];
     state.curBg = [...pal.bg];
     state.curWallA = [...pal.wallA];
     state.curWallB = [...pal.wallB];
@@ -1945,7 +2821,7 @@ window.EdmLoop={create:create,version:'0.2'};
     state.curCore = [...pal.core];
 
     state.chart.ensureGenerated(0, state.phaseIdx);
-    audio.startSong(tier.bpm, PHASES[tier.startPhase].edmLevel, {
+    audio.startSong(state.bpm, PHASES[state.phaseIdx].edmLevel, {
       onDrop: (ev) => {
         if (state.mode !== 'playing') return;
         const liveBpm = Math.round(audio.getBpm());
@@ -1966,50 +2842,89 @@ window.EdmLoop={create:create,version:'0.2'};
           state.camZoomPunch = Math.max(state.camZoomPunch, 0.12);
         }
       }
-    });
-    triggerPostShock(0.75, 0.7, 0.16);
-    triggerBanner(`${tier.name} // PHASE ${tier.startPhase + 1}`, PHASES[tier.startPhase].name, pal.cssPrimary);
+    }, dSeed);
+    state.bpm = Math.round(audio.getBpm());
+    triggerPostShock(0.85, 0.78, 0.18);
+    if (useDaily) {
+      triggerBanner(`DAILY // ${dSeed}`, state.dailySongInfo.name, pal.cssAccent);
+    } else {
+      triggerBanner(`${tier.name} // PHASE ${state.phaseIdx + 1}`, PHASES[state.phaseIdx].name, pal.cssPrimary);
+    }
   }
 
   function startCalibrationMode() {
     state.mode = 'calibrate';
+    state.overlayAnim = 0;
     state.calTaps = [];
     state.calResultMs = null;
+    audio.sfxUiTick();
     audio.startCalibration();
   }
 
   function exitCalibrationMode() {
     audio.stopSong();
+    audio.sfxUiTick();
     state.mode = 'title';
+    state.titleAnim = 0;
   }
 
   function togglePause() {
     if (state.mode === 'playing') {
       state.mode = 'paused';
+      state.optionsOpen = false;
+      state.overlayAnim = 0;
       state.pauseAtTime = audio.now();
+      if (state.activeHoldNote) {
+        state.activeHoldNote.holding = false;
+        state.activeHoldNote = null;
+      }
+      audio.sfxUiTick();
       audio.pauseSong();
     } else if (state.mode === 'paused') {
       state.mode = 'playing';
+      state.optionsOpen = false;
+      audio.sfxUiTick();
       audio.resumeSong();
     }
   }
 
   function triggerGameOver() {
     state.mode = 'gameover';
+    state.optionsOpen = false;
+    if (state.activeHoldNote) {
+      state.activeHoldNote.holding = false;
+      state.activeHoldNote = null;
+    }
     state.bannerLife = 0;
-    state.deathLockUntil = performance.now() + 360;
+    state.deathT = 0;
+    state.hitstop = 0.085;
+    state.ringCollapse = 0;
+    state.deathLockUntil = performance.now() + 520;
     audio.failSong();
     audio.sfxShatter();
     spawnCoreShatter();
-    triggerPostShock(1.35, 1.5, 0.32);
-    state.shake = 0.65;
+    triggerPostShock(1.45, 1.65, 0.38);
+    if (store.fxOn) state.shake = 0.78;
+    fireHaptic('fail');
 
-    if (state.playSeconds > (store.bestSec[state.tierIdx] || 0)) {
-      store.bestSec[state.tierIdx] = state.playSeconds;
-      state.isNewRecord = true;
-    }
-    if (state.score > (store.bestScore[state.tierIdx] || 0)) {
-      store.bestScore[state.tierIdx] = state.score;
+    if (state.dailyMode) {
+      const sameDay = store.dailyBest && store.dailyBest.date === state.dailySeed;
+      const prevSec = sameDay ? store.dailyBest.sec : 0;
+      const prevScore = sameDay ? store.dailyBest.score : 0;
+      if (state.playSeconds > prevSec) {
+        store.dailyBest = { date: state.dailySeed, sec: state.playSeconds, score: Math.max(prevScore, state.score) };
+        state.isNewRecord = true;
+      } else if (sameDay && state.score > prevScore) {
+        store.dailyBest.score = state.score;
+      }
+    } else {
+      if (state.playSeconds > (store.bestSec[state.tierIdx] || 0)) {
+        store.bestSec[state.tierIdx] = state.playSeconds;
+        state.isNewRecord = true;
+      }
+      if (state.score > (store.bestScore[state.tierIdx] || 0)) {
+        store.bestScore[state.tierIdx] = state.score;
+      }
     }
     saveStore(store);
   }
@@ -2041,12 +2956,65 @@ window.EdmLoop={create:create,version:'0.2'};
     if (state.mode !== 'playing' || !state.chart) return null;
     const effBeat = computeEffectiveBeat();
 
-    // Find closest unhit, non-missed note (or SYNC group) within OK window
+    // 1. CHECK ACTIVE / ENGAGING CLAMP LOCK NOTE FIRST (Needle-Holding Mash Gimmick!)
+    for (let i = 0; i < state.chart.notes.length; i++) {
+      const n = state.chart.notes[i];
+      if (n.kind !== 'clamp' || n.hit || n.missed) continue;
+      const startSec = beatDeltaSec(effBeat, n.beat);
+      const endSec = beatDeltaSec(effBeat, n.beat + n.lockDur);
+      if (startSec >= -WIN_OK && endSec <= 0.14) {
+        n.engaged = true;
+        n.hitsDone++;
+        const spec = RING_SPECS[n.orbit];
+        const [cx, cy, cz] = orbitPoint3D(n.orbit, Math.cos(n.angle) * spec.radius, Math.sin(n.angle) * spec.radius, 0.2);
+
+        state.combo++;
+        if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+        const tierMult = state.dailyMode ? 1.25 : TIERS[state.tierIdx].scoreMult;
+
+        if (n.hitsDone >= n.reqHits) {
+          // SHATTER BREAK!!
+          n.hit = true;
+          n.grade = 'PERFECT';
+          state.perfects++;
+          state.breaks++;
+          state.score += Math.round(420 * (1 + Math.min(state.combo, 60) * 0.04) * tierMult);
+          if (state.combo > 0 && state.combo % 16 === 0 && state.shield < state.maxShield) {
+            state.shield++;
+            spawnPopup(0, 0.3, 0.7, '+1 SHIELD', '#52ff8a', false);
+          }
+          pressTactileButton(true, '#ffd61f', 'break');
+          audio.sfxClampBreak();
+          spawnParticles(cx, cy, cz, CLAMP_JAW, 30, 7.0);
+          spawnParticles(cx, cy, cz, CLAMP_COLOR, 20, 5.5);
+          spawnShockRing(cx, cy, cz, CLAMP_JAW, 3.4);
+          triggerPostShock(1.18, 1.05, 0.22);
+          state.camZoomPunch = 0.68;
+          if (store.fxOn) state.shake = 0.26;
+          spawnPopup(cx, cy, cz + 0.12, '⚡ BREAK!', '#ffd61f', true);
+          return { grade: 'BREAK', kind: 'clamp', hitsDone: n.hitsDone, reqHits: n.reqHits, deltaMs: Math.round(startSec * 1000) };
+        } else {
+          // CRACK HIT (remaining hits to shatter!)
+          const left = n.reqHits - n.hitsDone;
+          state.score += Math.round(110 * tierMult);
+          pressTactileButton(true, '#ff2e9e', 'tap');
+          audio.sfxClampHit(n.hitsDone, n.reqHits);
+          spawnParticles(cx, cy, cz, CLAMP_COLOR, 12, 4.4);
+          spawnShockRing(cx, cy, cz, CLAMP_COLOR, 1.6);
+          state.camZoomPunch = 0.32;
+          if (store.fxOn) state.chroma = Math.max(state.chroma, 0.45);
+          spawnPopup(cx, cy, cz + 0.1, `LOCK ×${left}`, '#ff4ad2', false);
+          return { grade: 'CLAMP_HIT', kind: 'clamp', hitsDone: n.hitsDone, reqHits: n.reqHits, deltaMs: Math.round(startSec * 1000) };
+        }
+      }
+    }
+
+    // 2. STANDARD TIMING JUDGMENT (TAP / DOUBLE / FLIP / SYNC / HOLD HEAD)
     let bestNote = null;
     let bestAbsSec = Infinity;
     for (let i = 0; i < state.chart.notes.length; i++) {
       const n = state.chart.notes[i];
-      if (n.hit || n.missed) continue;
+      if (n.hit || n.missed || n.holding || n.kind === 'clamp') continue;
       const diffSec = beatDeltaSec(effBeat, n.beat);
       const absSec = Math.abs(diffSec);
       if (absSec <= WIN_OK && absSec < bestAbsSec) {
@@ -2056,16 +3024,16 @@ window.EdmLoop={create:create,version:'0.2'};
     }
 
     if (!bestNote) {
-      // Ignore stray taps during initial 4-beat count-in
+      // Tactile button still clicks & plunges crisply even on empty tap!
+      pressTactileButton(false, PALETTES[PHASES[state.phaseIdx].palette].cssPrimary, 'tap');
       if (effBeat < 3.4) {
         state.camZoomPunch = 0.16;
         return null;
       }
-      // Subtle early/empty tap feedback without punishing wildly far from any note
       let nearest = Infinity;
       for (let i = 0; i < state.chart.notes.length; i++) {
         const n = state.chart.notes[i];
-        if (!n.hit && !n.missed) {
+        if (!n.hit && !n.missed && !n.holding) {
           nearest = Math.min(nearest, Math.abs(beatDeltaSec(effBeat, n.beat)));
         }
       }
@@ -2073,6 +3041,42 @@ window.EdmLoop={create:create,version:'0.2'};
         registerMiss(null, 'EARLY');
       }
       return { grade: 'MISS', deltaMs: Math.round(nearest * 1000) };
+    }
+
+    // 2B. HOLD (LONG-NOTE) HEAD LOCK-IN! Keep holding until tail cap!
+    if (bestNote.kind === 'hold') {
+      let headGrade = 'OK';
+      let headPts = 100;
+      if (bestAbsSec <= WIN_PERFECT) { headGrade = 'PERFECT'; headPts = 180; }
+      else if (bestAbsSec <= WIN_GREAT) { headGrade = 'GREAT'; headPts = 140; }
+
+      bestNote.holding = true;
+      bestNote.engaged = true;
+      bestNote.headGrade = headGrade;
+      bestNote.holdProgress = clamp((effBeat - bestNote.beat) / bestNote.holdDur, 0, 1);
+      bestNote.holdLastTick = 0;
+      state.activeHoldNote = bestNote;
+
+      state.combo++;
+      if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+      const tierMult = state.dailyMode ? 1.25 : TIERS[state.tierIdx].scoreMult;
+      state.score += Math.round(headPts * (1 + Math.min(state.combo, 60) * 0.03) * tierMult);
+
+      const spec = RING_SPECS[bestNote.orbit];
+      const [hx, hy, hz] = orbitPoint3D(bestNote.orbit, Math.cos(bestNote.angle) * spec.radius, Math.sin(bestNote.angle) * spec.radius, 0.18);
+      spawnParticles(hx, hy, hz, HOLD_COLOR, 16, 4.6);
+      spawnShockRing(hx, hy, hz, HOLD_COLOR, 2.0);
+      pressTactileButton(true, '#14ffb8', 'perfect');
+      audio.startHoldNote(bestNote.holdDur, bestNote.beat);
+      state.camZoomPunch = 0.28;
+      spawnPopup(hx, hy, hz + 0.12, 'HOLD!', '#14ffb8', false);
+      return {
+        grade: 'HOLD_START',
+        headGrade,
+        kind: 'hold',
+        holdDur: bestNote.holdDur,
+        deltaMs: Math.round(beatDeltaSec(effBeat, bestNote.beat) * 1000)
+      };
     }
 
     // Collect either the single note OR all notes in the same SYNC group (no double-scoring!)
@@ -2089,7 +3093,6 @@ window.EdmLoop={create:create,version:'0.2'};
     state.combo++;
     if (state.combo > state.maxCombo) state.maxCombo = state.combo;
 
-    // Shield recharge every 16 combo!
     if (state.combo > 0 && state.combo % 16 === 0 && state.shield < state.maxShield) {
       state.shield++;
       spawnPopup(0, 0.3, 0.7, '+1 SHIELD', '#52ff8a', false);
@@ -2097,7 +3100,8 @@ window.EdmLoop={create:create,version:'0.2'};
 
     const isSync = hitGroup.length > 1 || bestNote.kind === 'sync';
     const isFlip = bestNote.kind === 'flip';
-    const mult = (1 + Math.min(state.combo, 60) * 0.04) * TIERS[state.tierIdx].scoreMult * (isSync ? 2.0 : isFlip ? 1.5 : 1.0);
+    const tierMult = state.dailyMode ? 1.25 : TIERS[state.tierIdx].scoreMult;
+    const mult = (1 + Math.min(state.combo, 60) * 0.04) * tierMult * (isSync ? 2.0 : isFlip ? 1.5 : 1.0);
     state.score += Math.round(basePts * mult);
 
     for (let i = 0; i < hitGroup.length; i++) {
@@ -2105,39 +3109,90 @@ window.EdmLoop={create:create,version:'0.2'};
       n.hit = true;
       n.grade = grade;
       const spec = RING_SPECS[n.orbit];
-      const hx = Math.cos(n.angle) * spec.radius;
-      const hy = Math.sin(n.angle) * spec.radius;
-      const hz = spec.z + 0.15;
+      const [hx, hy, hz] = orbitPoint3D(n.orbit, Math.cos(n.angle) * spec.radius, Math.sin(n.angle) * spec.radius, 0.15);
       const pCol = isFlip ? FLIP_COLOR : isSync ? SYNC_COLOR : state.curAxis[n.orbit];
       spawnParticles(hx, hy, hz, pCol, isSync ? 28 : isFlip ? 24 : 16, isSync ? 6.5 : 5.0);
       spawnShockRing(hx, hy, hz, pCol, isSync ? 3.2 : 2.1);
     }
 
-    // Visual & Audio payoff!
+    const btnCol = isFlip ? '#ff8a1f' : isSync ? '#ffe838' : grade === 'PERFECT' ? '#0df5ff' : grade === 'GREAT' ? '#52ff8a' : '#ffd61f';
+    pressTactileButton(grade === 'PERFECT' || isFlip || isSync, btnCol, isFlip ? 'flip' : grade === 'PERFECT' ? 'perfect' : 'tap');
     audio.sfxSnap(grade, state.combo, isSync ? 'sync' : isFlip ? 'flip' : bestNote.kind);
     const mainSpec = RING_SPECS[bestNote.orbit];
-    const mx = Math.cos(bestNote.angle) * mainSpec.radius;
-    const my = Math.sin(bestNote.angle) * mainSpec.radius;
-    const mz = mainSpec.z + 0.25;
+    const [mx, my, mz] = orbitPoint3D(bestNote.orbit, Math.cos(bestNote.angle) * mainSpec.radius, Math.sin(bestNote.angle) * mainSpec.radius, 0.25);
 
     if (isFlip) {
       state.camRollTarget = -state.camRollTarget || (state.chart.dirAt(bestNote.beat) * 0.22);
+      state.gimbalKick = Math.max(state.gimbalKick, 0.24);
+      state.gimbal[0].dir *= -1;
+      if (state.phaseIdx >= 2) state.gimbal[1].dir *= -1;
       triggerPostShock(0.95, 0.95, 0.16);
       state.camZoomPunch = 0.55;
       spawnPopup(mx, my, mz, `⇄ FLIP ${grade}!`, '#ff8a1f', true);
     } else if (isSync) {
       triggerPostShock(1.15, 1.1, 0.22);
       state.camZoomPunch = 0.7;
-      state.shake = 0.28;
+      if (store.fxOn) state.shake = 0.28;
       spawnPopup(mx, my, mz, `⚡ SYNC ${grade}!`, '#ffe838', true);
     } else {
       state.camZoomPunch = grade === 'PERFECT' ? 0.36 : 0.22;
-      state.chroma = Math.max(state.chroma, grade === 'PERFECT' ? 0.42 : 0.22);
-      const colCss = grade === 'PERFECT' ? '#0df5ff' : grade === 'GREAT' ? '#52ff8a' : '#ffd61f';
-      spawnPopup(mx, my, mz, grade, colCss, grade === 'PERFECT');
+      if (store.fxOn) state.chroma = Math.max(state.chroma, grade === 'PERFECT' ? 0.42 : 0.22);
+      spawnPopup(mx, my, mz, grade, btnCol, grade === 'PERFECT');
     }
 
     return { grade, deltaMs: Math.round(beatDeltaSec(effBeat, bestNote.beat) * 1000) };
+  }
+
+  function completeHoldNote(n, cleanRelease = false) {
+    if (!n || n.hit || n.missed) return null;
+    n.holding = false;
+    n.hit = true;
+    n.holdProgress = 1;
+    n.grade = n.headGrade || 'PERFECT';
+    if (state.activeHoldNote === n) state.activeHoldNote = null;
+
+    state.holdsCompleted++;
+    state.perfects++;
+    state.combo++;
+    if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+    if (state.combo > 0 && state.combo % 16 === 0 && state.shield < state.maxShield) {
+      state.shield++;
+      spawnPopup(0, 0.3, 0.7, '+1 SHIELD', '#52ff8a', false);
+    }
+    const tierMult = state.dailyMode ? 1.25 : TIERS[state.tierIdx].scoreMult;
+    state.score += Math.round((cleanRelease ? 480 : 440) * (1 + Math.min(state.combo, 60) * 0.04) * tierMult);
+
+    const spec = RING_SPECS[n.orbit];
+    const [ex, ey, ez] = orbitPoint3D(n.orbit, Math.cos(n.endAngle) * spec.radius, Math.sin(n.endAngle) * spec.radius, 0.2);
+    audio.endHoldNote(true);
+    fireHaptic('break');
+    spawnParticles(ex, ey, ez, HOLD_COLOR, 26, 6.4);
+    spawnParticles(ex, ey, ez, HOLD_TAIL, 16, 5.2);
+    spawnShockRing(ex, ey, ez, HOLD_COLOR, 3.2);
+    triggerPostShock(1.05, 0.92, 0.18);
+    state.camZoomPunch = 0.56;
+    if (store.fxOn) state.shake = 0.18;
+    spawnPopup(ex, ey, ez + 0.12, '★ HOLD PERFECT!', '#14ffb8', true);
+    return { grade: 'HOLD_PERFECT', kind: 'hold' };
+  }
+
+  function handleSnapRelease() {
+    releaseTactileButton();
+    if (state.mode !== 'playing' || !state.activeHoldNote) return null;
+    const n = state.activeHoldNote;
+    const effBeat = computeEffectiveBeat();
+    const remSec = beatDeltaSec(n.beat + n.holdDur, effBeat);
+    if (remSec <= WIN_GREAT + 0.03) {
+      return completeHoldNote(n, true);
+    }
+    // Released too early -> HOLD BREAK!
+    n.holding = false;
+    n.missed = true;
+    state.activeHoldNote = null;
+    audio.endHoldNote(false);
+    fireHaptic('fail');
+    registerMiss(n, 'HOLD BREAK');
+    return { grade: 'HOLD_BREAK', kind: 'hold', progress: Number(n.holdProgress.toFixed(2)) };
   }
 
   function registerMiss(note, label = 'MISS') {
@@ -2145,12 +3200,15 @@ window.EdmLoop={create:create,version:'0.2'};
     state.misses++;
     state.shield = Math.max(0, state.shield - 1);
     audio.sfxMiss();
-    state.shake = 0.42;
-    state.chroma = Math.max(state.chroma, 1.15);
+    if (store.fxOn) {
+      state.shake = 0.42;
+      state.chroma = Math.max(state.chroma, 1.15);
+    }
 
     if (note) {
       const spec = RING_SPECS[note.orbit];
-      spawnPopup(Math.cos(note.angle) * spec.radius, Math.sin(note.angle) * spec.radius, spec.z + 0.2, label, '#ff2e4c', true);
+      const [px, py, pz] = orbitPoint3D(note.orbit, Math.cos(note.angle) * spec.radius, Math.sin(note.angle) * spec.radius, 0.2);
+      spawnPopup(px, py, pz, label, '#ff2e4c', true);
     } else {
       spawnPopup(0, -0.5, 0.6, label, '#ff2e4c', true);
     }
@@ -2177,13 +3235,22 @@ window.EdmLoop={create:create,version:'0.2'};
       if (effectiveSec >= PHASES[i].minSec) { targetPhase = i; break; }
     }
     if (targetPhase > state.phaseIdx) {
+      const prevTilts = PHASES[state.phaseIdx].gimbalTilts;
       state.phaseIdx = targetPhase;
       const p = PHASES[state.phaseIdx];
       audio.setEdmLevel(p.edmLevel);
       audio.sfxPhaseUp();
+      // Trigger stereo-sweeping EdmLoop v0.5 gimbal servo whoosh for newly tilted ring (inner -> mid -> outer)!
+      let tiltRing = -1;
+      for (let o = 0; o < 3; o++) {
+        if (p.gimbalTilts[o] > 0.05 && prevTilts[o] <= 0.05) { tiltRing = o; break; }
+      }
+      if (tiltRing >= 0) {
+        audio.sfxGimbalTilt(tiltRing, state.gimbal[tiltRing].dir, 2);
+      }
       triggerPostShock(1.2, 1.1, 0.24);
       const pal = PALETTES[p.palette];
-      triggerBanner(`PHASE ${state.phaseIdx + 1} // ${p.name}`, `${p.orbits} AXIS ACTIVE`, pal.cssPrimary);
+      triggerBanner(`PHASE ${state.phaseIdx + 1} // ${p.name}`, `${p.orbits} AXIS · ${p.gimbalLabel}`, pal.cssPrimary);
     }
 
     // Super Hexagon Rank Milestone notification!
@@ -2212,7 +3279,7 @@ window.EdmLoop={create:create,version:'0.2'};
       state.camRollTarget = curDir * 0.19;
     }
 
-    // Note telegraphs & UNIFIED auto-MISS expiration using effectiveBeat!
+    // Note telegraphs, CLAMP engagement & UNIFIED auto-MISS expiration using effectiveBeat!
     const missedGroups = new Set();
     for (let i = 0; i < state.chart.notes.length; i++) {
       const n = state.chart.notes[i];
@@ -2224,13 +3291,51 @@ window.EdmLoop={create:create,version:'0.2'};
         audio.sfxFlipCue();
       }
 
+      // CLAMP LOCK: Engage metallic clamp jaws the moment needle arrives at n.beat!
+      if (n.kind === 'clamp') {
+        if (!n.engaged && effBeat >= n.beat - 0.02) {
+          n.engaged = true;
+          audio.sfxClampEngage();
+          const spec = RING_SPECS[n.orbit];
+          const [cx, cy, cz] = orbitPoint3D(n.orbit, Math.cos(n.angle) * spec.radius, Math.sin(n.angle) * spec.radius, 0.18);
+          spawnParticles(cx, cy, cz, CLAMP_JAW, 10, 3.6);
+          state.shake = Math.max(state.shake, 0.16);
+        }
+        const overSec = beatDeltaSec(effBeat, n.beat + n.lockDur);
+        if (overSec > 0.14) {
+          n.missed = true;
+          registerMiss(n, 'JAMMED!');
+          if (state.mode !== 'playing') return;
+        }
+        continue;
+      }
+
+      // HOLD (LONG-NOTE): Track live progress, rhythmic pulses & auto-complete at tail!
+      if (n.kind === 'hold' && n.holding) {
+        n.holdProgress = clamp((effBeat - n.beat) / n.holdDur, 0, 1);
+        const ticks = Math.floor((effBeat - n.beat) * 2);
+        if (ticks > n.holdLastTick && ticks > 0 && effBeat < n.beat + n.holdDur - 0.05) {
+          n.holdLastTick = ticks;
+          audio.tickHoldNote(ticks);
+          fireHaptic('hold');
+          const curA = state.chart.angleAt(n.orbit, effBeat);
+          const spec = RING_SPECS[n.orbit];
+          const [hx, hy, hz] = orbitPoint3D(n.orbit, Math.cos(curA) * spec.radius, Math.sin(curA) * spec.radius, 0.2);
+          spawnParticles(hx, hy, hz, HOLD_COLOR, 7, 3.6);
+          state.camZoomPunch = Math.max(state.camZoomPunch, 0.16);
+        }
+        if (effBeat >= n.beat + n.holdDur - 0.03) {
+          completeHoldNote(n, false);
+        }
+        continue;
+      }
+
       const lateSec = beatDeltaSec(effBeat, n.beat);
       if (lateSec > WIN_MISS) {
         n.missed = true;
         if (n.groupId > 0) {
           if (!missedGroups.has(n.groupId)) {
             missedGroups.add(n.groupId);
-            // Mark siblings missed together so a SYNC group only counts as 1 miss
             for (let j = i + 1; j < state.chart.notes.length; j++) {
               if (state.chart.notes[j].groupId === n.groupId) state.chart.notes[j].missed = true;
             }
@@ -2293,39 +3398,81 @@ window.EdmLoop={create:create,version:'0.2'};
       state.shockAmp = Math.max(0, state.shockAmp - dt * 2.1);
     }
 
-    // Tunnel warp speed & twist (FEVER boost at 12+ combo!)
+    // Update menu/warp/death/button motion graphics timelines
+    if (state.mode === 'title') state.titleAnim = Math.min(1, state.titleAnim + dt * 2.2);
+    if (state.mode === 'paused' || state.mode === 'calibrate') state.overlayAnim = Math.min(1, state.overlayAnim + dt * 4.8);
+    if (state.optionsOpen) state.optionsAnim = Math.min(1, state.optionsAnim + dt * 5.2);
+    if (state.warpDive > 0) state.warpDive = Math.max(0, state.warpDive - dt * 3.2);
+    if (state.tierSwipe > 0) state.tierSwipe = Math.max(0, state.tierSwipe - dt * 3.4);
+
+    // Tactile Arcade Button spring-damper physics (snappy mechanical return!)
+    const targetPress = state.btnHeld ? 0.86 : 0;
+    const springF = (targetPress - state.btnPress) * 320 - state.btnVel * 22;
+    state.btnVel += springF * dt;
+    state.btnPress = clamp(state.btnPress + state.btnVel * dt, -0.08, 1.2);
+    state.btnFlash = Math.max(0, state.btnFlash - dt * 3.8);
+    state.btnLabelPulse = Math.max(0, state.btnLabelPulse - dt * 5.0);
+    for (let i = state.btnRipples.length - 1; i >= 0; i--) {
+      const rp = state.btnRipples[i];
+      rp.r = lerp(rp.r, rp.maxR, Math.min(1, dt * 9.5));
+      rp.alpha -= dt * 2.4;
+      if (rp.alpha <= 0.01) state.btnRipples.splice(i, 1);
+    }
+
+    // Death hitstop & slow-motion choreography (synced with 0.6s EdmLoop.fail() tape-stop!)
+    let simDt = dt;
+    if (state.mode === 'gameover') {
+      state.deathT += dt;
+      if (state.hitstop > 0) {
+        state.hitstop = Math.max(0, state.hitstop - dt);
+        simDt = dt * 0.04;
+      } else if (state.deathT < 0.7) {
+        simDt = dt * 0.32; // dramatic slow-mo shard collapse!
+      }
+      state.ringCollapse = smoothstep(clamp((state.deathT - 0.06) / 0.85, 0, 1));
+    }
+
+    // Tunnel warp speed & twist (FEVER boost at 12+ combo + Warp Dive surge!)
     const fever = (state.mode === 'playing' && state.combo >= 12) ? 1.0 : 0.0;
-    const speedFactor = state.mode === 'playing' ? (1.0 + state.phaseIdx * 0.24 + fever * 0.35) : 0.72;
-    state.tunnelZ = (state.tunnelZ + dt * 10.5 * speedFactor) % 2.4;
-    state.tunnelRoll += dt * 0.34 * state.flipSpinDir * speedFactor;
+    const diveBoost = state.warpDive * state.warpDive * 3.2;
+    const speedFactor = state.mode === 'playing' ? (1.0 + state.phaseIdx * 0.24 + fever * 0.35 + diveBoost)
+                      : state.mode === 'gameover' ? Math.max(0.08, 1.0 - state.deathT * 1.4)
+                      : 0.72;
+    state.tunnelZ = (state.tunnelZ + simDt * 10.5 * speedFactor) % 2.4;
+    state.tunnelRoll += simDt * 0.34 * state.flipSpinDir * speedFactor;
 
     // Dynamic 3D Camera Rig (Portrait mobile vs Widescreen desktop adaptive!)
     const aspect = gfx.w / gfx.h;
     const targetPitch = state.mode === 'title' ? 38 * DEG2RAD
-                      : state.mode === 'gameover' ? 44 * DEG2RAD
+                      : state.mode === 'gameover' ? (44 + state.ringCollapse * 10) * DEG2RAD
                       : (26 + Math.sin(nowSec * 0.7) * 4.5) * DEG2RAD;
     const targetYaw = state.mode === 'title' ? Math.sin(nowSec * 0.38) * 0.35
+                    : state.mode === 'gameover' ? Math.sin(state.deathT * 0.8) * 0.28
                     : Math.sin(nowSec * 0.45) * 0.11;
 
     state.camPitch = lerp(state.camPitch, targetPitch, Math.min(1, dt * 3.8));
     state.camYaw   = lerp(state.camYaw,   targetYaw,   Math.min(1, dt * 3.5));
-    state.camRoll  = lerp(state.camRoll,  state.mode === 'playing' ? state.camRollTarget : 0, Math.min(1, dt * 4.5));
+    state.camRoll  = lerp(state.camRoll,  state.mode === 'playing' ? state.camRollTarget : (state.mode === 'gameover' ? state.ringCollapse * 0.24 : 0), Math.min(1, dt * 4.5));
 
-    // Adaptive distance so outer 3.18-unit 3D ring fits 84% width on narrow portrait phones!
+    // Adaptive distance (slightly lifted center on portrait mobile to frame the tactile SNAP button cleanly!)
     const baseDist = aspect < 1.0
-      ? 8.7 / Math.max(aspect * 1.12, 0.54)
-      : 8.6;
-    const dist = baseDist - kickPulse * 0.32 - state.camZoomPunch * 0.55;
-    const shakeX = (Math.random() - 0.5) * state.shake * 0.45;
-    const shakeY = (Math.random() - 0.5) * state.shake * 0.45;
+      ? 9.05 / Math.max(aspect * 1.12, 0.54)
+      : 8.75;
+    const warpPull = state.warpDive * state.warpDive * 3.4;
+    const dist = baseDist - kickPulse * 0.32 - state.camZoomPunch * 0.55 - warpPull + state.ringCollapse * 1.25;
+    const shakeScale = store.fxOn ? 1 : 0;
+    const shakeX = (Math.random() - 0.5) * state.shake * 0.45 * shakeScale;
+    const shakeY = (Math.random() - 0.5) * state.shake * 0.45 * shakeScale;
 
     const camX = Math.sin(state.camYaw) * dist + shakeX;
     const camY = -Math.sin(state.camPitch) * dist + shakeY;
     const camZ = Math.cos(state.camPitch) * Math.cos(state.camYaw) * dist;
     gfx.camPos = [camX, camY, camZ];
 
-    mat4Perspective(projMat, 48 * DEG2RAD, aspect, 0.2, 85);
-    mat4LookAt(viewMat, gfx.camPos, [0, state.mode === 'title' ? 0.35 : -0.1, 0], [0, 1, 0]);
+    const fovDeg = 48 + state.warpDive * 16;
+    const lookY = state.mode === 'title' ? 0.35 : (aspect < 1.0 ? -0.45 : -0.18);
+    mat4Perspective(projMat, fovDeg * DEG2RAD, aspect, 0.2, 85);
+    mat4LookAt(viewMat, gfx.camPos, [0, lookY, 0], [0, 1, 0]);
     mat4RotateZ(rollMat, state.camRoll);
     mat4Mul(tmpMat, rollMat, viewMat);
     mat4Mul(gfx.vp, projMat, tmpMat);
@@ -2396,7 +3543,7 @@ window.EdmLoop={create:create,version:'0.2'};
     // ---- C. 3D HYPERSPACE WARP STREAKS ----
     for (let i = 0; i < state.stars.length; i++) {
       const st = state.stars[i];
-      st.z += st.speed * dt * speedFactor;
+      st.z += st.speed * simDt * speedFactor;
       if (st.z > 6) st.z = -38;
       const a = clamp((st.z + 38) / 36, 0, 1) * 0.55;
       gfx.pushBeam([st.x, st.y, st.z], [st.x, st.y, st.z - st.len * speedFactor], 0.018, state.curRib, a);
@@ -2415,9 +3562,9 @@ window.EdmLoop={create:create,version:'0.2'};
     } else {
       for (let i = 0; i < state.shards.length; i++) {
         const sh = state.shards[i];
-        sh.x += sh.vx * dt; sh.y += sh.vy * dt; sh.z += sh.vz * dt;
-        sh.vx *= 0.98; sh.vy *= 0.98; sh.vz -= 2.2 * dt;
-        sh.rx += sh.vrx * dt; sh.ry += sh.vry * dt;
+        sh.x += sh.vx * simDt; sh.y += sh.vy * simDt; sh.z += sh.vz * simDt;
+        sh.vx *= 0.985; sh.vy *= 0.985; sh.vz -= 1.8 * simDt;
+        sh.rx += sh.vrx * simDt; sh.ry += sh.vry * simDt;
         const c1 = Math.cos(sh.rx) * sh.size, s1 = Math.sin(sh.rx) * sh.size;
         const c2 = Math.cos(sh.ry) * sh.size, s2 = Math.sin(sh.ry) * sh.size;
         gfx.pushTri(
@@ -2425,76 +3572,144 @@ window.EdmLoop={create:create,version:'0.2'};
           [sh.x + c1, sh.y + s1, sh.z],
           [sh.x - s2, sh.y + c2, sh.z + sh.size],
           [sh.x - c1, sh.y - s1, sh.z - sh.size * 0.5],
-          [0, 0, 1], sh.col, 0.9
+          [0, 0, 1], sh.col, clamp(1.1 - state.deathT * 0.25, 0.25, 0.95)
         );
       }
     }
 
-    // ---- E. 3D MULTI-AXIS ORBITAL TRACKS, LASER STRIKERS & PRISM NOTES ----
-    const drawOrbits = (state.mode === 'title') ? 3 : 3;
+    // ---- E. 3D MULTI-AXIS GIMBAL ORBITAL TRACKS, LASER STRIKERS & PRISM NOTES ----
+    // Progressive 3D Gimbal: Inner ring tilts & precesses first, then Mid, then Outer!
+    state.gimbalKick = lerp(state.gimbalKick, 0, Math.min(1, dt * 4.2));
+    const titleGimbalTilts = [0.56, 0.28, 0.10];
+    const phaseGimbalTilts = PHASES[state.phaseIdx].gimbalTilts;
+    const precRates = [0.76, -0.48, 0.28];
+    const drawOrbits = 3;
+
     for (let o = 0; o < drawOrbits; o++) {
+      const spec = RING_SPECS[o];
+      const g = state.gimbal[o];
+      const collapseZShift = state.mode === 'gameover' ? state.ringCollapse * (o - 1) * 1.65 : 0;
+      g.zOff = spec.z + collapseZShift;
+
+      let targetTilt = 0;
+      if (state.mode === 'title') {
+        targetTilt = titleGimbalTilts[o] + Math.sin(nowSec * (1.2 - o * 0.25) + o * 1.6) * 0.08;
+      } else if (state.mode === 'gameover') {
+        targetTilt = phaseGimbalTilts[o] + state.ringCollapse * (0.42 + o * 0.12);
+      } else {
+        const baseT = phaseGimbalTilts[o];
+        const nutation = baseT > 0.04 ? (kickPulse * 0.055 + state.gimbalKick * (o === 0 ? 0.9 : 0.45)) : 0;
+        targetTilt = Math.min(0.92, baseT + nutation);
+      }
+
+      const tiltLerp = state.mode === 'title' ? 3.5 : 4.2;
+      g.tilt = lerp(g.tilt, targetTilt, Math.min(1, dt * tiltLerp));
+      if (g.tilt > 0.02) {
+        const rateScale = state.mode === 'playing' ? (1.0 + state.phaseIdx * 0.12) : state.mode === 'gameover' ? 0.45 : 0.85;
+        g.prec += simDt * precRates[o] * g.dir * rateScale;
+      }
+      gimbalMat3(g.mat, g.prec, g.tilt);
+
       const sc = (state.mode === 'title') ? 1.0 : state.orbitScale[o];
       if (sc < 0.03) continue;
 
-      const spec = RING_SPECS[o];
-      const rad = spec.radius * sc;
-      const z = spec.z;
-      const col = state.curAxis[o];
+      const collapseExpand = state.mode === 'gameover' ? (1 + state.ringCollapse * (0.28 + o * 0.14)) : 1.0;
+      const rad = spec.radius * sc * collapseExpand;
+      const col = state.mode === 'gameover'
+        ? [lerp(state.curAxis[o][0], 1.0, state.ringCollapse * 0.6), lerp(state.curAxis[o][1], 0.16, state.ringCollapse * 0.7), lerp(state.curAxis[o][2], 0.25, state.ringCollapse * 0.7)]
+        : state.curAxis[o];
       const darkTrack = [col[0] * 0.22, col[1] * 0.22, col[2] * 0.22];
 
-      // Solid 3D Extruded Orbital Rail
-      gfx.pushArcPrism(false, rad - spec.tubeW, rad + spec.tubeW, z - spec.tubeH, z + spec.tubeH, 0, TAU, 48, darkTrack, 1.0);
+      // Enter ring `o`'s local 3D Gimbal coordinate frame!
+      gfx.setModelMatrix(g.mat, g.zOff);
+
+      // Solid 3D Extruded Orbital Rail (local z = 0)
+      gfx.pushArcPrism(false, rad - spec.tubeW, rad + spec.tubeW, -spec.tubeH, spec.tubeH, 0, TAU, 48, darkTrack, 1.0);
       // Glowing Inner & Outer Rim Halos
-      gfx.pushArcPrism(true, rad + spec.tubeW - 0.015, rad + spec.tubeW + 0.025, z + spec.tubeH, z + spec.tubeH + 0.025, 0, TAU, 48, col, 0.45 + kickPulse * 0.25);
-      gfx.pushArcPrism(true, rad - spec.tubeW - 0.02, rad - spec.tubeW + 0.015, z + spec.tubeH, z + spec.tubeH + 0.025, 0, TAU, 48, col, 0.28);
+      gfx.pushArcPrism(true, rad + spec.tubeW - 0.015, rad + spec.tubeW + 0.025, spec.tubeH, spec.tubeH + 0.025, 0, TAU, 48, col, (0.45 + kickPulse * 0.25) * (1 - state.ringCollapse * 0.5));
+      gfx.pushArcPrism(true, rad - spec.tubeW - 0.02, rad - spec.tubeW + 0.015, spec.tubeH, spec.tubeH + 0.025, 0, TAU, 48, col, 0.28 * (1 - state.ringCollapse * 0.5));
+
+      // Physical 3D Gimbal Axle Pivot Pins (lie on eigenvector ±u=(cos(prec), sin(prec), 0)!)
+      if (g.tilt > 0.05) {
+        const pinAlpha = clamp((g.tilt - 0.05) / 0.22, 0, 1) * (1 - state.ringCollapse * 0.6);
+        const ux = Math.cos(g.prec), uy = Math.sin(g.prec);
+        for (const side of [-1, 1]) {
+          const pIn  = [ux * side * (rad + spec.tubeW * 0.6), uy * side * (rad + spec.tubeW * 0.6), 0];
+          const pOut = [ux * side * (rad + 0.34), uy * side * (rad + 0.34), 0];
+          gfx.pushBeam(pIn, pOut, 0.036, [1, 1, 1], 0.88 * pinAlpha);
+          gfx.pushBeam(pIn, pOut, 0.062, col, 0.52 * pinAlpha);
+          gfx.pushBox(true, pOut[0], pOut[1], -0.055, 0.055, 0.075, 0.075, g.prec + Math.PI * 0.25, col, 0.85 * pinAlpha);
+        }
+      }
 
       // 4 Beat-Quarter Tick Markers on Ring
       for (let q = 0; q < 4; q++) {
         const qa = HALF_PI + q * HALF_PI;
-        const pA = [Math.cos(qa) * (rad - 0.14), Math.sin(qa) * (rad - 0.14), z + 0.08];
-        const pB = [Math.cos(qa) * (rad + 0.14), Math.sin(qa) * (rad + 0.14), z + 0.08];
-        gfx.pushBeam(pA, pB, 0.018, col, 0.45);
+        const pA = [Math.cos(qa) * (rad - 0.14), Math.sin(qa) * (rad - 0.14), 0.08];
+        const pB = [Math.cos(qa) * (rad + 0.14), Math.sin(qa) * (rad + 0.14), 0.08];
+        gfx.pushBeam(pA, pB, 0.018, col, 0.45 * (1 - state.ringCollapse * 0.6));
       }
 
-      // 3D Laser Striker Arm + Sweeping Volumetric Trail Ribbon
+      // 3D Laser Striker Arm + Sweeping Volumetric Trail Ribbon (vibrates under torque when CLAMPED!)
       if (state.mode !== 'gameover') {
-        const curAngle = (state.mode === 'playing' || state.mode === 'paused') && state.chart
+        const activeClamp = (state.mode === 'playing' || state.mode === 'paused') && state.chart
+          ? state.chart.activeClampOn(o, Math.max(0, state.effectiveBeat))
+          : null;
+        const torqueJitter = activeClamp ? Math.sin(nowSec * 92) * 0.055 : 0;
+
+        const curAngle = ((state.mode === 'playing' || state.mode === 'paused') && state.chart
           ? state.chart.angleAt(o, Math.max(0, state.effectiveBeat))
-          : HALF_PI + beatVal * HALF_PI * spec.baseSpeed * (o === 1 ? -1 : 1);
+          : HALF_PI + beatVal * HALF_PI * spec.baseSpeed * (o === 1 ? -1 : 1)) + torqueJitter;
         const curDir = (state.mode === 'playing' || state.mode === 'paused') && state.chart
           ? state.chart.dirAt(Math.max(0, state.effectiveBeat))
           : (o === 1 ? -1 : 1);
 
-        const tip = [Math.cos(curAngle) * rad, Math.sin(curAngle) * rad, z + 0.14];
-        const tipOuter = [Math.cos(curAngle) * (rad + 0.22), Math.sin(curAngle) * (rad + 0.22), z + 0.14];
-        const root = [Math.cos(curAngle) * 0.48, Math.sin(curAngle) * 0.48, 0.28];
+        const tip = [Math.cos(curAngle) * rad, Math.sin(curAngle) * rad, 0.14];
+        const tipOuter = [Math.cos(curAngle) * (rad + 0.22), Math.sin(curAngle) * (rad + 0.22), 0.14];
+        const root = [Math.cos(curAngle) * 0.48, Math.sin(curAngle) * 0.48, 0.06];
+        const armCol = activeClamp ? CLAMP_JAW : col;
 
-        // Laser blade arm from Core to Ring
-        gfx.pushBeam(root, tipOuter, 0.042, col, 0.92);
-        gfx.pushBeam(root, tipOuter, 0.018, [1, 1, 1], 0.98);
+        // Laser blade arm from Core to Ring (tilts inside ring's 3D Gimbal plane!)
+        gfx.pushBeam(root, tipOuter, activeClamp ? 0.058 : 0.042, armCol, 0.95);
+        gfx.pushBeam(root, tipOuter, 0.02, [1, 1, 1], 0.98);
 
-        // Sweeping 3D Volumetric Trail Ribbon behind striker tip
-        const trailArc = 0.72 * curDir;
-        const trailSegs = 12;
-        for (let t = 0; t < trailSegs; t++) {
-          const f0 = t / trailSegs, f1 = (t + 1) / trailSegs;
-          const a0 = curAngle - trailArc * f0;
-          const a1 = curAngle - trailArc * f1;
-          const w0 = (1 - f0) * 0.14;
-          const w1 = (1 - f1) * 0.14;
-          const p0 = [Math.cos(a0) * (rad - w0), Math.sin(a0) * (rad - w0), z + 0.11];
-          const p1 = [Math.cos(a0) * (rad + w0), Math.sin(a0) * (rad + w0), z + 0.11];
-          const p2 = [Math.cos(a1) * (rad + w1), Math.sin(a1) * (rad + w1), z + 0.11];
-          const p3 = [Math.cos(a1) * (rad - w1), Math.sin(a1) * (rad - w1), z + 0.11];
-          gfx.pushQuad(true, p0, p1, p2, p3, [0, 0, 1], col, (1 - f0) * 0.48);
+        // Sweeping 3D Volumetric Trail Ribbon (compresses into torque spark halo when clamped!)
+        if (!activeClamp) {
+          const trailArc = 0.72 * curDir;
+          const trailSegs = 12;
+          for (let t = 0; t < trailSegs; t++) {
+            const f0 = t / trailSegs, f1 = (t + 1) / trailSegs;
+            const a0 = curAngle - trailArc * f0;
+            const a1 = curAngle - trailArc * f1;
+            const w0 = (1 - f0) * 0.14;
+            const w1 = (1 - f1) * 0.14;
+            const p0 = [Math.cos(a0) * (rad - w0), Math.sin(a0) * (rad - w0), 0.11];
+            const p1 = [Math.cos(a0) * (rad + w0), Math.sin(a0) * (rad + w0), 0.11];
+            const p2 = [Math.cos(a1) * (rad + w1), Math.sin(a1) * (rad + w1), 0.11];
+            const p3 = [Math.cos(a1) * (rad - w1), Math.sin(a1) * (rad - w1), 0.11];
+            gfx.pushQuad(true, p0, p1, p2, p3, [0, 0, 1], col, (1 - f0) * 0.48);
+          }
+        } else {
+          // Sparks & tension arcs bursting off the trapped striker!
+          const sparkA = nowSec * 18;
+          for (let sp = 0; sp < 4; sp++) {
+            const sa = sparkA + sp * HALF_PI;
+            gfx.pushBeam(
+              tip,
+              [tip[0] + Math.cos(sa) * 0.34, tip[1] + Math.sin(sa) * 0.34, tip[2] + 0.22],
+              0.022, CLAMP_JAW, 0.9
+            );
+          }
         }
 
         // Bright Striker Diamond Head
-        gfx.pushBox(true, tip[0], tip[1], z + 0.06, z + 0.26, 0.10, 0.10, curAngle + Math.PI * 0.25, [1, 1, 1], 0.96);
+        gfx.pushBox(true, tip[0], tip[1], 0.06, 0.26, activeClamp ? 0.13 : 0.10, activeClamp ? 0.13 : 0.10, curAngle + Math.PI * 0.25, activeClamp ? CLAMP_JAW : [1, 1, 1], 0.98);
       }
+
+      gfx.clearModelMatrix();
     }
 
-    // ---- F. 3D EXTRUDED PRISM NOTES & ELECTRIC SYNC LIGHTNING ARCS ----
+    // ---- F. 3D EXTRUDED PRISM NOTES, CLAMP LOCK CAGES & ELECTRIC SYNC ARCS ----
     if ((state.mode === 'playing' || state.mode === 'paused') && state.chart) {
       const effB = state.effectiveBeat;
       const syncGroups = new Map();
@@ -2503,32 +3718,111 @@ window.EdmLoop={create:create,version:'0.2'};
         const n = state.chart.notes[i];
         if (n.hit || n.missed) continue;
         const beatsAway = n.beat - effB;
-        if (beatsAway > 4.2 || beatsAway < -0.6) continue;
+        const maxPast = n.kind === 'clamp' ? -(n.lockDur + 0.25) : n.kind === 'hold' ? -(n.holdDur + 0.35) : -0.6;
+        if (beatsAway > 4.2 || beatsAway < maxPast) continue;
 
         const spec = RING_SPECS[n.orbit];
         const sc = state.orbitScale[n.orbit];
         if (sc < 0.2) continue;
         const rad = spec.radius * sc;
+        const g = state.gimbal[n.orbit];
+
+        // Render note directly in its ring's 3D Gimbal space!
+        gfx.setModelMatrix(g.mat, g.zOff);
 
         // Smooth 3D pop-up extrusion as the striker approaches!
         const approach = clamp(1 - beatsAway / 3.8, 0, 1);
-        const riseH = 0.14 + smoothstep(approach) * 0.44;
-        const halfArc = (n.kind === 'flip' ? 0.22 : n.kind === 'sync' ? 0.21 : 0.18) * (1.58 / rad);
-        const col = n.kind === 'flip' ? FLIP_COLOR : n.kind === 'sync' ? SYNC_COLOR : n.kind === 'double' ? DBL_COLOR : state.curAxis[n.orbit];
+        const riseH = 0.14 + smoothstep(approach) * (n.kind === 'clamp' ? 0.56 : n.kind === 'hold' ? 0.48 : 0.44);
+        const halfArc = (n.kind === 'clamp' ? 0.25 : n.kind === 'flip' ? 0.22 : n.kind === 'sync' ? 0.21 : n.kind === 'hold' ? 0.19 : 0.18) * (1.58 / rad);
+        const col = n.kind === 'clamp' ? CLAMP_COLOR : n.kind === 'hold' ? HOLD_COLOR : n.kind === 'flip' ? FLIP_COLOR : n.kind === 'sync' ? SYNC_COLOR : n.kind === 'double' ? DBL_COLOR : state.curAxis[n.orbit];
+
+        // HOLD (LONG-NOTE) 3D LUMINOUS ENERGY RIBBON + GOLDEN RELEASE TAIL CAP!
+        if (n.kind === 'hold') {
+          const curHeadA = n.holding ? state.chart.angleAt(n.orbit, clamp(effB, n.beat, n.beat + n.holdDur)) : n.angle;
+          const aMin = Math.min(curHeadA, n.endAngle);
+          const aMax = Math.max(curHeadA, n.endAngle);
+          const span = Math.max(0.02, aMax - aMin);
+          const segs = Math.max(8, Math.ceil(span * 14));
+          const ribH = n.holding ? riseH + 0.08 + Math.sin(nowSec * 32) * 0.03 : riseH * 0.72;
+          // Solid glowing ribbon body along orbit arc
+          gfx.pushArcPrism(false, rad - 0.12, rad + 0.12, 0.03, ribH * 0.68, aMin, aMax, segs, [HOLD_COLOR[0] * 0.45, HOLD_COLOR[1] * 0.75, HOLD_COLOR[2] * 0.65], 1.0);
+          // Luminous additive plasma top rails
+          gfx.pushArcPrism(true, rad - 0.15, rad + 0.15, ribH * 0.68, ribH, aMin, aMax, segs, HOLD_COLOR, n.holding ? 0.92 : (0.55 + approach * 0.35));
+          gfx.pushArcPrism(true, rad - 0.05, rad + 0.05, ribH, ribH + 0.05, aMin, aMax, segs, [1, 1, 1], n.holding ? 0.98 : 0.65);
+
+          // Head Crystal Prism (before hold starts) or Live Charged Energy Core (while holding)
+          gfx.pushArcPrism(false, rad - 0.17, rad + 0.17, 0.02, riseH, curHeadA - halfArc * 0.85, curHeadA + halfArc * 0.85, 4, n.holding ? [1, 1, 1] : HOLD_COLOR, 1.0);
+          // Golden Tail Release Prism Cap at endAngle!
+          gfx.pushArcPrism(false, rad - 0.17, rad + 0.17, 0.02, riseH + 0.08, n.endAngle - halfArc * 0.75, n.endAngle + halfArc * 0.75, 4, HOLD_TAIL, 1.0);
+          gfx.pushArcPrism(true, rad - 0.19, rad + 0.19, riseH + 0.08, riseH + 0.15, n.endAngle - halfArc * 0.75, n.endAngle + halfArc * 0.75, 4, [1, 1, 1], 0.85);
+
+          // Converging reticle onto head before hold starts
+          if (!n.holding && beatsAway > -0.15 && beatsAway < 2.2) {
+            const retR = 0.14 + Math.max(0, beatsAway) * 0.28;
+            const cx = Math.cos(n.angle) * rad, cy = Math.sin(n.angle) * rad, cz = riseH + 0.08;
+            for (let s = 0; s < 12; s++) {
+              const a0 = (s / 12) * TAU, a1 = ((s + 1) / 12) * TAU;
+              gfx.pushBeam(
+                [cx + Math.cos(a0) * retR, cy + Math.sin(a0) * retR, cz],
+                [cx + Math.cos(a1) * retR, cy + Math.sin(a1) * retR, cz],
+                0.018, HOLD_COLOR, clamp(1 - beatsAway / 2.2, 0.18, 0.92)
+              );
+            }
+          } else if (n.holding) {
+            // Live electric sparks shooting off the sweeping striker!
+            const sx = Math.cos(curHeadA) * rad, sy = Math.sin(curHeadA) * rad, sz = ribH + 0.12;
+            for (let sp = 0; sp < 4; sp++) {
+              const sa = nowSec * 16 + sp * HALF_PI;
+              gfx.pushBeam([sx, sy, sz], [sx + Math.cos(sa) * 0.32, sy + Math.sin(sa) * 0.32, sz + 0.2], 0.022, HOLD_TAIL, 0.92);
+            }
+          }
+          gfx.clearModelMatrix();
+          continue;
+        }
 
         // Solid 3D Extruded Crystal Prism Block
-        gfx.pushArcPrism(false, rad - 0.16, rad + 0.16, spec.z + 0.02, spec.z + riseH, n.angle - halfArc, n.angle + halfArc, 5, col, 1.0);
+        gfx.pushArcPrism(false, rad - 0.16, rad + 0.16, 0.02, riseH, n.angle - halfArc, n.angle + halfArc, 5, col, 1.0);
         // Radiant Glowing Crown Top & Vertical Beacon Spire
-        gfx.pushArcPrism(true, rad - 0.18, rad + 0.18, spec.z + riseH, spec.z + riseH + 0.07, n.angle - halfArc, n.angle + halfArc, 5, [1, 1, 1], 0.6 + approach * 0.38);
+        gfx.pushArcPrism(true, rad - 0.18, rad + 0.18, riseH, riseH + 0.07, n.angle - halfArc, n.angle + halfArc, 5, [1, 1, 1], 0.6 + approach * 0.38);
         if (approach > 0.35) {
           const bx = Math.cos(n.angle) * rad, by = Math.sin(n.angle) * rad;
-          gfx.pushBeam([bx, by, spec.z + riseH], [bx, by, spec.z + riseH + 0.55 * approach], 0.028, col, approach * 0.65);
+          gfx.pushBeam([bx, by, riseH], [bx, by, riseH + 0.55 * approach], 0.028, col, approach * 0.65);
+        }
+
+        // CLAMP LOCK CAGE: Twin Glowing Magnetic Jaws + Draining Overload Ring!
+        if (n.kind === 'clamp') {
+          const cx = Math.cos(n.angle) * rad, cy = Math.sin(n.angle) * rad, cz = riseH + 0.12;
+          const engaged = effB >= n.beat - 0.02;
+          const jawSpread = engaged ? 0.18 + Math.sin(nowSec * 65) * 0.03 : 0.36;
+          const rx = Math.cos(n.angle), ry = Math.sin(n.angle);
+          const tx = -ry, ty = rx;
+          for (const side of [-1, 1]) {
+            const pBase = [cx + tx * jawSpread * side, cy + ty * jawSpread * side, cz + 0.16];
+            const pIn   = [cx + rx * 0.28 + tx * (jawSpread * 0.45) * side, cy + ry * 0.28 + ty * (jawSpread * 0.45) * side, cz];
+            const pOut  = [cx - rx * 0.28 + tx * (jawSpread * 0.45) * side, cy - ry * 0.28 + ty * (jawSpread * 0.45) * side, cz];
+            gfx.pushBeam(pBase, pIn, 0.044, CLAMP_JAW, 0.98);
+            gfx.pushBeam(pBase, pOut, 0.044, CLAMP_JAW, 0.98);
+            gfx.pushBeam(pIn, pOut, 0.032, CLAMP_COLOR, 0.92);
+          }
+          const remFrac = engaged ? clamp(1 - (effB - n.beat) / n.lockDur, 0, 1) : 1.0;
+          const cageR = engaged ? 0.44 + Math.sin(nowSec * 36) * 0.04 : 0.34;
+          const segs = 6;
+          const activeSegs = Math.max(1, Math.ceil(segs * remFrac));
+          for (let s = 0; s < activeSegs; s++) {
+            const a0 = (s / segs) * TAU + nowSec * (engaged ? 4.5 : 1.2);
+            const a1 = ((s + 1) / segs) * TAU + nowSec * (engaged ? 4.5 : 1.2);
+            gfx.pushBeam(
+              [cx + Math.cos(a0) * cageR, cy + Math.sin(a0) * cageR, cz + 0.06],
+              [cx + Math.cos(a1) * cageR, cy + Math.sin(a1) * cageR, cz + 0.06],
+              engaged ? 0.036 : 0.024, engaged ? CLAMP_JAW : CLAMP_COLOR, 0.95
+            );
+          }
         }
 
         // Converging 3D Approach Reticle Ring (shrinking cleanly onto the prism!)
-        if (beatsAway > -0.15 && beatsAway < 2.2) {
+        if (n.kind !== 'clamp' && beatsAway > -0.15 && beatsAway < 2.2) {
           const retR = 0.14 + Math.max(0, beatsAway) * 0.28;
-          const cx = Math.cos(n.angle) * rad, cy = Math.sin(n.angle) * rad, cz = spec.z + riseH + 0.08;
+          const cx = Math.cos(n.angle) * rad, cy = Math.sin(n.angle) * rad, cz = riseH + 0.08;
           const segs = 12;
           for (let s = 0; s < segs; s++) {
             const a0 = (s / segs) * TAU, a1 = ((s + 1) / segs) * TAU;
@@ -2548,7 +3842,7 @@ window.EdmLoop={create:create,version:'0.2'};
             const wa = n.angle + (0.28 + w * 0.18) * dirAfter + animShift;
             const tx = -Math.sin(wa) * dirAfter, ty = Math.cos(wa) * dirAfter;
             const rx = Math.cos(wa), ry = Math.sin(wa);
-            const cx = rx * rad, cy = ry * rad, cz = spec.z + riseH + 0.12;
+            const cx = rx * rad, cy = ry * rad, cz = riseH + 0.12;
             const tip = [cx + tx * 0.22, cy + ty * 0.22, cz];
             const wingL = [cx - tx * 0.08 + rx * 0.18, cy - ty * 0.08 + ry * 0.18, cz];
             const wingR = [cx - tx * 0.08 - rx * 0.18, cy - ty * 0.08 - ry * 0.18, cz];
@@ -2559,13 +3853,15 @@ window.EdmLoop={create:create,version:'0.2'};
 
         // DOUBLE PRISM: Twin floating crystal crest above main block
         if (n.kind === 'double') {
-          gfx.pushArcPrism(true, rad - 0.11, rad + 0.11, spec.z + riseH + 0.14, spec.z + riseH + 0.22, n.angle - halfArc * 0.7, n.angle + halfArc * 0.7, 3, DBL_COLOR, 0.85);
+          gfx.pushArcPrism(true, rad - 0.11, rad + 0.11, riseH + 0.14, riseH + 0.22, n.angle - halfArc * 0.7, n.angle + halfArc * 0.7, 3, DBL_COLOR, 0.85);
         }
 
-        // Collect SYNC notes to bridge with 3D Electric Lightning Arc!
+        gfx.clearModelMatrix();
+
+        // Collect SYNC notes in world space to bridge tilted 3D Gimbal planes with Lightning Arcs!
         if (n.groupId > 0) {
           if (!syncGroups.has(n.groupId)) syncGroups.set(n.groupId, []);
-          syncGroups.get(n.groupId).push([Math.cos(n.angle) * rad, Math.sin(n.angle) * rad, spec.z + riseH + 0.08]);
+          syncGroups.get(n.groupId).push(orbitPoint3D(n.orbit, Math.cos(n.angle) * rad, Math.sin(n.angle) * rad, riseH + 0.08));
         }
       }
 
@@ -2626,10 +3922,10 @@ window.EdmLoop={create:create,version:'0.2'};
 
     // Flush 3D scene + Post-Processing Bloom/Chromatic/Shockwave Shader!
     gfx.endFrame(state.curBg, {
-      chroma: state.chroma,
+      chroma: store.fxOn ? state.chroma : 0.04,
       shockR: state.shockR,
-      shockAmp: state.shockAmp,
-      flash: state.flash,
+      shockAmp: store.fxOn ? state.shockAmp : 0.0,
+      flash: store.fxOn ? state.flash : 0.0,
       time: nowSec
     });
   }
@@ -2727,11 +4023,16 @@ window.EdmLoop={create:create,version:'0.2'};
       drawTitleArcadeUI(W, H, pad, isMobile, pal, nowSec);
     } else if (state.mode === 'playing' || state.mode === 'paused') {
       drawPlayingHUD(W, H, pad, isMobile, pal, nowSec);
-      if (state.mode === 'paused') drawPauseOverlay(W, H, isMobile, pal);
+      if (state.mode === 'paused' && !state.optionsOpen) drawPauseOverlay(W, H, isMobile, pal);
     } else if (state.mode === 'gameover') {
       drawGameOverHUD(W, H, pad, isMobile, pal, nowSec);
     } else if (state.mode === 'calibrate') {
       drawCalibrationHUD(W, H, pad, isMobile, pal, nowSec);
+    }
+
+    // ---- 4. FEEDBACK & HAPTIC OPTIONS DRAWER (TITLE & PAUSE) ----
+    if (state.optionsOpen) {
+      drawOptionsOverlay(W, H, pad, isMobile, pal);
     }
   }
 
@@ -2755,28 +4056,41 @@ window.EdmLoop={create:create,version:'0.2'};
   function drawTitleArcadeUI(W, H, pad, isMobile, pal, nowSec) {
     const tier = TIERS[state.tierIdx];
     const pulse = Math.sin(nowSec * 5.2) * 0.5 + 0.5;
+    const intro = smoothstep(state.titleAnim);
+    const introOff = (1 - intro) * 32;
 
-    // Top-left minimal build telemetry tag
-    hud.save();
-    hud.font = '700 10px "Segoe UI", monospace';
-    hud.fillStyle = 'rgba(255,255,255,0.52)';
-    hud.textAlign = 'left';
-    hud.fillText('HYPER-PRISM 3D v3.1 // EdmLoop v0.2 ENGINE', pad, pad + 14);
-    hud.restore();
-
-    // Top-right sleek angled arcade utility glyphs (SOUND / OFFSET)
-    const gw = 56, gh = 28;
-    drawCornerGlyph(W - pad - gw, pad, gw, gh, audio.muted ? 'MUTE' : 'SFX ON', audio.muted ? '#ff4866' : pal.cssPrimary, 'mute', () => {
-      audio.setMuted(!audio.muted);
+    // Top-right sleek angled arcade utility glyphs (OPTIONS / OFFSET)
+    const gw = W < 360 ? 50 : 56, gh = 28;
+    const optX = W - pad - gw;
+    const calW = W < 360 ? 54 : gw + 4;
+    const calX = optX - calW - 8;
+    const anyOff = !store.hapticOn || !store.musicOn || !store.sfxOn || !store.fxOn;
+    drawCornerGlyph(optX, pad, gw, gh, '⚙ OPT', anyOff ? '#ffd61f' : pal.cssPrimary, 'options', () => {
+      openOptions(true);
     });
-    drawCornerGlyph(W - pad - gw * 2 - 8, pad, gw + 4, gh, `${store.offsetMs >= 0 ? '+' : ''}${store.offsetMs}ms`, '#ffd61f', 'cal', () => {
+    drawCornerGlyph(calX, pad, calW, gh, `${store.offsetMs >= 0 ? '+' : ''}${store.offsetMs}ms`, '#ffd61f', 'cal', () => {
       startCalibrationMode();
     });
 
-    // HERO 3D TITLE LOGO floating directly over the live spinning 3D reactor!
-    const titleY = isMobile ? H * 0.165 : H * 0.16;
-    const titleSz = isMobile ? Math.min(48, W * 0.118) : 68;
+    // Top-left minimal build telemetry tag — GUARANTEED 0px OVERLAP even at 320px!
     hud.save();
+    hud.font = `700 ${W < 360 ? 9.5 : 10}px "Segoe UI", monospace`;
+    hud.fillStyle = 'rgba(255,255,255,0.56)';
+    hud.textAlign = 'left';
+    const maxTagW = Math.max(40, calX - pad - 10);
+    let tagText = 'HYPER-PRISM 3D v3.2 // EdmLoop v0.5';
+    if (hud.measureText(tagText).width > maxTagW) tagText = 'HYPER-PRISM v3.2 // EdmLoop 0.5';
+    if (hud.measureText(tagText).width > maxTagW) tagText = 'v3.2 // EdmLoop 0.5';
+    if (hud.measureText(tagText).width > maxTagW) tagText = 'v3.2 // EDM 0.5';
+    hud.fillText(tagText, pad, pad + 16);
+    state._titleHeaderGap = calX - (pad + hud.measureText(tagText).width);
+    hud.restore();
+
+    // HERO 3D TITLE LOGO floating directly over the live spinning 3D reactor!
+    const titleY = (isMobile ? H * 0.148 : H * 0.145) - introOff * 0.6;
+    const titleSz = isMobile ? Math.min(46, W * 0.115) : 66;
+    hud.save();
+    hud.globalAlpha = intro;
     hud.textAlign = 'center';
     hud.textBaseline = 'middle';
     hud.font = `900 italic ${titleSz}px "Segoe UI", "Arial Black", sans-serif`;
@@ -2794,15 +4108,52 @@ window.EdmLoop={create:create,version:'0.2'};
     hud.fillText('ORBIT SNAP ∞', W * 0.5, titleY);
 
     hud.shadowBlur = 0;
-    hud.font = `800 ${isMobile ? 11 : 13}px "Segoe UI", monospace`;
+    hud.font = `800 ${isMobile ? (W < 360 ? 9.5 : 10.5) : 12.5}px "Segoe UI", monospace`;
     hud.fillStyle = pal.cssPrimary;
-    hud.fillText('MULTI-AXIS RHYTHM REACTOR  //  ONE-TAP SURVIVAL', W * 0.5, titleY + titleSz * 0.62);
+    hud.fillText('3D GIMBAL RHYTHM REACTOR  //  SNAP · HOLD · FLIP · CLAMP', W * 0.5, titleY + titleSz * 0.60, W - pad * 2);
     hud.restore();
 
-    // BOTTOM ARCADE SELECTOR STRIP (Super Hexagon style — NO SaaS cards!)
-    const stripY = H - (isMobile ? 168 : 152);
+    // DAILY TRACK (EdmLoop v0.3) ↔ CLASSIC MODE TOGGLE PILL
+    const modeY = H - (isMobile ? 228 : 210) + introOff;
+    const modeW = Math.min(W - pad * 2, isMobile ? 286 : 340);
+    const modeH = 30;
+    const modeX = W * 0.5 - modeW * 0.5;
+    hud.save();
+    hud.globalAlpha = intro;
+    skewRect(hud, modeX, modeY, modeW, modeH, 9);
+    hud.fillStyle = state.dailyMode ? 'rgba(174, 255, 31, 0.14)' : 'rgba(6, 10, 24, 0.72)';
+    hud.fill();
+    hud.strokeStyle = state.dailyMode ? '#aeff1f' : 'rgba(255,255,255,0.28)';
+    hud.lineWidth = state.dailyMode ? 1.8 : 1.2;
+    hud.stroke();
+
+    hud.textAlign = 'center';
+    hud.textBaseline = 'middle';
+    hud.font = `800 ${isMobile ? 10.5 : 11.5}px "Segoe UI", monospace`;
+    hud.fillStyle = state.dailyMode ? '#aeff1f' : 'rgba(255,255,255,0.82)';
+    const songName = state.dailySongInfo ? state.dailySongInfo.name : 'DAILY SEED';
+    const pillLabel = state.dailyMode
+      ? `★ DAILY ${state.dailySeed} · ${songName}`
+      : `CLASSIC ENDLESS  ⇄  TAP FOR DAILY TRACK`;
+    hud.fillText(pillLabel, W * 0.5, modeY + modeH * 0.52, modeW - 18);
+    hud.restore();
+    uiHitRegions.push({
+      id: 'daily-toggle',
+      x: modeX, y: modeY, w: modeW, h: modeH,
+      action: () => {
+        state.dailyMode = !state.dailyMode;
+        store.dailyMode = state.dailyMode;
+        saveStore(store);
+        state.tierSwipe = 1.0;
+        audio.sfxUiTick();
+        triggerPostShock(0.42, 0.4, 0.07);
+      }
+    });
+
+    // BOTTOM ARCADE SELECTOR STRIP (Super Hexagon style — staggered motion intro!)
+    const stripY = H - (isMobile ? 168 : 154);
     const tabW = isMobile ? Math.min(108, (W - pad * 2 - 16) / 3) : 148;
-    const tabH = isMobile ? 48 : 54;
+    const tabH = isMobile ? 46 : 52;
     const gap = isMobile ? 8 : 14;
     const totalW = tabW * 3 + gap * 2;
     const startX = (W - totalW) * 0.5;
@@ -2810,11 +4161,14 @@ window.EdmLoop={create:create,version:'0.2'};
     for (let i = 0; i < TIERS.length; i++) {
       const tr = TIERS[i];
       const tx = startX + i * (tabW + gap);
-      const selected = i === state.tierIdx;
+      const stag = smoothstep(clamp((state.titleAnim - i * 0.08) / 0.7, 0, 1));
+      const ty = stripY + (1 - stag) * 26;
+      const selected = !state.dailyMode && i === state.tierIdx;
       const colHex = `rgb(${Math.round(tr.accent[0]*255)},${Math.round(tr.accent[1]*255)},${Math.round(tr.accent[2]*255)})`;
 
       hud.save();
-      skewRect(hud, tx, stripY, tabW, tabH, 10);
+      hud.globalAlpha = stag * (state.dailyMode ? 0.52 : 1.0);
+      skewRect(hud, tx, ty, tabW, tabH, 10);
       hud.fillStyle = selected ? 'rgba(255,255,255,0.14)' : 'rgba(6, 10, 22, 0.68)';
       hud.fill();
       hud.strokeStyle = selected ? colHex : 'rgba(255,255,255,0.22)';
@@ -2823,92 +4177,388 @@ window.EdmLoop={create:create,version:'0.2'};
       hud.stroke();
       hud.shadowBlur = 0;
 
+      // Animated neon scan wipe on tier switch
+      if (selected && state.tierSwipe > 0.02) {
+        hud.save();
+        skewRect(hud, tx, ty, tabW, tabH, 10);
+        hud.clip();
+        const wx = tx + (1 - state.tierSwipe) * tabW;
+        hud.fillStyle = 'rgba(255,255,255,0.35)';
+        hud.fillRect(wx - 12, ty, 24, tabH);
+        hud.restore();
+      }
+
       hud.textAlign = 'center';
-      hud.font = `900 italic ${isMobile ? 13 : 16}px "Segoe UI", "Arial Black", sans-serif`;
+      hud.font = `900 italic ${isMobile ? 12.5 : 15.5}px "Segoe UI", "Arial Black", sans-serif`;
       hud.fillStyle = selected ? '#ffffff' : 'rgba(255,255,255,0.62)';
-      hud.fillText(tr.name, tx + tabW * 0.5, stripY + tabH * 0.42);
+      hud.fillText(tr.name, tx + tabW * 0.5, ty + tabH * 0.42);
 
       hud.font = `700 ${isMobile ? 9.5 : 11}px "Segoe UI", monospace`;
       hud.fillStyle = selected ? colHex : 'rgba(255,255,255,0.42)';
-      hud.fillText(`${tr.bpm} BPM`, tx + tabW * 0.5, stripY + tabH * 0.74);
+      hud.fillText(`${tr.bpm} BPM`, tx + tabW * 0.5, ty + tabH * 0.74);
       hud.restore();
 
       uiHitRegions.push({
         id: `tier-${i}`,
         x: tx, y: stripY, w: tabW, h: tabH,
-        action: () => { state.tierIdx = i; triggerPostShock(0.4, 0.4, 0.06); }
+        action: () => {
+          state.dailyMode = false;
+          store.dailyMode = false;
+          saveStore(store);
+          state.tierIdx = i;
+          state.tierSwipe = 1.0;
+          audio.sfxUiTick();
+          triggerPostShock(0.4, 0.4, 0.06);
+        }
       });
     }
 
-    // Best Survival Time for Selected Tier
-    const bestS = store.bestSec[state.tierIdx] || 0;
+    // Best Survival Time for Selected Mode/Tier
+    const dailyBestSec = (store.dailyBest && store.dailyBest.date === state.dailySeed) ? store.dailyBest.sec : 0;
+    const bestS = state.dailyMode ? dailyBestSec : (store.bestSec[state.tierIdx] || 0);
     const bestRank = getCurrentRank(bestS);
     hud.save();
+    hud.globalAlpha = intro;
     hud.textAlign = 'center';
-    hud.font = `700 ${isMobile ? 11 : 12}px "Segoe UI", monospace`;
-    hud.fillStyle = 'rgba(255,255,255,0.68)';
-    const bestStr = bestS > 0 ? `BEST ${bestS.toFixed(2)}s  //  RANK ${bestRank.label}  //  ${tier.sub}` : `${tier.sub}  //  SOUND ON RECOMMENDED`;
-    hud.fillText(bestStr, W * 0.5, stripY - 14);
+    hud.font = `700 ${isMobile ? 10.5 : 12}px "Segoe UI", monospace`;
+    hud.fillStyle = 'rgba(255,255,255,0.7)';
+    const bestStr = state.dailyMode
+      ? (bestS > 0 ? `TODAY BEST ${bestS.toFixed(2)}s  //  RANK ${bestRank.label}` : `SAME SONG & CHART FOR EVERYONE TODAY`)
+      : (bestS > 0 ? `BEST ${bestS.toFixed(2)}s  //  RANK ${bestRank.label}  //  ${tier.sub}` : `${tier.sub}  //  SOUND ON RECOMMENDED`);
+    hud.fillText(bestStr, W * 0.5, stripY - 12);
+    hud.restore();
 
-    // PULSING ARCADE "TAP ANYWHERE TO DROP IN" PROMPT
-    const ctaY = H - (isMobile ? 64 : 56);
-    const ctaW = Math.min(W - pad * 2, 340);
-    const ctaH = 44;
-    skewRect(hud, W * 0.5 - ctaW * 0.5, ctaY - ctaH * 0.5, ctaW, ctaH, 14);
-    hud.fillStyle = `rgba(13, 245, 255, ${0.14 + pulse * 0.14})`;
+    // TACTILE 3D ARCADE "DROP IN" TRIGGER BUTTON
+    const ctaY = H - (isMobile ? 64 : 58) + introOff;
+    const ctaW = Math.min(W - pad * 2, 326);
+    const ctaH = 50;
+    const ctaCol = state.dailyMode ? '#aeff1f' : pal.cssPrimary;
+    drawTactileTriggerBar(W * 0.5, ctaY, ctaW, ctaH, state.dailyMode ? '▶  DROP IN · TODAY\'S TRACK' : '▶  PRESS TO DROP IN', ctaCol, pulse, 'start-cta', () => {
+      pressTactileButton(true, ctaCol);
+      startRun(state.tierIdx);
+    });
+  }
+
+  // Tactile extruded 3D arcade bar button (used for Title DROP IN and Game Over RETRY)
+  function drawTactileTriggerBar(cx, cy, w, h, label, col, pulse, id, action) {
+    const x = cx - w * 0.5;
+    const y = cy - h * 0.5;
+    const depth = 7;
+    hud.save();
+    // Recessed metallic housing base
+    skewRect(hud, x, y + depth, w, h, 14);
+    hud.fillStyle = 'rgba(4, 7, 16, 0.92)';
     hud.fill();
-    hud.strokeStyle = pal.cssPrimary;
-    hud.lineWidth = 2.2;
-    hud.shadowColor = pal.cssPrimary;
-    hud.shadowBlur = 16 + pulse * 10;
+    hud.strokeStyle = 'rgba(255,255,255,0.18)';
+    hud.lineWidth = 1.5;
     hud.stroke();
 
-    hud.font = `900 italic ${isMobile ? 16 : 19}px "Segoe UI", "Arial Black", sans-serif`;
-    hud.fillStyle = '#ffffff';
+    // Glowing side skirt (3D keycap wall)
+    skewRect(hud, x, y + 3, w, h, 14);
+    hud.fillStyle = col;
+    hud.globalAlpha = 0.28 + pulse * 0.14;
+    hud.fill();
+    hud.globalAlpha = 1;
+
+    // Top tactile face
+    skewRect(hud, x, y, w, h, 14);
+    const grad = hud.createLinearGradient(x, y, x, y + h);
+    grad.addColorStop(0, 'rgba(255,255,255,0.22)');
+    grad.addColorStop(0.45, 'rgba(14, 24, 48, 0.85)');
+    grad.addColorStop(1, 'rgba(4, 8, 20, 0.94)');
+    hud.fillStyle = grad;
+    hud.fill();
+    hud.strokeStyle = col;
+    hud.lineWidth = 2.4;
+    hud.shadowColor = col;
+    hud.shadowBlur = 16 + pulse * 10;
+    hud.stroke();
+    hud.shadowBlur = 0;
+
+    // Gloss specular bar along top rim
+    hud.strokeStyle = 'rgba(255,255,255,0.45)';
+    hud.lineWidth = 1.2;
+    hud.beginPath();
+    hud.moveTo(x + 22, y + 4);
+    hud.lineTo(x + w - 18, y + 4);
+    hud.stroke();
+
+    hud.textAlign = 'center';
     hud.textBaseline = 'middle';
-    hud.fillText('▶  TAP ANYWHERE TO DROP IN', W * 0.5, ctaY + 1);
+    hud.font = `900 italic ${w < 260 ? 14.5 : 17.5}px "Segoe UI", "Arial Black", sans-serif`;
+    hud.fillStyle = '#ffffff';
+    hud.fillText(label, cx, cy + 1);
     hud.restore();
+    uiHitRegions.push({ id, x, y, w, h: h + depth, action });
+  }
+
+  // ADDICTIVE PHYSICAL 3D TACTILE ARCADE SNAP / HOLD / BREAK PAD (Thumb-reach center-bottom!)
+  function drawTactileSnapButton(W, H, isMobile, pal, nowSec) {
+    const activeClamp = state.chart ? state.chart.activeAnyClamp(state.effectiveBeat) : null;
+    const activeHold = state.activeHoldNote && state.activeHoldNote.holding ? state.activeHoldNote : null;
+    const isClamp = Boolean(activeClamp);
+    const isHold = Boolean(activeHold);
+    const fever = state.combo >= 12;
+
+    const slideIn = smoothstep(1 - state.warpDive);
+    const cx = W * 0.5;
+    const rOuter = isMobile ? Math.min(50, W * 0.135) : 50;
+    const cy = H - (isMobile ? rOuter + 60 : rOuter + 54) + (1 - slideIn) * 84;
+    const plunge = clamp(state.btnPress, -0.06, 1.15) * 11; // crisp 11px mechanical travel!
+    const travelMax = 11;
+
+    const baseCol = isHold ? '#14ffb8' : isClamp ? '#ff2e9e' : fever ? pal.cssAccent : pal.cssPrimary;
+    const rimCol = isHold ? '#ffe84a' : isClamp ? '#ffd61f' : baseCol;
+    const pulse = Math.sin(nowSec * (isClamp ? 26 : isHold ? 18 : 8)) * 0.5 + 0.5;
+
+    hud.save();
+
+    // 1. Expanding Tactile Shockwave Ripples on Every Click!
+    for (let i = 0; i < state.btnRipples.length; i++) {
+      const rp = state.btnRipples[i];
+      hud.beginPath();
+      hud.arc(cx, cy + plunge * 0.4, rp.r, 0, TAU);
+      hud.strokeStyle = rp.col || baseCol;
+      hud.globalAlpha = clamp(rp.alpha, 0, 1);
+      hud.lineWidth = 3.2 * clamp(rp.alpha, 0.2, 1);
+      hud.stroke();
+    }
+    hud.globalAlpha = 1;
+
+    // 2. Outer Recessed Arcade Socket + Combo/Shield/HOLD/CLAMP Bezel Gauge
+    hud.beginPath();
+    hud.arc(cx, cy + travelMax, rOuter + 10, 0, TAU);
+    hud.fillStyle = 'rgba(3, 6, 16, 0.88)';
+    hud.fill();
+    hud.strokeStyle = 'rgba(255,255,255,0.16)';
+    hud.lineWidth = 2;
+    hud.stroke();
+
+    // Radial Charge Ring (HOLD charge 0->100%, CLAMP drain, or +1 SHIELD every 16 combo!)
+    const gaugeFrac = isHold
+      ? clamp(activeHold.holdProgress, 0.02, 1)
+      : isClamp
+        ? clamp(1 - (Math.max(0, state.effectiveBeat - activeClamp.beat)) / activeClamp.lockDur, 0, 1)
+        : ((state.combo % 16) / 16);
+    if (gaugeFrac > 0.01) {
+      hud.beginPath();
+      hud.arc(cx, cy + travelMax, rOuter + 10, -HALF_PI, -HALF_PI + TAU * gaugeFrac);
+      hud.strokeStyle = isHold ? '#14ffb8' : isClamp ? '#ffd61f' : (fever ? pal.cssAccent : pal.cssPrimary);
+      hud.lineWidth = (isHold || isClamp) ? 4.8 : 3.2;
+      hud.shadowColor = hud.strokeStyle;
+      hud.shadowBlur = 12;
+      hud.stroke();
+      hud.shadowBlur = 0;
+    }
+
+    // 3. 3D Extruded Mechanical Keycap Side-Wall (shrinks as you plunge it down!)
+    const wallGrad = hud.createLinearGradient(cx - rOuter, cy, cx + rOuter, cy);
+    wallGrad.addColorStop(0, '#0a1024');
+    wallGrad.addColorStop(0.5, isHold ? '#0d6b4e' : isClamp ? '#7a114d' : '#0f3654');
+    wallGrad.addColorStop(1, '#080d1c');
+    hud.beginPath();
+    hud.arc(cx, cy + travelMax, rOuter, 0, Math.PI);
+    hud.arc(cx, cy + plunge, rOuter, Math.PI, TAU);
+    hud.closePath();
+    hud.fillStyle = wallGrad;
+    hud.fill();
+
+    // 4. Tactile Dome Cap Surface (moves physically downward with `plunge`!)
+    const capY = cy + plunge;
+    const capGrad = hud.createRadialGradient(cx, capY - rOuter * 0.35, 4, cx, capY, rOuter);
+    if (state.btnFlash > 0.15) {
+      capGrad.addColorStop(0, '#ffffff');
+      capGrad.addColorStop(0.45, state.btnFlashCol || baseCol);
+      capGrad.addColorStop(1, '#0a1228');
+    } else if (isHold) {
+      capGrad.addColorStop(0, '#96ffdf');
+      capGrad.addColorStop(0.42, '#0aa876');
+      capGrad.addColorStop(1, '#05281f');
+    } else if (isClamp) {
+      capGrad.addColorStop(0, '#ff8ad4');
+      capGrad.addColorStop(0.42, '#c8126e');
+      capGrad.addColorStop(1, '#2a061c');
+    } else {
+      capGrad.addColorStop(0, 'rgba(255,255,255,0.28)');
+      capGrad.addColorStop(0.35, 'rgba(18, 42, 74, 0.94)');
+      capGrad.addColorStop(1, 'rgba(5, 10, 24, 0.98)');
+    }
+    hud.beginPath();
+    hud.arc(cx, capY, rOuter - 1, 0, TAU);
+    hud.fillStyle = capGrad;
+    hud.fill();
+
+    // Glowing Bezel Ring
+    hud.strokeStyle = rimCol;
+    hud.lineWidth = (isHold || isClamp) ? 3.6 : (2.6 + state.btnFlash * 2.0);
+    hud.shadowColor = rimCol;
+    hud.shadowBlur = 14 + state.btnFlash * 18 + ((isHold || isClamp) ? pulse * 14 : 0);
+    hud.stroke();
+    hud.shadowBlur = 0;
+
+    // Inner Mechanical Grip Ring + Glass Top Specular Arc
+    hud.beginPath();
+    hud.arc(cx, capY, rOuter * 0.76, 0, TAU);
+    hud.strokeStyle = isHold ? 'rgba(20,255,184,0.65)' : isClamp ? 'rgba(255,214,31,0.55)' : 'rgba(255,255,255,0.18)';
+    hud.lineWidth = 1.4;
+    hud.stroke();
+
+    hud.beginPath();
+    hud.arc(cx, capY, rOuter * 0.88, -Math.PI * 0.82, -Math.PI * 0.18);
+    hud.strokeStyle = 'rgba(255,255,255,0.42)';
+    hud.lineWidth = 2.0;
+    hud.stroke();
+
+    // 5. Dynamic Tactile Button Typography ("SNAP", "HOLD 64%", or "BREAK ×3"!)
+    const txtScale = 1 + state.btnLabelPulse * 0.14;
+    hud.save();
+    hud.translate(cx, capY);
+    hud.scale(txtScale, txtScale);
+    hud.textAlign = 'center';
+    hud.textBaseline = 'middle';
+    if (isHold) {
+      const pct = Math.round(clamp(activeHold.holdProgress, 0, 1) * 100);
+      hud.font = '900 italic 13px "Segoe UI", "Arial Black", sans-serif';
+      hud.fillStyle = '#ffe84a';
+      hud.fillText('HOLD', 0, -10);
+      hud.font = '900 italic 21px "Segoe UI", "Arial Black", monospace';
+      hud.shadowColor = '#14ffb8';
+      hud.shadowBlur = 12;
+      hud.fillStyle = '#ffffff';
+      hud.fillText(`${pct}%`, 0, 12);
+    } else if (isClamp) {
+      const left = Math.max(1, activeClamp.reqHits - activeClamp.hitsDone);
+      hud.font = '900 italic 13px "Segoe UI", "Arial Black", sans-serif';
+      hud.fillStyle = '#ffd61f';
+      hud.fillText('BREAK!', 0, -10);
+      hud.font = '900 italic 24px "Segoe UI", "Arial Black", monospace';
+      hud.shadowColor = '#ffd61f';
+      hud.shadowBlur = 12;
+      hud.fillStyle = '#ffffff';
+      hud.fillText(`×${left}`, 0, 12);
+    } else {
+      hud.font = `900 italic ${isMobile ? 18 : 19}px "Segoe UI", "Arial Black", sans-serif`;
+      hud.shadowColor = baseCol;
+      hud.shadowBlur = 10;
+      hud.fillStyle = '#ffffff';
+      hud.fillText('SNAP', 0, -3);
+      hud.shadowBlur = 0;
+      hud.font = '800 9px "Segoe UI", monospace';
+      hud.fillStyle = fever ? pal.cssAccent : 'rgba(255,255,255,0.62)';
+      hud.fillText(fever ? 'OVERDRIVE' : 'TAP · HOLD', 0, 15);
+    }
+    hud.restore();
+
+    hud.restore();
+    // Register hitbox (also handled seamlessly by whole-screen tap!)
+    uiHitRegions.push({
+      id: 'snap-pad',
+      x: cx - rOuter - 14, y: cy - rOuter - 10,
+      w: (rOuter + 14) * 2, h: (rOuter + 14) * 2 + travelMax,
+      action: () => handleSnapInput()
+    });
   }
 
   function drawPlayingHUD(W, H, pad, isMobile, pal, nowSec) {
     const p = PHASES[state.phaseIdx];
     const rank = getCurrentRank(state.playSeconds);
+    const enter = smoothstep(1 - state.warpDive);
+    const topOff = (1 - enter) * -48;
+
+    // ---- PROJECTED 3D BADGES FOR UPCOMING / ACTIVE CLAMP LOCK & HOLD NOTES ----
+    if (state.chart) {
+      const effB = state.effectiveBeat;
+      for (let i = 0; i < state.chart.notes.length; i++) {
+        const n = state.chart.notes[i];
+        if (n.hit || n.missed) continue;
+        if (n.kind === 'clamp') {
+          const beatsAway = n.beat - effB;
+          if (beatsAway > 3.6 || beatsAway < -(n.lockDur + 0.15)) continue;
+          const spec = RING_SPECS[n.orbit];
+          const rad = spec.radius * state.orbitScale[n.orbit];
+          const [bx, by, bz] = orbitPoint3D(n.orbit, Math.cos(n.angle) * rad, Math.sin(n.angle) * rad, 0.92);
+          const sc = gfx.project3D(bx, by, bz);
+          if (!sc) continue;
+          const left = Math.max(1, n.reqHits - n.hitsDone);
+          const engaged = effB >= n.beat - 0.05;
+          hud.save();
+          hud.textAlign = 'center';
+          hud.textBaseline = 'middle';
+          const bw = engaged ? 78 : 66, bh = 22;
+          skewRect(hud, sc.x - bw * 0.5, sc.y - bh * 0.5, bw, bh, 6);
+          hud.fillStyle = engaged ? 'rgba(255, 28, 124, 0.92)' : 'rgba(18, 8, 28, 0.84)';
+          hud.fill();
+          hud.strokeStyle = '#ffd61f';
+          hud.lineWidth = engaged ? 2.2 : 1.5;
+          hud.stroke();
+          hud.font = `900 italic ${engaged ? 13 : 11.5}px "Segoe UI", monospace`;
+          hud.fillStyle = '#ffffff';
+          hud.fillText(engaged ? `MASH ×${left}` : `LOCK ×${left}`, sc.x, sc.y + 1);
+          hud.restore();
+        } else if (n.kind === 'hold') {
+          const beatsAway = n.beat - effB;
+          if (beatsAway > 3.6 || beatsAway < -(n.holdDur + 0.15)) continue;
+          const spec = RING_SPECS[n.orbit];
+          const rad = spec.radius * state.orbitScale[n.orbit];
+          const anchorA = n.holding ? state.chart.angleAt(n.orbit, clamp(effB, n.beat, n.beat + n.holdDur)) : n.angle;
+          const [bx, by, bz] = orbitPoint3D(n.orbit, Math.cos(anchorA) * rad, Math.sin(anchorA) * rad, 0.92);
+          const sc = gfx.project3D(bx, by, bz);
+          if (!sc) continue;
+          const pct = Math.round(clamp(n.holdProgress, 0, 1) * 100);
+          hud.save();
+          hud.textAlign = 'center';
+          hud.textBaseline = 'middle';
+          const bw = n.holding ? 86 : 64, bh = 22;
+          skewRect(hud, sc.x - bw * 0.5, sc.y - bh * 0.5, bw, bh, 6);
+          hud.fillStyle = n.holding ? 'rgba(8, 178, 124, 0.92)' : 'rgba(6, 28, 24, 0.86)';
+          hud.fill();
+          hud.strokeStyle = n.holding ? '#ffe84a' : '#14ffb8';
+          hud.lineWidth = n.holding ? 2.2 : 1.5;
+          hud.stroke();
+          hud.font = `900 italic ${n.holding ? 12.5 : 11.5}px "Segoe UI", monospace`;
+          hud.fillStyle = '#ffffff';
+          hud.fillText(n.holding ? `HOLD ${pct}%` : 'HOLD ━', sc.x, sc.y + 1);
+          hud.restore();
+        }
+      }
+    }
 
     // ---- TOP-LEFT: SUPER HEXAGON SURVIVAL STOPWATCH & PHASE BAR ----
     hud.save();
+    hud.globalAlpha = enter;
     const secs = state.playSeconds;
     const mins = Math.floor(secs / 60);
     const rem = (secs % 60).toFixed(2).padStart(5, '0');
     const timeStr = mins > 0 ? `${String(mins).padStart(2, '0')}:${rem}` : `${rem}s`;
 
     hud.textAlign = 'left';
-    hud.font = `900 italic ${isMobile ? 30 : 40}px "Segoe UI", "Arial Black", monospace`;
+    hud.font = `900 italic ${isMobile ? 28 : 38}px "Segoe UI", "Arial Black", monospace`;
     hud.shadowColor = pal.cssPrimary;
     hud.shadowBlur = 16;
     hud.fillStyle = '#ffffff';
-    hud.fillText(timeStr, pad, pad + (isMobile ? 28 : 36));
+    hud.fillText(timeStr, pad, pad + (isMobile ? 26 : 34) + topOff);
     hud.shadowBlur = 0;
 
-    // Skewed phase indicator underline
-    hud.font = `800 ${isMobile ? 10.5 : 12}px "Segoe UI", monospace`;
+    hud.font = `800 ${isMobile ? 10 : 12}px "Segoe UI", monospace`;
     hud.fillStyle = pal.cssPrimary;
-    hud.fillText(`PHASE ${state.phaseIdx + 1} // ${p.name} · ${Math.round(state.bpm)} BPM · L${audio.getEdmLevel()}`, pad, pad + (isMobile ? 46 : 56));
+    const modePrefix = state.dailyMode ? 'DAILY' : `P${state.phaseIdx + 1}`;
+    hud.fillText(`${modePrefix} // ${p.name} · ${Math.round(state.bpm)} BPM · L${audio.getEdmLevel()}`, pad, pad + (isMobile ? 44 : 54) + topOff);
 
-    hud.font = `700 ${isMobile ? 10 : 11.5}px "Segoe UI", monospace`;
-    hud.fillStyle = 'rgba(255,255,255,0.62)';
-    hud.fillText(`SCORE ${state.score.toLocaleString()}   //   RANK ${rank.label}`, pad, pad + (isMobile ? 62 : 74));
+    hud.font = `700 ${isMobile ? 9.5 : 11.5}px "Segoe UI", monospace`;
+    hud.fillStyle = 'rgba(255,255,255,0.64)';
+    hud.fillText(`SCORE ${state.score.toLocaleString()}  //  RANK ${rank.label}`, pad, pad + (isMobile ? 59 : 71) + topOff);
 
     // ---- TOP-RIGHT: DIAGONAL SHIELD ENERGY CELLS + MINIMAL PAUSE GLYPH ----
-    const pauseW = 38, pauseH = 30;
-    drawCornerGlyph(W - pad - pauseW, pad, pauseW, pauseH, 'II', 'rgba(255,255,255,0.85)', 'pause', () => togglePause());
+    const pauseW = 36, pauseH = 28;
+    drawCornerGlyph(W - pad - pauseW, pad + topOff, pauseW, pauseH, 'II', 'rgba(255,255,255,0.85)', 'pause', () => togglePause());
 
-    const cellW = isMobile ? 13 : 16;
-    const cellH = isMobile ? 16 : 20;
-    const cellGap = 5;
-    const cellsStartX = W - pad - pauseW - 14 - state.maxShield * (cellW + cellGap);
+    const cellW = isMobile ? 12 : 16;
+    const cellH = isMobile ? 15 : 20;
+    const cellGap = 4;
+    const cellsStartX = W - pad - pauseW - 12 - state.maxShield * (cellW + cellGap);
     for (let i = 0; i < state.maxShield; i++) {
       const cx = cellsStartX + i * (cellW + cellGap);
-      const cy = pad + 6;
+      const cy = pad + 6 + topOff;
       skewRect(hud, cx, cy, cellW, cellH, 5);
       if (i < state.shield) {
         const low = state.shield === 1;
@@ -2935,50 +4585,63 @@ window.EdmLoop={create:create,version:'0.2'};
       hud.shadowColor = pal.cssPrimary;
       hud.shadowBlur = 24;
       hud.fillStyle = '#ffffff';
-      hud.fillText(state.effectiveBeat > 3.15 ? 'DROP!' : String(cd), W * 0.5, H * 0.5);
+      hud.fillText(state.effectiveBeat > 3.15 ? 'DROP!' : String(cd), W * 0.5, H * 0.44);
       hud.globalAlpha = 1;
       hud.shadowBlur = 0;
     }
 
-    // ---- BOTTOM FLOATING DIEGETIC COMBO & AXIS LEGEND (NO BOX/FOOTER!) ----
+    // ---- FLOATING DIEGETIC COMBO ABOVE TACTILE SNAP BUTTON ----
+    const btnTopY = H - (isMobile ? 174 : 168);
     if (state.combo >= 2) {
       hud.textAlign = 'center';
-      const cSz = Math.min(isMobile ? 34 : 44, (isMobile ? 22 : 28) + state.combo * 0.28);
+      const cSz = Math.min(isMobile ? 30 : 38, (isMobile ? 20 : 24) + state.combo * 0.25);
       hud.font = `900 italic ${cSz.toFixed(1)}px "Segoe UI", "Arial Black", sans-serif`;
       hud.shadowColor = state.combo >= 16 ? pal.cssAccent : pal.cssPrimary;
-      hud.shadowBlur = 16;
+      hud.shadowBlur = 14;
       hud.fillStyle = state.combo >= 16 ? pal.cssAccent : '#ffffff';
-      hud.fillText(`${state.combo}× COMBO`, W * 0.5, H - (isMobile ? 54 : 52));
+      hud.fillText(`${state.combo}× COMBO`, W * 0.5, btnTopY);
       hud.shadowBlur = 0;
     }
 
-    // Ultra-clean micro gimmick telemetry at bottom edge
+    // ---- TACTILE 3D ARCADE SNAP BUTTON ----
+    drawTactileSnapButton(W, H, isMobile, pal, nowSec);
+
+    // Ultra-clean micro gimmick telemetry cleanly BELOW the tactile button socket
     hud.textAlign = 'center';
-    hud.font = `700 ${isMobile ? 10 : 11}px "Segoe UI", monospace`;
+    hud.font = `700 ${isMobile ? 9.5 : 10.5}px "Segoe UI", monospace`;
     hud.fillStyle = 'rgba(255,255,255,0.46)';
-    const axisLabels = [];
-    for (let o = 0; o < p.orbits; o++) {
-      const spd = state.chart ? state.chart.speeds[o] : RING_SPECS[o].baseSpeed;
-      axisLabels.push(`AXIS ${o + 1} ${spd}×`);
-    }
-    hud.fillText(`${axisLabels.join('  ·  ')}  //  ⇄ FLIP  ·  ⚡ SYNC`, W * 0.5, H - (isMobile ? 18 : 20));
+    hud.fillText(`⇄ FLIP  ·  ━ HOLD  ·  🔒 CLAMP  ·  ⚡ SYNC`, W * 0.5, H - 14);
     hud.restore();
   }
 
   function drawPauseOverlay(W, H, isMobile, pal) {
+    const anim = smoothstep(state.overlayAnim);
     hud.save();
-    hud.fillStyle = 'rgba(3, 5, 12, 0.72)';
+    hud.fillStyle = `rgba(3, 5, 14, ${(0.76 * anim).toFixed(3)})`;
     hud.fillRect(0, 0, W, H);
 
+    // Animated diagonal iris framing bars
+    const barW = W * anim;
+    hud.fillStyle = pal.cssPrimary;
+    hud.globalAlpha = 0.65 * anim;
+    hud.fillRect((W - barW) * 0.5, H * 0.22, barW, 2);
+    hud.fillRect((W - barW) * 0.5, H * 0.80, barW, 2);
+    hud.globalAlpha = anim;
+
+    hud.translate(W * 0.5, H * 0.5);
+    const sc = 0.88 + anim * 0.12;
+    hud.scale(sc, sc);
+    hud.translate(-W * 0.5, -H * 0.5);
+
     hud.textAlign = 'center';
-    hud.font = `900 italic ${isMobile ? 36 : 48}px "Segoe UI", "Arial Black", sans-serif`;
+    hud.font = `900 italic ${isMobile ? 34 : 46}px "Segoe UI", "Arial Black", sans-serif`;
     hud.shadowColor = pal.cssPrimary;
     hud.shadowBlur = 20;
     hud.fillStyle = '#ffffff';
-    hud.fillText('PAUSED', W * 0.5, H * 0.38);
+    hud.fillText('PAUSED', W * 0.5, H * 0.31);
     hud.shadowBlur = 0;
 
-    const bw = 210, bh = 44;
+    const bw = 216, bh = 42;
     const drawBtn = (y, label, col, id, fn) => {
       skewRect(hud, W * 0.5 - bw * 0.5, y, bw, bh, 12);
       hud.fillStyle = 'rgba(255,255,255,0.1)';
@@ -2986,82 +4649,264 @@ window.EdmLoop={create:create,version:'0.2'};
       hud.strokeStyle = col;
       hud.lineWidth = 2;
       hud.stroke();
-      hud.font = '900 italic 16px "Segoe UI", "Arial Black", sans-serif';
+      hud.font = '900 italic 15.5px "Segoe UI", "Arial Black", sans-serif';
       hud.fillStyle = '#ffffff';
       hud.textBaseline = 'middle';
       hud.fillText(label, W * 0.5, y + bh * 0.52);
       uiHitRegions.push({ id, x: W * 0.5 - bw * 0.5, y, w: bw, h: bh, action: fn });
     };
 
-    drawBtn(H * 0.48, '▶ RESUME', pal.cssPrimary, 'resume', () => togglePause());
-    drawBtn(H * 0.48 + 58, '↻ RESTART', '#ffd61f', 'restart', () => startRun(state.tierIdx));
-    drawBtn(H * 0.48 + 116, '✕ TITLE', '#ff4866', 'menu', () => { audio.stopSong(); state.mode = 'title'; });
+    const y0 = H * 0.39;
+    drawBtn(y0,       '▶ RESUME',  pal.cssPrimary, 'resume',  () => togglePause());
+    drawBtn(y0 + 54,  '⚙ OPTIONS', '#14ffb8',      'p-opt',   () => openOptions(true));
+    drawBtn(y0 + 108, '↻ RESTART', '#ffd61f',      'restart', () => { audio.sfxUiTick(); startRun(state.tierIdx); });
+    drawBtn(y0 + 162, '✕ TITLE',   '#ff4866',      'menu',    () => { audio.stopSong(); audio.sfxUiTick(); state.mode = 'title'; state.titleAnim = 0; });
+    hud.restore();
+  }
+
+  // FEEDBACK & HAPTIC OPTIONS DRAWER (Owner feedback: user-controllable Haptic / Audio / FX toggles!)
+  function drawOptionsOverlay(W, H, pad, isMobile, pal) {
+    // Clear underlying hit regions so taps only interact with Options modal!
+    uiHitRegions = [];
+    const anim = smoothstep(state.optionsAnim);
+    const panelW = Math.min(W - pad * 2, isMobile ? 336 : 410);
+    const rowH = isMobile ? 46 : 50;
+    const rowGap = 10;
+    const panelH = isMobile ? 356 : 386;
+    const px = (W - panelW) * 0.5;
+    const py = (H - panelH) * 0.5;
+
+    hud.save();
+    hud.fillStyle = `rgba(3, 5, 14, ${(0.84 * anim).toFixed(3)})`;
+    hud.fillRect(0, 0, W, H);
+
+    hud.globalAlpha = anim;
+    // Sleek angled arcade options housing
+    skewRect(hud, px, py, panelW, panelH, 14);
+    hud.fillStyle = 'rgba(8, 14, 30, 0.96)';
+    hud.fill();
+    hud.strokeStyle = pal.cssPrimary;
+    hud.lineWidth = 2.2;
+    hud.shadowColor = pal.cssPrimary;
+    hud.shadowBlur = 18;
+    hud.stroke();
+    hud.shadowBlur = 0;
+
+    hud.textAlign = 'center';
+    hud.textBaseline = 'middle';
+    hud.font = `900 italic ${isMobile ? 20 : 24}px "Segoe UI", "Arial Black", sans-serif`;
+    hud.fillStyle = '#ffffff';
+    hud.fillText('FEEDBACK OPTIONS', W * 0.5, py + 32);
+
+    const hapSup = getHapticSupport();
+    const hapSub = hapSup === 'vibrate' ? '진동 지원 (VIBRATE)'
+                 : hapSup === 'ios-switch' ? '진동 지원 (iOS)'
+                 : '미지원 기기 (DESKTOP / iOS)';
+
+    const rows = [
+      { key: 'hapticOn', title: 'HAPTIC // 진동',      sub: hapSub,                  val: store.hapticOn, col: '#14ffb8' },
+      { key: 'musicOn',  title: 'MUSIC // EDM 배경음', sub: 'EdmLoop 사운드트랙',     val: store.musicOn,  col: pal.cssPrimary },
+      { key: 'sfxOn',    title: 'SFX // 손맛 효과음',  sub: '버튼·홀드·클램프 타격음', val: store.sfxOn,    col: '#ffd61f' },
+      { key: 'fxOn',     title: 'SCREEN FX // 연출',   sub: '화면 흔들림·섬광·색수차', val: store.fxOn,     col: '#ff4ad2' }
+    ];
+
+    const innerPad = 18;
+    const rX = px + innerPad;
+    const rW = panelW - innerPad * 2;
+    let curY = py + 62;
+
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      skewRect(hud, rX, curY, rW, rowH, 8);
+      hud.fillStyle = row.val ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.03)';
+      hud.fill();
+      hud.strokeStyle = row.val ? row.col : 'rgba(255,255,255,0.18)';
+      hud.lineWidth = row.val ? 1.8 : 1.1;
+      hud.stroke();
+
+      hud.textAlign = 'left';
+      hud.font = `800 ${isMobile ? 12.5 : 14}px "Segoe UI", monospace`;
+      hud.fillStyle = row.val ? '#ffffff' : 'rgba(255,255,255,0.48)';
+      hud.fillText(row.title, rX + 14, curY + rowH * 0.36);
+
+      hud.font = `600 ${isMobile ? 9.5 : 10.5}px "Segoe UI", sans-serif`;
+      hud.fillStyle = row.val ? 'rgba(255,255,255,0.68)' : 'rgba(255,255,255,0.36)';
+      hud.fillText(row.sub, rX + 14, curY + rowH * 0.72);
+
+      // Tactile ON / OFF pill switch on the right
+      const swW = 58, swH = 26;
+      const swX = rX + rW - swW - 12;
+      const swY = curY + (rowH - swH) * 0.5;
+      skewRect(hud, swX, swY, swW, swH, 6);
+      hud.fillStyle = row.val ? row.col : 'rgba(255, 58, 92, 0.25)';
+      hud.fill();
+      hud.strokeStyle = row.val ? '#ffffff' : '#ff4866';
+      hud.lineWidth = 1.4;
+      hud.stroke();
+
+      hud.textAlign = 'center';
+      hud.font = '900 11.5px "Segoe UI", monospace';
+      hud.fillStyle = row.val ? '#030812' : '#ff6b86';
+      hud.fillText(row.val ? 'ON' : 'OFF', swX + swW * 0.5, swY + swH * 0.53);
+
+      uiHitRegions.push({
+        id: `opt-${row.key}`,
+        x: rX, y: curY, w: rW, h: rowH,
+        action: () => {
+          setUserPref(row.key, !store[row.key]);
+          audio.sfxUiTick();
+          if (row.key === 'hapticOn' && store.hapticOn) fireHaptic('perfect');
+        }
+      });
+
+      curY += rowH + rowGap;
+    }
+
+    // Bottom buttons: SYNC OFFSET (on title) + DONE
+    const btnY = py + panelH - 52;
+    const btnH = 38;
+    if (state.mode === 'title') {
+      const halfW = (rW - 10) * 0.5;
+      drawCornerGlyph(rX, btnY, halfW, btnH, `SYNC ${store.offsetMs >= 0 ? '+' : ''}${store.offsetMs}ms`, '#ffd61f', 'opt-cal', () => {
+        state.optionsOpen = false;
+        startCalibrationMode();
+      });
+      drawCornerGlyph(rX + halfW + 10, btnY, halfW, btnH, '✓ DONE', '#14ffb8', 'opt-done', () => openOptions(false));
+    } else {
+      drawCornerGlyph(rX, btnY, rW, btnH, '✓ DONE', '#14ffb8', 'opt-done', () => openOptions(false));
+    }
+
     hud.restore();
   }
 
   function drawGameOverHUD(W, H, pad, isMobile, pal, nowSec) {
+    const dtDeath = state.deathT;
     const rank = getCurrentRank(state.playSeconds);
-    const bestS = store.bestSec[state.tierIdx] || state.playSeconds;
+    const bestS = state.dailyMode
+      ? ((store.dailyBest && store.dailyBest.date === state.dailySeed) ? store.dailyBest.sec : state.playSeconds)
+      : (store.bestSec[state.tierIdx] || state.playSeconds);
     const total = state.perfects + state.greats + state.oks + state.misses;
     const acc = total > 0 ? Math.round(((state.perfects + state.greats * 0.75 + state.oks * 0.45) / total) * 100) : 0;
     const pulse = Math.sin(nowSec * 6.0) * 0.5 + 0.5;
 
+    // PHASE 1 OF DEATH MOTION GRAPHICS (0.0s..1.4s): Jagged Fracture Glass Cracks & Red Glitch Scan!
+    const crackAlpha = clamp(1.15 - dtDeath * 0.72, 0, 1);
+    if (crackAlpha > 0.01 && state.cracks.length) {
+      const origin = gfx.project3D(0, 0, 0.25) || { x: W * 0.5, y: H * 0.48 };
+      const maxDim = Math.max(W, H) * 0.82;
+      const crackGrow = smoothstep(clamp(dtDeath / 0.14, 0, 1));
+      hud.save();
+      hud.globalAlpha = crackAlpha;
+      for (let i = 0; i < state.cracks.length; i++) {
+        const cr = state.cracks[i];
+        hud.beginPath();
+        hud.moveTo(origin.x, origin.y);
+        for (let j = 0; j < cr.pts.length; j++) {
+          const r = cr.pts[j].r * maxDim * crackGrow;
+          hud.lineTo(origin.x + Math.cos(cr.pts[j].a) * r, origin.y + Math.sin(cr.pts[j].a) * r);
+        }
+        hud.strokeStyle = cr.col;
+        hud.lineWidth = cr.width;
+        hud.shadowColor = '#ff2e4c';
+        hud.shadowBlur = 12;
+        hud.stroke();
+      }
+      // Brief crimson glitch tear bars during tape-stop collapse
+      if (dtDeath < 0.65) {
+        const tearA = (1 - dtDeath / 0.65) * 0.42;
+        hud.fillStyle = `rgba(255, 36, 84, ${tearA.toFixed(3)})`;
+        for (let b = 0; b < 5; b++) {
+          const gy = ((b * 137 + Math.floor(nowSec * 60) * 29) % H);
+          hud.fillRect(0, gy, W, 3 + (b % 3) * 3);
+        }
+      }
+      hud.restore();
+    }
+
+    // PHASE 2 OF DEATH MOTION GRAPHICS (0.36s+): Kinetic Telemetry Ribbon Slice & Count-Up Reveal!
+    const reveal = smoothstep(clamp((dtDeath - 0.34) / 0.38, 0, 1));
+    if (reveal <= 0.01) return;
+
     // Top-right corner MENU glyph to switch tier or calibrate
-    drawCornerGlyph(W - pad - 68, pad, 68, 30, 'MENU', 'rgba(255,255,255,0.8)', 'gomenu', () => {
+    hud.save();
+    hud.globalAlpha = reveal;
+    drawCornerGlyph(W - pad - 68, pad, 68, 30, 'MENU', 'rgba(255,255,255,0.85)', 'gomenu', () => {
+      audio.sfxUiTick();
       state.mode = 'title';
+      state.titleAnim = 0;
     });
 
-    // Dramatic slanted arcade telemetry ribbon across center
-    const cy = H * 0.48;
-    const bandH = isMobile ? 210 : 230;
-    hud.save();
-    hud.fillStyle = 'rgba(5, 7, 16, 0.76)';
+    const cy = H * 0.46;
+    const bandH = (isMobile ? 220 : 238) * reveal;
+    const bandW = W * smoothstep(clamp((dtDeath - 0.32) / 0.28, 0, 1));
+    const bx0 = (W - bandW) * 0.5;
+    const bx1 = bx0 + bandW;
+
+    hud.fillStyle = 'rgba(5, 7, 16, 0.84)';
     hud.beginPath();
-    hud.moveTo(0, cy - bandH * 0.5 + 18);
-    hud.lineTo(W, cy - bandH * 0.5 - 18);
-    hud.lineTo(W, cy + bandH * 0.5 - 18);
-    hud.lineTo(0, cy + bandH * 0.5 + 18);
+    hud.moveTo(bx0, cy - bandH * 0.5 + 18);
+    hud.lineTo(bx1, cy - bandH * 0.5 - 18);
+    hud.lineTo(bx1, cy + bandH * 0.5 - 18);
+    hud.lineTo(bx0, cy + bandH * 0.5 + 18);
     hud.closePath();
     hud.fill();
 
     // Accent top & bottom neon slash lines
     hud.strokeStyle = state.isNewRecord ? '#ffd61f' : '#ff2e4c';
-    hud.lineWidth = 2.5;
+    hud.lineWidth = 2.6;
     hud.beginPath();
-    hud.moveTo(0, cy - bandH * 0.5 + 18);
-    hud.lineTo(W, cy - bandH * 0.5 - 18);
-    hud.moveTo(0, cy + bandH * 0.5 + 18);
-    hud.lineTo(W, cy + bandH * 0.5 - 18);
+    hud.moveTo(bx0, cy - bandH * 0.5 + 18);
+    hud.lineTo(bx1, cy - bandH * 0.5 - 18);
+    hud.moveTo(bx0, cy + bandH * 0.5 + 18);
+    hud.lineTo(bx1, cy + bandH * 0.5 - 18);
     hud.stroke();
 
+    const textAlpha = smoothstep(clamp((dtDeath - 0.46) / 0.26, 0, 1));
+    const countProg = smoothstep(clamp((dtDeath - 0.48) / 0.52, 0, 1));
+    const shownSec = state.playSeconds * countProg;
+    const shownScore = Math.round(state.score * countProg);
+
+    hud.globalAlpha = textAlpha;
     hud.textAlign = 'center';
-    hud.font = `900 italic ${isMobile ? 16 : 20}px "Segoe UI", monospace`;
+    hud.font = `900 italic ${isMobile ? 15 : 19}px "Segoe UI", monospace`;
     hud.fillStyle = state.isNewRecord ? '#ffd61f' : '#ff2e4c';
-    hud.fillText(state.isNewRecord ? '★ NEW SURVIVAL RECORD ★' : 'CORE SHATTERED', W * 0.5, cy - 66);
+    const glitchX = dtDeath < 0.72 ? Math.sin(nowSec * 85) * 3.5 : 0;
+    hud.fillText(state.isNewRecord ? '★ NEW SURVIVAL RECORD ★' : 'SIGNAL LOST // CORE SHATTERED', W * 0.5 + glitchX, cy - 72);
 
     hud.font = `900 italic ${isMobile ? 52 : 68}px "Segoe UI", "Arial Black", monospace`;
     hud.shadowColor = rank.color;
     hud.shadowBlur = 22;
     hud.fillStyle = '#ffffff';
-    hud.fillText(`${state.playSeconds.toFixed(2)}s`, W * 0.5, cy - 10);
+    hud.fillText(`${shownSec.toFixed(2)}s`, W * 0.5, cy - 14);
     hud.shadowBlur = 0;
 
-    hud.font = `900 italic ${isMobile ? 18 : 22}px "Segoe UI", "Arial Black", sans-serif`;
+    hud.font = `900 italic ${isMobile ? 16.5 : 21}px "Segoe UI", "Arial Black", sans-serif`;
     hud.fillStyle = rank.color;
-    hud.fillText(`RANK // ${rank.label}   ·   BEST ${bestS.toFixed(2)}s`, W * 0.5, cy + 36);
+    hud.fillText(`RANK // ${rank.label}   ·   BEST ${bestS.toFixed(2)}s`, W * 0.5, cy + 32);
 
-    hud.font = `700 ${isMobile ? 11.5 : 13.5}px "Segoe UI", monospace`;
-    hud.fillStyle = 'rgba(255,255,255,0.75)';
-    hud.fillText(`SCORE ${state.score.toLocaleString()}   //   MAX COMBO ${state.maxCombo}   //   ACC ${acc}%`, W * 0.5, cy + 68);
-
-    // Pulsing instant retry prompt
-    const ctaY = H - (isMobile ? 76 : 74);
-    hud.font = `900 italic ${isMobile ? 17 : 21}px "Segoe UI", "Arial Black", sans-serif`;
-    hud.fillStyle = `rgba(13, 245, 255, ${0.65 + pulse * 0.35})`;
-    hud.shadowColor = '#0df5ff';
-    hud.shadowBlur = 14;
-    hud.fillText('▶  TAP ANYWHERE · INSTANT RETRY', W * 0.5, ctaY);
+    // Staggered kinetic stat chips
+    const statsAlpha = smoothstep(clamp((dtDeath - 0.62) / 0.28, 0, 1));
+    hud.globalAlpha = statsAlpha;
+    const statY = cy + 66 + (1 - statsAlpha) * 14;
+    hud.font = `700 ${isMobile ? 11 : 13}px "Segoe UI", monospace`;
+    hud.fillStyle = 'rgba(255,255,255,0.82)';
+    hud.fillText(`SCORE ${shownScore.toLocaleString()}  ·  COMBO ${state.maxCombo}  ·  BREAK ${state.breaks}  ·  ACC ${acc}%`, W * 0.5, statY);
     hud.restore();
+
+    // Tactile RETRY trigger button popping in with spring bounce!
+    const btnIn = smoothstep(clamp((dtDeath - 0.54) / 0.28, 0, 1));
+    if (btnIn > 0.05) {
+      const ctaY = H - (isMobile ? 74 : 72) + (1 - btnIn) * 34;
+      hud.save();
+      hud.globalAlpha = btnIn;
+      drawTactileTriggerBar(W * 0.5, ctaY, Math.min(W - pad * 2, 300), 50, '↻  ONE MORE RUN', '#0df5ff', pulse, 'retry-cta', () => {
+        if (performance.now() >= state.deathLockUntil) {
+          pressTactileButton(true, '#0df5ff');
+          startRun(state.tierIdx);
+        }
+      });
+      hud.restore();
+    }
   }
 
   function drawCalibrationHUD(W, H, pad, isMobile, pal, nowSec) {
@@ -3167,6 +5012,12 @@ window.EdmLoop={create:create,version:'0.2'};
       }
     }
 
+    // If Options modal is open, tapping backdrop closes it cleanly
+    if (state.optionsOpen) {
+      openOptions(false);
+      return;
+    }
+
     if (state.mode === 'title') {
       startRun(state.tierIdx);
     } else if (state.mode === 'playing') {
@@ -3181,26 +5032,42 @@ window.EdmLoop={create:create,version:'0.2'};
   }
 
   hudCanvas.addEventListener('pointerdown', handlePointerDown, { passive: false });
+  hudCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  window.addEventListener('pointerup', () => handleSnapRelease());
+  window.addEventListener('pointercancel', () => handleSnapRelease());
 
   window.addEventListener('keydown', (e) => {
     if (e.repeat) return;
     if (e.code === 'Space' || e.code === 'KeyZ' || e.code === 'KeyX' || e.code === 'Enter') {
       e.preventDefault();
       audio.init();
-      if (state.mode === 'title') startRun(state.tierIdx);
+      if (state.optionsOpen) { openOptions(false); return; }
+      if (state.mode === 'title') { pressTactileButton(true, '#0df5ff'); startRun(state.tierIdx); }
       else if (state.mode === 'playing') handleSnapInput();
-      else if (state.mode === 'gameover' && performance.now() >= state.deathLockUntil) startRun(state.tierIdx);
+      else if (state.mode === 'gameover' && performance.now() >= state.deathLockUntil) { pressTactileButton(true, '#0df5ff'); startRun(state.tierIdx); }
       else if (state.mode === 'calibrate') handleCalibrationTap();
       else if (state.mode === 'paused') togglePause();
     } else if (e.code === 'Escape' || e.code === 'KeyP') {
-      if (state.mode === 'playing' || state.mode === 'paused') togglePause();
+      if (state.optionsOpen) openOptions(false);
+      else if (state.mode === 'playing' || state.mode === 'paused') togglePause();
       else if (state.mode === 'calibrate') exitCalibrationMode();
-    } else if (e.code === 'ArrowLeft' && state.mode === 'title') {
+    } else if (e.code === 'ArrowLeft' && state.mode === 'title' && !state.optionsOpen) {
+      state.dailyMode = false;
       state.tierIdx = (state.tierIdx + TIERS.length - 1) % TIERS.length;
-    } else if (e.code === 'ArrowRight' && state.mode === 'title') {
+      state.tierSwipe = 1.0;
+      audio.sfxUiTick();
+    } else if (e.code === 'ArrowRight' && state.mode === 'title' && !state.optionsOpen) {
+      state.dailyMode = false;
       state.tierIdx = (state.tierIdx + 1) % TIERS.length;
+      state.tierSwipe = 1.0;
+      audio.sfxUiTick();
     } else if (e.code === 'KeyM') {
       audio.setMuted(!audio.muted);
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'Space' || e.code === 'KeyZ' || e.code === 'KeyX' || e.code === 'Enter') {
+      handleSnapRelease();
     }
   });
 
@@ -3248,17 +5115,45 @@ window.EdmLoop={create:create,version:'0.2'};
       greats: state.greats,
       oks: state.oks,
       misses: state.misses,
+      breaks: state.breaks,
+      holdsCompleted: state.holdsCompleted,
+      activeHold: Boolean(state.activeHoldNote && state.activeHoldNote.holding),
+      activeHoldProgress: state.activeHoldNote ? state.activeHoldNote.holdProgress : 0,
+      optionsOpen: state.optionsOpen,
+      prefs: {
+        hapticOn: store.hapticOn,
+        musicOn: store.musicOn,
+        sfxOn: store.sfxOn,
+        fxOn: store.fxOn
+      },
+      hapticSupport: getHapticSupport(),
+      holdVoiceActive: Boolean(audio.holdVoice),
+      dailyMode: state.dailyMode,
+      dailySeed: state.dailySeed,
+      dailySong: audio.edm && audio.edm.song ? audio.edm.song : state.dailySongInfo,
+      btnTotalPresses: state.btnTotalPresses,
+      btnPress: state.btnPress,
+      deathT: state.deathT,
+      cracksCount: state.cracks.length,
+      titleHeaderGap: state._titleHeaderGap,
       offsetMs: store.offsetMs,
       edmVersion: window.EdmLoop ? window.EdmLoop.version : null,
       edmLevel: audio.getEdmLevel(),
       edmRunning: audio.edm ? audio.edm.isRunning() : false,
       edmPaused: audio.isPaused(),
       edmDestWired: Boolean(audio.edm && audio.edm.output && audio.bgmBus && audio.analyser),
+      edmOpenHolds: audio.edm && typeof audio.edm.openHolds === 'function' ? audio.edm.openHolds() : 0,
+      edmPrefs: window.EdmLoop && typeof window.EdmLoop.getPrefs === 'function' ? window.EdmLoop.getPrefs() : null,
+      gimbalTilts: state.gimbal.map(g => Number(g.tilt.toFixed(4))),
+      gimbalPrecs: state.gimbal.map(g => Number(g.prec.toFixed(4))),
+      gimbalActiveCount: state.gimbal.filter((g, i) => i < PHASES[state.phaseIdx].orbits && g.tilt > 0.15).length,
       ctxState: audio.ctx ? audio.ctx.state : null,
       activeOrbits: PHASES[state.phaseIdx].orbits,
       notesCount: state.chart ? state.chart.notes.length : 0,
       upcomingNotes: state.chart ? state.chart.notes.filter(n => !n.hit && !n.missed).slice(0, 12) : []
     }),
+    setDailyMode: (on) => { state.dailyMode = Boolean(on); store.dailyMode = state.dailyMode; saveStore(store); },
+    angleAt: (orbit, beat) => state.chart ? state.chart.angleAt(orbit, beat) : 0,
     startTier: (idx = 0) => startRun(idx),
     togglePause: () => togglePause(),
     openCalibrate: () => startCalibrationMode(),
@@ -3268,6 +5163,11 @@ window.EdmLoop={create:create,version:'0.2'};
       updateGame(0.016);
     },
     triggerSnap: () => handleSnapInput(),
+    releaseSnap: () => handleSnapRelease(),
+    openOptions: (b = true) => openOptions(b),
+    setPref: (k, v) => setUserPref(k, v),
+    testHaptic: (kind = 'tap') => fireHaptic(kind),
+    testGimbalTilt: (ring = 0, dir = 1) => audio.sfxGimbalTilt(ring, dir, 1.5),
     forceGameOver: () => triggerGameOver(),
     getEdm: () => audio.edm,
     musicalSecAt: (b) => audio.musicalSecAt(b)
