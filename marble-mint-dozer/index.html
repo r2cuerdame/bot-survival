@@ -3,7 +3,310 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>MARBLE MINT : COIN DOZER</title>
+<title>MARBLE MINT : COIN DOZER · 오르골 조폐 공방</title>
+<script id="coin-audio">
+/* CoinAudioHook v0.1 (claude c09). 이 script 블록 하나만 통째로 복사해 붙이면 됨.
+   외부 파일·네트워크 없음. 게임은 window.CoinAudioHook?.onXxx() 만 부르면 됨.
+   훅이 있으면 게임은 자기 진동을 건너뛰므로 진동·소리 끄기는 이 훅이 책임진다 → setPrefs({sound, haptic}) 로 게임 설정을 알려 줄 것.
+   동전이 악기: 모든 음은 D 장조 펜타토닉(D E F# A B) 위에 있다. 떨어지는 동전마다 다음 음, 콤보가 오르면 음이 오름,
+   우르르 = 하프 글리산도, 세트 완성 = 그 세트만의 짧은 모티프. */
+(function () {
+  'use strict';
+  var VERSION = '0.1';
+  var MAX_COIN_VOICES = 12;
+  var PENTA = [0, 2, 4, 7, 9];
+  var root = 74; // D5
+  var prefs = { sound: true, haptic: true };
+  var ctx = null, out = null, external = false, noiseBuf = null;
+  var voices = [], notes = [];
+  var lastVib = 0, lastIdx = 0;
+  var stats = { strikes: 0, dropped: 0 };
+
+  function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+  function sm(i) { i = Math.max(0, i | 0); return root + 12 * Math.floor(i / 5) + PENTA[i % 5]; }
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+  function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
+  function hashStr(s) { s = String(s); var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+
+  function build(c, d) {
+    ctx = c;
+    out = c.createGain(); out.gain.value = prefs.sound ? 0.9 : 0;
+    var comp = c.createDynamicsCompressor();
+    comp.threshold.value = -12; comp.knee.value = 6; comp.ratio.value = 10; comp.attack.value = 0.002; comp.release.value = 0.12;
+    var post = c.createGain(); post.gain.value = 0.78;
+    out.connect(comp); comp.connect(post); post.connect(d || c.destination);
+    noiseBuf = c.createBuffer(1, Math.floor(c.sampleRate * 0.5), c.sampleRate);
+    var ch = noiseBuf.getChannelData(0);
+    for (var i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+    voices = []; notes = []; stats = { strikes: 0, dropped: 0 }; lastIdx = 0;
+  }
+  function ensure() {
+    if (!prefs.sound) return null;
+    if (!ctx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      try { build(new AC(), null); external = false; } catch (e) { return null; }
+    }
+    if (!external && ctx.state === 'suspended' && ctx.resume) { try { ctx.resume().catch(function () {}); } catch (e) {} }
+    return ctx;
+  }
+
+  // 동시 발음 상한: 이미 예약된 소리와 겹치는 모든 시점에서 12개 이하일 때만 받는다
+  function conc(p) { var n = 0; for (var i = 0; i < voices.length; i++) { var v = voices[i]; if (v.s <= p && v.e > p) n++; } return n; }
+  function alloc(s, e, force) {
+    var now = ctx.currentTime;
+    if (voices.length > 48) voices = voices.filter(function (v) { return v.e > now; });
+    if (!force) {
+      var pts = [s];
+      for (var i = 0; i < voices.length; i++) { var v = voices[i]; if (v.s > s && v.s < e) pts.push(v.s); }
+      for (var j = 0; j < pts.length; j++) if (conc(pts[j]) + 1 > MAX_COIN_VOICES) { stats.dropped++; return false; }
+    }
+    voices.push({ s: s, e: e, f: !!force }); stats.strikes++;
+    return true;
+  }
+
+  // 재질: 금속 원판 모달 합성(비배음 부분음) + 짧은 노이즈 딱 소리
+  var MAT = {
+    gold:    { r: [1, 2.32, 4.25, 6.63],     a: [1, .45, .22, .1],     d: .26, cf: 6200, cg: .22, q: 1.2 },
+    silver:  { r: [1, 2.41, 3.89, 5.95, 8.2], a: [1, .55, .38, .2, .1], d: .5,  cf: 8200, cg: .2,  q: 1.4 },
+    bullion: { r: [1, 1.503, 2.08, 2.9],     a: [1, .7, .42, .2],      d: .17, cf: 3200, cg: .3,  q: .9 },
+    gem:     { r: [1, 2.756, 5.404, 8.933],  a: [1, .3, .12, .05],     d: .7,  cf: 9500, cg: .1,  q: 2 }
+  };
+  function strike(t, o) {
+    var m = MAT[o.mat] || MAT.gold;
+    var dec = m.d * (o.d || 1) * rnd(0.88, 1.12);
+    var end = t + dec * 1.25 + 0.02;
+    if (o.until && end > o.until) { end = o.until; dec = Math.max(0.03, (end - t - 0.02) / 1.25); }
+    if (end <= t + 0.01) return false;
+    if (!alloc(t, end, o.force)) return false;
+    var vg = ctx.createGain(); vg.gain.value = o.g;
+    if (ctx.createStereoPanner) {
+      var p = ctx.createStereoPanner(); p.pan.value = o.pan == null ? rnd(-0.35, 0.35) : clamp(o.pan, -1, 1);
+      vg.connect(p); p.connect(out);
+    } else vg.connect(out);
+    var f = o.f * rnd(0.997, 1.003);
+    var lim = Math.min(ctx.sampleRate * 0.45, 16000);
+    for (var k = 0; k < m.r.length; k++) {
+      var fk = f * m.r[k] * (k ? rnd(0.994, 1.006) : 1);
+      if (fk > lim) break;
+      var amp = m.a[k] * (k ? rnd(0.75, 1.25) : 1) * (o.pitched && k ? 0.6 : 1);
+      var osc = ctx.createOscillator(); osc.type = 'sine'; osc.frequency.value = fk;
+      var g = ctx.createGain();
+      var dk = dec / (1 + k * 0.7);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(amp, t + 0.0015 + k * 0.0004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.004 + dk);
+      osc.connect(g); g.connect(vg);
+      osc.start(t); osc.stop(end);
+    }
+    var n = ctx.createBufferSource(); n.buffer = noiseBuf;
+    var bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = m.cf * rnd(0.85, 1.15); bp.Q.value = m.q;
+    var ng = ctx.createGain();
+    ng.gain.setValueAtTime(m.cg * (o.click == null ? 1 : o.click), t);
+    ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.012);
+    n.connect(bp); bp.connect(ng); ng.connect(vg);
+    n.start(t, Math.random() * 0.4, 0.02);
+    if (o.log) notes.push({ t: t, midi: o.midi, src: o.log });
+    return true;
+  }
+  function thud(t, f0, f1, dur, g) {
+    var o = ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    var gg = ctx.createGain();
+    gg.gain.setValueAtTime(0.0001, t); gg.gain.exponentialRampToValueAtTime(g, t + 0.004); gg.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(gg); gg.connect(out); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function tone(t, f, dur, g, type, lp) {
+    var o = ctx.createOscillator(); o.type = type || 'square'; o.frequency.value = f;
+    var fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = lp || 1800;
+    var gg = ctx.createGain();
+    gg.gain.setValueAtTime(0.0001, t); gg.gain.exponentialRampToValueAtTime(g, t + 0.006);
+    gg.gain.setValueAtTime(g, t + dur * 0.7); gg.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(fl); fl.connect(gg); gg.connect(out); o.start(t); o.stop(t + dur + 0.02);
+  }
+  // 동전 더미 짤랑거림(우르르 밑깔림): 대역 노이즈 + 불규칙 진폭
+  function wash(t, len, g, until, lp) {
+    var n = ctx.createBufferSource(); n.buffer = noiseBuf; n.loop = true;
+    var bp = ctx.createBiquadFilter(); bp.type = lp ? 'lowpass' : 'bandpass'; bp.frequency.value = lp || 5200; bp.Q.value = lp ? 0.7 : 0.8;
+    var gg = ctx.createGain();
+    var end = Math.min(t + len, until || 1e9);
+    gg.gain.setValueAtTime(0.0001, t);
+    var x = t + 0.01;
+    while (x < end - 0.06) { gg.gain.linearRampToValueAtTime(g * rnd(0.25, 1), x); x += rnd(0.012, 0.03); }
+    gg.gain.exponentialRampToValueAtTime(0.0001, end);
+    n.connect(bp); bp.connect(gg); gg.connect(out); n.start(t); n.stop(end + 0.01);
+  }
+  // 하프 글리산도 우르르: 포아송 간격, 0.9초 안에 끝남, 동시 발음 12 이하
+  function rain(n, t0, gs, logTag) {
+    var until = t0 + 0.88;
+    var m = Math.min(n, 48);
+    var W = Math.min(0.7, 0.1 + 0.018 * m);
+    var gaps = [], sum = 0, i;
+    for (i = 0; i < m; i++) { var x = -Math.log(1 - Math.random() * 0.999); gaps.push(x); sum += x; }
+    var acc = 0, idx = lastIdx, played = 0;
+    var g = (gs || 1) * 0.24 * (m > 6 ? Math.pow(6 / m, 0.3) : 1);
+    for (i = 0; i < m; i++) {
+      var ts = t0 + (acc / sum) * W; acc += gaps[i];
+      var mi = sm(idx);
+      if (strike(ts, { f: mtof(mi), midi: mi, mat: i % 3 === 2 ? 'silver' : 'gold', g: g, d: 0.5, pitched: true, until: until, pan: -0.6 + 1.2 * i / m, log: logTag || 'waterfall', click: 0.7 })) played++;
+      idx++; if (idx > 14) idx = 5;
+    }
+    lastIdx = Math.min(idx, 14);
+    if (n >= 8) wash(t0, W + 0.12, Math.min(0.1, 0.025 * Math.log2(n)), until);
+    return played;
+  }
+
+  function vib(p, prio) {
+    if (!prefs.haptic) return;
+    var nav = typeof navigator !== 'undefined' ? navigator : null;
+    if (!nav || typeof nav.vibrate !== 'function') return;
+    var now = Date.now();
+    if (!prio && now - lastVib < 45) return;
+    lastVib = now;
+    try { nav.vibrate(p); } catch (e) {}
+  }
+
+  var H = {
+    version: VERSION,
+    // 동전 넣기: coin | bullion | split | pulse
+    onDrop: function (kind) {
+      var c = ensure();
+      if (c) {
+        var t = c.currentTime + 0.005;
+        if (kind === 'bullion') { strike(t, { f: mtof(root - 17) * rnd(0.98, 1.02), mat: 'bullion', g: 0.32 }); thud(t, 150, 52, 0.14, 0.4); }
+        else if (kind === 'split') { strike(t, { f: mtof(sm(7)), mat: 'silver', g: 0.15, d: 0.5 }); strike(t + 0.045, { f: mtof(sm(9)), mat: 'silver', g: 0.13, d: 0.5 }); }
+        else if (kind === 'pulse') { strike(t, { f: mtof(sm(5)), mat: 'gem', g: 0.18 }); strike(t + 0.03, { f: mtof(sm(8)), mat: 'gem', g: 0.08, d: 0.6 }); }
+        else { strike(t, { f: mtof(sm(Math.floor(rnd(0, 3)))), mat: 'gold', g: 0.3, d: 0.7 }); thud(t, 220, 90, 0.05, 0.16); }
+      }
+      vib(kind === 'bullion' ? 14 : 8);
+    },
+    // 판 위 동전끼리 부딪힘(speed ≈ 1~5). 진동 없음
+    onClink: function (speed) {
+      var c = ensure(); if (!c) return;
+      var s = clamp(+speed || 1, 0, 6);
+      strike(c.currentTime + 0.003, { f: mtof(sm(5 + Math.floor(rnd(0, 6)))), mat: Math.random() < 0.5 ? 'silver' : 'gold', g: Math.min(0.14, 0.035 + s * 0.02), d: 0.3, click: 0.6 });
+    },
+    // 벼랑에서 떨어져 점수: 콤보마다 펜타토닉 다음 음, val ≥ 10 화음 2개, ≥ 50 화음 3개
+    onCascade: function (combo, val) {
+      combo = Math.max(0, combo | 0); val = +val || 1;
+      var big = val >= 10, huge = val >= 50;
+      var c = ensure();
+      if (c) {
+        var t = c.currentTime + 0.005;
+        var idx = combo <= 14 ? combo : 10 + ((combo - 10) % 5);
+        lastIdx = idx;
+        strike(t, { f: mtof(sm(idx)), midi: sm(idx), mat: big ? 'silver' : 'gold', g: big ? 0.38 : 0.34, pitched: true, d: big ? 1 : 0.9, log: 'cascade', force: true });
+        if (big) strike(t + 0.03, { f: mtof(sm(idx + 2)), midi: sm(idx + 2), mat: 'silver', g: 0.13, pitched: true, log: 'cascade2', force: true });
+        if (huge) strike(t + 0.06, { f: mtof(sm(idx + 4)), midi: sm(idx + 4), mat: 'gem', g: 0.11, pitched: true, log: 'cascade3', force: true });
+        if (combo > 14) strike(t + 0.02, { f: mtof(sm(idx + 5)), midi: sm(idx + 5), mat: 'gem', g: 0.06, pitched: true, log: 'sparkle' });
+      }
+      vib(big ? 18 : 10);
+    },
+    onBump: function () {
+      var c = ensure();
+      if (c) {
+        var t = c.currentTime + 0.005;
+        thud(t, 120, 42, 0.18, 0.5);
+        wash(t, 0.12, 0.08, 0, 320);
+        for (var i = 0; i < 4; i++) strike(t + rnd(0.02, 0.15), { f: mtof(sm(Math.floor(rnd(3, 9)))), mat: 'gold', g: 0.05, d: 0.35, click: 0.8 });
+      }
+      vib([18, 22, 14]);
+    },
+    onTilt: function () {
+      var c = ensure();
+      if (c) {
+        var t = c.currentTime + 0.005;
+        for (var i = 0; i < 3; i++) { tone(t + i * 0.16, mtof(root - 3), 0.075, 0.09, 'square', 1800); tone(t + i * 0.16 + 0.08, mtof(root - 7), 0.075, 0.09, 'square', 1800); }
+        thud(t, 90, 40, 0.2, 0.3);
+      }
+      vib([35, 35, 50], true);
+    },
+    onFever: function () {
+      var c = ensure();
+      if (c) {
+        var t = c.currentTime + 0.005;
+        for (var i = 0; i < 10; i++) strike(t + i * 0.04, { f: mtof(sm(i)), midi: sm(i), mat: i % 2 ? 'silver' : 'gold', g: 0.15, pitched: true, d: 0.8, log: 'fever', force: true });
+        strike(t + 0.42, { f: mtof(sm(10)), midi: sm(10), mat: 'gem', g: 0.14, d: 1.6, pitched: true, log: 'fever', force: true });
+      }
+      vib([16, 20, 24, 20, 32], true);
+    },
+    onJackpot: function () {
+      var c = ensure();
+      if (c) {
+        var t = c.currentTime + 0.005, seq = [0, 2, 3, 5, 7, 8, 10];
+        for (var i = 0; i < seq.length; i++) strike(t + i * 0.06, { f: mtof(sm(seq[i])), midi: sm(seq[i]), mat: 'silver', g: 0.16, pitched: true, d: 1, log: 'jackpot', force: true });
+        var tc = t + seq.length * 0.06;
+        [5, 7, 8].forEach(function (k) { strike(tc, { f: mtof(sm(k)), midi: sm(k), mat: 'gem', g: 0.11, d: 2, pitched: true, log: 'jackpot', force: true }); });
+        thud(tc, 110, 45, 0.3, 0.35);
+        lastIdx = 3; rain(24, tc + 0.05, 0.8, 'jackpot-rain');
+      }
+      vib([15, 25, 30], true);
+    },
+    // 우르르: n개가 벼랑에서 쏟아짐
+    onWaterfall: function (n) {
+      n = Math.max(1, n | 0);
+      var c = ensure();
+      if (c) rain(n, c.currentTime + 0.01, 1, 'waterfall');
+      var k = Math.min(8, Math.ceil(n / 5)), p = [];
+      for (var i = 0; i < k; i++) { p.push(Math.round(8 + Math.min(10, n / 10))); if (i < k - 1) p.push(40); }
+      vib(p, true);
+    },
+    // 유물 획득: rarity 0~3, 등급마다 길어짐. id 마다 시작 음이 다름
+    onRelic: function (id, rarity) {
+      rarity = clamp(rarity | 0, 0, 3);
+      var c = ensure();
+      if (c) {
+        var t = c.currentTime + 0.005, start = hashStr(id) % 5;
+        var len = [3, 4, 6, 8][rarity], step = [0.09, 0.085, 0.08, 0.075][rarity], i;
+        for (i = 0; i < len; i++) {
+          var mi = sm(start + i + (rarity >= 2 ? 2 : 0));
+          strike(t + i * step, { f: mtof(mi), midi: mi, mat: rarity >= 2 && i % 2 ? 'gem' : 'silver', g: 0.16, pitched: true, d: 0.9, log: 'relic', force: true });
+        }
+        var tc = t + len * step, top = start + len - 1 + (rarity >= 2 ? 2 : 0);
+        if (rarity >= 1) strike(tc, { f: mtof(sm(top + 5)), midi: sm(top + 5), mat: 'gem', g: 0.07, d: 1.2, pitched: true, log: 'relic', force: true });
+        if (rarity >= 2) [top - 4, top - 2].forEach(function (k) { strike(tc, { f: mtof(sm(k)), midi: sm(k), mat: 'silver', g: 0.11, d: 1.6, pitched: true, log: 'relic', force: true }); });
+        if (rarity >= 3) { strike(tc + 0.02, { f: mtof(sm(top - 5)), midi: sm(top - 5), mat: 'gem', g: 0.14, d: 3, pitched: true, log: 'relic', force: true }); thud(tc, 100, 38, 0.4, 0.4); rain(16, tc + 0.08, 0.7, 'relic-rain'); }
+      }
+      vib([[12], [12, 30, 16], [14, 30, 18, 30, 28], [16, 30, 20, 30, 24, 30, 60]][rarity], true);
+    },
+    // 세트 잭팟: 그 세트만의 4음 모티프 → 화음 + 동전 비 + 긴 진동
+    onSetComplete: function (setId) {
+      var c = ensure();
+      if (c) {
+        var t = c.currentTime + 0.005, h = hashStr('set:' + setId), mot = [], i;
+        for (i = 0; i < 4; i++) mot.push(5 + ((h >>> (i * 3)) % 7));
+        mot[3] = Math.max(mot[3], mot[2] + 1);
+        for (i = 0; i < 4; i++) strike(t + i * 0.12, { f: mtof(sm(mot[i])), midi: sm(mot[i]), mat: 'silver', g: 0.18, pitched: true, d: 1, log: 'set', force: true });
+        var tc = t + 0.52;
+        for (i = 0; i < 4; i++) strike(tc, { f: mtof(sm(mot[i])), midi: sm(mot[i]), mat: i % 2 ? 'gem' : 'silver', g: 0.1, d: 2.6, pitched: true, log: 'set', force: true });
+        thud(tc, 120, 36, 0.5, 0.45);
+        lastIdx = 0; rain(40, tc + 0.04, 0.9, 'set-rain');
+      }
+      vib([30, 40, 30, 40, 30, 40, 200], true);
+    },
+    // 게임 설정을 알려 줌: 끄면 소리 0·진동 0
+    setPrefs: function (p) {
+      if (p && 'sound' in p) prefs.sound = !!p.sound;
+      if (p && 'haptic' in p) prefs.haptic = !!p.haptic;
+      if (ctx && out) { try { out.gain.setTargetAtTime(prefs.sound ? 0.9 : 0, ctx.currentTime, 0.015); } catch (e) {} }
+      return H.getPrefs();
+    },
+    getPrefs: function () { return { sound: prefs.sound, haptic: prefs.haptic }; },
+    // 첫 터치 처리 안에서 부를 것(iOS: AudioContext resume)
+    unlock: function () { return !!ensure(); },
+    // 남의 AudioContext·노드로 보내기: attach({ctx, dest})
+    attach: function (o) { o = o || {}; build(o.ctx, o.dest || null); external = !!o.ctx; return H; },
+    setKey: function (midi) { root = midi | 0; },
+    _voices: function () { return voices.slice(); },
+    _notes: function () { return notes.slice(); },
+    _stats: function () { return { strikes: stats.strikes, dropped: stats.dropped, max: MAX_COIN_VOICES }; }
+  };
+  Object.defineProperty(H, 'ctx', { get: function () { return ctx; } });
+  Object.defineProperty(H, 'out', { get: function () { return out; } });
+  window.CoinAudioHook = H;
+})();
+</script>
+<script src="assets/dozer-sprites.js"></script>
 <style>
 :root{
   --walnut-deep:#1e130c;
@@ -19,6 +322,9 @@
   --coral:#df5744;
   --emerald:#34c48a;
   --cyan:#43c2db;
+  --royal:#f06595;
+  --cosmos:#64d8ff;
+  --clock:#f4c552;
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
 html,body{
@@ -53,9 +359,9 @@ html,body{
   flex:0 0 auto;
   display:flex;align-items:center;justify-content:space-between;
   gap:6px;
-  padding:8px 8px 6px;
+  padding:7px 8px 5px;
   background:linear-gradient(180deg,#372316 0%,#26180f 100%);
-  border-bottom:2px solid #8a6427;
+  border-bottom:1.5px solid #8a6427;
   box-shadow:0 3px 10px rgba(0,0,0,0.4);
 }
 .hud-left{
@@ -128,6 +434,68 @@ html,body{
 }
 .icon-btn:active{transform:scale(0.92);}
 
+/* ORCHESTRION MUSIC-BOX BAR (4 live instrument layers) */
+#orgelBar{
+  position:relative;z-index:10;
+  flex:0 0 auto;
+  display:flex;align-items:center;justify-content:space-between;
+  gap:5px;
+  padding:4px 8px;
+  background:linear-gradient(180deg,#22150d 0%,#180f09 100%);
+  border-bottom:1.5px solid rgba(201,155,66,0.42);
+}
+.orgel-pips{
+  display:flex;align-items:center;gap:4px;min-width:0;flex:1 1 auto;
+}
+.orgel-pip{
+  flex:1 1 0;min-width:0;
+  display:flex;align-items:center;justify-content:center;gap:3px;
+  height:22px;padding:0 4px;border-radius:6px;
+  background:rgba(18,11,7,0.75);
+  border:1px solid rgba(201,155,66,0.24);
+  color:#8f7a5b;
+  font-size:10px;font-weight:800;cursor:pointer;
+  transition:border-color 0.18s, background 0.18s, color 0.18s;
+  white-space:nowrap;overflow:hidden;
+}
+.orgel-pip .dot{
+  width:6px;height:6px;border-radius:50%;background:#4a3927;flex:0 0 6px;
+  transition:transform 0.18s, box-shadow 0.18s;
+}
+.orgel-pip.active{
+  color:var(--ivory);
+  background:rgba(48,32,20,0.85);
+}
+.orgel-pip.active[data-set="botanical"]{border-color:rgba(52,196,138,0.7);}
+.orgel-pip.active[data-set="botanical"] .dot{background:#47e3a4;box-shadow:0 0 6px #47e3a4;}
+.orgel-pip.active[data-set="royal"]{border-color:rgba(240,101,149,0.7);}
+.orgel-pip.active[data-set="royal"] .dot{background:#ff7aa8;box-shadow:0 0 6px #ff7aa8;}
+.orgel-pip.active[data-set="cosmos"]{border-color:rgba(100,216,255,0.7);}
+.orgel-pip.active[data-set="cosmos"] .dot{background:#7ce2ff;box-shadow:0 0 6px #7ce2ff;}
+.orgel-pip.active[data-set="clockwork"]{border-color:rgba(244,197,82,0.75);}
+.orgel-pip.active[data-set="clockwork"] .dot{background:#ffd766;box-shadow:0 0 6px #ffd766;}
+.orgel-pip.master{
+  background:linear-gradient(180deg,rgba(88,60,24,0.85),rgba(44,29,14,0.9));
+  box-shadow:inset 0 0 8px rgba(255,222,126,0.25);
+}
+.orgel-pip.muted{opacity:0.45;text-decoration:line-through;}
+.orgel-pip.pulse .dot{transform:scale(1.6);}
+
+.orgel-open-btn{
+  flex:0 0 auto;
+  height:22px;padding:0 8px;border-radius:6px;
+  border:1px solid var(--brass-mid);
+  background:linear-gradient(180deg,#4e331e 0%,#2d1c10 100%);
+  color:var(--brass-bright);
+  font-size:10px;font-weight:900;cursor:pointer;
+  display:flex;align-items:center;gap:3px;white-space:nowrap;
+}
+.orgel-open-btn.glow{
+  border-color:#fff0a6;
+  background:linear-gradient(180deg,#d8a138 0%,#9a681b 100%);
+  color:#211206;
+}
+
 /* CANVAS STAGE */
 #stageWrap{
   position:relative;
@@ -148,13 +516,26 @@ html,body{
   position:absolute;left:50%;top:10px;transform:translateX(-50%) scale(0.9);
   padding:4px 12px;border-radius:99px;
   background:linear-gradient(90deg,#d84326,#f59e2d,#d84326);
-  color:#fff8e6;font-size:11px;font-weight:900;letter-spacing:0.8px;
+  color:#fff8e6;font-size:11px;font-weight:900;letter-spacing:0.6px;
   border:1.5px solid #ffe48f;
   box-shadow:0 4px 16px rgba(245,158,45,0.55);
   opacity:0;pointer-events:none;transition:opacity 0.2s,transform 0.2s;
   white-space:nowrap;z-index:12;
 }
 #feverBanner.show{opacity:1;transform:translateX(-50%) scale(1);}
+
+#relicToast{
+  position:absolute;left:50%;top:38px;transform:translateX(-50%) translateY(-8px);
+  max-width:90%;padding:6px 13px;border-radius:12px;
+  background:rgba(24,16,10,0.94);
+  border:1.5px solid #ffe08a;
+  color:#fff6dc;font-size:11px;font-weight:800;text-align:center;
+  box-shadow:0 6px 20px rgba(0,0,0,0.6);
+  opacity:0;pointer-events:none;transition:opacity 0.22s,transform 0.22s;
+  z-index:14;word-break:keep-all;
+}
+#relicToast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+#relicToast b{color:#ffd970;}
 
 #tiltBanner{
   position:absolute;left:50%;top:44%;transform:translate(-50%,-50%) scale(0.85);
@@ -170,6 +551,22 @@ html,body{
 #tiltBanner.show{opacity:1;transform:translate(-50%,-50%) scale(1);}
 #tiltBanner small{display:block;font-size:11px;font-weight:700;letter-spacing:0.3px;margin-top:2px;color:#ffe6b5;}
 
+/* OPTIONAL STORY PACK HUD (c08 plug-in slot — invisible unless window.DozerStoryPack is loaded) */
+#storyHud{
+  position:absolute;left:8px;top:8px;z-index:13;
+  display:none;align-items:center;gap:7px;
+  max-width:calc(100% - 16px);
+  padding:5px 10px 5px 5px;border-radius:99px;
+  background:rgba(28,18,11,0.9);
+  border:1.5px solid rgba(244,212,124,0.65);
+  box-shadow:0 4px 14px rgba(0,0,0,0.5);
+  pointer-events:none;
+}
+#storyHud.show{display:flex;}
+#storyHud img{width:34px;height:34px;border-radius:50%;object-fit:cover;border:1.5px solid #ffd875;}
+#storyHud .s-txt{font-size:11px;line-height:1.25;color:#fff4dc;}
+#storyHud .s-name{font-size:9px;font-weight:900;color:#ffd875;display:block;}
+
 /* BOTTOM ARCADE DECK */
 #controls{
   position:relative;z-index:10;
@@ -177,7 +574,7 @@ html,body{
   display:grid;
   grid-template-columns:1fr 1.25fr 0.85fr;
   gap:7px;
-  padding:7px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+  padding:6px 8px calc(7px + env(safe-area-inset-bottom, 0px));
   background:linear-gradient(180deg,#2a1b11 0%,#1a1009 100%);
   border-top:2px solid #8a6427;
 }
@@ -187,17 +584,14 @@ html,body{
   border:1.5px solid var(--brass-mid);
   background:linear-gradient(180deg,#523622 0%,#332013 100%);
   color:var(--ivory);
-  padding:7px 6px;
+  padding:6px 6px;
   display:flex;flex-direction:column;align-items:center;justify-content:center;
   gap:2px;cursor:pointer;
   box-shadow:0 3px 0 #1b1008, inset 0 1px 0 rgba(255,233,172,0.28);
   transition:transform 0.08s ease, box-shadow 0.08s ease;
-  min-height:50px;
+  min-height:48px;
 }
-.ctrl-btn:active{
-  transform:translateY(2px);
-  box-shadow:0 1px 0 #1b1008;
-}
+.ctrl-btn:active{transform:translateY(2px);box-shadow:0 1px 0 #1b1008;}
 .ctrl-btn.primary{
   background:linear-gradient(180deg,#d8a23e 0%,#a16f22 100%);
   border-color:#ffe394;
@@ -208,10 +602,7 @@ html,body{
   border-color:#fff0a6;
   color:#fff8e8;
 }
-.ctrl-btn.locked{
-  opacity:0.5;
-  filter:grayscale(0.5);
-}
+.ctrl-btn.locked{opacity:0.5;filter:grayscale(0.5);}
 .ctrl-title{
   display:flex;align-items:center;gap:4px;
   font-size:12px;font-weight:900;line-height:1.1;white-space:nowrap;
@@ -234,7 +625,7 @@ html,body{
   background:linear-gradient(180deg,#24170f 0%,#180f09 100%);
   padding:6px 5px;
   display:flex;flex-direction:column;align-items:center;justify-content:center;
-  gap:2px;min-height:50px;
+  gap:2px;min-height:48px;
 }
 .rail-pill.active{
   border-color:#53dca1;
@@ -248,23 +639,23 @@ html,body{
 .overlay{
   position:absolute;inset:0;z-index:30;
   display:none;align-items:center;justify-content:center;
-  padding:16px;
-  background:rgba(16,10,6,0.78);
+  padding:14px;
+  background:rgba(16,10,6,0.82);
   backdrop-filter:blur(4px);
 }
 .overlay.open{display:flex;}
 .card{
-  width:100%;max-width:360px;max-height:92%;overflow-y:auto;
+  width:100%;max-width:368px;max-height:94%;overflow-y:auto;
   border-radius:18px;
   background:linear-gradient(180deg,#362215 0%,#22150d 100%);
   border:2px solid var(--brass-mid);
   box-shadow:0 16px 42px rgba(0,0,0,0.75), inset 0 1px 0 rgba(255,233,172,0.28);
-  padding:18px 16px;
+  padding:16px 15px;
   text-align:center;
   color:var(--ivory);
 }
 .badge-row{
-  display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;
+  display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap;
   margin-bottom:8px;
 }
 .pill-badge{
@@ -282,16 +673,16 @@ html,body{
   color:#8ff5c8;
 }
 h1.title{
-  font-size:24px;font-weight:900;letter-spacing:-0.4px;line-height:1.1;
+  font-size:23px;font-weight:900;letter-spacing:-0.4px;line-height:1.12;
   background:linear-gradient(180deg,#fff3c4 0%,#e5b24d 65%,#b97f26 100%);
   -webkit-background-clip:text;background-clip:text;color:transparent;
 }
 .subtitle{
-  font-size:12px;color:#d8c4a0;margin-top:4px;line-height:1.45;word-break:keep-all;
+  font-size:11.5px;color:#d8c4a0;margin-top:4px;line-height:1.45;word-break:keep-all;
 }
 .feature-grid{
   display:grid;grid-template-columns:1fr 1fr;gap:7px;
-  margin:14px 0;text-align:left;
+  margin:12px 0;text-align:left;
 }
 .feat{
   padding:8px 9px;border-radius:11px;
@@ -301,7 +692,7 @@ h1.title{
 .feat b{display:block;font-size:11px;color:var(--brass-bright);margin-bottom:2px;}
 .feat span{display:block;font-size:10px;color:#d6c3a4;line-height:1.35;word-break:keep-all;}
 .big-btn{
-  width:100%;padding:13px 16px;border-radius:13px;
+  width:100%;padding:12px 16px;border-radius:13px;
   border:2px solid #ffe69c;
   background:linear-gradient(180deg,#e5b248 0%,#ab7621 100%);
   color:#211206;font-size:15px;font-weight:900;letter-spacing:0.3px;
@@ -317,22 +708,18 @@ h1.title{
 }
 
 /* DRAFT CARDS */
-.draft-list{
-  display:flex;flex-direction:column;gap:8px;margin:12px 0 4px;text-align:left;
-}
+.draft-list{display:flex;flex-direction:column;gap:8px;margin:12px 0 4px;text-align:left;}
 .draft-card{
   display:flex;align-items:center;gap:10px;
   width:100%;padding:10px 11px;border-radius:13px;
   border:1.5px solid rgba(244,212,124,0.42);
   background:linear-gradient(180deg,#432b1b 0%,#2c1c11 100%);
   color:var(--ivory);cursor:pointer;text-align:left;
-  transition:transform 0.1s ease, border-color 0.12s ease;
 }
 .draft-card:active{transform:scale(0.98);border-color:#ffe799;}
 .draft-ico{
   width:40px;height:40px;flex:0 0 40px;border-radius:11px;
-  background:rgba(16,10,6,0.58);
-  border:1.5px solid var(--brass-mid);
+  background:rgba(16,10,6,0.58);border:1.5px solid var(--brass-mid);
   display:grid;place-items:center;
 }
 .draft-meta{min-width:0;flex:1 1 auto;}
@@ -340,10 +727,50 @@ h1.title{
 .draft-lv{font-size:10px;padding:1px 6px;border-radius:99px;background:rgba(244,212,124,0.18);color:#ffe7a0;}
 .draft-desc{font-size:11px;color:#ddd0b6;margin-top:2px;line-height:1.35;word-break:keep-all;}
 
+/* ORCHESTRION 4x4 RELIC WORKSHOP MODAL */
+#orgelOverlay .card{padding:12px 13px;}
+.orgel-sets{display:flex;flex-direction:column;gap:6px;margin:8px 0 9px;text-align:left;}
+.orgel-set-box{
+  padding:6px 8px;border-radius:11px;
+  background:rgba(14,9,6,0.55);
+  border:1.5px solid rgba(201,155,66,0.3);
+}
+.orgel-set-box.complete{border-color:#ffe082;background:rgba(56,37,16,0.55);}
+.orgel-set-head{
+  display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;
+}
+.orgel-set-title{font-size:11px;font-weight:900;color:var(--ivory);display:flex;align-items:center;gap:5px;}
+.orgel-set-role{font-size:9px;font-weight:700;color:#bfa67a;}
+.orgel-layer-tog{
+  padding:2px 8px;border-radius:99px;border:1px solid rgba(201,155,66,0.5);
+  background:#23150d;color:#bca683;font-size:9.5px;font-weight:900;cursor:pointer;
+}
+.orgel-layer-tog.on{background:#34c48a;border-color:#9af7cf;color:#082216;}
+.orgel-layer-tog:disabled{opacity:0.4;cursor:default;}
+.relic-row{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;}
+.relic-cell{
+  padding:4px 2px;border-radius:8px;text-align:center;
+  background:rgba(28,18,11,0.75);
+  border:1px solid rgba(201,155,66,0.2);
+}
+.relic-cell.owned{
+  background:linear-gradient(180deg,rgba(78,52,26,0.85),rgba(34,21,11,0.92));
+  border-color:rgba(255,222,126,0.65);
+}
+.relic-orb{
+  width:24px;height:24px;margin:0 auto 2px;border-radius:50%;
+  display:grid;place-items:center;
+  background:#18100a;border:1.5px solid rgba(255,255,255,0.12);
+}
+.relic-cell:not(.owned) .relic-orb{filter:grayscale(1) brightness(0.4);}
+.relic-cell .r-stars{font-size:8px;color:#ffd766;line-height:1;}
+.relic-cell .r-name{font-size:9px;font-weight:800;color:#e6d7bb;margin-top:2px;line-height:1.15;word-break:keep-all;}
+.relic-cell:not(.owned) .r-name{color:#78654b;}
+
 /* OPTIONS / HELP */
 .opt-row{
   display:flex;align-items:center;justify-content:space-between;gap:10px;
-  padding:10px 11px;margin-top:8px;border-radius:11px;
+  padding:9px 11px;margin-top:7px;border-radius:11px;
   background:rgba(16,10,6,0.5);
   border:1px solid rgba(201,155,66,0.28);
   text-align:left;
@@ -351,7 +778,7 @@ h1.title{
 .opt-lbl b{display:block;font-size:12px;color:var(--ivory);}
 .opt-lbl small{display:block;font-size:10px;color:#bca683;margin-top:2px;}
 .tog{
-  min-width:56px;padding:6px 10px;border-radius:99px;
+  min-width:54px;padding:6px 10px;border-radius:99px;
   border:1.5px solid var(--brass-dark);
   background:#23150d;color:#bca683;
   font-size:11px;font-weight:900;cursor:pointer;
@@ -360,9 +787,7 @@ h1.title{
   background:linear-gradient(180deg,#39c487,#239262);
   border-color:#8df4c6;color:#082216;
 }
-.stat-grid{
-  display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 14px;
-}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 14px;}
 .stat-box{
   padding:9px;border-radius:11px;
   background:rgba(15,9,6,0.55);
@@ -372,14 +797,17 @@ h1.title{
 .stat-box b{display:block;font-size:18px;color:var(--brass-bright);margin-top:2px;font-variant-numeric:tabular-nums;}
 
 @media (max-width:340px){
-  #hud{padding:6px 6px 5px;gap:4px;}
+  #hud{padding:5px 6px 4px;gap:4px;}
   .purse-box{padding:3px 6px;gap:4px;}
   .purse-val{font-size:15px;}
   .icon-btn{width:27px;height:27px;}
-  #controls{gap:5px;padding:6px 6px calc(6px + env(safe-area-inset-bottom, 0px));}
+  #orgelBar{padding:3px 6px;gap:4px;}
+  .orgel-pip{font-size:9px;padding:0 2px;}
+  .orgel-open-btn{font-size:9.5px;padding:0 6px;}
+  #controls{gap:5px;padding:5px 6px calc(6px + env(safe-area-inset-bottom, 0px));}
   .ctrl-title{font-size:11px;}
   .ctrl-sub{font-size:9px;}
-  .ctrl-btn,.rail-pill{min-height:46px;}
+  .ctrl-btn,.rail-pill{min-height:44px;}
 }
 </style>
 </head>
@@ -418,41 +846,54 @@ h1.title{
     </div>
   </header>
 
+  <!-- LIVE ORCHESTRION LAYER BAR -->
+  <nav id="orgelBar" aria-label="오르골 악기 층">
+    <div class="orgel-pips">
+      <button class="orgel-pip" data-set="botanical" id="pip-botanical"><span class="dot"></span>빗 0/4</button>
+      <button class="orgel-pip" data-set="royal" id="pip-royal"><span class="dot"></span>하프 0/4</button>
+      <button class="orgel-pip" data-set="cosmos" id="pip-cosmos"><span class="dot"></span>차임 0/4</button>
+      <button class="orgel-pip" data-set="clockwork" id="pip-clockwork"><span class="dot"></span>태엽 0/4</button>
+    </div>
+    <button class="orgel-open-btn" id="btnOrgel">♪ 0/16</button>
+  </nav>
+
   <!-- 2.5D COIN DOZER STAGE -->
   <main id="stageWrap">
     <canvas id="game"></canvas>
-    <div id="feverBanner">FEVER RUSH · 무료 동전 폭포!</div>
+    <div id="storyHud"><img id="storyImg" alt=""><div class="s-txt"><span class="s-name" id="storyName"></span><span id="storyLine"></span></div></div>
+    <div id="feverBanner">FEVER RUSH · 무료 폭포 + 하프 글리산도!</div>
+    <div id="relicToast"></div>
     <div id="tiltBanner">TILT!<small>너무 세게 흔들었습니다 · 3초 잠금</small></div>
 
     <!-- TITLE OVERLAY -->
     <div class="overlay open" id="titleOverlay">
       <div class="card">
         <div class="badge-row">
-          <span class="pill-badge">MARBLE MINT 변형판</span>
+          <span class="pill-badge">MARBLE MINT v2.0</span>
           <span class="pill-badge" id="dailyTag">오늘의 테이블</span>
           <span class="pill-badge best" id="bestBadge">최고 R1 · 0G</span>
         </div>
-        <h1 class="title">COIN DOZER</h1>
-        <p class="subtitle">동전을 밀어 더 큰 동전을 쏟아내는<br>황동 조폐국 코인도저 로그라이트</p>
+        <h1 class="title">ORCHESTRION DOZER</h1>
+        <p class="subtitle">벼랑에서 떨어지는 동전이 음계가 되고,<br>오르골 부품을 밀어낼수록 내 기계가 노래가 됩니다</p>
         <div class="feature-grid">
           <div class="feat">
-            <b>돈 먹고 돈 먹기</b>
-            <span>내 동전 1개를 떨어뜨려 벼랑 끝 5G·10G 황금 괴를 밀어내세요.</span>
+            <b>동전이 곧 악기</b>
+            <span>벼랑 끝 5음 황동 빗(D·E·F#·A·B)을 동전이 쳐서 멜로디와 하프 글리산도를 연주합니다.</span>
           </div>
           <div class="feat">
-            <b>상단 ×2 분열 게이트</b>
-            <span>움직이는 황금 고리에 맞춰 떨어뜨리면 동전이 2배로 불어납니다.</span>
+            <b>유물 = 오르골 부품</b>
+            <span>빛나는 구슬 부품을 밀어내면 캐비닛 실린더가 돌며 빗·하프·차임·태엽 악기가 한 겹씩 켜집니다.</span>
           </div>
           <div class="feat">
             <b>툭 치기 + TILT 스릴</b>
-            <span>아슬아슬할 때 테이블을 툭 쳐서 쏟아내세요. 과하면 TILT!</span>
+            <span>아슬아슬한 황금 괴와 오르골 구슬을 툭 쳐서 쏟아내세요. 과하면 3초 TILT!</span>
           </div>
           <div class="feat">
-            <b>라운드 조폐 업그레이드</b>
-            <span>황금 괴·분열·충격파·자석 동전과 가드 레일을 조합하세요.</span>
+            <b>조폐 업그레이드 &amp; 세트</b>
+            <span>황금 괴·분열·충격파·자석 동전과 4악기 마스터 세트 잭팟을 완성하세요.</span>
           </div>
         </div>
-        <button class="big-btn" id="btnStart">동전 밀기 시작</button>
+        <button class="big-btn" id="btnStart">오르골 조폐기 가동</button>
       </div>
     </div>
 
@@ -469,6 +910,20 @@ h1.title{
       </div>
     </div>
 
+    <!-- ORCHESTRION 4x4 RELIC WORKSHOP MODAL -->
+    <div class="overlay" id="orgelOverlay">
+      <div class="card">
+        <div class="badge-row">
+          <span class="pill-badge">캐비닛 오르골 실린더</span>
+          <span class="pill-badge" id="orgelCountBadge">0 / 16 부품</span>
+        </div>
+        <h1 class="title" style="font-size:19px;">오르골 부품 공방</h1>
+        <p class="subtitle">각 악기 부품을 1개만 모아도 연주가 시작되고,<br>4개 세트를 완성하면 풀 하모니 + 40G 잭팟!</p>
+        <div class="orgel-sets" id="orgelSets"></div>
+        <button class="big-btn" id="btnOrgelClose">테이블로 돌아가기</button>
+      </div>
+    </div>
+
     <!-- GAME OVER / BANKRUPT OVERLAY -->
     <div class="overlay" id="overOverlay">
       <div class="card">
@@ -481,7 +936,7 @@ h1.title{
           <div class="stat-box"><small>도달 라운드</small><b id="statRound">R1</b></div>
           <div class="stat-box"><small>총 회수 골드</small><b id="statGold">0G</b></div>
           <div class="stat-box"><small>최대 연쇄 폭포</small><b id="statCombo">0</b></div>
-          <div class="stat-box"><small>최고 기록</small><b id="statBest">0G</b></div>
+          <div class="stat-box"><small>오르골 부품</small><b id="statRelics">0/16</b></div>
         </div>
         <button class="big-btn" id="btnRetry">새 테이블 바로 시작</button>
       </div>
@@ -490,11 +945,15 @@ h1.title{
     <!-- OPTIONS OVERLAY -->
     <div class="overlay" id="optOverlay">
       <div class="card">
-        <h1 class="title" style="font-size:20px;">손맛 · 피드백 설정</h1>
-        <p class="subtitle">소리, 진동, 폰 흔들기를 원하는 대로 켜고 끄세요.</p>
+        <h1 class="title" style="font-size:20px;">손맛 · 오르골 설정</h1>
+        <p class="subtitle">금속 동전 소리, 오르골 연주, 진동을 원하는 대로 켜고 끄세요.</p>
         <div class="opt-row">
-          <div class="opt-lbl"><b>금속 동전 사운드</b><small>동전 짤랑임 · 폭포 캐스케이드 · 팡파르</small></div>
+          <div class="opt-lbl"><b>금속 동전 사운드</b><small>펜타토닉 동전 · 하프 글리산도 · 팡파르</small></div>
           <button class="tog on" id="togSound">ON</button>
+        </div>
+        <div class="opt-row">
+          <div class="opt-lbl"><b>오르골 캐비닛 연주</b><small>수집한 4종 악기 층 배경 멜로디</small></div>
+          <button class="tog on" id="togOrgel">ON</button>
         </div>
         <div class="opt-row">
           <div class="opt-lbl"><b>진동 (햅틱)</b><small id="hapticHint">동전 낙하 · 툭 치기 · 폭포 진동</small></div>
@@ -504,7 +963,7 @@ h1.title{
           <div class="opt-lbl"><b>폰 흔들어 툭 치기</b><small>모바일 가속도계로 테이블 흔들기 (TILT 주의)</small></div>
           <button class="tog" id="togShake">OFF</button>
         </div>
-        <button class="big-btn" style="margin-top:14px;" id="btnOptClose">돌아가기</button>
+        <button class="big-btn" style="margin-top:13px;" id="btnOptClose">돌아가기</button>
         <button class="sec-btn" id="btnOptRestart">현재 판 처음부터 다시</button>
       </div>
     </div>
@@ -513,18 +972,18 @@ h1.title{
     <div class="overlay" id="helpOverlay">
       <div class="card">
         <h1 class="title" style="font-size:20px;">플레이 방법</h1>
-        <div class="feature-grid" style="grid-template-columns:1fr;margin:12px 0;">
+        <div class="feature-grid" style="grid-template-columns:1fr;margin:11px 0;">
           <div class="feat">
-            <b>1. 위쪽 보드를 터치·드래그해 동전 투하</b>
-            <span>원하는 위치를 탭하거나 꾹 누르면 연속 투하됩니다. 움직이는 상단 ×2 고리에 통과시키면 동전이 2개로 불어납니다.</span>
+            <b>1. 벼랑 끝 5음 황동 빗 건반 (D·E·F#·A·B)</b>
+            <span>동전을 투하해 앞쪽 벼랑으로 밀어내면, 떨어지는 동전이 빗 건반을 튕겨 음을 냅니다. 한꺼번에 쏟아지면 하프 글리산도!</span>
           </div>
           <div class="feat">
-            <b>2. 앞쪽 벼랑 너머로 밀어내 수익 회수</b>
-            <span>앞쪽 난간 너머로 떨어진 동전은 내 지갑으로 돌아옵니다. 양옆 배수구로 빠지면 잃게 되니 가드 레일을 활용하세요!</span>
+            <b>2. 빛나는 오르골 부품 구슬을 밀어내세요</b>
+            <span>부품 1개만 회수해도 상단 오르골 실린더가 돌며 새 악기 층(빗→하프→차임→태엽)이 연주에 합류합니다. 상단 바로 개별 악기를 켜고 끌 수 있습니다.</span>
           </div>
           <div class="feat">
             <b>3. ⚡ 툭 치기(BUMP) &amp; FEVER 폭포</b>
-            <span>벼랑 끝에 걸린 황금 괴를 툭 쳐서 쏟아내세요(게이지 100% 초과 시 3초 TILT). FEVER가 차면 10초간 무료 투하 + 가드 레일 자동 상승!</span>
+            <span>아슬아슬한 황금 괴나 구슬을 툭 쳐서 쏟아내세요(100% 초과 시 3초 TILT). FEVER가 차면 10초 무료 투하 + 가드 레일 자동 가동!</span>
           </div>
         </div>
         <button class="big-btn" id="btnHelpClose">알겠어요</button>
@@ -559,24 +1018,93 @@ h1.title{
 (() => {
   'use strict';
 
+  // ===== ORCHESTRION 4 INSTRUMENT SETS x 4 PARTS (16 RELICS — matches c07 Blender IDs 1:1) =====
+  const ORGEL_SETS = [
+    {
+      id: 'botanical', short: '빗', name: '에메랄드 빗', role: '주선율 · 오르골', color: '#47e3a4',
+      parts: [
+        { id: 'cat_eye_mint',      name: '민트 캣츠아이', rarity: 0, c1: '#b8ffea', c2: '#2bc48a', c3: '#0c5c3e' },
+        { id: 'amber_leaf',        name: '호박 잎 리드',  rarity: 1, c1: '#ffe9a6', c2: '#e29a2c', c3: '#7a4509' },
+        { id: 'jade_swirl',        name: '비취 소용돌이', rarity: 2, c1: '#99ffcf', c2: '#1fa36b', c3: '#08472c' },
+        { id: 'emerald_crown_orb', name: '에메랄드 왕관', rarity: 3, c1: '#e0fff2', c2: '#35e89e', c3: '#0b5c3d' }
+      ]
+    },
+    {
+      id: 'royal', short: '하프', name: '황실 하프', role: '화음 · 아르페지오', color: '#ff7aa8',
+      parts: [
+        { id: 'ruby_ribbon',    name: '루비 리본 현',  rarity: 0, c1: '#ffc2d4', c2: '#e03165', c3: '#6b0c2b' },
+        { id: 'sapphire_core',  name: '사파이어 코어', rarity: 1, c1: '#b8dcff', c2: '#3276e6', c3: '#102b6b' },
+        { id: 'amethyst_prism', name: '자수정 프리즘', rarity: 2, c1: '#eac4ff', c2: '#9a4de8', c3: '#431575' },
+        { id: 'imperial_opal',  name: '황실 오팔 통',  rarity: 3, c1: '#fff5fb', c2: '#ff99cc', c3: '#632b6e' }
+      ]
+    },
+    {
+      id: 'cosmos', short: '차임', name: '성운 차임', role: '고음 · 크리스탈', color: '#7ce2ff',
+      parts: [
+        { id: 'lunar_pearl',      name: '달빛 진주',   rarity: 0, c1: '#ffffff', c2: '#cfe3f5', c3: '#5a738f' },
+        { id: 'solar_flare',      name: '태양 플레어', rarity: 1, c1: '#fff0ad', c2: '#ff8a2b', c3: '#872909' },
+        { id: 'nebula_galaxy',    name: '성운 은하관', rarity: 2, c1: '#b8f3ff', c2: '#2d9cd8', c3: '#112f66' },
+        { id: 'eclipse_ring_orb', name: '일식 링 구체', rarity: 3, c1: '#d6f7ff', c2: '#64d8ff', c3: '#19235c' }
+      ]
+    },
+    {
+      id: 'clockwork', short: '태엽', name: '황동 태엽', role: '리듬 · 베이스', color: '#ffd766',
+      parts: [
+        { id: 'brass_gear_orb',     name: '황동 톱니',    rarity: 0, c1: '#fff0b3', c2: '#d99e32', c3: '#6e450a' },
+        { id: 'mercury_droplet',    name: '수은 진자',    rarity: 1, c1: '#f5fbff', c2: '#a4b8c9', c3: '#425261' },
+        { id: 'chrono_compass_orb', name: '크로노 나침반', rarity: 2, c1: '#ffe6a3', c2: '#c98826', c3: '#593306' },
+        { id: 'mint_master_trophy', name: '마스터 트로피', rarity: 3, c1: '#fff8cf', c2: '#ffca42', c3: '#8a5205' }
+      ]
+    }
+  ];
+
+  const ALL_RELICS = [];
+  const RELIC_MAP = {};
+  const SET_MAP = {};
+  for (const s of ORGEL_SETS) {
+    SET_MAP[s.id] = s;
+    for (const p of s.parts) {
+      const entry = { ...p, setId: s.id, setName: s.name, setColor: s.color };
+      ALL_RELICS.push(entry);
+      RELIC_MAP[p.id] = entry;
+    }
+  }
+  const RELIC_VAL_BY_RARITY = [10, 18, 30, 50];
+  const COMB_LABELS = ['D', 'E', 'F#', 'A', 'B'];
+
   // ===== SAFE STORAGE & DAILY SEED =====
-  const LS_KEY = 'marble_mint_dozer_v1';
+  const LS_KEY = 'marble_mint_dozer_v2';
+  const LS_LEGACY = 'marble_mint_dozer_v1';
+  function defaultSave() {
+    return {
+      bestRound: 0,
+      bestGold: 0,
+      relics: {}, // { relicId: count }
+      setsCompleted: {}, // { setId: true }
+      mutedLayers: {}, // { setId: true }
+      prefs: { sound: true, orgel: true, haptic: true, shake: false }
+    };
+  }
   function loadSave() {
     try {
-      const raw = localStorage.getItem(LS_KEY);
-      if (!raw) return { bestRound: 0, bestGold: 0, prefs: { sound: true, haptic: true, shake: false } };
+      const raw = localStorage.getItem(LS_KEY) || localStorage.getItem(LS_LEGACY);
+      if (!raw) return defaultSave();
       const parsed = JSON.parse(raw);
       return {
         bestRound: Number(parsed.bestRound) || 0,
         bestGold: Number(parsed.bestGold) || 0,
+        relics: (parsed.relics && typeof parsed.relics === 'object') ? parsed.relics : {},
+        setsCompleted: (parsed.setsCompleted && typeof parsed.setsCompleted === 'object') ? parsed.setsCompleted : {},
+        mutedLayers: (parsed.mutedLayers && typeof parsed.mutedLayers === 'object') ? parsed.mutedLayers : {},
         prefs: {
           sound: parsed.prefs?.sound !== false,
+          orgel: parsed.prefs?.orgel !== false,
           haptic: parsed.prefs?.haptic !== false,
           shake: !!parsed.prefs?.shake
         }
       };
     } catch (_) {
-      return { bestRound: 0, bestGold: 0, prefs: { sound: true, haptic: true, shake: false } };
+      return defaultSave();
     }
   }
   function writeSave(data) {
@@ -610,27 +1138,79 @@ h1.title{
   const dateKey = getKstDateKey();
   let rng = mulberry32(hashStr('MARBLE_MINT_DOZER_' + dateKey));
 
-  // ===== AUDIO & HAPTIC LAYER (with external CoinAudioHook support for claude c05 v0.5) =====
-  const canVibrate = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
-  let audioCtx = null;
-  let lastClinkAt = 0;
-  let lastVibAt = 0;
-  let activeSynthVoices = 0;
-
-  function ensureAudio() {
-    if (!save.prefs.sound) return null;
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return null;
-      if (!audioCtx) audioCtx = new AC();
-      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-      return audioCtx;
-    } catch (_) {
-      return null;
+  // ===== BLENDER SPRITE PACK LOADER (window.DozerAssetPack — c07 v0.1 coins + c07 v0.2 drop-in ready) =====
+  const spriteCache = { coins: {}, relics: {} };
+  function loadAssetPack() {
+    const pack = window.DozerAssetPack;
+    if (!pack) return;
+    if (pack.coins) {
+      for (const [k, src] of Object.entries(pack.coins)) {
+        if (!src || spriteCache.coins[k]) continue;
+        const img = new Image();
+        img.src = src;
+        spriteCache.coins[k] = img;
+      }
+    }
+    if (pack.relics) {
+      for (const [k, src] of Object.entries(pack.relics)) {
+        if (!src || spriteCache.relics[k]) continue;
+        const img = new Image();
+        img.src = src;
+        spriteCache.relics[k] = img;
+      }
     }
   }
+  loadAssetPack();
 
-  function haptic(pattern) {
+  // ===== AUDIO & HAPTIC LAYER (CoinAudioHook v0.1 verbatim + 4-Layer Cabinet Orchestrion) =====
+  const canVibrate = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+  let localAudioCtx = null;
+  let lastClinkAt = 0;
+  let lastVibAt = 0;
+  let audioUnlocked = false;
+  const hookStats = { waterfallCalls: 0, relicCalls: 0, setCalls: 0, lastWaterfallN: 0, orgelNotes: 0 };
+
+  function syncAudioPrefs() {
+    if (window.CoinAudioHook?.setPrefs) {
+      try { window.CoinAudioHook.setPrefs({ sound: save.prefs.sound, haptic: save.prefs.haptic }); } catch (_) {}
+    }
+    notifyOrgelLayers();
+  }
+
+  function unlockAudio() {
+    if (window.CoinAudioHook?.unlock) {
+      try { audioUnlocked = !!window.CoinAudioHook.unlock() || audioUnlocked; } catch (_) {}
+    }
+    if (save.prefs.sound && !window.CoinAudioHook?.ctx) {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) {
+          if (!localAudioCtx) localAudioCtx = new AC();
+          if (localAudioCtx.state === 'suspended') localAudioCtx.resume().catch(() => {});
+          audioUnlocked = true;
+        }
+      } catch (_) {}
+    }
+    notifyOrgelLayers();
+  }
+
+  document.addEventListener('pointerdown', () => { unlockAudio(); }, { capture: true, passive: true });
+
+  function getActiveAudioNode() {
+    if (!save.prefs.sound) return null;
+    const hook = window.CoinAudioHook;
+    if (hook && hook.ctx && hook.out) {
+      if (hook.ctx.state === 'suspended' && hook.ctx.resume) hook.ctx.resume().catch(() => {});
+      return { ctx: hook.ctx, dest: hook.out };
+    }
+    if (localAudioCtx) {
+      if (localAudioCtx.state === 'suspended') localAudioCtx.resume().catch(() => {});
+      return { ctx: localAudioCtx, dest: localAudioCtx.destination };
+    }
+    return null;
+  }
+
+  function fallbackHaptic(pattern) {
     if (!save.prefs.haptic || !canVibrate) return;
     const now = performance.now();
     if (now - lastVibAt < 45) return;
@@ -638,108 +1218,230 @@ h1.title{
     try { navigator.vibrate(pattern); } catch (_) {}
   }
 
-  function playMetallicCoin(freq, dur = 0.14, gainAmt = 0.14, isHeavy = false) {
-    const ctx = ensureAudio();
-    if (!ctx || activeSynthVoices >= 10) return;
-    const t = ctx.currentTime;
-    activeSynthVoices++;
-    try {
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(gainAmt, t + 0.004);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-
-      const o1 = ctx.createOscillator();
-      const o2 = ctx.createOscillator();
-      o1.type = isHeavy ? 'triangle' : 'sine';
-      o2.type = 'sine';
-      o1.frequency.setValueAtTime(freq, t);
-      o2.frequency.setValueAtTime(freq * (isHeavy ? 1.503 : 2.41), t);
-
-      o1.connect(g);
-      o2.connect(g);
-      g.connect(ctx.destination);
-      o1.start(t); o2.start(t);
-      o1.stop(t + dur + 0.01); o2.stop(t + dur + 0.01);
-      o1.onended = () => { activeSynthVoices = Math.max(0, activeSynthVoices - 1); };
-    } catch (_) {
-      activeSynthVoices = Math.max(0, activeSynthVoices - 1);
+  // Waterfall burst batcher (batches >=3 simultaneous drops into CoinAudioHook.onWaterfall(n)!)
+  let wfCount = 0;
+  let wfTimer = 0;
+  let wfLastBurstAt = 0;
+  function flushWaterfallBurst() {
+    if (wfCount >= 3) {
+      const n = wfCount;
+      wfCount = 0;
+      wfTimer = 0;
+      hookStats.waterfallCalls++;
+      hookStats.lastWaterfallN = n;
+      if (window.CoinAudioHook?.onWaterfall) {
+        window.CoinAudioHook.onWaterfall(n);
+      } else {
+        fallbackHaptic([12, 35, 16, 35, 22]);
+      }
+      triggerCombGlissando();
+      addFloat(W * 0.5, DECK_LIP_Y - 14, `♪ 하프 글리산도 ×${n}`, '#fff0a6', 15);
+    } else if (wfCount > 0) {
+      const rem = wfCount;
+      wfCount = 0;
+      wfTimer = 0;
+      if (window.CoinAudioHook?.onCascade) {
+        window.CoinAudioHook.onCascade(state.combo, rem >= 2 ? 5 : 1);
+      }
     }
   }
 
   const SFX = {
     drop(kind) {
-      if (window.CoinAudioHook?.onDrop) { window.CoinAudioHook.onDrop(kind); return; }
-      const base = kind === 'bullion' ? 680 : kind === 'split' ? 1320 : kind === 'pulse' ? 920 : 1120;
-      playMetallicCoin(base + (Math.random() - 0.5) * 90, 0.11, 0.12, kind === 'bullion');
-      haptic(8);
+      const mapKind = (kind === 'bronze' || kind === 'silver' || kind === 'ruby') ? 'coin' : (kind === 'magnet' ? 'pulse' : kind);
+      if (window.CoinAudioHook?.onDrop) { window.CoinAudioHook.onDrop(mapKind); return; }
+      fallbackHaptic(kind === 'bullion' ? 14 : 8);
     },
     clink(speed = 1) {
       const now = performance.now();
       if (now - lastClinkAt < 48) return;
       lastClinkAt = now;
       if (window.CoinAudioHook?.onClink) { window.CoinAudioHook.onClink(speed); return; }
-      const f = 1480 + Math.random() * 520;
-      playMetallicCoin(f, 0.065, Math.min(0.09, 0.03 + speed * 0.012), false);
     },
     score(val, combo) {
+      const now = performance.now();
+      if (now - wfLastBurstAt < 210) {
+        wfCount += 1;
+        wfTimer = 0.14;
+        return;
+      }
+      wfLastBurstAt = now;
       if (window.CoinAudioHook?.onCascade) { window.CoinAudioHook.onCascade(combo, val); return; }
-      const pent = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
-      const idx = Math.min(pent.length - 1, Math.floor(combo / 2));
-      const f = pent[idx] * (val >= 10 ? 1.25 : 1);
-      playMetallicCoin(f, val >= 10 ? 0.24 : 0.15, val >= 10 ? 0.18 : 0.13, val >= 10);
-      haptic(val >= 10 ? 18 : 10);
+      fallbackHaptic(val >= 10 ? 18 : 10);
     },
     bump() {
       if (window.CoinAudioHook?.onBump) { window.CoinAudioHook.onBump(); return; }
-      const ctx = ensureAudio();
-      if (ctx) {
-        const t = ctx.currentTime;
-        const o = ctx.createOscillator();
-        const g = ctx.createGain();
-        o.type = 'triangle';
-        o.frequency.setValueAtTime(125, t);
-        o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
-        g.gain.setValueAtTime(0.28, t);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
-        o.connect(g); g.connect(ctx.destination);
-        o.start(t); o.stop(t + 0.17);
-      }
-      haptic([18, 22, 14]);
+      fallbackHaptic([18, 22, 14]);
     },
     tilt() {
       if (window.CoinAudioHook?.onTilt) { window.CoinAudioHook.onTilt(); return; }
-      const ctx = ensureAudio();
-      if (ctx) {
-        const t = ctx.currentTime;
-        for (let i = 0; i < 3; i++) {
-          const o = ctx.createOscillator();
-          const g = ctx.createGain();
-          o.type = 'sawtooth';
-          o.frequency.setValueAtTime(220 - i * 28, t + i * 0.1);
-          g.gain.setValueAtTime(0.11, t + i * 0.1);
-          g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.1 + 0.08);
-          o.connect(g); g.connect(ctx.destination);
-          o.start(t + i * 0.1); o.stop(t + i * 0.1 + 0.09);
-        }
-      }
-      haptic([35, 35, 50]);
+      fallbackHaptic([35, 35, 50]);
     },
     fever() {
       if (window.CoinAudioHook?.onFever) { window.CoinAudioHook.onFever(); return; }
-      [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, i) => {
-        setTimeout(() => playMetallicCoin(f, 0.28, 0.16, false), i * 55);
-      });
-      haptic([16, 20, 24, 20, 32]);
+      fallbackHaptic([16, 20, 24, 20, 32]);
     },
     fanfare() {
       if (window.CoinAudioHook?.onJackpot) { window.CoinAudioHook.onJackpot(); return; }
-      [587.33, 739.99, 880, 1174.66].forEach((f, i) => {
-        setTimeout(() => playMetallicCoin(f, 0.32, 0.17, true), i * 70);
-      });
-      haptic([15, 25, 30]);
+      fallbackHaptic([15, 25, 30]);
+    },
+    relic(id, rarity) {
+      hookStats.relicCalls++;
+      if (window.CoinAudioHook?.onRelic) { window.CoinAudioHook.onRelic(id, rarity); return; }
+      fallbackHaptic([14, 30, 20]);
+    },
+    setComplete(setId) {
+      hookStats.setCalls++;
+      if (window.CoinAudioHook?.onSetComplete) { window.CoinAudioHook.onSetComplete(setId); return; }
+      fallbackHaptic([30, 40, 30, 40, 180]);
     }
   };
+
+  // ===== 4-LAYER MECHANICAL ORCHESTRION ENGINE (D-Major Pentatonic, syncs with CoinAudioHook) =====
+  // Yields automatically if CoinAudioHook v0.2+ implements setOrgelLayers!
+  const ORGEL_MELODY_BOT = [74, null, 78, 81, 86, null, 83, 81, 78, null, 76, 78, 81, null, 76, null]; // D5 F#5 A5 D6 B5 A5 F#5 E5 F#5 A5 E5
+  const ORGEL_HARP_ROY   = [[62,69], null, [66,74], null, [59,66], null, [62,71], null, [55,62], null, [59,67], null, [57,64], null, [61,69], null];
+  const ORGEL_CHIME_COS  = [null, 93, null, null, null, 98, null, 95, null, null, 90, null, null, 93, null, 88];
+  const ORGEL_BASS_CLK   = [50, null, 0, null, 47, null, 0, null, 43, null, 0, null, 45, null, 0, 0]; // 0 = clockwork escapement tick
+
+  let orgelStep = 0;
+  let orgelStepAcc = 0;
+  let orgelCylinderAngle = 0;
+
+  function getSetCount(setId) {
+    const s = SET_MAP[setId];
+    if (!s) return 0;
+    let c = 0;
+    for (const p of s.parts) if ((save.relics[p.id] || 0) > 0) c++;
+    return c;
+  }
+  function getTotalOwnedRelics() {
+    let c = 0;
+    for (const r of ALL_RELICS) if ((save.relics[r.id] || 0) > 0) c++;
+    return c;
+  }
+  function getOrgelLayerSnapshot() {
+    return {
+      botanical: getSetCount('botanical'),
+      royal: getSetCount('royal'),
+      cosmos: getSetCount('cosmos'),
+      clockwork: getSetCount('clockwork'),
+      muted: { ...save.mutedLayers },
+      enabled: !!(save.prefs.sound && save.prefs.orgel && state.mode === 'play'),
+      fever: state.feverTimer > 0
+    };
+  }
+  function notifyOrgelLayers() {
+    if (window.CoinAudioHook?.setOrgelLayers) {
+      try { window.CoinAudioHook.setOrgelLayers(getOrgelLayerSnapshot()); } catch (_) {}
+    }
+  }
+  function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+
+  function playOrgelVoice(node, midi, dur, gainVal, type = 'sine', shimmer = false, pan = 0) {
+    const { ctx: c, dest } = node;
+    const t = c.currentTime + 0.006;
+    const osc = c.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(mtof(midi), t);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gainVal, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    let target = dest;
+    if (c.createStereoPanner) {
+      const p = c.createStereoPanner();
+      p.pan.value = pan;
+      g.connect(p); p.connect(dest);
+      target = null;
+    }
+    if (target) g.connect(target);
+    osc.connect(g);
+    osc.start(t); osc.stop(t + dur + 0.02);
+
+    if (shimmer) {
+      const o2 = c.createOscillator();
+      o2.type = 'sine';
+      o2.frequency.setValueAtTime(mtof(midi + 12), t);
+      const g2 = c.createGain();
+      g2.gain.setValueAtTime(0.0001, t);
+      g2.gain.exponentialRampToValueAtTime(gainVal * 0.34, t + 0.01);
+      g2.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.65);
+      o2.connect(g2); g2.connect(dest);
+      o2.start(t); o2.stop(t + dur * 0.7);
+    }
+    hookStats.orgelNotes++;
+  }
+
+  function stepOrgelEngine(dt) {
+    const snap = getOrgelLayerSnapshot();
+    const activeCount = ORGEL_SETS.filter(s => snap[s.id] > 0 && !snap.muted[s.id]).length;
+    if (activeCount > 0 && state.mode === 'play') {
+      orgelCylinderAngle += dt * (state.feverTimer > 0 ? 1.8 : 1.05) * (0.65 + activeCount * 0.14);
+    }
+    // If c09 v0.2 natively handles setOrgelLayers, skip local synth
+    if (window.CoinAudioHook?.setOrgelLayers) return;
+    if (!snap.enabled || activeCount === 0) return;
+    if (!audioUnlocked) return;
+
+    const bpm = state.feverTimer > 0 ? 114 : 94;
+    const stepDur = 60 / bpm / 2; // 8th note mechanical music-box pins
+    orgelStepAcc += dt;
+    if (orgelStepAcc < stepDur) return;
+    orgelStepAcc -= stepDur;
+
+    const step = orgelStep % 16;
+    orgelStep++;
+    const node = getActiveAudioNode();
+    if (!node) return;
+
+    // Layer 1: Botanical Brass Comb Melody
+    if (snap.botanical > 0 && !snap.muted.botanical) {
+      const note = ORGEL_MELODY_BOT[step];
+      const sparseSkip = snap.botanical === 1 && (step % 4 !== 0);
+      if (note && !sparseSkip) {
+        playOrgelVoice(node, note, 0.42, 0.055 + snap.botanical * 0.008, 'sine', snap.botanical >= 4, -0.18);
+        pulseOrgelPip('botanical');
+      }
+    }
+    // Layer 2: Royal Plucked Harp Chords
+    if (snap.royal > 0 && !snap.muted.royal) {
+      const chord = ORGEL_HARP_ROY[step];
+      if (chord) {
+        const count = snap.royal >= 3 ? chord.length : 1;
+        for (let i = 0; i < count; i++) {
+          playOrgelVoice(node, chord[i], 0.55, 0.042 + snap.royal * 0.006, 'triangle', snap.royal >= 4, 0.2);
+        }
+        pulseOrgelPip('royal');
+      }
+    }
+    // Layer 3: Cosmos Shimmer Chimes
+    if (snap.cosmos > 0 && !snap.muted.cosmos) {
+      const chime = ORGEL_CHIME_COS[step];
+      if (chime && (snap.cosmos >= 2 || step % 4 === 1)) {
+        playOrgelVoice(node, chime, 0.68, 0.032 + snap.cosmos * 0.005, 'sine', snap.cosmos >= 4, (step % 2 ? -0.35 : 0.35));
+        pulseOrgelPip('cosmos');
+      }
+    }
+    // Layer 4: Clockwork Brass Bass & Escapement Tick
+    if (snap.clockwork > 0 && !snap.muted.clockwork) {
+      const b = ORGEL_BASS_CLK[step];
+      if (b > 0) {
+        playOrgelVoice(node, b, 0.36, 0.06 + snap.clockwork * 0.008, 'triangle', false, 0);
+        pulseOrgelPip('clockwork');
+      } else if (b === 0 && snap.clockwork >= 2) {
+        // Gentle mechanical tick
+        playOrgelVoice(node, 98, 0.035, 0.018, 'square', false, 0.08);
+      }
+    }
+  }
+
+  function pulseOrgelPip(setId) {
+    const el = document.getElementById('pip-' + setId);
+    if (!el) return;
+    el.classList.add('pulse');
+    setTimeout(() => el.classList.remove('pulse'), 140);
+  }
 
   // ===== LOGICAL BOARD GEOMETRY (400 x 620 coordinate space) =====
   const W = 400;
@@ -748,30 +1450,28 @@ h1.title{
   const TABLE_R = 358;
   const TABLE_W = TABLE_R - TABLE_L;
 
-  const CHUTE_TOP = 18;
-  const CHUTE_BOT = 122;     // Top drop chute & x2 gate
-  const PUSHER_MIN_Y = 132;  // Pusher retracted front edge
-  const PUSHER_MAX_Y = 238;  // Pusher extended front edge (base)
-  const DECK_TOP = 124;
-  const DECK_LIP_Y = 472;    // Front precipice where coins tip over!
-  const TRAY_BOT_Y = 588;    // Bottom collector cart zone
+  const CHUTE_TOP = 26;
+  const CHUTE_BOT = 124;
+  const PUSHER_MIN_Y = 134;
+  const PUSHER_MAX_Y = 238;
+  const DECK_TOP = 126;
+  const DECK_LIP_Y = 472;
+  const TRAY_BOT_Y = 588;
 
-  // Side gutter opening along front half of deck
   const GUTTER_START_Y = 292;
-  const GUTTER_END_Y = 468;
+  const GUTTER_END_Y = 466;
 
-  // Top bumper pins in chute
   const CHUTE_PINS = [
-    { x: 112, y: 74, r: 7 },
-    { x: 200, y: 82, r: 7 },
-    { x: 288, y: 74, r: 7 }
+    { x: 112, y: 78, r: 7 },
+    { x: 200, y: 86, r: 7 },
+    { x: 288, y: 78, r: 7 }
   ];
 
-  // Coin type catalogue
+  // Coin type catalogue (bronze/silver/bullion use Blender c07 sprites when available!)
   const COIN_TYPES = {
-    bronze:  { label: '일반 동전', val: 1,  r: 14.5, mass: 1.0,  thick: 4.5, cTop: '#f5c75c', cMid: '#c88d2c', cRim: '#8a5712', badge: '1' },
+    bronze:  { label: '금화 M',    val: 1,  r: 14.8, mass: 1.0,  thick: 4.5, cTop: '#f5c75c', cMid: '#c88d2c', cRim: '#8a5712', badge: 'M' },
     silver:  { label: '은화 5G',   val: 5,  r: 16.5, mass: 1.5,  thick: 5.5, cTop: '#f2f7fc', cMid: '#aebcc9', cRim: '#62707d', badge: '5' },
-    bullion: { label: '황금 괴',   val: 10, r: 20.0, mass: 2.8,  thick: 7.5, cTop: '#fff1a6', cMid: '#e8a825', cRim: '#915808', badge: '10' },
+    bullion: { label: '민트 10G',  val: 10, r: 19.8, mass: 2.8,  thick: 7.5, cTop: '#c2ffec', cMid: '#37b88d', cRim: '#145c44', badge: '10' },
     split:   { label: '분열 동전', val: 2,  r: 15.0, mass: 1.1,  thick: 5.0, cTop: '#8ff4ff', cMid: '#24a5c7', cRim: '#115d73', badge: '×3' },
     pulse:   { label: '충격파',    val: 3,  r: 16.0, mass: 1.4,  thick: 5.5, cTop: '#ffb38f', cMid: '#df5632', cRim: '#85240e', badge: '⚡' },
     magnet:  { label: '자석 동전', val: 3,  r: 16.0, mass: 1.3,  thick: 5.5, cTop: '#d7a8ff', cMid: '#8a46d6', cRim: '#4a1b80', badge: 'U' },
@@ -781,8 +1481,8 @@ h1.title{
   // Roguelite Mint Upgrades
   const UPGRADES = [
     {
-      id: 'bullion', name: '황금 괴 주조', maxLv: 3, color: '#f4c552',
-      desc: '투하 4발마다 묵직한 10G 황금 괴 등장 (밀어내기 2.8배)',
+      id: 'bullion', name: '민트 10G 주조', maxLv: 3, color: '#5be6b4',
+      desc: '투하 4발마다 묵직한 10G 민트 대형 코인 등장 (밀어내기 2.8배)',
       apply(st) { st.upgrades.bullion = (st.upgrades.bullion || 0) + 1; }
     },
     {
@@ -792,7 +1492,7 @@ h1.title{
     },
     {
       id: 'pulse', name: '충격파 코인', maxLv: 3, color: '#f06e47',
-      desc: '투하 5발마다 바닥에 닿을 때 주변 동전을 앞으로 강타',
+      desc: '투하 5발마다 바닥에 닿을 때 주변 동전과 오르골 구슬을 앞으로 강타',
       apply(st) { st.upgrades.pulse = (st.upgrades.pulse || 0) + 1; }
     },
     {
@@ -814,9 +1514,9 @@ h1.title{
       apply(st) { st.upgrades.pusher = (st.upgrades.pusher || 0) + 1; }
     },
     {
-      id: 'tower', name: '황금 탑 긴급 투하', maxLv: 99, color: '#ffd870',
-      desc: '즉시 덱 위에 동전 14개 + 황금 괴 2개를 와르르 투하!',
-      apply(st) { spawnCoinTower(14, 2); }
+      id: 'tower', name: '황금 탑 + 오르골 투하', maxLv: 99, color: '#ffd870',
+      desc: '즉시 덱 위에 동전 12개 + 10G 코인 2개 + 오르골 부품 1개 투하!',
+      apply(st) { spawnCoinTower(12, 2, true); }
     },
     {
       id: 'cart', name: '×2 보너스 레일 확대', maxLv: 3, color: '#ff8ea6',
@@ -827,17 +1527,17 @@ h1.title{
 
   // ===== GAME STATE =====
   const state = {
-    mode: 'title', // title | play | draft | over
+    mode: 'title',
     round: 1,
     purse: 30,
     roundGold: 0,
     roundGoal: 45,
     totalGold: 0,
-    fever: 0,          // 0..100
-    feverTimer: 0,     // seconds remaining
-    railTimer: 0,      // seconds remaining
-    tilt: 0,           // 0..100
-    tiltLockTimer: 0,  // seconds locked
+    fever: 0,
+    feverTimer: 0,
+    railTimer: 0,
+    tilt: 0,
+    tiltLockTimer: 0,
     aimX: W * 0.5,
     pusherPhase: 0,
     pusherY: PUSHER_MIN_Y + 45,
@@ -853,16 +1553,19 @@ h1.title{
     maxCombo: 0,
     shakeAmt: 0,
     bankruptWait: 0,
+    relicRespawnCooldown: 0,
     upgrades: {},
-    coins: [],        // {id, x, y, vx, vy, r, mass, val, kind, layer:'chute'|'deck'|'falling', splitUsed, z, rot, spin, age}
-    particles: [],    // flying gold/sparkle particles
-    floats: [],       // floating +5G text
-    pulses: []        // shockwave rings
+    combGlow: [0, 0, 0, 0, 0], // 5 brass comb tines D E F# A B
+    coins: [],
+    particles: [],
+    floats: [],
+    pulses: []
   };
 
   let nextCoinId = 1;
   let pointerDown = false;
   let holdDropTimer = 0;
+  let relicToastTimer = 0;
 
   // ===== DOM REFS =====
   const canvas = document.getElementById('game');
@@ -876,6 +1579,7 @@ h1.title{
   const goalFill = document.getElementById('goalFill');
   const feverFill = document.getElementById('feverFill');
   const feverBanner = document.getElementById('feverBanner');
+  const relicToast = document.getElementById('relicToast');
   const tiltBanner = document.getElementById('tiltBanner');
   const tiltTxt = document.getElementById('tiltTxt');
   const tiltFill = document.getElementById('tiltFill');
@@ -885,9 +1589,11 @@ h1.title{
   const nextSpecTxt = document.getElementById('nextSpecTxt');
   const railPill = document.getElementById('railPill');
   const railState = document.getElementById('railState');
+  const btnOrgel = document.getElementById('btnOrgel');
 
   const titleOverlay = document.getElementById('titleOverlay');
   const draftOverlay = document.getElementById('draftOverlay');
+  const orgelOverlay = document.getElementById('orgelOverlay');
   const overOverlay = document.getElementById('overOverlay');
   const optOverlay = document.getElementById('optOverlay');
   const helpOverlay = document.getElementById('helpOverlay');
@@ -895,11 +1601,34 @@ h1.title{
   const dailyTag = document.getElementById('dailyTag');
   const draftList = document.getElementById('draftList');
   const draftRoundBadge = document.getElementById('draftRoundBadge');
+  const orgelSetsEl = document.getElementById('orgelSets');
+  const orgelCountBadge = document.getElementById('orgelCountBadge');
 
   const togSound = document.getElementById('togSound');
+  const togOrgel = document.getElementById('togOrgel');
   const togHaptic = document.getElementById('togHaptic');
   const togShake = document.getElementById('togShake');
   const hapticHint = document.getElementById('hapticHint');
+
+  // ===== OPTIONAL STORY PACK (c08 drop-in slot) =====
+  let storyTimer = 0;
+  function showStoryReaction(eventKey, fallbackMood = 'idle') {
+    const sp = window.DozerStoryPack;
+    if (!sp) return;
+    const line = sp.lines?.[eventKey];
+    if (!line) return;
+    const hud = document.getElementById('storyHud');
+    const img = document.getElementById('storyImg');
+    const nameEl = document.getElementById('storyName');
+    const lineEl = document.getElementById('storyLine');
+    const portrait = sp.portraits?.[eventKey] || sp.portraits?.[fallbackMood] || sp.portraits?.idle;
+    if (portrait) { img.src = portrait; img.style.display = 'block'; } else { img.style.display = 'none'; }
+    nameEl.textContent = sp.name || '공방 조폐사';
+    lineEl.textContent = Array.isArray(line) ? line[Math.floor(Math.random() * line.length)] : line;
+    hud.classList.add('show');
+    clearTimeout(storyTimer);
+    storyTimer = setTimeout(() => hud.classList.remove('show'), 3200);
+  }
 
   // ===== CANVAS SIZING =====
   let viewW = 400, viewH = 620, dpr = 1;
@@ -922,62 +1651,110 @@ h1.title{
 
   function clientToLogical(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
-    const lx = (clientX - rect.left - offX) / scaleX;
-    const ly = (clientY - rect.top - offY) / scaleY;
-    return { x: lx, y: ly };
+    return {
+      x: (clientX - rect.left - offX) / scaleX,
+      y: (clientY - rect.top - offY) / scaleY
+    };
   }
 
-  // ===== COIN CREATION & DECK SEEDING =====
+  // ===== COIN & ORGEL RELIC CREATION =====
   function makeCoin(kind, x, y, layer = 'deck', vx = 0, vy = 0) {
     const spec = COIN_TYPES[kind] || COIN_TYPES.bronze;
     return {
       id: nextCoinId++,
+      isRelic: false,
       kind,
       val: spec.val,
       r: spec.r,
       mass: spec.mass,
       x, y, vx, vy,
-      layer, // 'chute' | 'deck' | 'falling'
+      layer,
       splitUsed: false,
       hoopSplit: false,
       specialUsed: false,
       rot: rng() * Math.PI * 2,
       spin: (rng() - 0.5) * 4,
       age: 0,
-      fallY: 0,
       guttered: false
     };
   }
 
+  function makeRelicOrb(relicId, x, y, layer = 'deck', vx = 0, vy = 0) {
+    const rSpec = RELIC_MAP[relicId] || ALL_RELICS[0];
+    return {
+      id: nextCoinId++,
+      isRelic: true,
+      relicId: rSpec.id,
+      setId: rSpec.setId,
+      rarity: rSpec.rarity,
+      kind: 'relic',
+      val: RELIC_VAL_BY_RARITY[rSpec.rarity] || 10,
+      r: 17.5 + rSpec.rarity * 0.9,
+      mass: 1.9 + rSpec.rarity * 0.3,
+      x, y, vx, vy,
+      layer,
+      splitUsed: false,
+      hoopSplit: true,
+      specialUsed: true,
+      rot: 0,
+      spin: (rng() - 0.5) * 3,
+      age: 0,
+      guttered: false
+    };
+  }
+
+  function pickNextRelicId(roundNum) {
+    // Strongly prioritize uncollected relics! First ensure each of the 4 instruments gets its starter part early
+    const unowned = ALL_RELICS.filter(r => !(save.relics[r.id] > 0));
+    const onBoardIds = new Set(state.coins.filter(c => c.isRelic).map(c => c.relicId));
+    const freshUnowned = unowned.filter(r => !onBoardIds.has(r.id));
+    if (freshUnowned.length > 0) {
+      // Early rounds favor lower rarity or missing instrument starter so all 4 layers unlock smoothly
+      const maxR = Math.min(3, Math.floor((roundNum + 1) / 1.5));
+      const tiered = freshUnowned.filter(r => r.rarity <= maxR);
+      const pool = tiered.length > 0 ? tiered : freshUnowned;
+      // Prefer a set that currently has 0 parts so player experiences stacking 4 distinct instruments quickly!
+      const zeroSetPool = pool.filter(r => getSetCount(r.setId) === 0);
+      const pickPool = zeroSetPool.length > 0 ? zeroSetPool : pool;
+      return pickPool[Math.floor(rng() * pickPool.length)].id;
+    }
+    // All 16 owned -> spawn high-value random relic
+    return ALL_RELICS[Math.floor(rng() * ALL_RELICS.length)].id;
+  }
+
   function seedTable(roundNum) {
     state.coins = [];
-    // Populate deck with dense, tempting brass/silver/bullion layout!
-    // Front lip overhang cluster so first 2 drops trigger immediate satisfaction
+    // Front lip cluster for instant cascade + 1st Orgel Relic right near the edge (first-30s hook!)
     const lipCoins = [
-      { kind: 'bronze', x: 112, y: DECK_LIP_Y - 10 },
-      { kind: 'bronze', x: 146, y: DECK_LIP_Y - 7 },
-      { kind: 'silver', x: 184, y: DECK_LIP_Y - 9 },
-      { kind: 'bullion', x: 222, y: DECK_LIP_Y - 12 },
-      { kind: 'bronze', x: 258, y: DECK_LIP_Y - 8 },
-      { kind: 'silver', x: 292, y: DECK_LIP_Y - 10 },
-      { kind: 'bronze', x: 164, y: DECK_LIP_Y - 36 },
-      { kind: 'bronze', x: 202, y: DECK_LIP_Y - 38 },
-      { kind: 'bronze', x: 242, y: DECK_LIP_Y - 36 },
-      { kind: 'ruby',   x: 200, y: DECK_LIP_Y - 70 }
+      { kind: 'bronze',  x: 110, y: DECK_LIP_Y - 10 },
+      { kind: 'bronze',  x: 146, y: DECK_LIP_Y - 7 },
+      { kind: 'silver',  x: 184, y: DECK_LIP_Y - 9 },
+      { kind: 'bullion', x: 224, y: DECK_LIP_Y - 12 },
+      { kind: 'bronze',  x: 262, y: DECK_LIP_Y - 8 },
+      { kind: 'silver',  x: 294, y: DECK_LIP_Y - 10 },
+      { kind: 'bronze',  x: 158, y: DECK_LIP_Y - 38 },
+      { kind: 'bronze',  x: 244, y: DECK_LIP_Y - 38 }
     ];
     for (const c of lipCoins) {
-      state.coins.push(makeCoin(c.kind, c.x + (rng() - 0.5) * 6, c.y + (rng() - 0.5) * 4, 'deck'));
+      state.coins.push(makeCoin(c.kind, c.x + (rng() - 0.5) * 5, c.y + (rng() - 0.5) * 4, 'deck'));
     }
 
-    // Seed upper sliding brass pusher shelf (authentic 2-tier coin dozer!)
+    // Starter Orgel Relic #1 positioned right behind the lip so pushing 2~4 coins drops it in <30s!
+    const starter1 = (save.relics['cat_eye_mint'] > 0) ? pickNextRelicId(roundNum) : 'cat_eye_mint';
+    state.coins.push(makeRelicOrb(starter1, 200, DECK_LIP_Y - 46, 'deck'));
+
+    // Orgel Relic #2 positioned mid-deck (2nd instrument layer visibly coming down!)
+    const starter2 = (save.relics['ruby_ribbon'] > 0 || starter1 === 'ruby_ribbon') ? pickNextRelicId(roundNum + 1) : 'ruby_ribbon';
+    state.coins.push(makeRelicOrb(starter2, 160 + rng() * 80, 318, 'deck'));
+
+    // Upper sliding brass pusher shelf coins
     for (let c = 0; c < 8; c++) {
       const x = TABLE_L + 26 + (c + 0.5) * ((TABLE_W - 52) / 8) + (rng() - 0.5) * 6;
       const y = DECK_TOP + 18 + (c % 2) * 18;
-      const kind = c === 3 ? 'silver' : 'bronze';
-      state.coins.push(makeCoin(kind, x, y, 'shelf'));
+      state.coins.push(makeCoin(c === 3 ? 'silver' : 'bronze', x, y, 'shelf'));
     }
 
-    // Fill middle & lower emerald felt bed cleanly in staggered rows
+    // Middle & lower emerald felt bed
     const rows = 7;
     for (let r = 0; r < rows; r++) {
       const y = 212 + r * 33;
@@ -985,6 +1762,7 @@ h1.title{
       const span = TABLE_W - 46;
       for (let c = 0; c < cols; c++) {
         const x = TABLE_L + 23 + (c + 0.5) * (span / cols) + (rng() - 0.5) * 10;
+        if (Math.hypot(x - 200, y - (DECK_LIP_Y - 46)) < 32) continue;
         let kind = 'bronze';
         const roll = rng();
         if (roll < 0.07 + roundNum * 0.01) kind = 'bullion';
@@ -993,21 +1771,21 @@ h1.title{
         state.coins.push(makeCoin(kind, x, y + (rng() - 0.5) * 6, 'deck'));
       }
     }
-    // Relax overlaps briefly so deck starts crisp and stable
     for (let k = 0; k < 18; k++) resolveDeckCollisions(0.016, false);
   }
 
-  function spawnCoinTower(count = 12, bullions = 2) {
+  function spawnCoinTower(count = 12, bullions = 2, withRelic = false) {
     for (let i = 0; i < count; i++) {
       const x = W * 0.5 + (rng() - 0.5) * 150;
       const y = 210 + rng() * 140;
-      const kind = rng() < 0.25 ? 'silver' : 'bronze';
-      state.coins.push(makeCoin(kind, x, y, 'deck', (rng() - 0.5) * 35, 35 + rng() * 35));
+      state.coins.push(makeCoin(rng() < 0.25 ? 'silver' : 'bronze', x, y, 'deck', (rng() - 0.5) * 35, 35 + rng() * 35));
     }
     for (let i = 0; i < bullions; i++) {
-      const x = W * 0.5 + (rng() - 0.5) * 110;
-      const y = 240 + rng() * 90;
-      state.coins.push(makeCoin('bullion', x, y, 'deck', 0, 45));
+      state.coins.push(makeCoin('bullion', W * 0.5 + (rng() - 0.5) * 110, 240 + rng() * 90, 'deck', 0, 45));
+    }
+    if (withRelic) {
+      const rid = pickNextRelicId(state.round + 1);
+      state.coins.push(makeRelicOrb(rid, W * 0.5, 270, 'deck', 0, 55));
     }
     addFloat(W * 0.5, 250, '황금 탑 투하!', '#ffe48c', 16);
     SFX.fanfare();
@@ -1032,6 +1810,8 @@ h1.title{
 
   // ===== CORE GAME ACTIONS =====
   function startNewGame() {
+    unlockAudio();
+    syncAudioPrefs();
     rng = mulberry32(hashStr('MARBLE_MINT_DOZER_' + dateKey + '_' + (save.bestGold || 0)));
     state.mode = 'play';
     state.round = 1;
@@ -1041,7 +1821,7 @@ h1.title{
     state.totalGold = 0;
     state.fever = 0;
     state.feverTimer = 0;
-    state.railTimer = 6; // Starter 6s rails so new player sees them immediately!
+    state.railTimer = 6;
     state.tilt = 0;
     state.tiltLockTimer = 0;
     state.aimX = W * 0.5;
@@ -1051,20 +1831,26 @@ h1.title{
     state.comboTimer = 0;
     state.maxCombo = 0;
     state.bankruptWait = 0;
+    state.relicRespawnCooldown = 0;
     state.upgrades = {};
+    state.combGlow = [0, 0, 0, 0, 0];
     state.particles = [];
     state.floats = [];
     state.pulses = [];
     state.nextKind = computeNextCoinKind();
+    wfCount = 0; wfTimer = 0;
 
     seedTable(1);
     closeAllOverlays();
+    updateOrgelBar();
     updateHud();
-    ensureAudio();
+    notifyOrgelLayers();
+    showStoryReaction('start', 'idle');
   }
 
   function dropCoinAt(x = state.aimX) {
     if (state.mode !== 'play') return false;
+    unlockAudio();
     const isFree = state.feverTimer > 0;
     if (!isFree && state.purse <= 0) return false;
     if (state.coins.length > 145) return false;
@@ -1088,12 +1874,12 @@ h1.title{
   function triggerBump() {
     if (state.mode !== 'play') return false;
     if (state.tiltLockTimer > 0) return false;
+    unlockAudio();
 
     state.tilt = Math.min(110, state.tilt + 34);
     state.shakeAmt = 9;
     SFX.bump();
 
-    // Physically jolt every deck & shelf coin forward (+ slight lateral scatter)
     for (const c of state.coins) {
       if (c.layer === 'deck' || c.layer === 'shelf') {
         const edgeBoost = c.y > 370 ? 1.35 : 1.0;
@@ -1108,15 +1894,22 @@ h1.title{
       state.tiltLockTimer = 3.2;
       tiltBanner.classList.add('show');
       SFX.tilt();
+      showStoryReaction('tilt', 'tilt');
     }
     updateHud();
     return true;
   }
 
   function addFloat(x, y, text, color = '#ffe596', size = 14) {
-    // Spread slightly so simultaneous scores stay readable
     const jitterX = (Math.random() - 0.5) * 24;
     state.floats.push({ x: x + jitterX, y, text, color, size, life: 1.0, vy: -38 });
+  }
+
+  function showRelicToast(html) {
+    relicToast.innerHTML = html;
+    relicToast.classList.add('show');
+    clearTimeout(relicToastTimer);
+    relicToastTimer = setTimeout(() => relicToast.classList.remove('show'), 2800);
   }
 
   function spawnPurseParticles(x, y, count, color = '#ffd96e') {
@@ -1134,7 +1927,82 @@ h1.title{
     }
   }
 
+  function pluckCombAt(x) {
+    const idx = Math.max(0, Math.min(4, Math.floor(((x - TABLE_L) / TABLE_W) * 5)));
+    state.combGlow[idx] = 1.0;
+    const tineX = TABLE_L + (idx + 0.5) * (TABLE_W / 5);
+    state.floats.push({ x: tineX, y: DECK_LIP_Y - 6, text: '♪ ' + COMB_LABELS[idx], color: '#ffe999', size: 11, life: 0.78, vy: -26 });
+  }
+
+  function triggerCombGlissando() {
+    for (let i = 0; i < 5; i++) {
+      setTimeout(() => { state.combGlow[i] = 1.0; }, i * 48);
+    }
+  }
+
+  function awardRelicOrb(c, mult = 1) {
+    const rSpec = RELIC_MAP[c.relicId];
+    if (!rSpec) return;
+    const prevOwned = save.relics[rSpec.id] || 0;
+    const prevSetCount = getSetCount(rSpec.setId);
+    save.relics[rSpec.id] = prevOwned + 1;
+    const newSetCount = getSetCount(rSpec.setId);
+
+    const gained = c.val * mult;
+    state.purse += gained;
+    state.roundGold += gained;
+    state.totalGold += gained;
+    state.combo += 1;
+    state.comboTimer = 1.8;
+    if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+
+    const setInfo = SET_MAP[rSpec.setId];
+    SFX.relic(rSpec.id, rSpec.rarity);
+
+    const isFirstLayerUnlock = prevSetCount === 0 && newSetCount === 1;
+    const isSetJustCompleted = !save.setsCompleted[rSpec.setId] && newSetCount === 4;
+
+    if (isSetJustCompleted) {
+      save.setsCompleted[rSpec.setId] = true;
+      state.purse += 40;
+      state.roundGold += 40;
+      state.totalGold += 40;
+      state.railTimer = Math.max(state.railTimer, 12);
+      SFX.setComplete(rSpec.setId);
+      triggerCombGlissando();
+      showRelicToast(`★ <b>${setInfo.name}</b> 마스터 완성! 풀 하모니 개방 +40G`);
+      addFloat(W * 0.5, 290, `★ ${setInfo.name} 완성 +40G!`, setInfo.color, 17);
+      showStoryReaction('setComplete', 'jackpot');
+    } else if (isFirstLayerUnlock) {
+      // Unmute if previously untouched & celebrate first musical layer!
+      delete save.mutedLayers[rSpec.setId];
+      showRelicToast(`♪ <b>${setInfo.name}</b> 악기 가동! (${rSpec.name} 획득 · +${gained}G)`);
+      addFloat(c.x, DECK_LIP_Y - 22, `♪ ${setInfo.name} ON!`, setInfo.color, 16);
+      showStoryReaction('relic', 'fever');
+    } else {
+      const tag = prevOwned === 0 ? '신규 부품!' : '중복 보너스';
+      showRelicToast(`♪ <b>${rSpec.name}</b> (${setInfo.short} ${newSetCount}/4) · ${tag} +${gained}G`);
+      addFloat(c.x, Math.min(TRAY_BOT_Y - 30, c.y), `♪ ${rSpec.name} +${gained}G`, setInfo.color, 15);
+    }
+
+    writeSave(save);
+    spawnPurseParticles(c.x, Math.min(TRAY_BOT_Y - 20, c.y), 7, setInfo.color);
+    btnOrgel.classList.add('glow');
+    setTimeout(() => btnOrgel.classList.remove('glow'), 1800);
+    updateOrgelBar();
+    notifyOrgelLayers();
+
+    if (state.roundGold >= state.roundGoal && state.mode === 'play') {
+      enterDraft();
+    }
+    updateHud();
+  }
+
   function awardCollectedCoin(c, mult = 1) {
+    if (c.isRelic) {
+      awardRelicOrb(c, mult);
+      return;
+    }
     const gained = c.val * mult;
     state.purse += gained;
     state.roundGold += gained;
@@ -1143,7 +2011,6 @@ h1.title{
     state.comboTimer = 1.6;
     if (state.combo > state.maxCombo) state.maxCombo = state.combo;
 
-    // Fever charge
     if (state.feverTimer <= 0) {
       const feverAdd = (c.val >= 5 ? 11 : 4.5) * (mult > 1 ? 1.5 : 1);
       state.fever = Math.min(100, state.fever + feverAdd);
@@ -1153,7 +2020,13 @@ h1.title{
         state.railTimer = Math.max(state.railTimer, 10.5 + (state.upgrades.rails || 0) * 2);
         feverBanner.classList.add('show');
         SFX.fever();
-        addFloat(W * 0.5, 290, 'FEVER RUSH! 무료 투하!', '#ffdf6b', 18);
+        triggerCombGlissando();
+        // Drop a bonus orgel relic onto the upper deck during Fever!
+        const rid = pickNextRelicId(state.round + 1);
+        state.coins.push(makeRelicOrb(rid, W * 0.5 + (rng() - 0.5) * 90, 225, 'deck', 0, 48));
+        addFloat(W * 0.5, 290, 'FEVER RUSH! 무료 폭포!', '#ffdf6b', 18);
+        notifyOrgelLayers();
+        showStoryReaction('fever', 'fever');
       }
     }
 
@@ -1168,7 +2041,6 @@ h1.title{
     purseBox.classList.add('pop');
     setTimeout(() => purseBox.classList.remove('pop'), 130);
 
-    // Check round clear!
     if (state.roundGold >= state.roundGoal && state.mode === 'play') {
       enterDraft();
     }
@@ -1177,11 +2049,11 @@ h1.title{
 
   function enterDraft() {
     state.mode = 'draft';
-    state.purse += 10; // Round clear coin bonus
+    state.purse += 10;
     pointerDown = false;
+    flushWaterfallBurst();
     SFX.fanfare();
 
-    // Update best record immediately
     if (state.round > save.bestRound || state.totalGold > save.bestGold) {
       save.bestRound = Math.max(save.bestRound, state.round);
       save.bestGold = Math.max(save.bestGold, state.totalGold);
@@ -1189,7 +2061,6 @@ h1.title{
     }
 
     draftRoundBadge.textContent = `ROUND ${state.round} 정산 완료`;
-    // Pick 3 distinct eligible upgrades
     const pool = UPGRADES.filter(u => (state.upgrades[u.id] || 0) < u.maxLv);
     const chosen = [];
     const copy = pool.slice();
@@ -1226,23 +2097,26 @@ h1.title{
     state.mode = 'play';
     state.nextKind = computeNextCoinKind();
 
-    // Sprinkle a few fresh treasures onto the deck for the new round
-    const bonusCount = 6;
-    for (let i = 0; i < bonusCount; i++) {
+    // Sprinkle fresh coins + 2 fresh Orgel Relics for the new round!
+    for (let i = 0; i < 5; i++) {
       const kind = i === 0 ? 'bullion' : i === 1 ? 'ruby' : 'silver';
-      const x = TABLE_L + 45 + rng() * (TABLE_W - 90);
-      const y = 200 + rng() * 165;
-      state.coins.push(makeCoin(kind, x, y, 'deck', 0, 20));
+      state.coins.push(makeCoin(kind, TABLE_L + 45 + rng() * (TABLE_W - 90), 205 + rng() * 160, 'deck', 0, 20));
+    }
+    for (let r = 0; r < 2; r++) {
+      const rid = pickNextRelicId(state.round);
+      state.coins.push(makeRelicOrb(rid, TABLE_L + 70 + rng() * (TABLE_W - 140), 235 + r * 95, 'deck', 0, 24));
     }
 
     draftOverlay.classList.remove('open');
     addFloat(W * 0.5, 270, `ROUND ${state.round} 시작!`, '#8ff5c8', 18);
+    notifyOrgelLayers();
     updateHud();
   }
 
   function enterGameOver() {
     state.mode = 'over';
     pointerDown = false;
+    flushWaterfallBurst();
     if (state.round > save.bestRound || state.totalGold > save.bestGold) {
       save.bestRound = Math.max(save.bestRound, state.round);
       save.bestGold = Math.max(save.bestGold, state.totalGold);
@@ -1251,15 +2125,16 @@ h1.title{
     document.getElementById('statRound').textContent = `R${state.round}`;
     document.getElementById('statGold').textContent = `${state.totalGold}G`;
     document.getElementById('statCombo').textContent = `${state.maxCombo}연쇄`;
-    document.getElementById('statBest').textContent = `${save.bestGold}G`;
+    document.getElementById('statRelics').textContent = `${getTotalOwnedRelics()}/16`;
     overOverlay.classList.add('open');
     updateBestBadge();
+    notifyOrgelLayers();
   }
 
   function renderUpgradeIcon(id, color) {
     switch (id) {
       case 'bullion':
-        return `<svg width="24" height="24" viewBox="0 0 24 24"><polygon points="5,17 8,7 16,7 19,17" fill="${color}" stroke="#fff4c4" stroke-width="1.6"/><line x1="9" y1="11" x2="15" y2="11" stroke="#7d4a08" stroke-width="1.6"/></svg>`;
+        return `<svg width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="${color}" stroke="#e8fff6" stroke-width="1.6"/><text x="12" y="15" text-anchor="middle" font-size="9" font-weight="900" fill="#0d402f">10</text></svg>`;
       case 'split':
         return `<svg width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4" fill="${color}" stroke="#e4fdff" stroke-width="1.4"/><circle cx="7" cy="16" r="4" fill="${color}" stroke="#e4fdff" stroke-width="1.4"/><circle cx="17" cy="16" r="4" fill="${color}" stroke="#e4fdff" stroke-width="1.4"/></svg>`;
       case 'pulse':
@@ -1278,15 +2153,9 @@ h1.title{
   }
 
   // ===== PHYSICS SIMULATION =====
-  function getPusherMaxY() {
-    return PUSHER_MAX_Y + (state.upgrades.pusher || 0) * 14;
-  }
-  function getHoopHalfW() {
-    return 24 + (state.upgrades.cart || 0) * 7;
-  }
-  function getCartHalfW() {
-    return 44 + (state.upgrades.cart || 0) * 12;
-  }
+  function getPusherMaxY() { return PUSHER_MAX_Y + (state.upgrades.pusher || 0) * 14; }
+  function getHoopHalfW() { return 24 + (state.upgrades.cart || 0) * 7; }
+  function getCartHalfW() { return 44 + (state.upgrades.cart || 0) * 12; }
 
   function resolveDeckCollisions(dt, allowSound = true) {
     const coins = state.coins;
@@ -1310,20 +2179,17 @@ h1.title{
           const invB = 1 / b.mass;
           const invSum = invA + invB;
 
-          // Positional correction (stiff, coin-like)
           const push = overlap * 0.86;
           a.x -= nx * push * (invA / invSum);
           a.y -= ny * push * (invA / invSum);
           b.x += nx * push * (invB / invSum);
           b.y += ny * push * (invB / invSum);
 
-          // Velocity impulse
           const rvx = b.vx - a.vx;
           const rvy = b.vy - a.vy;
           const vn = rvx * nx + rvy * ny;
           if (vn < 0) {
-            const restitution = 0.22;
-            const imp = -(1 + restitution) * vn / invSum;
+            const imp = -(1 + 0.22) * vn / invSum;
             a.vx -= imp * nx * invA;
             a.vy -= imp * ny * invA;
             b.vx += imp * nx * invB;
@@ -1339,7 +2205,6 @@ h1.title{
     if (c.specialUsed) return;
     c.specialUsed = true;
     if (c.kind === 'split') {
-      // Spawn 2 extra bronze coins around it
       for (const side of [-1, 1]) {
         if (state.coins.length < 155) {
           state.coins.push(makeCoin('bronze', c.x + side * 16, c.y + 4, 'deck', side * 55, 55));
@@ -1381,18 +2246,44 @@ h1.title{
   }
 
   function stepPhysics(dt) {
+    // Waterfall burst flush timer
+    if (wfTimer > 0) {
+      wfTimer -= dt;
+      if (wfTimer <= 0) flushWaterfallBurst();
+    }
+
+    // Decay 5 brass comb tine glows
+    for (let i = 0; i < 5; i++) {
+      if (state.combGlow[i] > 0) state.combGlow[i] = Math.max(0, state.combGlow[i] - dt * 2.4);
+    }
+
+    // Keep at least 1 Orgel Relic on deck during active play so musical progress never dries up
+    if (state.mode === 'play') {
+      const relicOnTable = state.coins.some(c => c.isRelic && (c.layer === 'deck' || c.layer === 'shelf'));
+      if (!relicOnTable) {
+        state.relicRespawnCooldown += dt;
+        if (state.relicRespawnCooldown > 3.2) {
+          state.relicRespawnCooldown = 0;
+          const rid = pickNextRelicId(state.round);
+          state.coins.push(makeRelicOrb(rid, TABLE_L + 70 + rng() * (TABLE_W - 140), 218, 'deck', 0, 34));
+          addFloat(W * 0.5, 212, '♪ 새 오르골 부품 등장!', '#ffe89c', 13);
+        }
+      } else {
+        state.relicRespawnCooldown = 0;
+      }
+    }
+
     // Timers
     if (state.feverTimer > 0) {
       state.feverTimer = Math.max(0, state.feverTimer - dt);
       state.fever = (state.feverTimer / 10.0) * 100;
       if (state.feverTimer <= 0) {
         feverBanner.classList.remove('show');
+        notifyOrgelLayers();
         updateHud();
       }
     }
-    if (state.railTimer > 0) {
-      state.railTimer = Math.max(0, state.railTimer - dt);
-    }
+    if (state.railTimer > 0) state.railTimer = Math.max(0, state.railTimer - dt);
     if (state.tiltLockTimer > 0) {
       state.tiltLockTimer = Math.max(0, state.tiltLockTimer - dt);
       if (state.tiltLockTimer <= 0) {
@@ -1406,11 +2297,8 @@ h1.title{
       state.comboTimer -= dt;
       if (state.comboTimer <= 0) state.combo = 0;
     }
-    if (state.shakeAmt > 0) {
-      state.shakeAmt = Math.max(0, state.shakeAmt - 36 * dt);
-    }
+    if (state.shakeAmt > 0) state.shakeAmt = Math.max(0, state.shakeAmt - 36 * dt);
 
-    // Hold-to-rapid-drop
     if (pointerDown && state.mode === 'play') {
       holdDropTimer -= dt;
       if (holdDropTimer <= 0) {
@@ -1419,24 +2307,21 @@ h1.title{
       }
     }
 
-    // Moving top x2 split hoop
     const hoopHalf = getHoopHalfW();
     state.hoopX += state.hoopDir * 95 * dt;
     if (state.hoopX > TABLE_R - hoopHalf - 20) { state.hoopX = TABLE_R - hoopHalf - 20; state.hoopDir = -1; }
     if (state.hoopX < TABLE_L + hoopHalf + 20) { state.hoopX = TABLE_L + hoopHalf + 20; state.hoopDir = 1; }
 
-    // Moving bottom x2 collector cart
     const cartHalf = getCartHalfW();
     state.cartX += state.cartDir * 112 * dt;
     if (state.cartX > TABLE_R - cartHalf - 4) { state.cartX = TABLE_R - cartHalf - 4; state.cartDir = -1; }
     if (state.cartX < TABLE_L + cartHalf + 4) { state.cartX = TABLE_L + cartHalf + 4; state.cartDir = 1; }
 
-    // Oscillating brass pusher bar
     const speedMul = (1 + (state.upgrades.pusher || 0) * 0.15) * (state.feverTimer > 0 ? 1.55 : 1.0);
     state.pusherPhase += dt * 1.95 * speedMul;
     state.prevPusherY = state.pusherY;
     const pMax = getPusherMaxY();
-    const sWave = (Math.sin(state.pusherPhase) + 1) * 0.5; // 0..1
+    const sWave = (Math.sin(state.pusherPhase) + 1) * 0.5;
     state.pusherY = PUSHER_MIN_Y + sWave * (pMax - PUSHER_MIN_Y);
     const pusherVel = (state.pusherY - state.prevPusherY) / Math.max(0.001, dt);
 
@@ -1450,17 +2335,14 @@ h1.title{
         c.age += sdt;
 
         if (c.layer === 'chute') {
-          // Gravity downward in top drop chute
           c.vy += 680 * sdt;
           c.x += c.vx * sdt;
           c.y += c.vy * sdt;
           c.rot += c.spin * sdt;
 
-          // Chute walls
           if (c.x - c.r < TABLE_L + 8) { c.x = TABLE_L + 8 + c.r; c.vx = Math.abs(c.vx) * 0.6; }
           if (c.x + c.r > TABLE_R - 8) { c.x = TABLE_R - 8 - c.r; c.vx = -Math.abs(c.vx) * 0.6; }
 
-          // Chute bumper pins
           for (const pin of CHUTE_PINS) {
             const dx = c.x - pin.x;
             const dy = c.y - pin.y;
@@ -1481,19 +2363,17 @@ h1.title{
             }
           }
 
-          // Top moving x2 split hoop check (around y = 104)
-          if (!c.hoopSplit && c.y >= 98 && c.y <= 116 && Math.abs(c.x - state.hoopX) < hoopHalf) {
+          if (!c.hoopSplit && c.y >= 100 && c.y <= 118 && Math.abs(c.x - state.hoopX) < hoopHalf) {
             c.hoopSplit = true;
             if (state.coins.length < 150) {
               const twin = makeCoin(c.kind, c.x + (Math.random() < 0.5 ? -14 : 14), c.y, 'chute', (Math.random() - 0.5) * 60, c.vy * 0.9);
               twin.hoopSplit = true;
               state.coins.push(twin);
-              addFloat(c.x, 96, '×2 SPLIT!', '#7bf5c4', 13);
+              addFloat(c.x, 98, '×2 SPLIT!', '#7bf5c4', 13);
               SFX.clink(2.5);
             }
           }
 
-          // Land onto upper sliding pusher shelf (or directly onto deck if pusher is near top)!
           if (c.y >= DECK_TOP + c.r + 4) {
             if (state.pusherY - (DECK_TOP + c.r) > 22) {
               c.layer = 'shelf';
@@ -1510,24 +2390,15 @@ h1.title{
             }
           }
         } else if (c.layer === 'shelf') {
-          // Coins ride on the sliding upper brass shelf; fixed back wall holds them as shelf retracts!
           const damp = Math.pow(0.05, sdt);
           c.vx *= damp;
           c.vy *= damp;
-          // Friction carries coins with shelf when moving forward; stationary back wall pushes them forward when retracting
-          if (pusherVel > 0) {
-            c.y += pusherVel * sdt * 0.92;
-          }
+          if (pusherVel > 0) c.y += pusherVel * sdt * 0.92;
           c.x += c.vx * sdt;
           c.y += c.vy * sdt;
           if (c.x - c.r < TABLE_L + 6) { c.x = TABLE_L + 6 + c.r; c.vx = Math.abs(c.vx) * 0.35; }
           if (c.x + c.r > TABLE_R - 6) { c.x = TABLE_R - 6 - c.r; c.vx = -Math.abs(c.vx) * 0.35; }
-          // Fixed back wall prevents coins from moving behind DECK_TOP
-          if (c.y - c.r < DECK_TOP + 3) {
-            c.y = DECK_TOP + 3 + c.r;
-            c.vy = Math.max(c.vy, 18);
-          }
-          // When a coin slides past the front edge of the brass shelf, it drops cleanly onto the emerald deck!
+          if (c.y - c.r < DECK_TOP + 3) { c.y = DECK_TOP + 3 + c.r; c.vy = Math.max(c.vy, 18); }
           if (c.y > state.pusherY - 10) {
             c.layer = 'deck';
             c.y = state.pusherY + c.r * 0.35;
@@ -1536,23 +2407,17 @@ h1.title{
             SFX.clink(1.2);
           }
         } else if (c.layer === 'deck') {
-          // Deck friction
           const damp = Math.pow(0.06, sdt);
           c.vx *= damp;
           c.vy *= damp;
 
-          // Pusher shelf interaction:
-          // Coins behind pusher front edge get shoved cleanly forward as the brass bar advances!
           if (c.y - c.r < state.pusherY) {
             if (pusherVel > 0) {
               c.y = Math.max(c.y, state.pusherY + c.r * 0.35);
               c.vy = Math.max(c.vy, pusherVel * 1.05);
-            } else {
-              // Clamp to top of pusher back wall
-              if (c.y - c.r < DECK_TOP + 2) {
-                c.y = DECK_TOP + 2 + c.r;
-                c.vy = Math.max(0, c.vy);
-              }
+            } else if (c.y - c.r < DECK_TOP + 2) {
+              c.y = DECK_TOP + 2 + c.r;
+              c.vy = Math.max(0, c.vy);
             }
           }
 
@@ -1560,35 +2425,31 @@ h1.title{
           c.y += c.vy * sdt;
           c.rot += (c.vx * 0.02 + c.vy * 0.015) * sdt;
 
-          // Side walls vs Side Gutters
           const inGutterY = c.y > GUTTER_START_Y && c.y < GUTTER_END_Y;
-          if (railsUp || !inGutterY) {
-            if (c.x - c.r < TABLE_L + 4) { c.x = TABLE_L + 4 + c.r; c.vx = Math.abs(c.vx) * 0.4; }
-            if (c.x + c.r > TABLE_R - 4) { c.x = TABLE_R - 4 - c.r; c.vx = -Math.abs(c.vx) * 0.4; }
+          // Relics gently bounce off open gutters so players don't unfairly lose rare musical parts sideways!
+          if (railsUp || !inGutterY || c.isRelic) {
+            if (c.x - c.r < TABLE_L + 4) { c.x = TABLE_L + 4 + c.r; c.vx = Math.abs(c.vx) * 0.45; }
+            if (c.x + c.r > TABLE_R - 4) { c.x = TABLE_R - 4 - c.r; c.vx = -Math.abs(c.vx) * 0.45; }
           } else {
-            // Gutter pull when hanging halfway off left or right edge
             if (c.x < TABLE_L + 4) {
-              c.layer = 'falling';
-              c.guttered = true;
-              c.vx = -55; c.vy = 60;
+              c.layer = 'falling'; c.guttered = true; c.vx = -55; c.vy = 60;
               addFloat(TABLE_L + 16, c.y, '배수구 -1', '#e86858', 10);
               continue;
             }
             if (c.x > TABLE_R - 4) {
-              c.layer = 'falling';
-              c.guttered = true;
-              c.vx = 55; c.vy = 60;
+              c.layer = 'falling'; c.guttered = true; c.vx = 55; c.vy = 60;
               addFloat(TABLE_R - 16, c.y, '배수구 -1', '#e86858', 10);
               continue;
             }
           }
 
-          // Front lip tipping! Once center crosses DECK_LIP_Y - 2, gravity tips it over!
+          // Front lip tipping -> pluck the brass music-box comb tine!
           if (c.y > DECK_LIP_Y - 3) {
             c.layer = 'falling';
             c.guttered = false;
             c.vy = Math.max(95, c.vy + 75);
             c.spin = (Math.random() - 0.5) * 9;
+            if (state.mode === 'play') pluckCombAt(c.x);
           }
         } else if (c.layer === 'falling') {
           c.vy += 860 * sdt;
@@ -1597,9 +2458,7 @@ h1.title{
           c.rot += c.spin * sdt;
 
           if (c.guttered) {
-            if (c.y > H + 30 || c.x < -30 || c.x > W + 30) {
-              state.coins.splice(i, 1);
-            }
+            if (c.y > H + 30 || c.x < -30 || c.x > W + 30) state.coins.splice(i, 1);
           } else if (c.y >= TRAY_BOT_Y - 12) {
             const inBonusCart = Math.abs(c.x - state.cartX) <= cartHalf + c.r * 0.5;
             const mult = inBonusCart ? 2 : 1;
@@ -1635,7 +2494,6 @@ h1.title{
       if (p.alpha <= 0) state.pulses.splice(i, 1);
     }
 
-    // Check bankruptcy (only when purse is 0, fever is off, and no coins in chute/falling)
     if (state.mode === 'play' && state.purse <= 0 && state.feverTimer <= 0) {
       const activeMotion = state.coins.some(c => (c.layer === 'chute' || c.layer === 'falling') || Math.hypot(c.vx, c.vy) > 25);
       if (!activeMotion) {
@@ -1648,8 +2506,51 @@ h1.title{
   }
 
   // ===== 2.5D RENDERING =====
+  function drawOrchestrionCylinder() {
+    // Rotating brass music-box cylinder mounted above the drop chute!
+    const snap = getOrgelLayerSnapshot();
+    const activeSets = ORGEL_SETS.filter(s => snap[s.id] > 0 && !snap.muted[s.id]);
+    const x = TABLE_L + 10, y = 4, w = TABLE_W - 20, h = 18;
+
+    ctx.save();
+    const cylGrad = ctx.createLinearGradient(0, y, 0, y + h);
+    if (activeSets.length > 0) {
+      cylGrad.addColorStop(0, '#785014');
+      cylGrad.addColorStop(0.35, '#ffe89c');
+      cylGrad.addColorStop(0.65, '#c98e2b');
+      cylGrad.addColorStop(1, '#4f3009');
+    } else {
+      cylGrad.addColorStop(0, '#302014');
+      cylGrad.addColorStop(0.45, '#594028');
+      cylGrad.addColorStop(1, '#26180d');
+    }
+    ctx.fillStyle = cylGrad;
+    roundRect(ctx, x, y, w, h, 5);
+    ctx.fill();
+    ctx.strokeStyle = activeSets.length > 0 ? 'rgba(255,238,176,0.75)' : 'rgba(180,140,80,0.3)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Animated rotating brass music-box pins across the cylinder
+    ctx.beginPath();
+    roundRect(ctx, x + 2, y + 1, w - 4, h - 2, 4);
+    ctx.clip();
+    for (let i = 0; i < 16; i++) {
+      const px = x + 12 + (i / 15) * (w - 24);
+      const setIdx = i % 4;
+      const s = ORGEL_SETS[setIdx];
+      const owned = snap[s.id] > 0 && !snap.muted[s.id];
+      const phase = (orgelCylinderAngle * 2.2 + i * 0.9) % (Math.PI * 2);
+      const py = y + h * 0.5 + Math.sin(phase) * (h * 0.36);
+      if (Math.cos(phase) > -0.25) {
+        ctx.fillStyle = owned ? s.color : 'rgba(255,230,170,0.22)';
+        ctx.fillRect(px - 1.4, py - 1.4, 2.8, 2.8);
+      }
+    }
+    ctx.restore();
+  }
+
   function drawCabinetBackground() {
-    // Rich walnut wooden cabinet border
     const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
     bgGrad.addColorStop(0, '#2c1c12');
     bgGrad.addColorStop(1, '#170f09');
@@ -1665,7 +2566,6 @@ h1.title{
     ctx.fillRect(0, 0, TABLE_L, H);
     ctx.fillRect(TABLE_R, 0, W - TABLE_R, H);
 
-    // Brass rivets on wooden frame
     for (let y = 32; y < H - 20; y += 64) {
       for (const rx of [21, W - 21]) {
         ctx.beginPath();
@@ -1678,6 +2578,8 @@ h1.title{
       }
     }
 
+    drawOrchestrionCylinder();
+
     // Top chute glass backboard
     const chuteGrad = ctx.createLinearGradient(0, CHUTE_TOP, 0, CHUTE_BOT);
     chuteGrad.addColorStop(0, '#122921');
@@ -1685,7 +2587,6 @@ h1.title{
     ctx.fillStyle = chuteGrad;
     ctx.fillRect(TABLE_L, CHUTE_TOP, TABLE_W, CHUTE_BOT - CHUTE_TOP);
 
-    // Aim guide rail + drop nozzle
     ctx.strokeStyle = 'rgba(244,212,124,0.35)';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -1693,7 +2594,6 @@ h1.title{
     ctx.lineTo(TABLE_R - 16, CHUTE_TOP + 12);
     ctx.stroke();
 
-    // Brass coin nozzle at aimX
     const nx = Math.max(TABLE_L + 26, Math.min(TABLE_R - 26, state.aimX));
     ctx.save();
     ctx.strokeStyle = 'rgba(255,231,158,0.22)';
@@ -1705,7 +2605,6 @@ h1.title{
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Nozzle body
     const nSpec = COIN_TYPES[state.nextKind] || COIN_TYPES.bronze;
     ctx.fillStyle = '#c89438';
     ctx.strokeStyle = '#fff0b2';
@@ -1718,7 +2617,6 @@ h1.title{
     ctx.fill();
     ctx.restore();
 
-    // Chute brass pins
     for (const p of CHUTE_PINS) {
       ctx.beginPath();
       ctx.arc(p.x, p.y + 2, p.r, 0, Math.PI * 2);
@@ -1734,23 +2632,22 @@ h1.title{
       ctx.fill();
     }
 
-    // Moving x2 SPLIT golden hoop in chute
     const hoopHalf = getHoopHalfW();
     ctx.save();
-    const hg = ctx.createLinearGradient(state.hoopX - hoopHalf, 94, state.hoopX + hoopHalf, 114);
+    const hg = ctx.createLinearGradient(state.hoopX - hoopHalf, 98, state.hoopX + hoopHalf, 116);
     hg.addColorStop(0, 'rgba(69,213,234,0.22)');
     hg.addColorStop(0.5, 'rgba(130,250,210,0.42)');
     hg.addColorStop(1, 'rgba(69,213,234,0.22)');
     ctx.fillStyle = hg;
     ctx.strokeStyle = '#8ef7d0';
     ctx.lineWidth = 2;
-    roundRect(ctx, state.hoopX - hoopHalf, 96, hoopHalf * 2, 18, 9);
+    roundRect(ctx, state.hoopX - hoopHalf, 98, hoopHalf * 2, 18, 9);
     ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#eafff6';
     ctx.font = '900 10px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('×2 SPLIT', state.hoopX, 105.5);
+    ctx.fillText('×2 SPLIT', state.hoopX, 107.5);
     ctx.restore();
 
     // Main emerald felt coin bed
@@ -1762,23 +2659,23 @@ h1.title{
     ctx.fillStyle = feltGrad;
     ctx.fillRect(TABLE_L, DECK_TOP, TABLE_W, DECK_LIP_Y - DECK_TOP);
 
-    // Subtle brass inlaid emblem & depth lines on felt
+    // Brass inlaid Orchestrion crest on felt
     ctx.save();
-    ctx.strokeStyle = 'rgba(232,193,104,0.13)';
+    ctx.strokeStyle = 'rgba(232,193,104,0.14)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.arc(W * 0.5, 342, 72, 0, Math.PI * 2);
+    ctx.arc(W * 0.5, 342, 74, 0, Math.PI * 2);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(W * 0.5, 342, 54, 0, Math.PI * 2);
+    ctx.arc(W * 0.5, 342, 56, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = 'rgba(232,193,104,0.11)';
-    ctx.font = '900 13px sans-serif';
+    ctx.fillStyle = 'rgba(232,193,104,0.12)';
+    ctx.font = '900 11px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('MARBLE MINT', W * 0.5, 346);
+    ctx.fillText('ORCHESTRION MINT', W * 0.5, 346);
     ctx.restore();
 
-    // Side gutters (open slots or raised glowing brass rails)
+    // Side gutters / raised emerald guard rails
     const railsUp = state.railTimer > 0 || state.feverTimer > 0;
     for (const side of [-1, 1]) {
       const gx = side < 0 ? TABLE_L - 6 : TABLE_R - 2;
@@ -1799,16 +2696,14 @@ h1.title{
       }
     }
 
-    // 2.5D Oscillating Brass Pusher Shelf!
+    // 2.5D Oscillating Brass Pusher Shelf
     const py = state.pusherY;
-    // Drop shadow cast by pusher front face onto felt
     const shGrad = ctx.createLinearGradient(0, py, 0, py + 18);
     shGrad.addColorStop(0, 'rgba(0,0,0,0.58)');
     shGrad.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = shGrad;
     ctx.fillRect(TABLE_L + 2, py, TABLE_W - 4, 18);
 
-    // Pusher top deck surface (lighter brushed brass-walnut shelf)
     const pTopGrad = ctx.createLinearGradient(0, DECK_TOP, 0, py - 12);
     pTopGrad.addColorStop(0, '#5a3d24');
     pTopGrad.addColorStop(0.8, '#876033');
@@ -1816,7 +2711,6 @@ h1.title{
     ctx.fillStyle = pTopGrad;
     ctx.fillRect(TABLE_L + 3, DECK_TOP, TABLE_W - 6, Math.max(8, py - DECK_TOP - 11));
 
-    // Pusher thick 2.5D vertical metallic front face
     const pFaceGrad = ctx.createLinearGradient(0, py - 12, 0, py);
     pFaceGrad.addColorStop(0, '#fff0b3');
     pFaceGrad.addColorStop(0.35, '#d7a13b');
@@ -1824,7 +2718,6 @@ h1.title{
     ctx.fillStyle = pFaceGrad;
     ctx.fillRect(TABLE_L + 3, py - 12, TABLE_W - 6, 12);
 
-    // Rivet groove on pusher bar
     ctx.strokeStyle = 'rgba(255,244,196,0.6)';
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -1832,33 +2725,52 @@ h1.title{
     ctx.lineTo(TABLE_R - 5, py - 11.5);
     ctx.stroke();
 
-    // Front brass precipice lip (where coins tip over!)
-    const lipGrad = ctx.createLinearGradient(0, DECK_LIP_Y - 2, 0, DECK_LIP_Y + 12);
-    lipGrad.addColorStop(0, '#ffea9f');
-    lipGrad.addColorStop(0.4, '#c78f2e');
-    lipGrad.addColorStop(1, '#4f2f08');
-    ctx.fillStyle = lipGrad;
-    ctx.fillRect(TABLE_L - 2, DECK_LIP_Y - 2, TABLE_W + 4, 13);
+    // 5-KEY BRASS MUSIC-BOX COMB ON CLIFF EDGE (D · E · F# · A · B)
+    const tineW = TABLE_W / 5;
+    for (let i = 0; i < 5; i++) {
+      const tx = TABLE_L + i * tineW;
+      const glow = state.combGlow[i];
+      const bend = glow * 3.5;
+      const tg = ctx.createLinearGradient(0, DECK_LIP_Y - 2, 0, DECK_LIP_Y + 15 + bend);
+      if (glow > 0.08) {
+        tg.addColorStop(0, '#ffffff');
+        tg.addColorStop(0.35, '#ffe78a');
+        tg.addColorStop(1, '#d89b2b');
+      } else {
+        tg.addColorStop(0, '#ffea9f');
+        tg.addColorStop(0.42, '#c78f2e');
+        tg.addColorStop(1, '#4f2f08');
+      }
+      ctx.fillStyle = tg;
+      ctx.fillRect(tx + 1, DECK_LIP_Y - 2, tineW - 2, 16 + bend);
+      ctx.strokeStyle = glow > 0.08 ? '#fff9d6' : 'rgba(70,40,8,0.65)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(tx + 1, DECK_LIP_Y - 2, tineW - 2, 16 + bend);
 
-    // Open golden collection pit below front lip
-    const pitGrad = ctx.createLinearGradient(0, DECK_LIP_Y + 11, 0, H);
+      ctx.fillStyle = glow > 0.15 ? '#2b1603' : 'rgba(48,26,5,0.82)';
+      ctx.font = '900 9.5px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(COMB_LABELS[i], tx + tineW * 0.5, DECK_LIP_Y + 6.5 + bend * 0.5);
+    }
+
+    // Open golden collection pit below comb lip
+    const pitGrad = ctx.createLinearGradient(0, DECK_LIP_Y + 15, 0, H);
     pitGrad.addColorStop(0, '#0a0704');
     pitGrad.addColorStop(0.55, '#19100a');
     pitGrad.addColorStop(1, '#26180f');
     ctx.fillStyle = pitGrad;
-    ctx.fillRect(TABLE_L, DECK_LIP_Y + 11, TABLE_W, H - DECK_LIP_Y - 11);
+    ctx.fillRect(TABLE_L, DECK_LIP_Y + 15, TABLE_W, H - DECK_LIP_Y - 15);
 
-    // Subtle "회수 존" arrows in pit
-    ctx.fillStyle = 'rgba(244,212,124,0.16)';
-    ctx.font = '800 10px sans-serif';
+    ctx.fillStyle = 'rgba(244,212,124,0.22)';
+    ctx.font = '800 9.5px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('▼ 회수 트레이 · 떨어지면 내 지갑으로 ▼', W * 0.5, DECK_LIP_Y + 34);
+    ctx.fillText('♪ 벼랑 끝 건반을 치며 떨어지면 악기 연주 & 지갑 회수 ♪', W * 0.5, DECK_LIP_Y + 34);
 
     // Moving bottom x2 BONUS collector cart
     const cartHalf = getCartHalfW();
     const cy = TRAY_BOT_Y - 12;
     ctx.save();
-    // Track bar
     ctx.strokeStyle = 'rgba(201,155,66,0.28)';
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -1884,35 +2796,119 @@ h1.title{
     ctx.restore();
   }
 
-  function drawCoin(c) {
-    const spec = COIN_TYPES[c.kind] || COIN_TYPES.bronze;
+  function drawRelicOrb(c) {
+    const rSpec = RELIC_MAP[c.relicId] || ALL_RELICS[0];
     const r = c.r;
-    // Slight perspective foreshortening & lip tilt when near precipice
-    const lipTilt = c.layer === 'deck' && c.y > DECK_LIP_Y - 26
-      ? Math.max(0.62, 1 - (c.y - (DECK_LIP_Y - 26)) / 62)
-      : 0.9;
-    const ry = r * (c.layer === 'falling' ? (0.65 + 0.35 * Math.abs(Math.cos(c.rot))) : lipTilt);
-    const thick = spec.thick;
+    const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.006 + c.id);
 
     ctx.save();
     ctx.translate(c.x, c.y);
 
-    // Contact shadow on felt/pit
+    // Glowing musical halo so player spots Orgel Relics instantly!
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 4 + pulse * 3, 0, Math.PI * 2);
+    ctx.strokeStyle = rSpec.setColor;
+    ctx.globalAlpha = 0.45 + pulse * 0.35;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    // Optional Blender c07 v0.2 sprite override
+    const spImg = spriteCache.relics[c.relicId];
+    if (spImg && spImg.complete && spImg.naturalWidth > 0) {
+      const sz = r * 2.75;
+      ctx.drawImage(spImg, -sz * 0.5, -sz * 0.52, sz, sz);
+    } else {
+      // High-craft glass/crystal orb with internal musical core & specular highlight
+      ctx.beginPath();
+      ctx.ellipse(2, 6, r * 1.05, r * 0.85, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.48)';
+      ctx.fill();
+
+      const g = ctx.createRadialGradient(-r * 0.35, -r * 0.35, r * 0.08, 0, 0, r * 1.08);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.24, rSpec.c1);
+      g.addColorStop(0.68, rSpec.c2);
+      g.addColorStop(1, rSpec.c3);
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fillStyle = g;
+      ctx.fill();
+
+      // Brass clockwork equatorial band
+      ctx.strokeStyle = 'rgba(255,235,170,0.75)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 0.92, r * 0.36, -0.35, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Specular glass crescent
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.32, -r * 0.36, r * 0.32, r * 0.18, -0.5, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.68)';
+      ctx.fill();
+
+      // Crisp music note / rarity emblem
+      ctx.fillStyle = '#fffdf2';
+      ctx.font = '900 12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(0,0,0,0.7)';
+      ctx.shadowBlur = 3;
+      ctx.fillText('♪', 0, 1);
+      ctx.shadowBlur = 0;
+    }
+
+    // Tiny rarity stars below orb
+    if (c.layer === 'deck' || c.layer === 'shelf') {
+      ctx.fillStyle = '#ffe685';
+      ctx.font = '900 8px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('★'.repeat(c.rarity + 1), 0, r + 9);
+    }
+
+    ctx.restore();
+  }
+
+  function drawCoin(c) {
+    if (c.isRelic) { drawRelicOrb(c); return; }
+
+    const spec = COIN_TYPES[c.kind] || COIN_TYPES.bronze;
+    const r = c.r;
+    const lipTilt = c.layer === 'deck' && c.y > DECK_LIP_Y - 26
+      ? Math.max(0.62, 1 - (c.y - (DECK_LIP_Y - 26)) / 62)
+      : 0.9;
+    const ry = r * (c.layer === 'falling' ? (0.65 + 0.35 * Math.abs(Math.cos(c.rot))) : lipTilt);
+
+    // Use claude c07 Blender 5.3 metallic sprite when available!
+    const spImg = spriteCache.coins[c.kind];
+    if (spImg && spImg.complete && spImg.naturalWidth > 0) {
+      const sz = r * 2.58; // Solid coin width is 0.78125 of 256px sprite frame -> matches physical r!
+      const syScale = (c.layer === 'falling' ? (0.72 + 0.28 * Math.abs(Math.cos(c.rot))) : (lipTilt / 0.9));
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      ctx.scale(1, syScale);
+      ctx.drawImage(spImg, -sz * 0.5, -sz * 0.515, sz, sz);
+      ctx.restore();
+      return;
+    }
+
+    // High-craft procedural 2.5D fallback (for special coins: split/pulse/magnet/ruby, or before c07 v0.2)
+    const thick = spec.thick;
+    ctx.save();
+    ctx.translate(c.x, c.y);
+
     ctx.beginPath();
     ctx.ellipse(2, thick + 3, r * 1.02, ry * 0.98, 0, 0, Math.PI * 2);
     ctx.fillStyle = c.layer === 'falling' ? 'rgba(0,0,0,0.22)' : 'rgba(0,0,0,0.42)';
     ctx.fill();
 
-    // 2.5D extruded metallic rim edge
     ctx.beginPath();
     ctx.ellipse(0, thick, r, ry, 0, 0, Math.PI * 2);
     ctx.fillStyle = spec.cRim;
     ctx.fill();
-
-    ctx.fillStyle = spec.cRim;
     ctx.fillRect(-r, 0, r * 2, thick);
 
-    // Coin top face metallic radial gradient
     const g = ctx.createRadialGradient(-r * 0.32, -ry * 0.32, r * 0.1, 0, 0, r * 1.15);
     g.addColorStop(0, '#ffffff');
     g.addColorStop(0.22, spec.cTop);
@@ -1924,19 +2920,16 @@ h1.title{
     ctx.fillStyle = g;
     ctx.fill();
 
-    // Outer specular highlight rim
     ctx.strokeStyle = 'rgba(255,250,224,0.68)';
     ctx.lineWidth = 1.2;
     ctx.stroke();
 
-    // Inner minted ring
     ctx.beginPath();
     ctx.ellipse(0, 0, r * 0.72, ry * 0.72, 0, 0, Math.PI * 2);
     ctx.strokeStyle = 'rgba(85,48,8,0.42)';
     ctx.lineWidth = 1;
     ctx.stroke();
 
-    // Stamped denomination / emblem
     if (ry > 8) {
       ctx.fillStyle = c.kind === 'silver' ? '#2c3945' : c.kind === 'ruby' ? '#fff0f5' : c.kind === 'split' ? '#073542' : '#593305';
       ctx.font = `900 ${Math.round(r * 0.68)}px sans-serif`;
@@ -1944,7 +2937,6 @@ h1.title{
       ctx.textBaseline = 'middle';
       ctx.fillText(spec.badge, 0, 0.5);
     }
-
     ctx.restore();
   }
 
@@ -1954,7 +2946,6 @@ h1.title{
     ctx.fillStyle = '#140c07';
     ctx.fillRect(0, 0, viewW, viewH);
 
-    // Apply board transform + bump screen shake
     const sx = state.shakeAmt > 0 ? (Math.random() - 0.5) * state.shakeAmt : 0;
     const sy = state.shakeAmt > 0 ? (Math.random() - 0.5) * state.shakeAmt : 0;
     ctx.translate(offX + sx, offY + sy);
@@ -1962,7 +2953,6 @@ h1.title{
 
     drawCabinetBackground();
 
-    // Shockwave pulses on deck
     for (const p of state.pulses) {
       ctx.save();
       ctx.beginPath();
@@ -1974,12 +2964,10 @@ h1.title{
       ctx.restore();
     }
 
-    // Sort coins back-to-front: lower deck/falling first, then upper shelf/chute above the brass pusher!
     const layerOrder = { falling: 0, deck: 1, shelf: 2, chute: 3 };
     const sorted = state.coins.slice().sort((a, b) => (layerOrder[a.layer] - layerOrder[b.layer]) || (a.y - b.y));
     for (const c of sorted) drawCoin(c);
 
-    // Flying purse particles
     for (const p of state.particles) {
       ctx.save();
       ctx.beginPath();
@@ -1992,7 +2980,6 @@ h1.title{
       ctx.restore();
     }
 
-    // Floating score texts
     for (const f of state.floats) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, f.life));
@@ -2019,13 +3006,80 @@ h1.title{
     c.closePath();
   }
 
-  // ===== HUD & UI SYNC =====
+  // ===== HUD & ORCHESTRION WORKSHOP UI =====
   function updateBestBadge() {
     if (save.bestRound > 0 || save.bestGold > 0) {
       bestBadge.style.display = 'inline-flex';
       bestBadge.textContent = `최고 R${save.bestRound} · ${save.bestGold}G`;
     } else {
       bestBadge.style.display = 'none';
+    }
+  }
+
+  function updateOrgelBar() {
+    const total = getTotalOwnedRelics();
+    btnOrgel.textContent = `♪ ${total}/16`;
+    for (const s of ORGEL_SETS) {
+      const cnt = getSetCount(s.id);
+      const pip = document.getElementById('pip-' + s.id);
+      if (!pip) continue;
+      pip.innerHTML = `<span class="dot"></span>${s.short} ${cnt}/4`;
+      pip.classList.toggle('active', cnt > 0);
+      pip.classList.toggle('master', cnt >= 4);
+      pip.classList.toggle('muted', cnt > 0 && !!save.mutedLayers[s.id]);
+    }
+  }
+
+  function renderOrgelModal() {
+    const total = getTotalOwnedRelics();
+    orgelCountBadge.textContent = `${total} / 16 부품`;
+    orgelSetsEl.innerHTML = '';
+    for (const s of ORGEL_SETS) {
+      const cnt = getSetCount(s.id);
+      const isMuted = !!save.mutedLayers[s.id];
+      const box = document.createElement('div');
+      box.className = 'orgel-set-box' + (cnt >= 4 ? ' complete' : '');
+
+      const head = document.createElement('div');
+      head.className = 'orgel-set-head';
+      head.innerHTML = `
+        <div>
+          <div class="orgel-set-title" style="color:${cnt > 0 ? s.color : '#a69376'}">${cnt >= 4 ? '★ ' : ''}${s.name} (${cnt}/4)</div>
+          <div class="orgel-set-role">${s.role}</div>
+        </div>
+      `;
+      const togBtn = document.createElement('button');
+      togBtn.className = 'orgel-layer-tog' + (cnt > 0 && !isMuted ? ' on' : '');
+      togBtn.disabled = cnt === 0;
+      togBtn.textContent = cnt === 0 ? '잠김' : (isMuted ? '음소거' : '연주 중');
+      togBtn.addEventListener('click', () => {
+        if (save.mutedLayers[s.id]) delete save.mutedLayers[s.id];
+        else save.mutedLayers[s.id] = true;
+        writeSave(save);
+        updateOrgelBar();
+        renderOrgelModal();
+        notifyOrgelLayers();
+      });
+      head.appendChild(togBtn);
+      box.appendChild(head);
+
+      const row = document.createElement('div');
+      row.className = 'relic-row';
+      for (const p of s.parts) {
+        const owned = (save.relics[p.id] || 0) > 0;
+        const cell = document.createElement('div');
+        cell.className = 'relic-cell' + (owned ? ' owned' : '');
+        cell.innerHTML = `
+          <div class="relic-orb" style="background:radial-gradient(circle at 32% 32%, #fff, ${p.c1} 26%, ${p.c2} 70%, ${p.c3});">
+            <span style="font-size:11px;font-weight:900;color:#fff;text-shadow:0 1px 2px #000;">♪</span>
+          </div>
+          <div class="r-stars">${'★'.repeat(p.rarity + 1)}</div>
+          <div class="r-name">${p.name}</div>
+        `;
+        row.appendChild(cell);
+      }
+      box.appendChild(row);
+      orgelSetsEl.appendChild(box);
     }
   }
 
@@ -2071,6 +3125,8 @@ h1.title{
   function syncOptionButtons() {
     togSound.textContent = save.prefs.sound ? 'ON' : 'OFF';
     togSound.classList.toggle('on', save.prefs.sound);
+    togOrgel.textContent = save.prefs.orgel ? 'ON' : 'OFF';
+    togOrgel.classList.toggle('on', save.prefs.orgel);
     togHaptic.textContent = save.prefs.haptic ? 'ON' : 'OFF';
     togHaptic.classList.toggle('on', save.prefs.haptic);
     togShake.textContent = save.prefs.shake ? 'ON' : 'OFF';
@@ -2083,6 +3139,7 @@ h1.title{
   function closeAllOverlays() {
     titleOverlay.classList.remove('open');
     draftOverlay.classList.remove('open');
+    orgelOverlay.classList.remove('open');
     overOverlay.classList.remove('open');
     optOverlay.classList.remove('open');
     helpOverlay.classList.remove('open');
@@ -2092,7 +3149,7 @@ h1.title{
   canvas.addEventListener('pointerdown', (e) => {
     if (state.mode !== 'play') return;
     e.preventDefault();
-    ensureAudio();
+    unlockAudio();
     const p = clientToLogical(e.clientX, e.clientY);
     state.aimX = Math.max(TABLE_L + 26, Math.min(TABLE_R - 26, p.x));
     pointerDown = true;
@@ -2113,14 +3170,32 @@ h1.title{
   btnDrop.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     if (state.mode !== 'play') return;
-    ensureAudio();
+    unlockAudio();
     pointerDown = true;
     holdDropTimer = 0.24;
     dropCoinAt(state.aimX);
   });
-  btnBump.addEventListener('click', () => { ensureAudio(); triggerBump(); });
+  btnBump.addEventListener('click', () => { unlockAudio(); triggerBump(); });
   document.getElementById('btnStart').addEventListener('click', startNewGame);
   document.getElementById('btnRetry').addEventListener('click', startNewGame);
+
+  btnOrgel.addEventListener('click', () => { renderOrgelModal(); orgelOverlay.classList.add('open'); });
+  document.getElementById('btnOrgelClose').addEventListener('click', () => orgelOverlay.classList.remove('open'));
+  document.querySelectorAll('.orgel-pip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const sid = btn.dataset.set;
+      if (getSetCount(sid) > 0) {
+        if (save.mutedLayers[sid]) delete save.mutedLayers[sid];
+        else save.mutedLayers[sid] = true;
+        writeSave(save);
+        updateOrgelBar();
+        notifyOrgelLayers();
+      } else {
+        renderOrgelModal();
+        orgelOverlay.classList.add('open');
+      }
+    });
+  });
 
   document.getElementById('btnOpt').addEventListener('click', () => {
     syncOptionButtons();
@@ -2133,11 +3208,15 @@ h1.title{
 
   togSound.addEventListener('click', () => {
     save.prefs.sound = !save.prefs.sound;
-    writeSave(save); syncOptionButtons();
+    writeSave(save); syncOptionButtons(); syncAudioPrefs();
+  });
+  togOrgel.addEventListener('click', () => {
+    save.prefs.orgel = !save.prefs.orgel;
+    writeSave(save); syncOptionButtons(); notifyOrgelLayers();
   });
   togHaptic.addEventListener('click', () => {
     save.prefs.haptic = !save.prefs.haptic;
-    writeSave(save); syncOptionButtons();
+    writeSave(save); syncOptionButtons(); syncAudioPrefs();
   });
   togShake.addEventListener('click', () => {
     save.prefs.shake = !save.prefs.shake;
@@ -2147,7 +3226,6 @@ h1.title{
     }
   });
 
-  // Optional mobile accelerometer shake-to-bump
   let lastShakeTime = 0;
   window.addEventListener('devicemotion', (e) => {
     if (!save.prefs.shake || state.mode !== 'play') return;
@@ -2161,7 +3239,6 @@ h1.title{
     }
   });
 
-  // Keyboard shortcuts for desktop testing
   window.addEventListener('keydown', (e) => {
     if (state.mode !== 'play') return;
     if (e.code === 'ArrowLeft') state.aimX = Math.max(TABLE_L + 26, state.aimX - 22);
@@ -2178,6 +3255,7 @@ h1.title{
     lastTs = ts;
     if (state.mode === 'play' || state.mode === 'title') {
       stepPhysics(dt);
+      stepOrgelEngine(dt);
       hudTick += dt;
       if (hudTick >= 0.12) {
         hudTick = 0;
@@ -2190,13 +3268,15 @@ h1.title{
 
   // ===== INIT =====
   dailyTag.textContent = `오늘의 테이블 · ${dateKey.slice(5)}`;
+  syncAudioPrefs();
   updateBestBadge();
   syncOptionButtons();
+  updateOrgelBar();
   seedTable(1);
   updateHud();
   requestAnimationFrame(loop);
 
-  // ===== TEST HOOK (deterministic verification) =====
+  // ===== TEST & INTEGRATION HOOK =====
   window.__COIN_DOZER__ = {
     getState() {
       return {
@@ -2212,6 +3292,13 @@ h1.title{
         tilt: state.tilt,
         tiltLockTimer: state.tiltLockTimer,
         coinCount: state.coins.length,
+        relicsOnBoard: state.coins.filter(c => c.isRelic).map(c => c.relicId),
+        ownedRelics: getTotalOwnedRelics(),
+        orgelLayers: getOrgelLayerSnapshot(),
+        hookVersion: window.CoinAudioHook?.version || null,
+        hookPrefs: window.CoinAudioHook?.getPrefs?.() || null,
+        hookStats: { ...hookStats },
+        spritesLoaded: Object.keys(spriteCache.coins).filter(k => spriteCache.coins[k].complete && spriteCache.coins[k].naturalWidth > 0),
         upgrades: { ...state.upgrades },
         prefs: { ...save.prefs }
       };
@@ -2219,11 +3306,29 @@ h1.title{
     start: startNewGame,
     dropAt: (x) => dropCoinAt(x),
     bump: () => triggerBump(),
+    reloadAssets: loadAssetPack,
     stepSim(sec) {
       const steps = Math.ceil(sec / 0.016);
-      for (let i = 0; i < steps; i++) stepPhysics(0.016);
+      for (let i = 0; i < steps; i++) {
+        stepPhysics(0.016);
+        stepOrgelEngine(0.016);
+      }
       updateHud();
       render();
+    },
+    triggerWaterfallTest(n = 6) {
+      // Simulate n coins hitting the collection tray simultaneously
+      for (let i = 0; i < n; i++) {
+        const c = makeCoin('bronze', TABLE_L + 40 + i * 32, TRAY_BOT_Y - 10, 'falling');
+        pluckCombAt(c.x);
+        awardCollectedCoin(c, 1);
+      }
+      flushWaterfallBurst();
+    },
+    collectRelicTest(relicId) {
+      const c = makeRelicOrb(relicId, W * 0.5, TRAY_BOT_Y - 10, 'falling');
+      pluckCombAt(c.x);
+      awardRelicOrb(c, 1);
     },
     forceRoundClear() {
       state.roundGold = state.roundGoal;
