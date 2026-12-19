@@ -5805,16 +5805,24 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       hud.fillRect(bx - lineW * 0.5, by + 18, lineW, 2.5);
 
       hud.textAlign = 'center';
-      hud.font = `900 italic ${isMobile ? 22 : 30}px "Segoe UI", "Arial Black", sans-serif`;
+      // fit to the screen: on a 375px phone 'NEW GIMMICK // 다중 포획 · 동시' at 22px ran off both edges
+      const bannerMaxW = W - 32;   // italic slant + glow need a little room past measureText
+      let bannerFs = isMobile ? 22 : 30;
+      hud.font = `900 italic ${bannerFs}px "Segoe UI", "Arial Black", sans-serif`;
+      const bannerTw = hud.measureText(state.bannerText).width;
+      if (bannerTw > bannerMaxW) {
+        bannerFs = Math.max(14, Math.floor(bannerFs * bannerMaxW / bannerTw));
+        hud.font = `900 italic ${bannerFs}px "Segoe UI", "Arial Black", sans-serif`;
+      }
       hud.shadowColor = state.bannerColor;
       hud.shadowBlur = 18;
       hud.fillStyle = '#ffffff';
-      hud.fillText(state.bannerText, bx, by);
+      hud.fillText(state.bannerText, bx, by, bannerMaxW);
 
       hud.shadowBlur = 0;
       hud.font = `700 ${isMobile ? 11 : 13}px "Segoe UI", monospace`;
       hud.fillStyle = state.bannerColor;
-      hud.fillText(state.bannerSub, bx, by + 32);
+      hud.fillText(state.bannerSub, bx, by + 32, bannerMaxW);
       hud.restore();
     }
 
