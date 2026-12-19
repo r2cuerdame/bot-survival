@@ -6545,14 +6545,14 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
     const rank = getCurrentRank(state.playSeconds);
     const enter = smoothstep(1 - state.warpDive);
     const topOff = (1 - enter) * -48;
+    // Screen spots of every note on screen (filled below), so callouts and the combo line never park on one.
+    const noteMarks = [];
 
     // ---- RADIALLY-OFFSET COMPACT 3D CALLOUTS (PUSHED OUTSIDE RING SO NEEDLE & TRACK STAY 100% VISIBLE!) ----
     if (state.chart) {
       const effB = state.effectiveBeat;
       const drawnHoldGroups = new Set();
-      // Screen spots of every note on screen, so a callout never parks on another ring's note.
       // (+0.78 lands exactly on the next ring out: inner 1.58+0.78 = mid 2.38, mid+0.78 = outer 3.16.)
-      const noteMarks = [];
       for (let i = 0; i < state.chart.notes.length; i++) {
         const m = state.chart.notes[i];
         if (m.hit || m.missed) continue;
@@ -6806,11 +6806,27 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       hud.textAlign = 'center';
       const cSz = Math.min(isMobile ? 30 : 38, (isMobile ? 20 : 24) + state.combo * 0.25);
       hud.font = `900 italic ${cSz.toFixed(1)}px "Segoe UI", "Arial Black", sans-serif`;
+      // On small phones the outer ring's bottom runs right through this line: if a live note gem sits
+      // under the text, ghost it down so the gem stays readable (eases back once the note is gone).
+      const cTxt = `${state.combo}× COMBO`;
+      const cHalfW = hud.measureText(cTxt).width * 0.5 + 14, cHalfH = cSz * 0.5 + 14;
+      let covered = 0;
+      for (const mk of noteMarks) {
+        const gx = Math.abs(mk.x - W * 0.5) - cHalfW, gy = Math.abs(mk.y - btnTopY) - cHalfH;
+        const over = clamp(-Math.max(gx, gy) / 10, 0, 1);   // 0 = clear, 1 = gem well inside the box
+        if (over > covered) covered = over;
+      }
+      const cdt = clamp(nowSec - (state.comboGhostT || nowSec), 0, 0.1);
+      state.comboGhostT = nowSec;
+      state.comboGhost = (state.comboGhost || 0) + (covered - (state.comboGhost || 0)) * Math.min(1, cdt * 14);
+      const ghost = state.comboGhost;
+      hud.globalAlpha = 1 - ghost * 0.74;
       hud.shadowColor = state.combo >= 16 ? pal.cssAccent : pal.cssPrimary;
-      hud.shadowBlur = 14;
+      hud.shadowBlur = 14 * (1 - ghost);
       hud.fillStyle = state.combo >= 16 ? pal.cssAccent : '#ffffff';
-      hud.fillText(`${state.combo}× COMBO`, W * 0.5, btnTopY);
+      hud.fillText(cTxt, W * 0.5, btnTopY);
       hud.shadowBlur = 0;
+      hud.globalAlpha = 1;
     }
 
     // ---- TACTILE 3D ARCADE SNAP BUTTON ----
