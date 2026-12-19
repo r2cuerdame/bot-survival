@@ -4100,6 +4100,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
           }
           spawnParticles(cx, cy, cz, CLAMP_JAW, 22, 5.8);
           spawnShockRing(cx, cy, cz, CLAMP_JAW, 2.5);
+          spawnHitFlash(cx, cy, cz, CLAMP_JAW, 1.5);
           triggerPostShock(0.95, 0.62, 0.14);
           state.camZoomPunch = 0.48;
           if (store.fxOn) state.shake = 0.20;
@@ -4118,6 +4119,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
           }
           spawnParticles(cx, cy, cz, CLAMP_COLOR, 10, 4.0);
           spawnShockRing(cx, cy, cz, CLAMP_COLOR, 1.5);
+          spawnHitFlash(cx, cy, cz, CLAMP_COLOR, 1.05);
           state.camZoomPunch = 0.24;
           if (store.fxOn) state.chroma = Math.max(state.chroma, 0.32);
           spawnPopup(cx, cy, cz + 0.1, `LOCK ×${left}`, '#ff4ad2', false);
@@ -4238,6 +4240,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       const [tx, ty, tz] = orbitPoint3D(bestNote.orbit, Math.cos(bestNote.angle) * spec.radius, Math.sin(bestNote.angle) * spec.radius, 0.2);
       spawnParticles(tx, ty, tz, TIMELOCK_GLOW, 12, 3.8);
       spawnShockRing(tx, ty, tz, TIMELOCK_COLOR, 1.9);
+      spawnHitFlash(tx, ty, tz, TIMELOCK_GLOW, headGrade === 'PERFECT' ? 1.2 : 0.95);
       pressTactileButton(true, '#b45cff', 'perfect');
       // EdmLoop v0.6.1 grid:0.5 -> half-beat metronome ticks locked 1:1 with the 4 ring beat dots!
       audio.startHoldNote(bestNote.lockDur, bestNote.beat, 0.5);
