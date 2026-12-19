@@ -5675,13 +5675,22 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       : PHASES[state.phaseIdx].palette;
     const pal = PALETTES[palIdx];
 
+    // Judge slot clears the top-right LYRA portrait + comms toast when they share the band (else PERFECT kisses the toast);
+    // the phase banner below shifts by the same amount so the two never stack.
+    const jyBase = isMobile ? H * 0.155 : H * 0.135;
+    let jy = jyBase;
+    if (store.storyHudOn && storyAssets.focus) {
+      const jpSz = isMobile ? 42 : 54, jToastW = Math.min(W - pad * 2, isMobile ? 276 : 340);
+      if (W - pad - jToastW < W * 0.5 + 90) jy = Math.max(jy, pad + 35 + jpSz + 5 + 24 + (isMobile ? 18 : 22));
+    }
+    const judgePush = jy - jyBase;
+
     // ---- 1. SINGLE DEDICATED NON-OVERLAPPING JUDGMENT SLOT (ABOVE RINGS — ZERO PLAYFIELD OBSTRUCTION!) ----
     if (state.mode === 'playing' && state.judge.life > 0) {
       state.judge.life -= dt;
       if (state.judge.life > 0) {
         const prog = 1 - state.judge.life / state.judge.maxLife;
         const pop = prog < 0.18 ? (0.86 + (prog / 0.18) * 0.20) : lerp(1.06, 0.98, (prog - 0.18) / 0.82);
-        const jy = isMobile ? H * 0.155 : H * 0.135;
         hud.save();
         hud.globalAlpha = clamp((1 - prog) * 1.8, 0, 1);
         const sz = (state.judge.big ? (isMobile ? 21 : 26) : (isMobile ? 16.5 : 20)) * pop;
@@ -5722,7 +5731,7 @@ window.EdmLoop={create:create,dailySeed:dailySeed,haptic:haptic,hapticSupport:ha
       const alpha = clamp(state.bannerLife < 0.35 ? state.bannerLife / 0.35 : 1, 0, 1);
       const slide = state.bannerLife > 1.65 ? (1.85 - state.bannerLife) / 0.2 : 1;
       const bx = lerp(W * 0.5 + 80, W * 0.5, smoothstep(slide));
-      const by = isMobile ? H * 0.22 : H * 0.18;
+      const by = (isMobile ? H * 0.22 : H * 0.18) + judgePush;
       hud.save();
       hud.globalAlpha = alpha;
       // Sleek horizontal energy slash line (NOT a web card!)
