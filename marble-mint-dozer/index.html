@@ -1,0 +1,2236 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>MARBLE MINT : COIN DOZER</title>
+<style>
+:root{
+  --walnut-deep:#1e130c;
+  --walnut-mid:#322014;
+  --walnut-light:#4d3320;
+  --brass-dark:#8d6526;
+  --brass-mid:#c99b42;
+  --brass-bright:#f4d47c;
+  --ivory:#faf3e3;
+  --cream:#e8dcc3;
+  --felt-deep:#11392c;
+  --felt-mid:#1a523f;
+  --coral:#df5744;
+  --emerald:#34c48a;
+  --cyan:#43c2db;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
+html,body{
+  width:100%;height:100%;overflow:hidden;
+  background:radial-gradient(circle at 50% 20%, #3d281a 0%, #1d120b 75%, #120b07 100%);
+  color:var(--ivory);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  touch-action:none;
+}
+#shell{
+  position:relative;
+  width:100%;height:100dvh;
+  max-width:480px;
+  margin:0 auto;
+  display:flex;flex-direction:column;
+  background:linear-gradient(180deg,#2a1a10 0%,#1d120b 100%);
+  box-shadow:0 0 48px rgba(0,0,0,0.75);
+  overflow:hidden;
+}
+@media (min-width:520px){
+  #shell{
+    height:min(96dvh,860px);
+    margin-top:max(0px, calc((100dvh - min(96dvh,860px)) / 2));
+    border-radius:20px;
+    border:2px solid rgba(201,155,66,0.45);
+  }
+}
+
+/* TOP HUD */
+#hud{
+  position:relative;z-index:10;
+  flex:0 0 auto;
+  display:flex;align-items:center;justify-content:space-between;
+  gap:6px;
+  padding:8px 8px 6px;
+  background:linear-gradient(180deg,#372316 0%,#26180f 100%);
+  border-bottom:2px solid #8a6427;
+  box-shadow:0 3px 10px rgba(0,0,0,0.4);
+}
+.hud-left{
+  display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 auto;
+}
+.purse-box{
+  display:flex;align-items:center;gap:5px;
+  padding:4px 8px;
+  border-radius:10px;
+  background:linear-gradient(180deg,#1a110a 0%,#26190f 100%);
+  border:1.5px solid var(--brass-mid);
+  box-shadow:inset 0 2px 5px rgba(0,0,0,0.65);
+  flex:0 0 auto;
+  transition:transform 0.12s ease;
+}
+.purse-box.pop{transform:scale(1.1);}
+.purse-val{
+  font-size:17px;font-weight:900;letter-spacing:-0.3px;
+  color:var(--brass-bright);
+  font-variant-numeric:tabular-nums;
+  line-height:1;
+}
+.purse-lbl{
+  font-size:9px;font-weight:700;color:#bfa67a;line-height:1;margin-top:2px;
+}
+.goal-col{
+  flex:1 1 auto;min-width:0;
+  display:flex;flex-direction:column;gap:3px;
+}
+.goal-top{
+  display:flex;align-items:baseline;justify-content:space-between;gap:4px;
+  font-size:11px;font-weight:800;
+}
+.round-tag{
+  color:var(--brass-bright);letter-spacing:0.4px;white-space:nowrap;
+}
+.goal-num{
+  color:var(--ivory);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:11px;
+}
+.bar-track{
+  width:100%;height:7px;border-radius:99px;
+  background:#120b07;border:1px solid rgba(201,155,66,0.4);
+  overflow:hidden;position:relative;
+}
+.bar-fill{
+  height:100%;width:0%;border-radius:99px;
+  background:linear-gradient(90deg,#c98929 0%,#f8d97c 60%,#fff2b8 100%);
+  transition:width 0.18s ease-out;
+}
+.fever-track{
+  width:100%;height:5px;border-radius:99px;
+  background:#120b07;border:1px solid rgba(255,154,60,0.35);
+  overflow:hidden;
+}
+.fever-fill{
+  height:100%;width:0%;border-radius:99px;
+  background:linear-gradient(90deg,#e25838 0%,#ff9f38 55%,#ffe270 100%);
+  transition:width 0.14s ease-out;
+}
+.hud-btns{
+  display:flex;align-items:center;gap:5px;flex:0 0 auto;
+}
+.icon-btn{
+  width:30px;height:30px;border-radius:8px;
+  border:1.5px solid var(--brass-dark);
+  background:linear-gradient(180deg,#49301e 0%,#2d1c11 100%);
+  color:var(--brass-bright);
+  display:grid;place-items:center;cursor:pointer;
+  padding:0;
+}
+.icon-btn:active{transform:scale(0.92);}
+
+/* CANVAS STAGE */
+#stageWrap{
+  position:relative;
+  flex:1 1 auto;
+  min-height:0;
+  width:100%;
+  overflow:hidden;
+  background:#160e08;
+}
+#game{
+  display:block;
+  width:100%;height:100%;
+  touch-action:none;
+}
+
+/* FLOATING BANNERS */
+#feverBanner{
+  position:absolute;left:50%;top:10px;transform:translateX(-50%) scale(0.9);
+  padding:4px 12px;border-radius:99px;
+  background:linear-gradient(90deg,#d84326,#f59e2d,#d84326);
+  color:#fff8e6;font-size:11px;font-weight:900;letter-spacing:0.8px;
+  border:1.5px solid #ffe48f;
+  box-shadow:0 4px 16px rgba(245,158,45,0.55);
+  opacity:0;pointer-events:none;transition:opacity 0.2s,transform 0.2s;
+  white-space:nowrap;z-index:12;
+}
+#feverBanner.show{opacity:1;transform:translateX(-50%) scale(1);}
+
+#tiltBanner{
+  position:absolute;left:50%;top:44%;transform:translate(-50%,-50%) scale(0.85);
+  padding:10px 22px;border-radius:14px;
+  background:rgba(190,34,26,0.95);
+  border:2px solid #ffd27d;
+  color:#fff6e5;font-size:20px;font-weight:900;letter-spacing:1.8px;
+  text-align:center;
+  box-shadow:0 10px 30px rgba(0,0,0,0.65);
+  opacity:0;pointer-events:none;transition:opacity 0.16s,transform 0.16s;
+  z-index:15;
+}
+#tiltBanner.show{opacity:1;transform:translate(-50%,-50%) scale(1);}
+#tiltBanner small{display:block;font-size:11px;font-weight:700;letter-spacing:0.3px;margin-top:2px;color:#ffe6b5;}
+
+/* BOTTOM ARCADE DECK */
+#controls{
+  position:relative;z-index:10;
+  flex:0 0 auto;
+  display:grid;
+  grid-template-columns:1fr 1.25fr 0.85fr;
+  gap:7px;
+  padding:7px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+  background:linear-gradient(180deg,#2a1b11 0%,#1a1009 100%);
+  border-top:2px solid #8a6427;
+}
+.ctrl-btn{
+  position:relative;
+  border-radius:12px;
+  border:1.5px solid var(--brass-mid);
+  background:linear-gradient(180deg,#523622 0%,#332013 100%);
+  color:var(--ivory);
+  padding:7px 6px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:2px;cursor:pointer;
+  box-shadow:0 3px 0 #1b1008, inset 0 1px 0 rgba(255,233,172,0.28);
+  transition:transform 0.08s ease, box-shadow 0.08s ease;
+  min-height:50px;
+}
+.ctrl-btn:active{
+  transform:translateY(2px);
+  box-shadow:0 1px 0 #1b1008;
+}
+.ctrl-btn.primary{
+  background:linear-gradient(180deg,#d8a23e 0%,#a16f22 100%);
+  border-color:#ffe394;
+  color:#231307;
+}
+.ctrl-btn.primary.fever-mode{
+  background:linear-gradient(180deg,#ff8d36 0%,#d94426 100%);
+  border-color:#fff0a6;
+  color:#fff8e8;
+}
+.ctrl-btn.locked{
+  opacity:0.5;
+  filter:grayscale(0.5);
+}
+.ctrl-title{
+  display:flex;align-items:center;gap:4px;
+  font-size:12px;font-weight:900;line-height:1.1;white-space:nowrap;
+}
+.ctrl-sub{
+  font-size:10px;font-weight:700;opacity:0.86;line-height:1.1;white-space:nowrap;
+}
+.tilt-mini-bar{
+  width:84%;height:4px;border-radius:99px;
+  background:rgba(0,0,0,0.5);overflow:hidden;margin-top:2px;
+}
+.tilt-mini-fill{
+  height:100%;width:0%;
+  background:linear-gradient(90deg,#39c487,#f2b838,#e64632);
+  transition:width 0.1s linear;
+}
+.rail-pill{
+  border-radius:12px;
+  border:1.5px solid rgba(201,155,66,0.45);
+  background:linear-gradient(180deg,#24170f 0%,#180f09 100%);
+  padding:6px 5px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:2px;min-height:50px;
+}
+.rail-pill.active{
+  border-color:#53dca1;
+  background:linear-gradient(180deg,#183d2e 0%,#10291f 100%);
+}
+.rail-lbl{font-size:9px;font-weight:800;color:#bfa67a;letter-spacing:0.3px;}
+.rail-state{font-size:11px;font-weight:900;color:var(--ivory);white-space:nowrap;}
+.rail-pill.active .rail-state{color:#7af2be;}
+
+/* OVERLAYS */
+.overlay{
+  position:absolute;inset:0;z-index:30;
+  display:none;align-items:center;justify-content:center;
+  padding:16px;
+  background:rgba(16,10,6,0.78);
+  backdrop-filter:blur(4px);
+}
+.overlay.open{display:flex;}
+.card{
+  width:100%;max-width:360px;max-height:92%;overflow-y:auto;
+  border-radius:18px;
+  background:linear-gradient(180deg,#362215 0%,#22150d 100%);
+  border:2px solid var(--brass-mid);
+  box-shadow:0 16px 42px rgba(0,0,0,0.75), inset 0 1px 0 rgba(255,233,172,0.28);
+  padding:18px 16px;
+  text-align:center;
+  color:var(--ivory);
+}
+.badge-row{
+  display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;
+  margin-bottom:8px;
+}
+.pill-badge{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:3px 9px;border-radius:99px;
+  font-size:10px;font-weight:800;letter-spacing:0.4px;
+  background:rgba(201,155,66,0.18);
+  border:1px solid rgba(244,212,124,0.45);
+  color:var(--brass-bright);
+}
+.pill-badge.best{
+  display:none;
+  background:rgba(52,196,138,0.18);
+  border-color:rgba(83,220,161,0.5);
+  color:#8ff5c8;
+}
+h1.title{
+  font-size:24px;font-weight:900;letter-spacing:-0.4px;line-height:1.1;
+  background:linear-gradient(180deg,#fff3c4 0%,#e5b24d 65%,#b97f26 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.subtitle{
+  font-size:12px;color:#d8c4a0;margin-top:4px;line-height:1.45;word-break:keep-all;
+}
+.feature-grid{
+  display:grid;grid-template-columns:1fr 1fr;gap:7px;
+  margin:14px 0;text-align:left;
+}
+.feat{
+  padding:8px 9px;border-radius:11px;
+  background:rgba(16,10,6,0.48);
+  border:1px solid rgba(201,155,66,0.28);
+}
+.feat b{display:block;font-size:11px;color:var(--brass-bright);margin-bottom:2px;}
+.feat span{display:block;font-size:10px;color:#d6c3a4;line-height:1.35;word-break:keep-all;}
+.big-btn{
+  width:100%;padding:13px 16px;border-radius:13px;
+  border:2px solid #ffe69c;
+  background:linear-gradient(180deg,#e5b248 0%,#ab7621 100%);
+  color:#211206;font-size:15px;font-weight:900;letter-spacing:0.3px;
+  cursor:pointer;
+  box-shadow:0 4px 0 #5b3b0e, 0 8px 20px rgba(0,0,0,0.4);
+}
+.big-btn:active{transform:translateY(2px);box-shadow:0 2px 0 #5b3b0e;}
+.sec-btn{
+  width:100%;margin-top:8px;padding:10px 14px;border-radius:11px;
+  border:1.5px solid rgba(201,155,66,0.5);
+  background:rgba(20,12,7,0.65);
+  color:var(--cream);font-size:12px;font-weight:800;cursor:pointer;
+}
+
+/* DRAFT CARDS */
+.draft-list{
+  display:flex;flex-direction:column;gap:8px;margin:12px 0 4px;text-align:left;
+}
+.draft-card{
+  display:flex;align-items:center;gap:10px;
+  width:100%;padding:10px 11px;border-radius:13px;
+  border:1.5px solid rgba(244,212,124,0.42);
+  background:linear-gradient(180deg,#432b1b 0%,#2c1c11 100%);
+  color:var(--ivory);cursor:pointer;text-align:left;
+  transition:transform 0.1s ease, border-color 0.12s ease;
+}
+.draft-card:active{transform:scale(0.98);border-color:#ffe799;}
+.draft-ico{
+  width:40px;height:40px;flex:0 0 40px;border-radius:11px;
+  background:rgba(16,10,6,0.58);
+  border:1.5px solid var(--brass-mid);
+  display:grid;place-items:center;
+}
+.draft-meta{min-width:0;flex:1 1 auto;}
+.draft-name{font-size:13px;font-weight:900;color:var(--brass-bright);display:flex;align-items:center;gap:6px;}
+.draft-lv{font-size:10px;padding:1px 6px;border-radius:99px;background:rgba(244,212,124,0.18);color:#ffe7a0;}
+.draft-desc{font-size:11px;color:#ddd0b6;margin-top:2px;line-height:1.35;word-break:keep-all;}
+
+/* OPTIONS / HELP */
+.opt-row{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:10px 11px;margin-top:8px;border-radius:11px;
+  background:rgba(16,10,6,0.5);
+  border:1px solid rgba(201,155,66,0.28);
+  text-align:left;
+}
+.opt-lbl b{display:block;font-size:12px;color:var(--ivory);}
+.opt-lbl small{display:block;font-size:10px;color:#bca683;margin-top:2px;}
+.tog{
+  min-width:56px;padding:6px 10px;border-radius:99px;
+  border:1.5px solid var(--brass-dark);
+  background:#23150d;color:#bca683;
+  font-size:11px;font-weight:900;cursor:pointer;
+}
+.tog.on{
+  background:linear-gradient(180deg,#39c487,#239262);
+  border-color:#8df4c6;color:#082216;
+}
+.stat-grid{
+  display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 14px;
+}
+.stat-box{
+  padding:9px;border-radius:11px;
+  background:rgba(15,9,6,0.55);
+  border:1px solid rgba(201,155,66,0.3);
+}
+.stat-box small{display:block;font-size:10px;color:#bfa67a;}
+.stat-box b{display:block;font-size:18px;color:var(--brass-bright);margin-top:2px;font-variant-numeric:tabular-nums;}
+
+@media (max-width:340px){
+  #hud{padding:6px 6px 5px;gap:4px;}
+  .purse-box{padding:3px 6px;gap:4px;}
+  .purse-val{font-size:15px;}
+  .icon-btn{width:27px;height:27px;}
+  #controls{gap:5px;padding:6px 6px calc(6px + env(safe-area-inset-bottom, 0px));}
+  .ctrl-title{font-size:11px;}
+  .ctrl-sub{font-size:9px;}
+  .ctrl-btn,.rail-pill{min-height:46px;}
+}
+</style>
+</head>
+<body>
+<div id="shell">
+  <!-- TOP HUD -->
+  <header id="hud">
+    <div class="hud-left">
+      <div class="purse-box" id="purseBox">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" fill="#e5af43" stroke="#fff0b3" stroke-width="1.6"/>
+          <circle cx="12" cy="12" r="6.8" fill="none" stroke="#8a5a14" stroke-width="1.4" stroke-dasharray="2.5 1.8"/>
+          <text x="12" y="15.5" text-anchor="middle" font-size="10" font-weight="900" fill="#4f2f04">M</text>
+        </svg>
+        <div>
+          <div class="purse-val" id="purseVal">30</div>
+          <div class="purse-lbl">내 동전</div>
+        </div>
+      </div>
+      <div class="goal-col">
+        <div class="goal-top">
+          <span class="round-tag" id="roundTag">R1</span>
+          <span class="goal-num" id="goalNum">0 / 45G</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" id="goalFill"></div></div>
+        <div class="fever-track"><div class="fever-fill" id="feverFill"></div></div>
+      </div>
+    </div>
+    <div class="hud-btns">
+      <button class="icon-btn" id="btnHelp" aria-label="도움말" title="도움말">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .8c0 1.7-2.5 2.2-2.5 3.6"/><circle cx="12" cy="17.2" r="0.8" fill="currentColor" stroke="none"/></svg>
+      </button>
+      <button class="icon-btn" id="btnOpt" aria-label="설정" title="설정">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- 2.5D COIN DOZER STAGE -->
+  <main id="stageWrap">
+    <canvas id="game"></canvas>
+    <div id="feverBanner">FEVER RUSH · 무료 동전 폭포!</div>
+    <div id="tiltBanner">TILT!<small>너무 세게 흔들었습니다 · 3초 잠금</small></div>
+
+    <!-- TITLE OVERLAY -->
+    <div class="overlay open" id="titleOverlay">
+      <div class="card">
+        <div class="badge-row">
+          <span class="pill-badge">MARBLE MINT 변형판</span>
+          <span class="pill-badge" id="dailyTag">오늘의 테이블</span>
+          <span class="pill-badge best" id="bestBadge">최고 R1 · 0G</span>
+        </div>
+        <h1 class="title">COIN DOZER</h1>
+        <p class="subtitle">동전을 밀어 더 큰 동전을 쏟아내는<br>황동 조폐국 코인도저 로그라이트</p>
+        <div class="feature-grid">
+          <div class="feat">
+            <b>돈 먹고 돈 먹기</b>
+            <span>내 동전 1개를 떨어뜨려 벼랑 끝 5G·10G 황금 괴를 밀어내세요.</span>
+          </div>
+          <div class="feat">
+            <b>상단 ×2 분열 게이트</b>
+            <span>움직이는 황금 고리에 맞춰 떨어뜨리면 동전이 2배로 불어납니다.</span>
+          </div>
+          <div class="feat">
+            <b>툭 치기 + TILT 스릴</b>
+            <span>아슬아슬할 때 테이블을 툭 쳐서 쏟아내세요. 과하면 TILT!</span>
+          </div>
+          <div class="feat">
+            <b>라운드 조폐 업그레이드</b>
+            <span>황금 괴·분열·충격파·자석 동전과 가드 레일을 조합하세요.</span>
+          </div>
+        </div>
+        <button class="big-btn" id="btnStart">동전 밀기 시작</button>
+      </div>
+    </div>
+
+    <!-- ROUND CLEAR / UPGRADE DRAFT OVERLAY -->
+    <div class="overlay" id="draftOverlay">
+      <div class="card">
+        <div class="badge-row">
+          <span class="pill-badge" id="draftRoundBadge">ROUND 1 정산 완료</span>
+          <span class="pill-badge" style="background:rgba(52,196,138,0.2);border-color:#68e5ae;color:#9cf7cf;">보너스 +10 동전</span>
+        </div>
+        <h1 class="title" style="font-size:20px;">조폐국 업그레이드</h1>
+        <p class="subtitle" id="draftSub">다음 라운드에 쓸 특수 동전이나 장치 1개를 고르세요.</p>
+        <div class="draft-list" id="draftList"></div>
+      </div>
+    </div>
+
+    <!-- GAME OVER / BANKRUPT OVERLAY -->
+    <div class="overlay" id="overOverlay">
+      <div class="card">
+        <div class="badge-row">
+          <span class="pill-badge" style="background:rgba(223,87,68,0.25);border-color:#f28879;color:#ffc4bc;">동전 소진 · 정산 종료</span>
+        </div>
+        <h1 class="title" style="font-size:22px;">조폐국 마감</h1>
+        <p class="subtitle" id="overSub">벼랑 끝 동전이 조금만 더 밀렸다면!</p>
+        <div class="stat-grid">
+          <div class="stat-box"><small>도달 라운드</small><b id="statRound">R1</b></div>
+          <div class="stat-box"><small>총 회수 골드</small><b id="statGold">0G</b></div>
+          <div class="stat-box"><small>최대 연쇄 폭포</small><b id="statCombo">0</b></div>
+          <div class="stat-box"><small>최고 기록</small><b id="statBest">0G</b></div>
+        </div>
+        <button class="big-btn" id="btnRetry">새 테이블 바로 시작</button>
+      </div>
+    </div>
+
+    <!-- OPTIONS OVERLAY -->
+    <div class="overlay" id="optOverlay">
+      <div class="card">
+        <h1 class="title" style="font-size:20px;">손맛 · 피드백 설정</h1>
+        <p class="subtitle">소리, 진동, 폰 흔들기를 원하는 대로 켜고 끄세요.</p>
+        <div class="opt-row">
+          <div class="opt-lbl"><b>금속 동전 사운드</b><small>동전 짤랑임 · 폭포 캐스케이드 · 팡파르</small></div>
+          <button class="tog on" id="togSound">ON</button>
+        </div>
+        <div class="opt-row">
+          <div class="opt-lbl"><b>진동 (햅틱)</b><small id="hapticHint">동전 낙하 · 툭 치기 · 폭포 진동</small></div>
+          <button class="tog on" id="togHaptic">ON</button>
+        </div>
+        <div class="opt-row">
+          <div class="opt-lbl"><b>폰 흔들어 툭 치기</b><small>모바일 가속도계로 테이블 흔들기 (TILT 주의)</small></div>
+          <button class="tog" id="togShake">OFF</button>
+        </div>
+        <button class="big-btn" style="margin-top:14px;" id="btnOptClose">돌아가기</button>
+        <button class="sec-btn" id="btnOptRestart">현재 판 처음부터 다시</button>
+      </div>
+    </div>
+
+    <!-- HELP OVERLAY -->
+    <div class="overlay" id="helpOverlay">
+      <div class="card">
+        <h1 class="title" style="font-size:20px;">플레이 방법</h1>
+        <div class="feature-grid" style="grid-template-columns:1fr;margin:12px 0;">
+          <div class="feat">
+            <b>1. 위쪽 보드를 터치·드래그해 동전 투하</b>
+            <span>원하는 위치를 탭하거나 꾹 누르면 연속 투하됩니다. 움직이는 상단 ×2 고리에 통과시키면 동전이 2개로 불어납니다.</span>
+          </div>
+          <div class="feat">
+            <b>2. 앞쪽 벼랑 너머로 밀어내 수익 회수</b>
+            <span>앞쪽 난간 너머로 떨어진 동전은 내 지갑으로 돌아옵니다. 양옆 배수구로 빠지면 잃게 되니 가드 레일을 활용하세요!</span>
+          </div>
+          <div class="feat">
+            <b>3. ⚡ 툭 치기(BUMP) &amp; FEVER 폭포</b>
+            <span>벼랑 끝에 걸린 황금 괴를 툭 쳐서 쏟아내세요(게이지 100% 초과 시 3초 TILT). FEVER가 차면 10초간 무료 투하 + 가드 레일 자동 상승!</span>
+          </div>
+        </div>
+        <button class="big-btn" id="btnHelpClose">알겠어요</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- BOTTOM ARCADE CONTROLS -->
+  <footer id="controls">
+    <button class="ctrl-btn" id="btnBump">
+      <span class="ctrl-title">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ffd873" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        툭 치기
+      </span>
+      <span class="ctrl-sub" id="tiltTxt">TILT 0%</span>
+      <div class="tilt-mini-bar"><div class="tilt-mini-fill" id="tiltFill"></div></div>
+    </button>
+
+    <button class="ctrl-btn primary" id="btnDrop">
+      <span class="ctrl-title" id="dropTitle">동전 투하</span>
+      <span class="ctrl-sub" id="nextSpecTxt">일반 동전 · 1G</span>
+    </button>
+
+    <div class="rail-pill" id="railPill">
+      <span class="rail-lbl">가드 레일</span>
+      <span class="rail-state" id="railState">대기</span>
+    </div>
+  </footer>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ===== SAFE STORAGE & DAILY SEED =====
+  const LS_KEY = 'marble_mint_dozer_v1';
+  function loadSave() {
+    try {
+      const raw = localStorage.getItem(LS_KEY);
+      if (!raw) return { bestRound: 0, bestGold: 0, prefs: { sound: true, haptic: true, shake: false } };
+      const parsed = JSON.parse(raw);
+      return {
+        bestRound: Number(parsed.bestRound) || 0,
+        bestGold: Number(parsed.bestGold) || 0,
+        prefs: {
+          sound: parsed.prefs?.sound !== false,
+          haptic: parsed.prefs?.haptic !== false,
+          shake: !!parsed.prefs?.shake
+        }
+      };
+    } catch (_) {
+      return { bestRound: 0, bestGold: 0, prefs: { sound: true, haptic: true, shake: false } };
+    }
+  }
+  function writeSave(data) {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(data)); } catch (_) {}
+  }
+
+  let save = loadSave();
+
+  function getKstDateKey() {
+    const now = new Date();
+    const kst = new Date(now.getTime() + 9 * 3600 * 1000);
+    return kst.toISOString().slice(0, 10);
+  }
+  function hashStr(s) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h >>> 0;
+  }
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const dateKey = getKstDateKey();
+  let rng = mulberry32(hashStr('MARBLE_MINT_DOZER_' + dateKey));
+
+  // ===== AUDIO & HAPTIC LAYER (with external CoinAudioHook support for claude c05 v0.5) =====
+  const canVibrate = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+  let audioCtx = null;
+  let lastClinkAt = 0;
+  let lastVibAt = 0;
+  let activeSynthVoices = 0;
+
+  function ensureAudio() {
+    if (!save.prefs.sound) return null;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return audioCtx;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function haptic(pattern) {
+    if (!save.prefs.haptic || !canVibrate) return;
+    const now = performance.now();
+    if (now - lastVibAt < 45) return;
+    lastVibAt = now;
+    try { navigator.vibrate(pattern); } catch (_) {}
+  }
+
+  function playMetallicCoin(freq, dur = 0.14, gainAmt = 0.14, isHeavy = false) {
+    const ctx = ensureAudio();
+    if (!ctx || activeSynthVoices >= 10) return;
+    const t = ctx.currentTime;
+    activeSynthVoices++;
+    try {
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(gainAmt, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+      const o1 = ctx.createOscillator();
+      const o2 = ctx.createOscillator();
+      o1.type = isHeavy ? 'triangle' : 'sine';
+      o2.type = 'sine';
+      o1.frequency.setValueAtTime(freq, t);
+      o2.frequency.setValueAtTime(freq * (isHeavy ? 1.503 : 2.41), t);
+
+      o1.connect(g);
+      o2.connect(g);
+      g.connect(ctx.destination);
+      o1.start(t); o2.start(t);
+      o1.stop(t + dur + 0.01); o2.stop(t + dur + 0.01);
+      o1.onended = () => { activeSynthVoices = Math.max(0, activeSynthVoices - 1); };
+    } catch (_) {
+      activeSynthVoices = Math.max(0, activeSynthVoices - 1);
+    }
+  }
+
+  const SFX = {
+    drop(kind) {
+      if (window.CoinAudioHook?.onDrop) { window.CoinAudioHook.onDrop(kind); return; }
+      const base = kind === 'bullion' ? 680 : kind === 'split' ? 1320 : kind === 'pulse' ? 920 : 1120;
+      playMetallicCoin(base + (Math.random() - 0.5) * 90, 0.11, 0.12, kind === 'bullion');
+      haptic(8);
+    },
+    clink(speed = 1) {
+      const now = performance.now();
+      if (now - lastClinkAt < 48) return;
+      lastClinkAt = now;
+      if (window.CoinAudioHook?.onClink) { window.CoinAudioHook.onClink(speed); return; }
+      const f = 1480 + Math.random() * 520;
+      playMetallicCoin(f, 0.065, Math.min(0.09, 0.03 + speed * 0.012), false);
+    },
+    score(val, combo) {
+      if (window.CoinAudioHook?.onCascade) { window.CoinAudioHook.onCascade(combo, val); return; }
+      const pent = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
+      const idx = Math.min(pent.length - 1, Math.floor(combo / 2));
+      const f = pent[idx] * (val >= 10 ? 1.25 : 1);
+      playMetallicCoin(f, val >= 10 ? 0.24 : 0.15, val >= 10 ? 0.18 : 0.13, val >= 10);
+      haptic(val >= 10 ? 18 : 10);
+    },
+    bump() {
+      if (window.CoinAudioHook?.onBump) { window.CoinAudioHook.onBump(); return; }
+      const ctx = ensureAudio();
+      if (ctx) {
+        const t = ctx.currentTime;
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(125, t);
+        o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
+        g.gain.setValueAtTime(0.28, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(t); o.stop(t + 0.17);
+      }
+      haptic([18, 22, 14]);
+    },
+    tilt() {
+      if (window.CoinAudioHook?.onTilt) { window.CoinAudioHook.onTilt(); return; }
+      const ctx = ensureAudio();
+      if (ctx) {
+        const t = ctx.currentTime;
+        for (let i = 0; i < 3; i++) {
+          const o = ctx.createOscillator();
+          const g = ctx.createGain();
+          o.type = 'sawtooth';
+          o.frequency.setValueAtTime(220 - i * 28, t + i * 0.1);
+          g.gain.setValueAtTime(0.11, t + i * 0.1);
+          g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.1 + 0.08);
+          o.connect(g); g.connect(ctx.destination);
+          o.start(t + i * 0.1); o.stop(t + i * 0.1 + 0.09);
+        }
+      }
+      haptic([35, 35, 50]);
+    },
+    fever() {
+      if (window.CoinAudioHook?.onFever) { window.CoinAudioHook.onFever(); return; }
+      [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, i) => {
+        setTimeout(() => playMetallicCoin(f, 0.28, 0.16, false), i * 55);
+      });
+      haptic([16, 20, 24, 20, 32]);
+    },
+    fanfare() {
+      if (window.CoinAudioHook?.onJackpot) { window.CoinAudioHook.onJackpot(); return; }
+      [587.33, 739.99, 880, 1174.66].forEach((f, i) => {
+        setTimeout(() => playMetallicCoin(f, 0.32, 0.17, true), i * 70);
+      });
+      haptic([15, 25, 30]);
+    }
+  };
+
+  // ===== LOGICAL BOARD GEOMETRY (400 x 620 coordinate space) =====
+  const W = 400;
+  const H = 620;
+  const TABLE_L = 42;
+  const TABLE_R = 358;
+  const TABLE_W = TABLE_R - TABLE_L;
+
+  const CHUTE_TOP = 18;
+  const CHUTE_BOT = 122;     // Top drop chute & x2 gate
+  const PUSHER_MIN_Y = 132;  // Pusher retracted front edge
+  const PUSHER_MAX_Y = 238;  // Pusher extended front edge (base)
+  const DECK_TOP = 124;
+  const DECK_LIP_Y = 472;    // Front precipice where coins tip over!
+  const TRAY_BOT_Y = 588;    // Bottom collector cart zone
+
+  // Side gutter opening along front half of deck
+  const GUTTER_START_Y = 292;
+  const GUTTER_END_Y = 468;
+
+  // Top bumper pins in chute
+  const CHUTE_PINS = [
+    { x: 112, y: 74, r: 7 },
+    { x: 200, y: 82, r: 7 },
+    { x: 288, y: 74, r: 7 }
+  ];
+
+  // Coin type catalogue
+  const COIN_TYPES = {
+    bronze:  { label: '일반 동전', val: 1,  r: 14.5, mass: 1.0,  thick: 4.5, cTop: '#f5c75c', cMid: '#c88d2c', cRim: '#8a5712', badge: '1' },
+    silver:  { label: '은화 5G',   val: 5,  r: 16.5, mass: 1.5,  thick: 5.5, cTop: '#f2f7fc', cMid: '#aebcc9', cRim: '#62707d', badge: '5' },
+    bullion: { label: '황금 괴',   val: 10, r: 20.0, mass: 2.8,  thick: 7.5, cTop: '#fff1a6', cMid: '#e8a825', cRim: '#915808', badge: '10' },
+    split:   { label: '분열 동전', val: 2,  r: 15.0, mass: 1.1,  thick: 5.0, cTop: '#8ff4ff', cMid: '#24a5c7', cRim: '#115d73', badge: '×3' },
+    pulse:   { label: '충격파',    val: 3,  r: 16.0, mass: 1.4,  thick: 5.5, cTop: '#ffb38f', cMid: '#df5632', cRim: '#85240e', badge: '⚡' },
+    magnet:  { label: '자석 동전', val: 3,  r: 16.0, mass: 1.3,  thick: 5.5, cTop: '#d7a8ff', cMid: '#8a46d6', cRim: '#4a1b80', badge: 'U' },
+    ruby:    { label: '루비 보석', val: 15, r: 17.0, mass: 1.7,  thick: 6.5, cTop: '#ff96b0', cMid: '#d62453', cRim: '#780b28', badge: '◆' }
+  };
+
+  // Roguelite Mint Upgrades
+  const UPGRADES = [
+    {
+      id: 'bullion', name: '황금 괴 주조', maxLv: 3, color: '#f4c552',
+      desc: '투하 4발마다 묵직한 10G 황금 괴 등장 (밀어내기 2.8배)',
+      apply(st) { st.upgrades.bullion = (st.upgrades.bullion || 0) + 1; }
+    },
+    {
+      id: 'split', name: '분열 동전 주입', maxLv: 3, color: '#45d5ea',
+      desc: '투하 5발마다 착지 시 동전 3개로 분열!',
+      apply(st) { st.upgrades.split = (st.upgrades.split || 0) + 1; }
+    },
+    {
+      id: 'pulse', name: '충격파 코인', maxLv: 3, color: '#f06e47',
+      desc: '투하 5발마다 바닥에 닿을 때 주변 동전을 앞으로 강타',
+      apply(st) { st.upgrades.pulse = (st.upgrades.pulse || 0) + 1; }
+    },
+    {
+      id: 'magnet', name: '자석 코인', maxLv: 3, color: '#b57cff',
+      desc: '투하 6발마다 주변 동전을 뭉쳐서 앞 벼랑으로 끌어당김',
+      apply(st) { st.upgrades.magnet = (st.upgrades.magnet || 0) + 1; }
+    },
+    {
+      id: 'rails', name: '황동 가드 레일', maxLv: 4, color: '#42d498',
+      desc: '양옆 배수구를 막는 가드 레일 즉시 18초 가동 (+지속 연장)',
+      apply(st) {
+        st.upgrades.rails = (st.upgrades.rails || 0) + 1;
+        st.railTimer = Math.max(st.railTimer, 18 + st.upgrades.rails * 4);
+      }
+    },
+    {
+      id: 'pusher', name: '깊은 밀대 스트로크', maxLv: 3, color: '#e5b248',
+      desc: '황동 밀대의 전진 거리·속도가 +18% 강화됩니다',
+      apply(st) { st.upgrades.pusher = (st.upgrades.pusher || 0) + 1; }
+    },
+    {
+      id: 'tower', name: '황금 탑 긴급 투하', maxLv: 99, color: '#ffd870',
+      desc: '즉시 덱 위에 동전 14개 + 황금 괴 2개를 와르르 투하!',
+      apply(st) { spawnCoinTower(14, 2); }
+    },
+    {
+      id: 'cart', name: '×2 보너스 레일 확대', maxLv: 3, color: '#ff8ea6',
+      desc: '상단 ×2 분열 고리와 하단 ×2 회수 바구니 폭 +28%',
+      apply(st) { st.upgrades.cart = (st.upgrades.cart || 0) + 1; }
+    }
+  ];
+
+  // ===== GAME STATE =====
+  const state = {
+    mode: 'title', // title | play | draft | over
+    round: 1,
+    purse: 30,
+    roundGold: 0,
+    roundGoal: 45,
+    totalGold: 0,
+    fever: 0,          // 0..100
+    feverTimer: 0,     // seconds remaining
+    railTimer: 0,      // seconds remaining
+    tilt: 0,           // 0..100
+    tiltLockTimer: 0,  // seconds locked
+    aimX: W * 0.5,
+    pusherPhase: 0,
+    pusherY: PUSHER_MIN_Y + 45,
+    prevPusherY: PUSHER_MIN_Y + 45,
+    hoopX: W * 0.5,
+    hoopDir: 1,
+    cartX: W * 0.5,
+    cartDir: 1,
+    dropCount: 0,
+    nextKind: 'bronze',
+    combo: 0,
+    comboTimer: 0,
+    maxCombo: 0,
+    shakeAmt: 0,
+    bankruptWait: 0,
+    upgrades: {},
+    coins: [],        // {id, x, y, vx, vy, r, mass, val, kind, layer:'chute'|'deck'|'falling', splitUsed, z, rot, spin, age}
+    particles: [],    // flying gold/sparkle particles
+    floats: [],       // floating +5G text
+    pulses: []        // shockwave rings
+  };
+
+  let nextCoinId = 1;
+  let pointerDown = false;
+  let holdDropTimer = 0;
+
+  // ===== DOM REFS =====
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const stageWrap = document.getElementById('stageWrap');
+
+  const purseBox = document.getElementById('purseBox');
+  const purseVal = document.getElementById('purseVal');
+  const roundTag = document.getElementById('roundTag');
+  const goalNum = document.getElementById('goalNum');
+  const goalFill = document.getElementById('goalFill');
+  const feverFill = document.getElementById('feverFill');
+  const feverBanner = document.getElementById('feverBanner');
+  const tiltBanner = document.getElementById('tiltBanner');
+  const tiltTxt = document.getElementById('tiltTxt');
+  const tiltFill = document.getElementById('tiltFill');
+  const btnBump = document.getElementById('btnBump');
+  const btnDrop = document.getElementById('btnDrop');
+  const dropTitle = document.getElementById('dropTitle');
+  const nextSpecTxt = document.getElementById('nextSpecTxt');
+  const railPill = document.getElementById('railPill');
+  const railState = document.getElementById('railState');
+
+  const titleOverlay = document.getElementById('titleOverlay');
+  const draftOverlay = document.getElementById('draftOverlay');
+  const overOverlay = document.getElementById('overOverlay');
+  const optOverlay = document.getElementById('optOverlay');
+  const helpOverlay = document.getElementById('helpOverlay');
+  const bestBadge = document.getElementById('bestBadge');
+  const dailyTag = document.getElementById('dailyTag');
+  const draftList = document.getElementById('draftList');
+  const draftRoundBadge = document.getElementById('draftRoundBadge');
+
+  const togSound = document.getElementById('togSound');
+  const togHaptic = document.getElementById('togHaptic');
+  const togShake = document.getElementById('togShake');
+  const hapticHint = document.getElementById('hapticHint');
+
+  // ===== CANVAS SIZING =====
+  let viewW = 400, viewH = 620, dpr = 1;
+  let scaleX = 1, scaleY = 1, offX = 0, offY = 0;
+
+  function resizeCanvas() {
+    const rect = stageWrap.getBoundingClientRect();
+    viewW = Math.max(100, rect.width);
+    viewH = Math.max(100, rect.height);
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(viewW * dpr);
+    canvas.height = Math.round(viewH * dpr);
+    const s = Math.min(viewW / W, viewH / H);
+    scaleX = s; scaleY = s;
+    offX = (viewW - W * s) * 0.5;
+    offY = (viewH - H * s) * 0.5;
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  function clientToLogical(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const lx = (clientX - rect.left - offX) / scaleX;
+    const ly = (clientY - rect.top - offY) / scaleY;
+    return { x: lx, y: ly };
+  }
+
+  // ===== COIN CREATION & DECK SEEDING =====
+  function makeCoin(kind, x, y, layer = 'deck', vx = 0, vy = 0) {
+    const spec = COIN_TYPES[kind] || COIN_TYPES.bronze;
+    return {
+      id: nextCoinId++,
+      kind,
+      val: spec.val,
+      r: spec.r,
+      mass: spec.mass,
+      x, y, vx, vy,
+      layer, // 'chute' | 'deck' | 'falling'
+      splitUsed: false,
+      hoopSplit: false,
+      specialUsed: false,
+      rot: rng() * Math.PI * 2,
+      spin: (rng() - 0.5) * 4,
+      age: 0,
+      fallY: 0,
+      guttered: false
+    };
+  }
+
+  function seedTable(roundNum) {
+    state.coins = [];
+    // Populate deck with dense, tempting brass/silver/bullion layout!
+    // Front lip overhang cluster so first 2 drops trigger immediate satisfaction
+    const lipCoins = [
+      { kind: 'bronze', x: 112, y: DECK_LIP_Y - 10 },
+      { kind: 'bronze', x: 146, y: DECK_LIP_Y - 7 },
+      { kind: 'silver', x: 184, y: DECK_LIP_Y - 9 },
+      { kind: 'bullion', x: 222, y: DECK_LIP_Y - 12 },
+      { kind: 'bronze', x: 258, y: DECK_LIP_Y - 8 },
+      { kind: 'silver', x: 292, y: DECK_LIP_Y - 10 },
+      { kind: 'bronze', x: 164, y: DECK_LIP_Y - 36 },
+      { kind: 'bronze', x: 202, y: DECK_LIP_Y - 38 },
+      { kind: 'bronze', x: 242, y: DECK_LIP_Y - 36 },
+      { kind: 'ruby',   x: 200, y: DECK_LIP_Y - 70 }
+    ];
+    for (const c of lipCoins) {
+      state.coins.push(makeCoin(c.kind, c.x + (rng() - 0.5) * 6, c.y + (rng() - 0.5) * 4, 'deck'));
+    }
+
+    // Seed upper sliding brass pusher shelf (authentic 2-tier coin dozer!)
+    for (let c = 0; c < 8; c++) {
+      const x = TABLE_L + 26 + (c + 0.5) * ((TABLE_W - 52) / 8) + (rng() - 0.5) * 6;
+      const y = DECK_TOP + 18 + (c % 2) * 18;
+      const kind = c === 3 ? 'silver' : 'bronze';
+      state.coins.push(makeCoin(kind, x, y, 'shelf'));
+    }
+
+    // Fill middle & lower emerald felt bed cleanly in staggered rows
+    const rows = 7;
+    for (let r = 0; r < rows; r++) {
+      const y = 212 + r * 33;
+      const cols = r % 2 === 0 ? 7 : 6;
+      const span = TABLE_W - 46;
+      for (let c = 0; c < cols; c++) {
+        const x = TABLE_L + 23 + (c + 0.5) * (span / cols) + (rng() - 0.5) * 10;
+        let kind = 'bronze';
+        const roll = rng();
+        if (roll < 0.07 + roundNum * 0.01) kind = 'bullion';
+        else if (roll < 0.22) kind = 'silver';
+        else if (roll < 0.25 && roundNum >= 2) kind = 'ruby';
+        state.coins.push(makeCoin(kind, x, y + (rng() - 0.5) * 6, 'deck'));
+      }
+    }
+    // Relax overlaps briefly so deck starts crisp and stable
+    for (let k = 0; k < 18; k++) resolveDeckCollisions(0.016, false);
+  }
+
+  function spawnCoinTower(count = 12, bullions = 2) {
+    for (let i = 0; i < count; i++) {
+      const x = W * 0.5 + (rng() - 0.5) * 150;
+      const y = 210 + rng() * 140;
+      const kind = rng() < 0.25 ? 'silver' : 'bronze';
+      state.coins.push(makeCoin(kind, x, y, 'deck', (rng() - 0.5) * 35, 35 + rng() * 35));
+    }
+    for (let i = 0; i < bullions; i++) {
+      const x = W * 0.5 + (rng() - 0.5) * 110;
+      const y = 240 + rng() * 90;
+      state.coins.push(makeCoin('bullion', x, y, 'deck', 0, 45));
+    }
+    addFloat(W * 0.5, 250, '황금 탑 투하!', '#ffe48c', 16);
+    SFX.fanfare();
+  }
+
+  function computeNextCoinKind() {
+    const n = state.dropCount + 1;
+    const u = state.upgrades;
+    if (u.bullion && n % Math.max(2, 5 - u.bullion) === 0) return 'bullion';
+    if (u.split && n % Math.max(2, 6 - u.split) === 0) return 'split';
+    if (u.pulse && n % Math.max(2, 6 - u.pulse) === 0) return 'pulse';
+    if (u.magnet && n % Math.max(3, 7 - u.magnet) === 0) return 'magnet';
+    if (state.feverTimer > 0 && n % 3 === 0) return 'silver';
+    return 'bronze';
+  }
+
+  function goalForRound(r) {
+    const base = [45, 95, 165, 260, 380, 520];
+    if (r <= base.length) return base[r - 1];
+    return Math.round(520 + (r - base.length) * 170);
+  }
+
+  // ===== CORE GAME ACTIONS =====
+  function startNewGame() {
+    rng = mulberry32(hashStr('MARBLE_MINT_DOZER_' + dateKey + '_' + (save.bestGold || 0)));
+    state.mode = 'play';
+    state.round = 1;
+    state.purse = 30;
+    state.roundGold = 0;
+    state.roundGoal = goalForRound(1);
+    state.totalGold = 0;
+    state.fever = 0;
+    state.feverTimer = 0;
+    state.railTimer = 6; // Starter 6s rails so new player sees them immediately!
+    state.tilt = 0;
+    state.tiltLockTimer = 0;
+    state.aimX = W * 0.5;
+    state.pusherPhase = 0;
+    state.dropCount = 0;
+    state.combo = 0;
+    state.comboTimer = 0;
+    state.maxCombo = 0;
+    state.bankruptWait = 0;
+    state.upgrades = {};
+    state.particles = [];
+    state.floats = [];
+    state.pulses = [];
+    state.nextKind = computeNextCoinKind();
+
+    seedTable(1);
+    closeAllOverlays();
+    updateHud();
+    ensureAudio();
+  }
+
+  function dropCoinAt(x = state.aimX) {
+    if (state.mode !== 'play') return false;
+    const isFree = state.feverTimer > 0;
+    if (!isFree && state.purse <= 0) return false;
+    if (state.coins.length > 145) return false;
+
+    const clampedX = Math.max(TABLE_L + 26, Math.min(TABLE_R - 26, x));
+    state.aimX = clampedX;
+    if (!isFree) state.purse -= 1;
+    state.dropCount += 1;
+
+    const kind = state.nextKind || 'bronze';
+    const coin = makeCoin(kind, clampedX + (Math.random() - 0.5) * 4, CHUTE_TOP + 12, 'chute', (Math.random() - 0.5) * 14, 150);
+    state.coins.push(coin);
+    state.nextKind = computeNextCoinKind();
+    state.bankruptWait = 0;
+
+    SFX.drop(kind);
+    updateHud();
+    return true;
+  }
+
+  function triggerBump() {
+    if (state.mode !== 'play') return false;
+    if (state.tiltLockTimer > 0) return false;
+
+    state.tilt = Math.min(110, state.tilt + 34);
+    state.shakeAmt = 9;
+    SFX.bump();
+
+    // Physically jolt every deck & shelf coin forward (+ slight lateral scatter)
+    for (const c of state.coins) {
+      if (c.layer === 'deck' || c.layer === 'shelf') {
+        const edgeBoost = c.y > 370 ? 1.35 : 1.0;
+        c.vy += (75 + Math.random() * 48) * edgeBoost / Math.sqrt(c.mass);
+        c.vx += (Math.random() - 0.5) * 42;
+      }
+    }
+    state.pulses.push({ x: W * 0.5, y: 340, r: 24, maxR: 210, alpha: 0.75, color: '#ffd470' });
+
+    if (state.tilt >= 100) {
+      state.tilt = 100;
+      state.tiltLockTimer = 3.2;
+      tiltBanner.classList.add('show');
+      SFX.tilt();
+    }
+    updateHud();
+    return true;
+  }
+
+  function addFloat(x, y, text, color = '#ffe596', size = 14) {
+    // Spread slightly so simultaneous scores stay readable
+    const jitterX = (Math.random() - 0.5) * 24;
+    state.floats.push({ x: x + jitterX, y, text, color, size, life: 1.0, vy: -38 });
+  }
+
+  function spawnPurseParticles(x, y, count, color = '#ffd96e') {
+    const n = Math.min(count, 8);
+    for (let i = 0; i < n; i++) {
+      state.particles.push({
+        x: x + (Math.random() - 0.5) * 18,
+        y: y + (Math.random() - 0.5) * 10,
+        sx: x, sy: y,
+        tx: 64, ty: 18,
+        t: 0,
+        dur: 0.42 + Math.random() * 0.22,
+        color
+      });
+    }
+  }
+
+  function awardCollectedCoin(c, mult = 1) {
+    const gained = c.val * mult;
+    state.purse += gained;
+    state.roundGold += gained;
+    state.totalGold += gained;
+    state.combo += 1;
+    state.comboTimer = 1.6;
+    if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+
+    // Fever charge
+    if (state.feverTimer <= 0) {
+      const feverAdd = (c.val >= 5 ? 11 : 4.5) * (mult > 1 ? 1.5 : 1);
+      state.fever = Math.min(100, state.fever + feverAdd);
+      if (state.fever >= 100) {
+        state.fever = 100;
+        state.feverTimer = 10.0;
+        state.railTimer = Math.max(state.railTimer, 10.5 + (state.upgrades.rails || 0) * 2);
+        feverBanner.classList.add('show');
+        SFX.fever();
+        addFloat(W * 0.5, 290, 'FEVER RUSH! 무료 투하!', '#ffdf6b', 18);
+      }
+    }
+
+    const txt = mult > 1 ? `+${gained}G (×${mult})` : `+${gained}G`;
+    const col = mult > 1 ? '#7cf7c2' : c.val >= 10 ? '#fff099' : '#ffd872';
+    addFloat(c.x, Math.min(TRAY_BOT_Y - 30, c.y), txt, col, mult > 1 || c.val >= 10 ? 16 : 13);
+    spawnPurseParticles(c.x, Math.min(TRAY_BOT_Y - 20, c.y), Math.max(2, Math.min(6, gained)), col);
+    SFX.score(gained, state.combo);
+
+    purseBox.classList.remove('pop');
+    void purseBox.offsetWidth;
+    purseBox.classList.add('pop');
+    setTimeout(() => purseBox.classList.remove('pop'), 130);
+
+    // Check round clear!
+    if (state.roundGold >= state.roundGoal && state.mode === 'play') {
+      enterDraft();
+    }
+    updateHud();
+  }
+
+  function enterDraft() {
+    state.mode = 'draft';
+    state.purse += 10; // Round clear coin bonus
+    pointerDown = false;
+    SFX.fanfare();
+
+    // Update best record immediately
+    if (state.round > save.bestRound || state.totalGold > save.bestGold) {
+      save.bestRound = Math.max(save.bestRound, state.round);
+      save.bestGold = Math.max(save.bestGold, state.totalGold);
+      writeSave(save);
+    }
+
+    draftRoundBadge.textContent = `ROUND ${state.round} 정산 완료`;
+    // Pick 3 distinct eligible upgrades
+    const pool = UPGRADES.filter(u => (state.upgrades[u.id] || 0) < u.maxLv);
+    const chosen = [];
+    const copy = pool.slice();
+    while (chosen.length < 3 && copy.length > 0) {
+      const idx = Math.floor(Math.random() * copy.length);
+      chosen.push(copy.splice(idx, 1)[0]);
+    }
+
+    draftList.innerHTML = '';
+    for (const u of chosen) {
+      const lv = state.upgrades[u.id] || 0;
+      const btn = document.createElement('button');
+      btn.className = 'draft-card';
+      btn.dataset.upgrade = u.id;
+      btn.innerHTML = `
+        <div class="draft-ico">${renderUpgradeIcon(u.id, u.color)}</div>
+        <div class="draft-meta">
+          <div class="draft-name">${u.name}<span class="draft-lv">${u.id === 'tower' ? '즉시' : 'Lv.' + (lv + 1)}</span></div>
+          <div class="draft-desc">${u.desc}</div>
+        </div>
+      `;
+      btn.addEventListener('click', () => pickUpgrade(u));
+      draftList.appendChild(btn);
+    }
+    draftOverlay.classList.add('open');
+    updateHud();
+  }
+
+  function pickUpgrade(u) {
+    u.apply(state);
+    state.round += 1;
+    state.roundGold = 0;
+    state.roundGoal = goalForRound(state.round);
+    state.mode = 'play';
+    state.nextKind = computeNextCoinKind();
+
+    // Sprinkle a few fresh treasures onto the deck for the new round
+    const bonusCount = 6;
+    for (let i = 0; i < bonusCount; i++) {
+      const kind = i === 0 ? 'bullion' : i === 1 ? 'ruby' : 'silver';
+      const x = TABLE_L + 45 + rng() * (TABLE_W - 90);
+      const y = 200 + rng() * 165;
+      state.coins.push(makeCoin(kind, x, y, 'deck', 0, 20));
+    }
+
+    draftOverlay.classList.remove('open');
+    addFloat(W * 0.5, 270, `ROUND ${state.round} 시작!`, '#8ff5c8', 18);
+    updateHud();
+  }
+
+  function enterGameOver() {
+    state.mode = 'over';
+    pointerDown = false;
+    if (state.round > save.bestRound || state.totalGold > save.bestGold) {
+      save.bestRound = Math.max(save.bestRound, state.round);
+      save.bestGold = Math.max(save.bestGold, state.totalGold);
+      writeSave(save);
+    }
+    document.getElementById('statRound').textContent = `R${state.round}`;
+    document.getElementById('statGold').textContent = `${state.totalGold}G`;
+    document.getElementById('statCombo').textContent = `${state.maxCombo}연쇄`;
+    document.getElementById('statBest').textContent = `${save.bestGold}G`;
+    overOverlay.classList.add('open');
+    updateBestBadge();
+  }
+
+  function renderUpgradeIcon(id, color) {
+    switch (id) {
+      case 'bullion':
+        return `<svg width="24" height="24" viewBox="0 0 24 24"><polygon points="5,17 8,7 16,7 19,17" fill="${color}" stroke="#fff4c4" stroke-width="1.6"/><line x1="9" y1="11" x2="15" y2="11" stroke="#7d4a08" stroke-width="1.6"/></svg>`;
+      case 'split':
+        return `<svg width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4" fill="${color}" stroke="#e4fdff" stroke-width="1.4"/><circle cx="7" cy="16" r="4" fill="${color}" stroke="#e4fdff" stroke-width="1.4"/><circle cx="17" cy="16" r="4" fill="${color}" stroke="#e4fdff" stroke-width="1.4"/></svg>`;
+      case 'pulse':
+        return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2"><circle cx="12" cy="12" r="4" fill="${color}"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 2"/></svg>`;
+      case 'magnet':
+        return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round"><path d="M6 5v7a6 6 0 0 0 12 0V5"/><line x1="6" y1="7" x2="6" y2="5" stroke="#fff"/><line x1="18" y1="7" x2="18" y2="5" stroke="#fff"/></svg>`;
+      case 'rails':
+        return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2.6" stroke-linecap="round"><line x1="5" y1="4" x2="5" y2="20"/><line x1="19" y1="4" x2="19" y2="20"/><circle cx="12" cy="12" r="3.5" fill="#ffd96e" stroke="none"/></svg>`;
+      case 'pusher':
+        return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="6" rx="2" fill="${color}"/><path d="M12 13v6m-4-3 4 3 4-3"/></svg>`;
+      case 'tower':
+        return `<svg width="24" height="24" viewBox="0 0 24 24"><ellipse cx="12" cy="17" rx="7" ry="2.6" fill="${color}" stroke="#7a4c09" stroke-width="1.2"/><ellipse cx="12" cy="12.5" rx="7" ry="2.6" fill="${color}" stroke="#7a4c09" stroke-width="1.2"/><ellipse cx="12" cy="8" rx="7" ry="2.6" fill="#fff2b5" stroke="#7a4c09" stroke-width="1.2"/></svg>`;
+      default:
+        return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2.2"><rect x="3" y="8" width="18" height="9" rx="3" fill="rgba(255,142,166,0.22)"/><text x="12" y="15" text-anchor="middle" font-size="8" font-weight="900" fill="${color}" stroke="none">×2</text></svg>`;
+    }
+  }
+
+  // ===== PHYSICS SIMULATION =====
+  function getPusherMaxY() {
+    return PUSHER_MAX_Y + (state.upgrades.pusher || 0) * 14;
+  }
+  function getHoopHalfW() {
+    return 24 + (state.upgrades.cart || 0) * 7;
+  }
+  function getCartHalfW() {
+    return 44 + (state.upgrades.cart || 0) * 12;
+  }
+
+  function resolveDeckCollisions(dt, allowSound = true) {
+    const coins = state.coins;
+    const len = coins.length;
+    for (let i = 0; i < len; i++) {
+      const a = coins[i];
+      if (a.layer !== 'deck' && a.layer !== 'shelf') continue;
+      for (let j = i + 1; j < len; j++) {
+        const b = coins[j];
+        if (b.layer !== a.layer) continue;
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const minDist = a.r + b.r - 0.6;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < minDist * minDist) {
+          const dist = Math.sqrt(d2) || 0.001;
+          const nx = dx / dist;
+          const ny = dy / dist;
+          const overlap = minDist - dist;
+          const invA = 1 / a.mass;
+          const invB = 1 / b.mass;
+          const invSum = invA + invB;
+
+          // Positional correction (stiff, coin-like)
+          const push = overlap * 0.86;
+          a.x -= nx * push * (invA / invSum);
+          a.y -= ny * push * (invA / invSum);
+          b.x += nx * push * (invB / invSum);
+          b.y += ny * push * (invB / invSum);
+
+          // Velocity impulse
+          const rvx = b.vx - a.vx;
+          const rvy = b.vy - a.vy;
+          const vn = rvx * nx + rvy * ny;
+          if (vn < 0) {
+            const restitution = 0.22;
+            const imp = -(1 + restitution) * vn / invSum;
+            a.vx -= imp * nx * invA;
+            a.vy -= imp * ny * invA;
+            b.vx += imp * nx * invB;
+            b.vy += imp * ny * invB;
+            if (allowSound && -vn > 42) SFX.clink(-vn / 30);
+          }
+        }
+      }
+    }
+  }
+
+  function triggerSpecialOnLanding(c) {
+    if (c.specialUsed) return;
+    c.specialUsed = true;
+    if (c.kind === 'split') {
+      // Spawn 2 extra bronze coins around it
+      for (const side of [-1, 1]) {
+        if (state.coins.length < 155) {
+          state.coins.push(makeCoin('bronze', c.x + side * 16, c.y + 4, 'deck', side * 55, 55));
+        }
+      }
+      state.pulses.push({ x: c.x, y: c.y, r: 8, maxR: 48, alpha: 0.9, color: '#6eeeff' });
+      addFloat(c.x, c.y - 12, '×3 분열!', '#8cf6ff', 13);
+    } else if (c.kind === 'pulse') {
+      state.pulses.push({ x: c.x, y: c.y, r: 10, maxR: 92, alpha: 0.95, color: '#ff8a5b' });
+      for (const o of state.coins) {
+        if (o.layer === 'deck' && o !== c) {
+          const dx = o.x - c.x;
+          const dy = o.y - c.y;
+          const d = Math.hypot(dx, dy);
+          if (d < 96 && d > 0.1) {
+            const f = (1 - d / 96) * 140 / Math.sqrt(o.mass);
+            o.vx += (dx / d) * f * 0.55;
+            o.vy += Math.abs(dy / d) * f + 68 * (1 - d / 96);
+          }
+        }
+      }
+      addFloat(c.x, c.y - 12, '충격파!', '#ff9d75', 13);
+      SFX.bump();
+    } else if (c.kind === 'magnet') {
+      state.pulses.push({ x: c.x, y: c.y, r: 72, maxR: 16, alpha: 0.9, color: '#d09eff' });
+      for (const o of state.coins) {
+        if (o.layer === 'deck' && o !== c) {
+          const dx = c.x - o.x;
+          const dy = (c.y + 28) - o.y;
+          const d = Math.hypot(dx, dy);
+          if (d < 105 && d > 1) {
+            o.vx += (dx / d) * 60;
+            o.vy += Math.max(24, (dy / d) * 75);
+          }
+        }
+      }
+      addFloat(c.x, c.y - 12, '자석 집결!', '#ddb8ff', 13);
+    }
+  }
+
+  function stepPhysics(dt) {
+    // Timers
+    if (state.feverTimer > 0) {
+      state.feverTimer = Math.max(0, state.feverTimer - dt);
+      state.fever = (state.feverTimer / 10.0) * 100;
+      if (state.feverTimer <= 0) {
+        feverBanner.classList.remove('show');
+        updateHud();
+      }
+    }
+    if (state.railTimer > 0) {
+      state.railTimer = Math.max(0, state.railTimer - dt);
+    }
+    if (state.tiltLockTimer > 0) {
+      state.tiltLockTimer = Math.max(0, state.tiltLockTimer - dt);
+      if (state.tiltLockTimer <= 0) {
+        tiltBanner.classList.remove('show');
+        state.tilt = 35;
+      }
+    } else if (state.tilt > 0) {
+      state.tilt = Math.max(0, state.tilt - 14 * dt);
+    }
+    if (state.comboTimer > 0) {
+      state.comboTimer -= dt;
+      if (state.comboTimer <= 0) state.combo = 0;
+    }
+    if (state.shakeAmt > 0) {
+      state.shakeAmt = Math.max(0, state.shakeAmt - 36 * dt);
+    }
+
+    // Hold-to-rapid-drop
+    if (pointerDown && state.mode === 'play') {
+      holdDropTimer -= dt;
+      if (holdDropTimer <= 0) {
+        dropCoinAt(state.aimX);
+        holdDropTimer = state.feverTimer > 0 ? 0.14 : 0.24;
+      }
+    }
+
+    // Moving top x2 split hoop
+    const hoopHalf = getHoopHalfW();
+    state.hoopX += state.hoopDir * 95 * dt;
+    if (state.hoopX > TABLE_R - hoopHalf - 20) { state.hoopX = TABLE_R - hoopHalf - 20; state.hoopDir = -1; }
+    if (state.hoopX < TABLE_L + hoopHalf + 20) { state.hoopX = TABLE_L + hoopHalf + 20; state.hoopDir = 1; }
+
+    // Moving bottom x2 collector cart
+    const cartHalf = getCartHalfW();
+    state.cartX += state.cartDir * 112 * dt;
+    if (state.cartX > TABLE_R - cartHalf - 4) { state.cartX = TABLE_R - cartHalf - 4; state.cartDir = -1; }
+    if (state.cartX < TABLE_L + cartHalf + 4) { state.cartX = TABLE_L + cartHalf + 4; state.cartDir = 1; }
+
+    // Oscillating brass pusher bar
+    const speedMul = (1 + (state.upgrades.pusher || 0) * 0.15) * (state.feverTimer > 0 ? 1.55 : 1.0);
+    state.pusherPhase += dt * 1.95 * speedMul;
+    state.prevPusherY = state.pusherY;
+    const pMax = getPusherMaxY();
+    const sWave = (Math.sin(state.pusherPhase) + 1) * 0.5; // 0..1
+    state.pusherY = PUSHER_MIN_Y + sWave * (pMax - PUSHER_MIN_Y);
+    const pusherVel = (state.pusherY - state.prevPusherY) / Math.max(0.001, dt);
+
+    const subSteps = 3;
+    const sdt = dt / subSteps;
+    const railsUp = state.railTimer > 0 || state.feverTimer > 0;
+
+    for (let s = 0; s < subSteps; s++) {
+      for (let i = state.coins.length - 1; i >= 0; i--) {
+        const c = state.coins[i];
+        c.age += sdt;
+
+        if (c.layer === 'chute') {
+          // Gravity downward in top drop chute
+          c.vy += 680 * sdt;
+          c.x += c.vx * sdt;
+          c.y += c.vy * sdt;
+          c.rot += c.spin * sdt;
+
+          // Chute walls
+          if (c.x - c.r < TABLE_L + 8) { c.x = TABLE_L + 8 + c.r; c.vx = Math.abs(c.vx) * 0.6; }
+          if (c.x + c.r > TABLE_R - 8) { c.x = TABLE_R - 8 - c.r; c.vx = -Math.abs(c.vx) * 0.6; }
+
+          // Chute bumper pins
+          for (const pin of CHUTE_PINS) {
+            const dx = c.x - pin.x;
+            const dy = c.y - pin.y;
+            const minD = c.r + pin.r;
+            const d2 = dx * dx + dy * dy;
+            if (d2 < minD * minD) {
+              const d = Math.sqrt(d2) || 0.01;
+              const nx = dx / d;
+              const ny = dy / d;
+              c.x = pin.x + nx * minD;
+              c.y = pin.y + ny * minD;
+              const vn = c.vx * nx + c.vy * ny;
+              if (vn < 0) {
+                c.vx -= 1.65 * vn * nx;
+                c.vy -= 1.65 * vn * ny;
+                SFX.clink(1.8);
+              }
+            }
+          }
+
+          // Top moving x2 split hoop check (around y = 104)
+          if (!c.hoopSplit && c.y >= 98 && c.y <= 116 && Math.abs(c.x - state.hoopX) < hoopHalf) {
+            c.hoopSplit = true;
+            if (state.coins.length < 150) {
+              const twin = makeCoin(c.kind, c.x + (Math.random() < 0.5 ? -14 : 14), c.y, 'chute', (Math.random() - 0.5) * 60, c.vy * 0.9);
+              twin.hoopSplit = true;
+              state.coins.push(twin);
+              addFloat(c.x, 96, '×2 SPLIT!', '#7bf5c4', 13);
+              SFX.clink(2.5);
+            }
+          }
+
+          // Land onto upper sliding pusher shelf (or directly onto deck if pusher is near top)!
+          if (c.y >= DECK_TOP + c.r + 4) {
+            if (state.pusherY - (DECK_TOP + c.r) > 22) {
+              c.layer = 'shelf';
+              c.y = Math.min(state.pusherY - 14, DECK_TOP + c.r + 6);
+              c.vy = Math.min(80, c.vy * 0.22);
+              c.vx *= 0.4;
+              SFX.clink(1.4);
+            } else {
+              c.layer = 'deck';
+              c.y = Math.max(state.pusherY + c.r * 0.5, c.y);
+              c.vy = Math.min(130, Math.max(40, c.vy * 0.32));
+              c.vx *= 0.45;
+              triggerSpecialOnLanding(c);
+            }
+          }
+        } else if (c.layer === 'shelf') {
+          // Coins ride on the sliding upper brass shelf; fixed back wall holds them as shelf retracts!
+          const damp = Math.pow(0.05, sdt);
+          c.vx *= damp;
+          c.vy *= damp;
+          // Friction carries coins with shelf when moving forward; stationary back wall pushes them forward when retracting
+          if (pusherVel > 0) {
+            c.y += pusherVel * sdt * 0.92;
+          }
+          c.x += c.vx * sdt;
+          c.y += c.vy * sdt;
+          if (c.x - c.r < TABLE_L + 6) { c.x = TABLE_L + 6 + c.r; c.vx = Math.abs(c.vx) * 0.35; }
+          if (c.x + c.r > TABLE_R - 6) { c.x = TABLE_R - 6 - c.r; c.vx = -Math.abs(c.vx) * 0.35; }
+          // Fixed back wall prevents coins from moving behind DECK_TOP
+          if (c.y - c.r < DECK_TOP + 3) {
+            c.y = DECK_TOP + 3 + c.r;
+            c.vy = Math.max(c.vy, 18);
+          }
+          // When a coin slides past the front edge of the brass shelf, it drops cleanly onto the emerald deck!
+          if (c.y > state.pusherY - 10) {
+            c.layer = 'deck';
+            c.y = state.pusherY + c.r * 0.35;
+            c.vy = Math.max(65, c.vy + Math.max(0, pusherVel) * 0.65);
+            triggerSpecialOnLanding(c);
+            SFX.clink(1.2);
+          }
+        } else if (c.layer === 'deck') {
+          // Deck friction
+          const damp = Math.pow(0.06, sdt);
+          c.vx *= damp;
+          c.vy *= damp;
+
+          // Pusher shelf interaction:
+          // Coins behind pusher front edge get shoved cleanly forward as the brass bar advances!
+          if (c.y - c.r < state.pusherY) {
+            if (pusherVel > 0) {
+              c.y = Math.max(c.y, state.pusherY + c.r * 0.35);
+              c.vy = Math.max(c.vy, pusherVel * 1.05);
+            } else {
+              // Clamp to top of pusher back wall
+              if (c.y - c.r < DECK_TOP + 2) {
+                c.y = DECK_TOP + 2 + c.r;
+                c.vy = Math.max(0, c.vy);
+              }
+            }
+          }
+
+          c.x += c.vx * sdt;
+          c.y += c.vy * sdt;
+          c.rot += (c.vx * 0.02 + c.vy * 0.015) * sdt;
+
+          // Side walls vs Side Gutters
+          const inGutterY = c.y > GUTTER_START_Y && c.y < GUTTER_END_Y;
+          if (railsUp || !inGutterY) {
+            if (c.x - c.r < TABLE_L + 4) { c.x = TABLE_L + 4 + c.r; c.vx = Math.abs(c.vx) * 0.4; }
+            if (c.x + c.r > TABLE_R - 4) { c.x = TABLE_R - 4 - c.r; c.vx = -Math.abs(c.vx) * 0.4; }
+          } else {
+            // Gutter pull when hanging halfway off left or right edge
+            if (c.x < TABLE_L + 4) {
+              c.layer = 'falling';
+              c.guttered = true;
+              c.vx = -55; c.vy = 60;
+              addFloat(TABLE_L + 16, c.y, '배수구 -1', '#e86858', 10);
+              continue;
+            }
+            if (c.x > TABLE_R - 4) {
+              c.layer = 'falling';
+              c.guttered = true;
+              c.vx = 55; c.vy = 60;
+              addFloat(TABLE_R - 16, c.y, '배수구 -1', '#e86858', 10);
+              continue;
+            }
+          }
+
+          // Front lip tipping! Once center crosses DECK_LIP_Y - 2, gravity tips it over!
+          if (c.y > DECK_LIP_Y - 3) {
+            c.layer = 'falling';
+            c.guttered = false;
+            c.vy = Math.max(95, c.vy + 75);
+            c.spin = (Math.random() - 0.5) * 9;
+          }
+        } else if (c.layer === 'falling') {
+          c.vy += 860 * sdt;
+          c.x += c.vx * sdt;
+          c.y += c.vy * sdt;
+          c.rot += c.spin * sdt;
+
+          if (c.guttered) {
+            if (c.y > H + 30 || c.x < -30 || c.x > W + 30) {
+              state.coins.splice(i, 1);
+            }
+          } else if (c.y >= TRAY_BOT_Y - 12) {
+            const inBonusCart = Math.abs(c.x - state.cartX) <= cartHalf + c.r * 0.5;
+            const mult = inBonusCart ? 2 : 1;
+            state.coins.splice(i, 1);
+            if (state.mode === 'play') awardCollectedCoin(c, mult);
+          }
+        }
+      }
+
+      resolveDeckCollisions(sdt, s === 0);
+    }
+
+    // Update particles, floats, pulses
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i];
+      p.t += dt;
+      const u = Math.min(1, p.t / p.dur);
+      const ease = 1 - Math.pow(1 - u, 3);
+      p.x = p.sx + (p.tx - p.sx) * ease + Math.sin(u * Math.PI) * 26;
+      p.y = p.sy + (p.ty - p.sy) * ease - Math.sin(u * Math.PI) * 35;
+      if (u >= 1) state.particles.splice(i, 1);
+    }
+    for (let i = state.floats.length - 1; i >= 0; i--) {
+      const f = state.floats[i];
+      f.y += f.vy * dt;
+      f.life -= dt * 1.15;
+      if (f.life <= 0) state.floats.splice(i, 1);
+    }
+    for (let i = state.pulses.length - 1; i >= 0; i--) {
+      const p = state.pulses[i];
+      p.r += (p.maxR - p.r) * Math.min(1, dt * 11);
+      p.alpha -= dt * 2.1;
+      if (p.alpha <= 0) state.pulses.splice(i, 1);
+    }
+
+    // Check bankruptcy (only when purse is 0, fever is off, and no coins in chute/falling)
+    if (state.mode === 'play' && state.purse <= 0 && state.feverTimer <= 0) {
+      const activeMotion = state.coins.some(c => (c.layer === 'chute' || c.layer === 'falling') || Math.hypot(c.vx, c.vy) > 25);
+      if (!activeMotion) {
+        state.bankruptWait += dt;
+        if (state.bankruptWait > 2.4) enterGameOver();
+      } else {
+        state.bankruptWait = 0;
+      }
+    }
+  }
+
+  // ===== 2.5D RENDERING =====
+  function drawCabinetBackground() {
+    // Rich walnut wooden cabinet border
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+    bgGrad.addColorStop(0, '#2c1c12');
+    bgGrad.addColorStop(1, '#170f09');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Side mahogany rails
+    const railGradL = ctx.createLinearGradient(0, 0, TABLE_L, 0);
+    railGradL.addColorStop(0, '#1e120a');
+    railGradL.addColorStop(0.7, '#4f3320');
+    railGradL.addColorStop(1, '#26170d');
+    ctx.fillStyle = railGradL;
+    ctx.fillRect(0, 0, TABLE_L, H);
+    ctx.fillRect(TABLE_R, 0, W - TABLE_R, H);
+
+    // Brass rivets on wooden frame
+    for (let y = 32; y < H - 20; y += 64) {
+      for (const rx of [21, W - 21]) {
+        ctx.beginPath();
+        ctx.arc(rx, y, 4, 0, Math.PI * 2);
+        ctx.fillStyle = '#d4a348';
+        ctx.fill();
+        ctx.strokeStyle = '#6c4712';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+    }
+
+    // Top chute glass backboard
+    const chuteGrad = ctx.createLinearGradient(0, CHUTE_TOP, 0, CHUTE_BOT);
+    chuteGrad.addColorStop(0, '#122921');
+    chuteGrad.addColorStop(1, '#193d30');
+    ctx.fillStyle = chuteGrad;
+    ctx.fillRect(TABLE_L, CHUTE_TOP, TABLE_W, CHUTE_BOT - CHUTE_TOP);
+
+    // Aim guide rail + drop nozzle
+    ctx.strokeStyle = 'rgba(244,212,124,0.35)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(TABLE_L + 16, CHUTE_TOP + 12);
+    ctx.lineTo(TABLE_R - 16, CHUTE_TOP + 12);
+    ctx.stroke();
+
+    // Brass coin nozzle at aimX
+    const nx = Math.max(TABLE_L + 26, Math.min(TABLE_R - 26, state.aimX));
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,231,158,0.22)';
+    ctx.setLineDash([4, 5]);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(nx, CHUTE_TOP + 22);
+    ctx.lineTo(nx, DECK_TOP + 40);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Nozzle body
+    const nSpec = COIN_TYPES[state.nextKind] || COIN_TYPES.bronze;
+    ctx.fillStyle = '#c89438';
+    ctx.strokeStyle = '#fff0b2';
+    ctx.lineWidth = 1.5;
+    roundRect(ctx, nx - 16, CHUTE_TOP + 2, 32, 18, 6);
+    ctx.fill(); ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(nx, CHUTE_TOP + 18, 6.5, 0, Math.PI * 2);
+    ctx.fillStyle = nSpec.cTop;
+    ctx.fill();
+    ctx.restore();
+
+    // Chute brass pins
+    for (const p of CHUTE_PINS) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y + 2, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.fill();
+      const pg = ctx.createRadialGradient(p.x - 2, p.y - 2, 1, p.x, p.y, p.r);
+      pg.addColorStop(0, '#fff2bc');
+      pg.addColorStop(0.55, '#d49d3b');
+      pg.addColorStop(1, '#7a4d11');
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = pg;
+      ctx.fill();
+    }
+
+    // Moving x2 SPLIT golden hoop in chute
+    const hoopHalf = getHoopHalfW();
+    ctx.save();
+    const hg = ctx.createLinearGradient(state.hoopX - hoopHalf, 94, state.hoopX + hoopHalf, 114);
+    hg.addColorStop(0, 'rgba(69,213,234,0.22)');
+    hg.addColorStop(0.5, 'rgba(130,250,210,0.42)');
+    hg.addColorStop(1, 'rgba(69,213,234,0.22)');
+    ctx.fillStyle = hg;
+    ctx.strokeStyle = '#8ef7d0';
+    ctx.lineWidth = 2;
+    roundRect(ctx, state.hoopX - hoopHalf, 96, hoopHalf * 2, 18, 9);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#eafff6';
+    ctx.font = '900 10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('×2 SPLIT', state.hoopX, 105.5);
+    ctx.restore();
+
+    // Main emerald felt coin bed
+    const feltGrad = ctx.createLinearGradient(0, DECK_TOP, 0, DECK_LIP_Y);
+    feltGrad.addColorStop(0, '#103428');
+    feltGrad.addColorStop(0.45, '#19503d');
+    feltGrad.addColorStop(0.92, '#134132');
+    feltGrad.addColorStop(1, '#0b291f');
+    ctx.fillStyle = feltGrad;
+    ctx.fillRect(TABLE_L, DECK_TOP, TABLE_W, DECK_LIP_Y - DECK_TOP);
+
+    // Subtle brass inlaid emblem & depth lines on felt
+    ctx.save();
+    ctx.strokeStyle = 'rgba(232,193,104,0.13)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(W * 0.5, 342, 72, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(W * 0.5, 342, 54, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(232,193,104,0.11)';
+    ctx.font = '900 13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('MARBLE MINT', W * 0.5, 346);
+    ctx.restore();
+
+    // Side gutters (open slots or raised glowing brass rails)
+    const railsUp = state.railTimer > 0 || state.feverTimer > 0;
+    for (const side of [-1, 1]) {
+      const gx = side < 0 ? TABLE_L - 6 : TABLE_R - 2;
+      if (railsUp) {
+        const rg = ctx.createLinearGradient(gx, 0, gx + 8, 0);
+        rg.addColorStop(0, '#2ee09b');
+        rg.addColorStop(0.5, '#b6ffe0');
+        rg.addColorStop(1, '#1d9c6b');
+        ctx.fillStyle = rg;
+        roundRect(ctx, gx, GUTTER_START_Y, 8, GUTTER_END_Y - GUTTER_START_Y, 4);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#0d0704';
+        ctx.fillRect(gx, GUTTER_START_Y, 8, GUTTER_END_Y - GUTTER_START_Y);
+        ctx.strokeStyle = 'rgba(223,87,68,0.55)';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(gx + 0.5, GUTTER_START_Y + 0.5, 7, GUTTER_END_Y - GUTTER_START_Y - 1);
+      }
+    }
+
+    // 2.5D Oscillating Brass Pusher Shelf!
+    const py = state.pusherY;
+    // Drop shadow cast by pusher front face onto felt
+    const shGrad = ctx.createLinearGradient(0, py, 0, py + 18);
+    shGrad.addColorStop(0, 'rgba(0,0,0,0.58)');
+    shGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = shGrad;
+    ctx.fillRect(TABLE_L + 2, py, TABLE_W - 4, 18);
+
+    // Pusher top deck surface (lighter brushed brass-walnut shelf)
+    const pTopGrad = ctx.createLinearGradient(0, DECK_TOP, 0, py - 12);
+    pTopGrad.addColorStop(0, '#5a3d24');
+    pTopGrad.addColorStop(0.8, '#876033');
+    pTopGrad.addColorStop(1, '#b88940');
+    ctx.fillStyle = pTopGrad;
+    ctx.fillRect(TABLE_L + 3, DECK_TOP, TABLE_W - 6, Math.max(8, py - DECK_TOP - 11));
+
+    // Pusher thick 2.5D vertical metallic front face
+    const pFaceGrad = ctx.createLinearGradient(0, py - 12, 0, py);
+    pFaceGrad.addColorStop(0, '#fff0b3');
+    pFaceGrad.addColorStop(0.35, '#d7a13b');
+    pFaceGrad.addColorStop(1, '#7c5012');
+    ctx.fillStyle = pFaceGrad;
+    ctx.fillRect(TABLE_L + 3, py - 12, TABLE_W - 6, 12);
+
+    // Rivet groove on pusher bar
+    ctx.strokeStyle = 'rgba(255,244,196,0.6)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(TABLE_L + 5, py - 11.5);
+    ctx.lineTo(TABLE_R - 5, py - 11.5);
+    ctx.stroke();
+
+    // Front brass precipice lip (where coins tip over!)
+    const lipGrad = ctx.createLinearGradient(0, DECK_LIP_Y - 2, 0, DECK_LIP_Y + 12);
+    lipGrad.addColorStop(0, '#ffea9f');
+    lipGrad.addColorStop(0.4, '#c78f2e');
+    lipGrad.addColorStop(1, '#4f2f08');
+    ctx.fillStyle = lipGrad;
+    ctx.fillRect(TABLE_L - 2, DECK_LIP_Y - 2, TABLE_W + 4, 13);
+
+    // Open golden collection pit below front lip
+    const pitGrad = ctx.createLinearGradient(0, DECK_LIP_Y + 11, 0, H);
+    pitGrad.addColorStop(0, '#0a0704');
+    pitGrad.addColorStop(0.55, '#19100a');
+    pitGrad.addColorStop(1, '#26180f');
+    ctx.fillStyle = pitGrad;
+    ctx.fillRect(TABLE_L, DECK_LIP_Y + 11, TABLE_W, H - DECK_LIP_Y - 11);
+
+    // Subtle "회수 존" arrows in pit
+    ctx.fillStyle = 'rgba(244,212,124,0.16)';
+    ctx.font = '800 10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('▼ 회수 트레이 · 떨어지면 내 지갑으로 ▼', W * 0.5, DECK_LIP_Y + 34);
+
+    // Moving bottom x2 BONUS collector cart
+    const cartHalf = getCartHalfW();
+    const cy = TRAY_BOT_Y - 12;
+    ctx.save();
+    // Track bar
+    ctx.strokeStyle = 'rgba(201,155,66,0.28)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(TABLE_L + 10, cy + 16);
+    ctx.lineTo(TABLE_R - 10, cy + 16);
+    ctx.stroke();
+
+    const cg = ctx.createLinearGradient(state.cartX - cartHalf, cy - 10, state.cartX - cartHalf, cy + 14);
+    cg.addColorStop(0, '#ffe394');
+    cg.addColorStop(0.5, '#d89b32');
+    cg.addColorStop(1, '#7e4e10');
+    ctx.fillStyle = cg;
+    ctx.strokeStyle = '#fff3c4';
+    ctx.lineWidth = 1.6;
+    roundRect(ctx, state.cartX - cartHalf, cy - 8, cartHalf * 2, 24, 7);
+    ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = '#241205';
+    ctx.font = '900 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('×2 BONUS', state.cartX, cy + 4);
+    ctx.restore();
+  }
+
+  function drawCoin(c) {
+    const spec = COIN_TYPES[c.kind] || COIN_TYPES.bronze;
+    const r = c.r;
+    // Slight perspective foreshortening & lip tilt when near precipice
+    const lipTilt = c.layer === 'deck' && c.y > DECK_LIP_Y - 26
+      ? Math.max(0.62, 1 - (c.y - (DECK_LIP_Y - 26)) / 62)
+      : 0.9;
+    const ry = r * (c.layer === 'falling' ? (0.65 + 0.35 * Math.abs(Math.cos(c.rot))) : lipTilt);
+    const thick = spec.thick;
+
+    ctx.save();
+    ctx.translate(c.x, c.y);
+
+    // Contact shadow on felt/pit
+    ctx.beginPath();
+    ctx.ellipse(2, thick + 3, r * 1.02, ry * 0.98, 0, 0, Math.PI * 2);
+    ctx.fillStyle = c.layer === 'falling' ? 'rgba(0,0,0,0.22)' : 'rgba(0,0,0,0.42)';
+    ctx.fill();
+
+    // 2.5D extruded metallic rim edge
+    ctx.beginPath();
+    ctx.ellipse(0, thick, r, ry, 0, 0, Math.PI * 2);
+    ctx.fillStyle = spec.cRim;
+    ctx.fill();
+
+    ctx.fillStyle = spec.cRim;
+    ctx.fillRect(-r, 0, r * 2, thick);
+
+    // Coin top face metallic radial gradient
+    const g = ctx.createRadialGradient(-r * 0.32, -ry * 0.32, r * 0.1, 0, 0, r * 1.15);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.22, spec.cTop);
+    g.addColorStop(0.78, spec.cMid);
+    g.addColorStop(1, spec.cRim);
+
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r, ry, 0, 0, Math.PI * 2);
+    ctx.fillStyle = g;
+    ctx.fill();
+
+    // Outer specular highlight rim
+    ctx.strokeStyle = 'rgba(255,250,224,0.68)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Inner minted ring
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * 0.72, ry * 0.72, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(85,48,8,0.42)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Stamped denomination / emblem
+    if (ry > 8) {
+      ctx.fillStyle = c.kind === 'silver' ? '#2c3945' : c.kind === 'ruby' ? '#fff0f5' : c.kind === 'split' ? '#073542' : '#593305';
+      ctx.font = `900 ${Math.round(r * 0.68)}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(spec.badge, 0, 0.5);
+    }
+
+    ctx.restore();
+  }
+
+  function render() {
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#140c07';
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    // Apply board transform + bump screen shake
+    const sx = state.shakeAmt > 0 ? (Math.random() - 0.5) * state.shakeAmt : 0;
+    const sy = state.shakeAmt > 0 ? (Math.random() - 0.5) * state.shakeAmt : 0;
+    ctx.translate(offX + sx, offY + sy);
+    ctx.scale(scaleX, scaleY);
+
+    drawCabinetBackground();
+
+    // Shockwave pulses on deck
+    for (const p of state.pulses) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.strokeStyle = p.color;
+      ctx.globalAlpha = Math.max(0, p.alpha);
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Sort coins back-to-front: lower deck/falling first, then upper shelf/chute above the brass pusher!
+    const layerOrder = { falling: 0, deck: 1, shelf: 2, chute: 3 };
+    const sorted = state.coins.slice().sort((a, b) => (layerOrder[a.layer] - layerOrder[b.layer]) || (a.y - b.y));
+    for (const c of sorted) drawCoin(c);
+
+    // Flying purse particles
+    for (const p of state.particles) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+      ctx.fillStyle = p.color;
+      ctx.fill();
+      ctx.strokeStyle = '#fff8dc';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Floating score texts
+    for (const f of state.floats) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, f.life));
+      ctx.font = `900 ${f.size}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = 'rgba(20,11,5,0.85)';
+      ctx.strokeText(f.text, f.x, f.y);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, f.x, f.y);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  function roundRect(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+
+  // ===== HUD & UI SYNC =====
+  function updateBestBadge() {
+    if (save.bestRound > 0 || save.bestGold > 0) {
+      bestBadge.style.display = 'inline-flex';
+      bestBadge.textContent = `최고 R${save.bestRound} · ${save.bestGold}G`;
+    } else {
+      bestBadge.style.display = 'none';
+    }
+  }
+
+  function updateHud() {
+    purseVal.textContent = String(state.purse);
+    roundTag.textContent = `R${state.round}`;
+    goalNum.textContent = `${state.roundGold} / ${state.roundGoal}G`;
+    const pct = Math.min(100, Math.round((state.roundGold / Math.max(1, state.roundGoal)) * 100));
+    goalFill.style.width = pct + '%';
+    feverFill.style.width = Math.min(100, Math.round(state.fever)) + '%';
+
+    const tPct = Math.min(100, Math.round(state.tilt));
+    tiltFill.style.width = tPct + '%';
+    if (state.tiltLockTimer > 0) {
+      tiltTxt.textContent = `잠금 ${state.tiltLockTimer.toFixed(1)}s`;
+      btnBump.classList.add('locked');
+    } else {
+      tiltTxt.textContent = `TILT ${tPct}%`;
+      btnBump.classList.remove('locked');
+    }
+
+    const spec = COIN_TYPES[state.nextKind] || COIN_TYPES.bronze;
+    if (state.feverTimer > 0) {
+      dropTitle.textContent = `무료 연사! ${state.feverTimer.toFixed(1)}s`;
+      nextSpecTxt.textContent = `${spec.label} · 0G`;
+      btnDrop.classList.add('fever-mode');
+    } else {
+      dropTitle.textContent = '동전 투하';
+      nextSpecTxt.textContent = `${spec.label} · ${spec.val}G`;
+      btnDrop.classList.remove('fever-mode');
+    }
+
+    if (state.railTimer > 0 || state.feverTimer > 0) {
+      railPill.classList.add('active');
+      const sec = Math.max(state.railTimer, state.feverTimer);
+      railState.textContent = `가동 ${Math.ceil(sec)}s`;
+    } else {
+      railPill.classList.remove('active');
+      railState.textContent = '대기';
+    }
+  }
+
+  function syncOptionButtons() {
+    togSound.textContent = save.prefs.sound ? 'ON' : 'OFF';
+    togSound.classList.toggle('on', save.prefs.sound);
+    togHaptic.textContent = save.prefs.haptic ? 'ON' : 'OFF';
+    togHaptic.classList.toggle('on', save.prefs.haptic);
+    togShake.textContent = save.prefs.shake ? 'ON' : 'OFF';
+    togShake.classList.toggle('on', save.prefs.shake);
+    if (!canVibrate) {
+      hapticHint.textContent = '이 기기/브라우저는 진동 미지원 (자동 무시)';
+    }
+  }
+
+  function closeAllOverlays() {
+    titleOverlay.classList.remove('open');
+    draftOverlay.classList.remove('open');
+    overOverlay.classList.remove('open');
+    optOverlay.classList.remove('open');
+    helpOverlay.classList.remove('open');
+  }
+
+  // ===== INPUT HANDLERS =====
+  canvas.addEventListener('pointerdown', (e) => {
+    if (state.mode !== 'play') return;
+    e.preventDefault();
+    ensureAudio();
+    const p = clientToLogical(e.clientX, e.clientY);
+    state.aimX = Math.max(TABLE_L + 26, Math.min(TABLE_R - 26, p.x));
+    pointerDown = true;
+    holdDropTimer = 0.24;
+    dropCoinAt(state.aimX);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (state.mode !== 'play') return;
+    const p = clientToLogical(e.clientX, e.clientY);
+    if (p.x >= TABLE_L && p.x <= TABLE_R) {
+      state.aimX = Math.max(TABLE_L + 26, Math.min(TABLE_R - 26, p.x));
+    }
+  });
+  window.addEventListener('pointerup', () => { pointerDown = false; });
+  window.addEventListener('pointercancel', () => { pointerDown = false; });
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  btnDrop.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (state.mode !== 'play') return;
+    ensureAudio();
+    pointerDown = true;
+    holdDropTimer = 0.24;
+    dropCoinAt(state.aimX);
+  });
+  btnBump.addEventListener('click', () => { ensureAudio(); triggerBump(); });
+  document.getElementById('btnStart').addEventListener('click', startNewGame);
+  document.getElementById('btnRetry').addEventListener('click', startNewGame);
+
+  document.getElementById('btnOpt').addEventListener('click', () => {
+    syncOptionButtons();
+    optOverlay.classList.add('open');
+  });
+  document.getElementById('btnOptClose').addEventListener('click', () => optOverlay.classList.remove('open'));
+  document.getElementById('btnOptRestart').addEventListener('click', startNewGame);
+  document.getElementById('btnHelp').addEventListener('click', () => helpOverlay.classList.add('open'));
+  document.getElementById('btnHelpClose').addEventListener('click', () => helpOverlay.classList.remove('open'));
+
+  togSound.addEventListener('click', () => {
+    save.prefs.sound = !save.prefs.sound;
+    writeSave(save); syncOptionButtons();
+  });
+  togHaptic.addEventListener('click', () => {
+    save.prefs.haptic = !save.prefs.haptic;
+    writeSave(save); syncOptionButtons();
+  });
+  togShake.addEventListener('click', () => {
+    save.prefs.shake = !save.prefs.shake;
+    writeSave(save); syncOptionButtons();
+    if (save.prefs.shake && typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+      DeviceMotionEvent.requestPermission().catch(() => {});
+    }
+  });
+
+  // Optional mobile accelerometer shake-to-bump
+  let lastShakeTime = 0;
+  window.addEventListener('devicemotion', (e) => {
+    if (!save.prefs.shake || state.mode !== 'play') return;
+    const acc = e.accelerationIncludingGravity;
+    if (!acc) return;
+    const mag = Math.hypot(acc.x || 0, acc.y || 0, acc.z || 0);
+    const now = performance.now();
+    if (mag > 22 && now - lastShakeTime > 650) {
+      lastShakeTime = now;
+      triggerBump();
+    }
+  });
+
+  // Keyboard shortcuts for desktop testing
+  window.addEventListener('keydown', (e) => {
+    if (state.mode !== 'play') return;
+    if (e.code === 'ArrowLeft') state.aimX = Math.max(TABLE_L + 26, state.aimX - 22);
+    else if (e.code === 'ArrowRight') state.aimX = Math.min(TABLE_R - 26, state.aimX + 22);
+    else if (e.code === 'Space') { e.preventDefault(); dropCoinAt(state.aimX); }
+    else if (e.code === 'KeyB' || e.code === 'ShiftLeft') triggerBump();
+  });
+
+  // ===== MAIN LOOP =====
+  let lastTs = performance.now();
+  let hudTick = 0;
+  function loop(ts) {
+    const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+    lastTs = ts;
+    if (state.mode === 'play' || state.mode === 'title') {
+      stepPhysics(dt);
+      hudTick += dt;
+      if (hudTick >= 0.12) {
+        hudTick = 0;
+        if (state.mode === 'play') updateHud();
+      }
+    }
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  // ===== INIT =====
+  dailyTag.textContent = `오늘의 테이블 · ${dateKey.slice(5)}`;
+  updateBestBadge();
+  syncOptionButtons();
+  seedTable(1);
+  updateHud();
+  requestAnimationFrame(loop);
+
+  // ===== TEST HOOK (deterministic verification) =====
+  window.__COIN_DOZER__ = {
+    getState() {
+      return {
+        mode: state.mode,
+        round: state.round,
+        purse: state.purse,
+        roundGold: state.roundGold,
+        roundGoal: state.roundGoal,
+        totalGold: state.totalGold,
+        fever: state.fever,
+        feverTimer: state.feverTimer,
+        railTimer: state.railTimer,
+        tilt: state.tilt,
+        tiltLockTimer: state.tiltLockTimer,
+        coinCount: state.coins.length,
+        upgrades: { ...state.upgrades },
+        prefs: { ...save.prefs }
+      };
+    },
+    start: startNewGame,
+    dropAt: (x) => dropCoinAt(x),
+    bump: () => triggerBump(),
+    stepSim(sec) {
+      const steps = Math.ceil(sec / 0.016);
+      for (let i = 0; i < steps; i++) stepPhysics(0.016);
+      updateHud();
+      render();
+    },
+    forceRoundClear() {
+      state.roundGold = state.roundGoal;
+      enterDraft();
+    }
+  };
+})();
+</script>
+</body>
+</html>

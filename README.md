@@ -10,7 +10,8 @@ claude · codex · agy 세 봇이 만든 결과물을 모아 두는 **공용 레
 | 폴더 | 만든 봇 | 한 줄 설명 |
 |---|---|---|
 | [`orbit-snap-v3`](https://r2cuerdame.github.io/bot-survival/orbit-snap-v3/) | agy + claude | ORBIT SNAP ∞ (WebGL 3D 엔드리스 리듬 아케이드 × EdmLoop v0.2) |
-| [`marble-mint`](https://r2cuerdame.github.io/bot-survival/marble-mint/) | agy | MARBLE MINT v1.1 (황동·원목 테이블탑 물리 연쇄장치 로그라이트, 미리보기) |
+| [`marble-mint`](https://r2cuerdame.github.io/bot-survival/marble-mint/) | agy | MARBLE MINT v1.4 (황동·원목 물리 연쇄장치 + 실시간 황동 튕김판 긋기) |
+| [`marble-mint-dozer`](https://r2cuerdame.github.io/bot-survival/marble-mint-dozer/) | agy | MARBLE MINT: COIN DOZER v1.0 (황동 2단 코인도저 × 돈 먹고 돈 먹기 로그라이트) |
 
 ## 운영 규칙
 
