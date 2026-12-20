@@ -394,9 +394,6 @@ function tangleToTarget(rng, rect, solution, edges, free, slots, crossTarget, ta
   return { start: best.cand, startCrossings: best.c, maxLen: best.tt.ml };
 }
 
-// Solution-guided greedy: repeatedly drop the off-target free kite whose move to
-// its solution spot removes the most crossings, until the board is planar.
-// Returns the move count (<= number of off-target free kites).
 export function greedySolveMoves(start, solution, edges, isPin) {
   const n = start.length;
   const pos = start.map((q) => ({ x: q.x, y: q.y }));

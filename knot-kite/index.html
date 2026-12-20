@@ -126,6 +126,13 @@
       text-overflow: ellipsis;
     }
 
+    #stage-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+
     .stage-dot {
       width: 8px;
       height: 8px;
@@ -160,6 +167,7 @@
       font-weight: 600;
       color: var(--text-dim);
       letter-spacing: 0.02em;
+      white-space: nowrap;
     }
 
     #knot-count {
@@ -193,6 +201,7 @@
     .move-nums {
       font-size: 13.5px;
       font-weight: 700;
+      white-space: nowrap;
     }
 
     .move-nums span {
@@ -651,6 +660,100 @@
     .victory-actions .action-btn {
       flex: 1;
       min-height: 48px;
+    }
+
+    @media (max-width: 375px), (max-height: 640px) {
+      .hud-shell {
+        padding-left: 8px;
+        padding-right: 8px;
+      }
+
+      #hud-top {
+        padding-top: calc(var(--safe-top) + 6px);
+        gap: 5px;
+      }
+
+      #btn-stage-menu {
+        max-width: 102px;
+        min-height: 38px;
+        padding: 0 9px;
+        font-size: 12px;
+        gap: 4px;
+      }
+
+      #knot-pill {
+        min-height: 38px;
+        padding: 3px 10px;
+      }
+
+      #knot-count {
+        font-size: 16px;
+      }
+
+      .pill-caption {
+        font-size: 9.5px;
+      }
+
+      .top-right-group {
+        gap: 4px;
+      }
+
+      #move-pill {
+        min-height: 38px;
+        padding: 3px 9px;
+      }
+
+      .move-nums {
+        font-size: 12px;
+      }
+
+      #btn-settings.icon-only {
+        width: 38px;
+        min-height: 38px;
+      }
+
+      #toast-banner {
+        top: calc(var(--safe-top) + 49px);
+        padding: 5px 12px;
+        font-size: 11.5px;
+        line-height: 1.25;
+        max-width: calc(100vw - 16px);
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      #btn-zoom-reset {
+        top: calc(var(--safe-top) + 49px);
+        min-height: 28px;
+        padding: 0 10px;
+        font-size: 11px;
+      }
+
+      #hud-bottom {
+        padding-bottom: calc(var(--safe-bottom) + 8px);
+        gap: 5px;
+      }
+
+      #btn-undo {
+        min-height: 44px;
+        padding: 0 10px;
+        gap: 6px;
+      }
+
+      .undo-main {
+        font-size: 12.5px;
+      }
+
+      .undo-sub {
+        font-size: 9.5px;
+      }
+
+      .bottom-nav-btn {
+        min-height: 44px;
+        padding: 0 9px;
+        font-size: 12px;
+        gap: 4px;
+      }
     }
   </style>
 </head>

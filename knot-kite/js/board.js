@@ -436,7 +436,7 @@ function undoMove() {
   return true;
 }
 
-function constrainPosition(nodeIdx, targetX, targetY) {
+function constrainPosition(nodeIdx, targetX, targetY, silent = false) {
   const g = board.graph;
   const rect = g.playRect;
   const xMin = rect.x;
@@ -454,7 +454,8 @@ function constrainPosition(nodeIdx, targetX, targetY) {
         ei,
         x: board.pos[other].x,
         y: board.pos[other].y,
-        r: g.maxLen[ei],
+        r: Math.max(0, g.maxLen[ei] - 1e-5),
+        maxR: g.maxLen[ei],
       });
     }
   }
@@ -465,7 +466,7 @@ function constrainPosition(nodeIdx, targetX, targetY) {
   if (disks.length > 0) {
     for (const d of disks) {
       const curD = Math.hypot(px - d.x, py - d.y);
-      if (curD > d.r * 0.992) {
+      if (curD > d.maxR * 0.992) {
         board.strained[d.ei] = 1;
       }
     }
@@ -477,7 +478,7 @@ function constrainPosition(nodeIdx, targetX, targetY) {
     const finalProj = projectToDisks({ x: px, y: py }, disks, 8);
     px = Math.max(xMin, Math.min(xMax, finalProj.x));
     py = Math.max(yMin, Math.min(yMax, finalProj.y));
-    if (board.strained.some((v) => v === 1)) {
+    if (!silent && board.strained.some((v) => v === 1)) {
       sound.playTautStrain();
     }
   }
@@ -733,9 +734,11 @@ function finishPointer(e, cancelled = false) {
     return;
   }
 
+  const settled = constrainPosition(currentGrab.node, finalPos.x, finalPos.y, true);
+  board.strained.fill(0);
   board.pos[currentGrab.node] = {
-    x: Math.round(finalPos.x),
-    y: Math.round(finalPos.y),
+    x: settled.x,
+    y: settled.y,
   };
   board.undoStack.push({
     pos: currentGrab.prevPosSnap,
@@ -1482,8 +1485,9 @@ window.__knotKite = {
     if (!board.graph || board.won || board.isPin[nodeIdx]) return false;
     const prevPosSnap = board.pos.map((p) => ({ x: p.x, y: p.y }));
     const prevArmedSnap = new Uint8Array(board.armed);
-    const c = constrainPosition(nodeIdx, lx, ly);
-    board.pos[nodeIdx] = { x: Math.round(c.x), y: Math.round(c.y) };
+    const c = constrainPosition(nodeIdx, lx, ly, true);
+    board.strained.fill(0);
+    board.pos[nodeIdx] = { x: c.x, y: c.y };
     board.undoStack.push({ pos: prevPosSnap, armed: prevArmedSnap });
     board.moves += 1;
     armEligibleTautLines();
