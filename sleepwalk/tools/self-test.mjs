@@ -1,5 +1,5 @@
 import { STAGES } from '../js/stages.js';
-import { auditStage, createState, slide, tick, walkOnly } from '../js/core.js';
+import { auditStage, createState, slide, tick, walkOnly, withoutGimmick } from '../js/core.js';
 
 let failed = 0;
 
@@ -26,7 +26,9 @@ function room(rows, walkerStart, extra = {}) {
         '<': { kind: 'turn', turnDir: 'left' },
         '^': { kind: 'turn', turnDir: 'up' },
         'R': { kind: 'flip', turnDir: 'right' },
-        'D': { kind: 'flip', turnDir: 'down' }
+        'D': { kind: 'flip', turnDir: 'down' },
+        'M': { kind: 'moon' },
+        'P': { kind: 'floor', dream: { kind: 'pillar' } }
       };
       grid.push({ id, ...map[code] });
     });
@@ -67,6 +69,40 @@ check('self-test rejects zero-input win', staticAudit.issues.includes('wins with
 const detour = room(['. . . _', 'L L L v', 'L L L B', 'L L L L'], { col: 0, row: 0, dir: 'right', progress: 0.2 }, { id: 'no-carry-maze' });
 const detourAudit = auditStage(detour);
 check('self-test rejects maze solvable without carry', detourAudit.issues.some(s => s.startsWith('static-maze')), detourAudit.issues.join('; '));
+
+const earRoom = room(['. . . .', '. . _ .', '. . . .', 'L L L L'], { col: 1, row: 1, dir: 'right', progress: 0.1 }, { ear: { cap: 2 } });
+const es = createState(earRoom);
+const e1 = slide(es, 1, 1);
+const e2 = slide(es, 2, 1);
+const e3 = slide(es, 1, 0);
+check('ear: slides next to the walker add noise and wake at cap', e1.loud && es.mode === 'failed' && es.reason === 'woke' && !e3, `noise ${es.noise}`);
+const quiet = createState(earRoom);
+const q1 = slide(quiet, 3, 1);
+check('ear: far slide is silent', !q1.loud && quiet.noise === 0);
+
+const dreamRoom = room(['. M P .', 'L L L L', 'L L L L', 'L L L _'], { col: 0, row: 0, dir: 'right', progress: 0.5 });
+const ds = createState(dreamRoom);
+const dEv = [];
+for (let i = 0; i < 40; i++) dEv.push(...tick(ds));
+check('dream: moon centre flips phase and dream pillar then blocks', dEv.includes('phase') && ds.phase === 1 && dEv.includes('bounce') && ds.walker.col <= 1);
+const dOff = createState(withoutGimmick(dreamRoom, 'dream'));
+for (let i = 0; i < 40; i++) tick(dOff);
+check('dream off: same room walks through', dOff.phase === 0 && dOff.walker.col >= 2);
+
+const twinRoom = room(['. B L L', '. B L L', 'L L L L', 'L L L _'], null, {
+  walkerStarts: [{ col: 0, row: 0, dir: 'right', progress: 0.5 }, { col: 0, row: 1, dir: 'right', progress: 0.1 }]
+});
+const tw = createState(twinRoom);
+const twEv = [];
+for (let i = 0; i < 60 && tw.mode === 'playing'; i++) twEv.push(...tick(tw));
+check('twin: win only after both walkers sleep', tw.mode === 'won' && twEv.filter(x => x === 'sleep').length === 2);
+const clash = room(['. . . .', 'L L L L', 'L L L L', 'L L L _'], null, {
+  walkerStarts: [{ col: 0, row: 0, dir: 'right', progress: 0.5 }, { col: 2, row: 0, dir: 'left', progress: 0.5 }]
+});
+const cl = createState(clash);
+const clEv = [];
+for (let i = 0; i < 12; i++) clEv.push(...tick(cl));
+check('twin: walkers bounce off each other', clEv.includes('bounce') && cl.walkers[0].col !== cl.walkers[1].col);
 
 const unitFailed = failed;
 if (process.argv.includes('--units')) {

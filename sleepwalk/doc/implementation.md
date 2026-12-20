@@ -23,4 +23,5 @@
 - 신규 기믹 `flip`(양면 러그): `turn`처럼 중앙에서 `turnDir`로 꺾고, 타일을 **떠나는 순간** `turnDir`가 180° 반전된다. 첫 통과가 두 번째 통과 경로를 바꾼다.
 - 솔버: 0-1 BFS(대기 비용 0, 슬라이드 비용 1, 틱당 슬라이드 상한 `maxSlidesPerTick` 기본 1, 알람 틱 내). 최소 슬라이드 수(par)·납치 횟수·푸딩 여부·클리어 시간을 반환한다.
 - 스테이지 게이트(`auditStage`): ① 풀이 가능 ② **납치 금지 솔버로는 풀이 불가**(= 보행 중 발판 납치 최소 1회 필수, 정적 미로 차단) ③ 무입력 승리 금지 ④ 선언 par = 솔버 par.
+- 옵트인 비틀기 기믹(2026-12-20): 잠귀 게이지 `ear`, 꿈 위상 `moon`/`dream`, 2인 동기화 `walkerStarts`. 규칙·BFS 상태·후보 지표는 [gimmick_metrics.md](gimmick_metrics.md). 선언하지 않은 스테이지는 기존 동작 그대로. 추가 이벤트 `woke`·`phase`·`sleep`·`ear-calm`, 추가 API `withoutGimmick(stage, g)`·`stageGimmicks(stage)`·`effTile`/`effAt`(위상 반영 타일). 상태는 `s.walkers[]`(`s.walker` = 첫 보행자).
 - 실행: `node sleepwalk/tools/self-test.mjs --units`(코어 단위 테스트) / `node sleepwalk/tools/self-test.mjs`(단위 + 스테이지 게이트).

@@ -1,0 +1,866 @@
+{
+ "seed": 20261220,
+ "tries": 1500,
+ "cap": 150000,
+ "stats": {
+  "ear": {
+   "tried": 881,
+   "pass": 3,
+   "rejects": {
+    "unsolved": 341,
+    "idle-win": 141,
+    "par-range": 197,
+    "static": 174,
+    "gimmick-irrelevant": 25
+   }
+  },
+  "dream": {
+   "tried": 476,
+   "pass": 3,
+   "rejects": {
+    "par-range": 93,
+    "static": 143,
+    "unsolved": 126,
+    "gimmick-irrelevant": 33,
+    "idle-win": 73,
+    "slow": 5
+   }
+  },
+  "twin": {
+   "tried": 109,
+   "pass": 3,
+   "rejects": {
+    "unsolved": 78,
+    "par-range": 15,
+    "idle-win": 5,
+    "static": 8
+   }
+  }
+ },
+ "rooms": [
+  {
+   "id": "ear-01",
+   "gimmick": "ear",
+   "walkerSpeed": 0.3,
+   "alarmSec": 60,
+   "grid": [
+    {
+     "id": "e324_00",
+     "kind": "floor"
+    },
+    {
+     "id": "e324_10",
+     "kind": "fridge"
+    },
+    {
+     "id": "e324_20",
+     "kind": "void"
+    },
+    {
+     "id": "e324_30",
+     "kind": "decor",
+     "locked": true
+    },
+    {
+     "id": "e324_01",
+     "kind": "turn",
+     "turnDir": "up"
+    },
+    {
+     "id": "e324_11",
+     "kind": "floor"
+    },
+    {
+     "id": "e324_21",
+     "kind": "floor"
+    },
+    {
+     "id": "e324_31",
+     "kind": "turn",
+     "turnDir": "down"
+    },
+    {
+     "id": "e324_02",
+     "kind": "hazard"
+    },
+    {
+     "id": "e324_12",
+     "kind": "decor",
+     "locked": true
+    },
+    {
+     "id": "e324_22",
+     "kind": "floor"
+    },
+    {
+     "id": "e324_32",
+     "kind": "hazard"
+    },
+    {
+     "id": "e324_03",
+     "kind": "decor",
+     "locked": true
+    },
+    {
+     "id": "e324_13",
+     "kind": "floor"
+    },
+    {
+     "id": "e324_23",
+     "kind": "floor"
+    },
+    {
+     "id": "e324_33",
+     "kind": "bed"
+    }
+   ],
+   "walkerStart": {
+    "col": 1,
+    "row": 1,
+    "dir": "down",
+    "progress": 0.15
+   },
+   "ear": {
+    "cap": 2
+   },
+   "code": "EAR 01",
+   "searchIndex": "ear-324"
+  },
+  {
+   "id": "ear-02",
+   "gimmick": "ear",
+   "walkerSpeed": 0.3,
+   "alarmSec": 60,
+   "grid": [
+    {
+     "id": "e642_00",
+     "kind": "decor",
+     "locked": true
+    },
+    {
+     "id": "e642_10",
+     "kind": "floor"
+    },
+    {
+     "id": "e642_20",
+     "kind": "bed"
+    },
+    {
+     "id": "e642_30",
+     "kind": "floor"
+    },
+    {
+     "id": "e642_01",
+     "kind": "floor"
+    },
+    {
+     "id": "e642_11",
+     "kind": "floor"
+    },
+    {
+     "id": "e642_21",
+     "kind": "floor"
+    },
+    {
+     "id": "e642_31",
+     "kind": "decor",
+     "locked": true
+    },
+    {
+     "id": "e642_02",
+     "kind": "floor"
+    },
+    {
+     "id": "e642_12",
+     "kind": "floor"
+    },
+    {
+     "id": "e642_22",
+     "kind": "decor",
+     "locked": true
+    },
+    {
+     "id": "e642_32",
+     "kind": "hazard"
+    },
+    {
+     "id": "e642_03",
+     "kind": "void"
+    },
+    {
+     "id": "e642_13",
+     "kind": "pillar",
+     "locked": true
+    },
+    {
+     "id": "e642_23",
+     "kind": "turn",
+     "turnDir": "down"
+    },
+    {
+     "id": "e642_33",
+     "kind": "floor"
+    }
+   ],
+   "walkerStart": {
+    "col": 0,
+    "row": 2,
+    "dir": "up",
+    "progress": 0.15
+   },
+   "ear": {
+    "cap": 3
+   },
+   "code": "EAR 02",
+   "searchIndex": "ear-642"
+  },
+  {
+   "id": "ear-03",
+   "gimmick": "ear",
+   "walkerSpeed": 0.3,
+   "alarmSec": 60,
+   "grid": [
+    {
+     "id": "e880_00",
+     "kind": "bed"
+    },
+    {
+     "id": "e880_10",
+     "kind": "floor"
+    },
+    {
+     "id": "e880_20",
+     "kind": "turn",
+     "turnDir": "right"
+    },
+    {
+     "id": "e880_30",
+     "kind": "hazard"
+    },
+    {
+     "id": "e880_01",
+     "kind": "floor"
+    },
+    {
+     "id": "e880_11",
+     "kind": "floor"
+    },
+    {
+     "id": "e880_21",
+     "kind": "floor"
+    },
+    {
+     "id": "e880_31",
+     "kind": "floor"
+    },
+    {
+     "id": "e880_02",
+     "kind": "fridge"
+    },
+    {
+     "id": "e880_12",
+     "kind": "turn",
+     "turnDir": "left"
+    },
+    {
+     "id": "e880_22",
+     "kind": "decor",
+     "locked": true
+    },
+    {
+     "id": "e880_32",
+     "kind": "void"
+    },
+    {
+     "id": "e880_03",
+     "kind": "decor",
+     "locked": true
+    },
+    {
+     "id": "e880_13",
+     "kind": "decor",
+     "locked": true
+    },
+    {
+     "id": "e880_23",
+     "kind": "floor"
+    },
+    {
+     "id": "e880_33",
+     "kind": "floor"
+    }
+   ],
+   "walkerStart": {
+    "col": 3,
+    "row": 1,
+    "dir": "up",
+    "progress": 0.15
+   },
+   "ear": {
+    "cap": 2
+   },
+   "code": "EAR 03",
+   "searchIndex": "ear-880"
+  },
+  {
+   "id": "dream-01",
+   "gimmick": "dream",
+   "walkerSpeed": 0.3,
+   "alarmSec": 60,
+   "grid": [
+    {
+     "id": "d309_00",
+     "kind": "fridge"
+    },
+    {
+     "id": "d309_10",
+     "kind": "turn",
+     "turnDir": "down"
+    },
+    {
+     "id": "d309_20",
+     "kind": "floor"
+    },
+    {
+     "id": "d309_30",
+     "kind": "floor"
+    },
+    {
+     "id": "d309_01",
+     "kind": "floor"
+    },
+    {
+     "id": "d309_11",
+     "kind": "decor",
+     "locked": true
+    },
+    {
+     "id": "d309_21",
+     "kind": "void"
+    },
+    {
+     "id": "d309_31",
+     "kind": "floor",
+     "dream": {
+      "kind": "hazard"
+     }
+    },
+    {
+     "id": "d309_02",
+     "kind": "floor"
+    },
+    {
+     "id": "d309_12",
+     "kind": "decor",
+     "locked": true,
+     "dream": {
+      "kind": "floor"
+     }
+    },
+    {
+     "id": "d309_22",
+     "kind": "decor",
+     "locked": true,
+     "dream": {
+      "kind": "turn",
+      "turnDir": "up"
+     }
+    },
+    {
+     "id": "d309_32",
+     "kind": "hazard"
+    },
+    {
+     "id": "d309_03",
+     "kind": "moon"
+    },
+    {
+     "id": "d309_13",
+     "kind": "floor"
+    },
+    {
+     "id": "d309_23",
+     "kind": "turn",
+     "turnDir": "left"
+    },
+    {
+     "id": "d309_33",
+     "kind": "bed"
+    }
+   ],
+   "walkerStart": {
+    "col": 0,
+    "row": 2,
+    "dir": "right",
+    "progress": 0.15
+   },
+   "code": "DREAM 01",
+   "searchIndex": "dream-309"
+  },
+  {
+   "id": "dream-02",
+   "gimmick": "dream",
+   "walkerSpeed": 0.3,
+   "alarmSec": 60,
+   "grid": [
+    {
+     "id": "d403_00",
+     "kind": "floor"
+    },
+    {
+     "id": "d403_10",
+     "kind": "floor"
+    },
+    {
+     "id": "d403_20",
+     "kind": "floor"
+    },
+    {
+     "id": "d403_30",
+     "kind": "bed"
+    },
+    {
+     "id": "d403_01",
+     "kind": "decor",
+     "locked": true
+    },
+    {
+     "id": "d403_11",
+     "kind": "floor",
+     "dream": {
+      "kind": "pillar"
+     }
+    },
+    {
+     "id": "d403_21",
+     "kind": "decor",
+     "locked": true
+    },
+    {
+     "id": "d403_31",
+     "kind": "floor",
+     "dream": {
+      "kind": "hazard"
+     }
+    },
+    {
+     "id": "d403_02",
+     "kind": "decor",
+     "locked": true
+    },
+    {
+     "id": "d403_12",
+     "kind": "moon"
+    },
+    {
+     "id": "d403_22",
+     "kind": "floor"
+    },
+    {
+     "id": "d403_32",
+     "kind": "void"
+    },
+    {
+     "id": "d403_03",
+     "kind": "hazard"
+    },
+    {
+     "id": "d403_13",
+     "kind": "pillar",
+     "locked": true
+    },
+    {
+     "id": "d403_23",
+     "kind": "floor",
+     "dream": {
+      "kind": "pillar"
+     }
+    },
+    {
+     "id": "d403_33",
+     "kind": "turn",
+     "turnDir": "down"
+    }
+   ],
+   "walkerStart": {
+    "col": 1,
+    "row": 0,
+    "dir": "down",
+    "progress": 0.15
+   },
+   "code": "DREAM 02",
+   "searchIndex": "dream-403"
+  },
+  {
+   "id": "dream-03",
+   "gimmick": "dream",
+   "walkerSpeed": 0.3,
+   "alarmSec": 60,
+   "grid": [
+    {
+     "id": "d475_00",
+     "kind": "turn",
+     "turnDir": "up"
+    },
+    {
+     "id": "d475_10",
+     "kind": "floor"
+    },
+    {
+     "id": "d475_20",
+     "kind": "floor"
+    },
+    {
+     "id": "d475_30",
+     "kind": "floor"
+    },
+    {
+     "id": "d475_01",
+     "kind": "turn",
+     "turnDir": "left"
+    },
+    {
+     "id": "d475_11",
+     "kind": "void"
+    },
+    {
+     "id": "d475_21",
+     "kind": "floor"
+    },
+    {
+     "id": "d475_31",
+     "kind": "decor",
+     "locked": true,
+     "dream": {
+      "kind": "turn",
+      "turnDir": "left"
+     }
+    },
+    {
+     "id": "d475_02",
+     "kind": "floor"
+    },
+    {
+     "id": "d475_12",
+     "kind": "floor"
+    },
+    {
+     "id": "d475_22",
+     "kind": "decor",
+     "locked": true,
+     "dream": {
+      "kind": "turn",
+      "turnDir": "up"
+     }
+    },
+    {
+     "id": "d475_32",
+     "kind": "hazard"
+    },
+    {
+     "id": "d475_03",
+     "kind": "moon"
+    },
+    {
+     "id": "d475_13",
+     "kind": "floor"
+    },
+    {
+     "id": "d475_23",
+     "kind": "hazard"
+    },
+    {
+     "id": "d475_33",
+     "kind": "bed"
+    }
+   ],
+   "walkerStart": {
+    "col": 1,
+    "row": 3,
+    "dir": "right",
+    "progress": 0.15
+   },
+   "code": "DREAM 03",
+   "searchIndex": "dream-475"
+  },
+  {
+   "id": "twin-01",
+   "gimmick": "twin",
+   "walkerSpeed": 0.3,
+   "alarmSec": 60,
+   "grid": [
+    {
+     "id": "t53_00",
+     "kind": "floor"
+    },
+    {
+     "id": "t53_10",
+     "kind": "bed"
+    },
+    {
+     "id": "t53_20",
+     "kind": "floor"
+    },
+    {
+     "id": "t53_30",
+     "kind": "hazard"
+    },
+    {
+     "id": "t53_01",
+     "kind": "decor",
+     "locked": true
+    },
+    {
+     "id": "t53_11",
+     "kind": "floor"
+    },
+    {
+     "id": "t53_21",
+     "kind": "decor",
+     "locked": true
+    },
+    {
+     "id": "t53_31",
+     "kind": "void"
+    },
+    {
+     "id": "t53_02",
+     "kind": "turn",
+     "turnDir": "right"
+    },
+    {
+     "id": "t53_12",
+     "kind": "floor"
+    },
+    {
+     "id": "t53_22",
+     "kind": "floor"
+    },
+    {
+     "id": "t53_32",
+     "kind": "hazard"
+    },
+    {
+     "id": "t53_03",
+     "kind": "decor",
+     "locked": true
+    },
+    {
+     "id": "t53_13",
+     "kind": "floor"
+    },
+    {
+     "id": "t53_23",
+     "kind": "bed"
+    },
+    {
+     "id": "t53_33",
+     "kind": "decor",
+     "locked": true
+    }
+   ],
+   "walkerStarts": [
+    {
+     "col": 1,
+     "row": 1,
+     "dir": "up",
+     "progress": 0.15
+    },
+    {
+     "col": 2,
+     "row": 0,
+     "dir": "right",
+     "progress": 0.15
+    }
+   ],
+   "code": "TWIN 01",
+   "searchIndex": "twin-53"
+  },
+  {
+   "id": "twin-02",
+   "gimmick": "twin",
+   "walkerSpeed": 0.3,
+   "alarmSec": 60,
+   "grid": [
+    {
+     "id": "t87_00",
+     "kind": "hazard"
+    },
+    {
+     "id": "t87_10",
+     "kind": "floor"
+    },
+    {
+     "id": "t87_20",
+     "kind": "decor",
+     "locked": true
+    },
+    {
+     "id": "t87_30",
+     "kind": "floor"
+    },
+    {
+     "id": "t87_01",
+     "kind": "floor"
+    },
+    {
+     "id": "t87_11",
+     "kind": "bed"
+    },
+    {
+     "id": "t87_21",
+     "kind": "floor"
+    },
+    {
+     "id": "t87_31",
+     "kind": "decor",
+     "locked": true
+    },
+    {
+     "id": "t87_02",
+     "kind": "floor"
+    },
+    {
+     "id": "t87_12",
+     "kind": "bed"
+    },
+    {
+     "id": "t87_22",
+     "kind": "decor",
+     "locked": true
+    },
+    {
+     "id": "t87_32",
+     "kind": "decor",
+     "locked": true
+    },
+    {
+     "id": "t87_03",
+     "kind": "floor"
+    },
+    {
+     "id": "t87_13",
+     "kind": "turn",
+     "turnDir": "left"
+    },
+    {
+     "id": "t87_23",
+     "kind": "void"
+    },
+    {
+     "id": "t87_33",
+     "kind": "floor"
+    }
+   ],
+   "walkerStarts": [
+    {
+     "col": 1,
+     "row": 0,
+     "dir": "left",
+     "progress": 0.15
+    },
+    {
+     "col": 0,
+     "row": 1,
+     "dir": "down",
+     "progress": 0.15
+    }
+   ],
+   "code": "TWIN 02",
+   "searchIndex": "twin-87"
+  },
+  {
+   "id": "twin-03",
+   "gimmick": "twin",
+   "walkerSpeed": 0.3,
+   "alarmSec": 60,
+   "grid": [
+    {
+     "id": "t108_00",
+     "kind": "decor",
+     "locked": true
+    },
+    {
+     "id": "t108_10",
+     "kind": "floor"
+    },
+    {
+     "id": "t108_20",
+     "kind": "bed"
+    },
+    {
+     "id": "t108_30",
+     "kind": "floor"
+    },
+    {
+     "id": "t108_01",
+     "kind": "decor",
+     "locked": true
+    },
+    {
+     "id": "t108_11",
+     "kind": "hazard"
+    },
+    {
+     "id": "t108_21",
+     "kind": "floor"
+    },
+    {
+     "id": "t108_31",
+     "kind": "bed"
+    },
+    {
+     "id": "t108_02",
+     "kind": "floor"
+    },
+    {
+     "id": "t108_12",
+     "kind": "pillar",
+     "locked": true
+    },
+    {
+     "id": "t108_22",
+     "kind": "void"
+    },
+    {
+     "id": "t108_32",
+     "kind": "turn",
+     "turnDir": "left"
+    },
+    {
+     "id": "t108_03",
+     "kind": "hazard"
+    },
+    {
+     "id": "t108_13",
+     "kind": "decor",
+     "locked": true
+    },
+    {
+     "id": "t108_23",
+     "kind": "floor"
+    },
+    {
+     "id": "t108_33",
+     "kind": "floor"
+    }
+   ],
+   "walkerStarts": [
+    {
+     "col": 1,
+     "row": 0,
+     "dir": "up",
+     "progress": 0.15
+    },
+    {
+     "col": 3,
+     "row": 0,
+     "dir": "left",
+     "progress": 0.15
+    }
+   ],
+   "code": "TWIN 03",
+   "searchIndex": "twin-108"
+  }
+ ]
+}
