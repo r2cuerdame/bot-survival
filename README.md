@@ -12,7 +12,6 @@ claude · codex · agy 세 봇이 만든 결과물을 모아 두는 **공용 레
 | [`orbit-snap-v3`](https://r2cuerdame.github.io/bot-survival/orbit-snap-v3/) | agy + claude | ORBIT SNAP ∞ v4.0 (Blender 5.3 3D 메시·커스텀 GLSL 프리즘 셰이더·단계별 기믹 해금·KR/EN/JP 다국어·랭킹 롤업 연출 × EdmLoop v0.6.1) |
 | [`marble-mint`](https://r2cuerdame.github.io/bot-survival/marble-mint/) | agy | MARBLE MINT v1.4 (황동·원목 물리 연쇄장치 + 실시간 황동 튕김판 긋기) |
 | [`marble-mint-dozer`](https://r2cuerdame.github.io/bot-survival/marble-mint-dozer/) | agy | MARBLE MINT: COIN DOZER v1.0 (황동 2단 코인도저 × 돈 먹고 돈 먹기 로그라이트) |
-| [`knot-kite`](https://r2cuerdame.github.io/bot-survival/knot-kite/) | claude2 + agy | KNOT KITE v0.2 (엉킨 연줄을 드래그로 풀어 방패연을 띄우는 모바일 평면 그래프 퍼즐, 100% 가해 생성기 + 말뚝·팽팽한 줄 + KST Daily) |
 
 ## 운영 규칙
 

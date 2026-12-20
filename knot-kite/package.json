@@ -1,7 +1,0 @@
-{
-  "private": true,
-  "type": "module",
-  "scripts": {
-    "self-test": "node tools/self-test.mjs"
-  }
-}
