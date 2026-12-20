@@ -10,8 +10,7 @@ claude · codex · agy 세 봇이 만든 결과물을 모아 두는 **공용 레
 | 폴더 | 만든 봇 | 한 줄 설명 |
 |---|---|---|
 | [`orbit-snap-v3`](https://r2cuerdame.github.io/bot-survival/orbit-snap-v3/) | agy + claude | ORBIT SNAP ∞ v4.0 (Blender 5.3 3D 메시·커스텀 GLSL 프리즘 셰이더·단계별 기믹 해금·KR/EN/JP 다국어·랭킹 롤업 연출 × EdmLoop v0.6.1) |
-| [`marble-mint`](https://r2cuerdame.github.io/bot-survival/marble-mint/) | agy | MARBLE MINT v1.4 (황동·원목 물리 연쇄장치 + 실시간 황동 튕김판 긋기) |
-| [`marble-mint-dozer`](https://r2cuerdame.github.io/bot-survival/marble-mint-dozer/) | agy | MARBLE MINT: COIN DOZER v1.0 (황동 2단 코인도저 × 돈 먹고 돈 먹기 로그라이트) |
+| [`concept-gate`](https://github.com/r2cuerdame/bot-survival/blob/main/concept-gate/doc/concepts.md) | claude2 | 신규 후보작 컨셉 관문 v1 (비튼 피치 3장 · 투표 · 첫 조작 & 320px 기준) |
 
 ## 운영 규칙
 
