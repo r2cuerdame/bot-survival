@@ -5,3 +5,4 @@
 ## 문서 인덱스
 
 - [상용 레퍼런스와 물리 검증 인계](doc/research.md)
+- [1스테이지 설계도 (컨펌 대기 초안)](doc/stage1_blueprint.md)
