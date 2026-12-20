@@ -1,6 +1,6 @@
 import { kstDate, mixSeed } from './rng.js';
 import { edgesCross, incidentEdges, dist, projectToDisks } from './geometry.js';
-import { generate, STAGES, stageParams, dailyParams, gimmickCaps, CANVAS, PLAY_RECT } from './graph_gen.js';
+import { generate, STAGES, FREE_CROSS, stageParams, dailyParams, gimmickCaps, CANVAS, PLAY_RECT } from './graph_gen.js';
 import {
   loadSave,
   writeSave,
@@ -367,6 +367,7 @@ function applyGraph(g, mode, stageNum = 1, ymd = '') {
 
 function loadStage(stageNum) {
   const clamped = Math.max(1, Math.min(STAGES.length, stageNum | 0));
+  const firstVisit = !save.stages[String(clamped)];
   const st = stageParams(clamped);
   const opts = {
     ...(st.opts || {}),
@@ -378,6 +379,11 @@ function loadStage(stageNum) {
   writeSave(save);
   closeAllModals();
   applyGraph(g, 'stage', clamped, '');
+  if (firstVisit && clamped === 8) {
+    showToast('말뚝 연(자물쇠)은 자리에 고정됩니다', 2300);
+  } else if (firstVisit && clamped === 11) {
+    showToast('점선 줄은 짧게 놓는 순간 최대 길이가 잠깁니다', 2500);
+  }
 }
 
 function loadDaily() {
@@ -389,9 +395,9 @@ function loadDaily() {
   applyGraph(g, 'daily', 0, ymd);
 }
 
-function loadFreeWind(L = save.freeWind.L, pins = save.freeWind.pins, taut = save.freeWind.taut, explicitSeed = null) {
-  const caps = gimmickCaps(L);
+function loadFreeWind(L = save.freeWind.L, pins = save.freeWind.pins, taut = save.freeWind.taut, explicitSeed = null, cross = undefined) {
   const safeL = Math.max(4, Math.min(8, L | 0));
+  const caps = gimmickCaps(safeL);
   const safePins = Math.max(0, Math.min(caps.pins, pins | 0));
   const safeTaut = Math.max(0, Math.min(caps.taut, taut | 0));
   save.freeWind.L = safeL;
@@ -401,7 +407,10 @@ function loadFreeWind(L = save.freeWind.L, pins = save.freeWind.pins, taut = sav
     ? (explicitSeed >>> 0)
     : mixSeed(save.freeWind.seedCounter++, `free-${Date.now() & 0xffff}`);
   writeSave(save);
-  const g = generate(seed, safeL, { pins: safePins, taut: safeTaut });
+  const crossTarget = cross === undefined ? FREE_CROSS[safeL] : cross;
+  const opts = { pins: safePins, taut: safeTaut };
+  if (crossTarget > 0) opts.cross = crossTarget;
+  const g = generate(seed, safeL, opts);
   closeAllModals();
   applyGraph(g, 'free', 0, '');
 }
@@ -605,7 +614,7 @@ function onPointerDown(e) {
     canvas.setPointerCapture(e.pointerId);
   } catch {}
 
-  if (activePointers.size === 2 && board.graph.L >= 7) {
+  if (activePointers.size === 2 && board.graph.L >= 6) {
     if (grab) {
       board.pos[grab.node] = { x: grab.startPos.x, y: grab.startPos.y };
       board.strained.fill(0);
@@ -756,13 +765,24 @@ function drawStrings(timeSec) {
 
   if (grabNode >= 0) {
     for (const ei of board.inc[grabNode]) {
-      if (g.maxLen[ei] > 0 && board.armed[ei] === 1 && board.strained[ei]) {
-        const e = edges[ei];
-        const anchor = e[0] === grabNode ? e[1] : e[0];
+      if (g.maxLen[ei] <= 0) continue;
+      const e = edges[ei];
+      const anchor = e[0] === grabNode ? e[1] : e[0];
+      if (board.armed[ei] === 1 && board.strained[ei]) {
         ctx.save();
-        ctx.strokeStyle = 'rgba(247, 201, 95, 0.36)';
+        ctx.strokeStyle = 'rgba(247, 201, 95, 0.38)';
         ctx.lineWidth = 2.5;
         ctx.setLineDash([12, 10]);
+        ctx.beginPath();
+        ctx.arc(pos[anchor].x, pos[anchor].y, g.maxLen[ei], 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      } else if (board.armed[ei] === 0) {
+        const within = dist(pos[grabNode], pos[anchor]) <= g.maxLen[ei];
+        ctx.save();
+        ctx.strokeStyle = within ? 'rgba(128, 237, 153, 0.30)' : 'rgba(246, 201, 94, 0.17)';
+        ctx.lineWidth = within ? 2.4 : 2.0;
+        ctx.setLineDash([10, 10]);
         ctx.beginPath();
         ctx.arc(pos[anchor].x, pos[anchor].y, g.maxLen[ei], 0, Math.PI * 2);
         ctx.stroke();
@@ -839,15 +859,16 @@ function drawStrings(timeSec) {
       ctx.restore();
 
       if (isTaut && !board.soaring) {
+        const readyLatch = !isArmed && isIncident && curLen <= g.maxLen[ei];
         ctx.save();
-        ctx.fillStyle = isArmed ? '#F7B829' : 'rgba(246, 201, 94, 0.65)';
+        ctx.fillStyle = isArmed ? '#F7B829' : (readyLatch ? '#80ED99' : 'rgba(246, 201, 94, 0.68)');
         ctx.strokeStyle = '#2B1D0E';
         ctx.lineWidth = 1.6;
         for (const t of [0.22, 0.78]) {
           const bx = pa.x + dx * t;
           const by = pa.y + dy * t;
           ctx.beginPath();
-          ctx.arc(bx, by, isArmed ? 5.2 : 4.2, 0, Math.PI * 2);
+          ctx.arc(bx, by, isArmed || readyLatch ? 5.4 : 4.2, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
         }
@@ -1184,7 +1205,7 @@ function refreshFreeWindControls() {
   save.freeWind.taut = Math.min(save.freeWind.taut, caps.taut);
   const nodes = L * (L - 1) / 2;
   const edges = L * (L - 2);
-  ui.freeNodesDesc.textContent = `연 ${nodes}개 · 줄 ${edges}가닥`;
+  ui.freeNodesDesc.textContent = `연 ${nodes}개 · 줄 ${edges}가닥 · 매듭 ~${FREE_CROSS[L]}`;
   ui.freeLVal.textContent = `L = ${L}`;
   ui.freePinVal.textContent = `${save.freeWind.pins} / ${caps.pins}`;
   ui.freeTautVal.textContent = `${save.freeWind.taut} / ${caps.taut}`;
