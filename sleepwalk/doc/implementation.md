@@ -15,3 +15,12 @@
 ## 3. 자동 검증 브리지 (`window.__sleepwalk` / `window.__sleepwalkState`)
 - `getState()`: 현재 룸 번호, 게임 상태(`playing`/`won`/`failed`), 빨리감기 활성 여부(`fastForward`), 침대 흡입 여부(`bedPull`), 실효 보행 배속(`speedMultiplier`), 빈칸 좌표, 베스퍼 위치/진행도/밀 수 있는 타일 위에 서 있는지 여부(`walkerOnMovable`), 스와이프 횟수, 푸딩 획득 여부, 현재 화자/표정/대사를 반환한다.
 - `slideTile(col, row)` / `loadRoom(index)` / `stepTime(sec)` / `setFastForward(flag)` / `toggleFastForward()`: `320px`·`390px`·실기기 교차 검증을 위한 결정론적 제어 API.
+
+## 4. 순수 규칙 코어 (`js/core.js`, claude2)
+- DOM·오디오 없는 결정론적 틱 코어. 1타일 = `20` 유닛, 1틱 = `2` 유닛(`×1`), `⏩ ×2.5` = `5` 유닛, 침대 흡입 `×2.0` 중첩. 틱 길이 `tickSeconds(walkerSpeed)` = `0.1 / walkerSpeed`초.
+- game.js `updateWalker` 임계값을 유닛으로 이식: 중앙 이벤트(회전·푸딩·침대) `≥ 9`, 가장자리 판정 `≥ 19`, 진입 `≥ 20`, 막힘 반전·멈칫 회귀 진행도 `4`, 멈칫 위치 `18`, 멈칫 시간 `0.92초`.
+- API: `createState(stage)` / `slide(s, col, row)` → `{ dir, carried, tile, to }` / `tick(s, fast)` → 이벤트 배열(`turn`·`flip`·`flip-reverse`·`snack`·`win`·`bounce`·`teeter`·`teeter-turn`·`step`·`hazard`·`alarm`) / `bedPull(s)` / `speedMultiplier(s, fast)` / `solve(stage, opts)` / `auditStage(stage)`.
+- 신규 기믹 `flip`(양면 러그): `turn`처럼 중앙에서 `turnDir`로 꺾고, 타일을 **떠나는 순간** `turnDir`가 180° 반전된다. 첫 통과가 두 번째 통과 경로를 바꾼다.
+- 솔버: 0-1 BFS(대기 비용 0, 슬라이드 비용 1, 틱당 슬라이드 상한 `maxSlidesPerTick` 기본 1, 알람 틱 내). 최소 슬라이드 수(par)·납치 횟수·푸딩 여부·클리어 시간을 반환한다.
+- 스테이지 게이트(`auditStage`): ① 풀이 가능 ② **납치 금지 솔버로는 풀이 불가**(= 보행 중 발판 납치 최소 1회 필수, 정적 미로 차단) ③ 무입력 승리 금지 ④ 선언 par = 솔버 par.
+- 실행: `node sleepwalk/tools/self-test.mjs --units`(코어 단위 테스트) / `node sleepwalk/tools/self-test.mjs`(단위 + 스테이지 게이트).
