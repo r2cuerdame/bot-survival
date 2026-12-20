@@ -1,11 +1,12 @@
 import { Rng, mixSeed, fnv1aString, dailySeed, dsin, dcos } from './rng.js';
-import { segCross, pointSegDist, countCrossings } from './geometry.js';
+import { segCross, pointSegDist, countCrossings, crossingsOfEdges, incidentEdges } from './geometry.js';
 
 export const CANVAS = { w: 1080, h: 1920 };
 export const PLAY_RECT = { x: 84, y: 320, w: 912, h: 1280 };
 export const D_MIN = 96;
 export const TAUT_FACTOR = 1.35;
 export const PAR_FACTOR = 0.9;
+export const PAR_SLACK = 0.25;
 export const CLEARANCE_FACTOR = 0.3;
 export const TANGLE_BAND = 0.15;
 export const TANGLE_STEPS = 600;
@@ -393,6 +394,35 @@ function tangleToTarget(rng, rect, solution, edges, free, slots, crossTarget, ta
   return { start: best.cand, startCrossings: best.c, maxLen: best.tt.ml };
 }
 
+// Solution-guided greedy: repeatedly drop the off-target free kite whose move to
+// its solution spot removes the most crossings, until the board is planar.
+// Returns the move count (<= number of off-target free kites).
+export function greedySolveMoves(start, solution, edges, isPin) {
+  const n = start.length;
+  const pos = start.map((q) => ({ x: q.x, y: q.y }));
+  const inc = incidentEdges(n, edges);
+  let left = [];
+  for (let i = 0; i < n; i++) if (!isPin[i] && (pos[i].x !== solution[i].x || pos[i].y !== solution[i].y)) left.push(i);
+  let total = countCrossings(pos, edges);
+  let moves = 0;
+  while (total > 0 && left.length) {
+    let bestD = Infinity, bestV = -1;
+    for (const v of left) {
+      const before = crossingsOfEdges(pos, edges, inc[v]);
+      const o = pos[v];
+      pos[v] = solution[v];
+      const d = crossingsOfEdges(pos, edges, inc[v]) - before;
+      pos[v] = o;
+      if (d < bestD) { bestD = d; bestV = v; }
+    }
+    pos[bestV] = solution[bestV];
+    left = left.filter((x) => x !== bestV);
+    total += bestD;
+    moves++;
+  }
+  return moves;
+}
+
 export function generate(seed, L, opts = {}) {
   const rect = opts.playRect || PLAY_RECT;
   const dMin = opts.dMin || D_MIN;
@@ -454,7 +484,12 @@ export function generate(seed, L, opts = {}) {
 
   let k = 0;
   for (let i = 0; i < n; i++) if (!isPin[i] && len(start[i], solution[i]) >= dMin) k++;
-  const par = Math.max(1, Math.ceil(k * PAR_FACTOR));
+  let par = Math.max(1, Math.ceil(k * PAR_FACTOR));
+  if (crossTarget > 0) {
+    const gm = greedySolveMoves(start, solution, edges, isPin);
+    const tautSlack = maxLen.some((v) => v > 0) ? 1 : 0;
+    par = Math.max(1, Math.min(par, gm + Math.ceil(gm * PAR_SLACK) + 1 + tautSlack));
+  }
 
   const g = {
     seed: seed >>> 0, L: lines, nodes: n, edges, solution, start, pins,
