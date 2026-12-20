@@ -4,4 +4,4 @@
 
 ## 문서 인덱스
 
-- [doc/concepts.md](doc/concepts.md) — 컨셉 관문 v1: PIPE KEEPER · SLEEPWALK · LIAR SWEEP 피치 3장과 판정 기준
+- [doc/concepts.md](doc/concepts.md) — 컨셉 관문 v1: PIPE KEEPER · SLEEPWALK · LIAR SWEEP 피치 3장과 판정 기준, Step 0 상용 리서치 게이트
