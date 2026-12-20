@@ -7,6 +7,8 @@ export const D_MIN = 96;
 export const TAUT_FACTOR = 1.35;
 export const PAR_FACTOR = 0.9;
 export const CLEARANCE_FACTOR = 0.3;
+export const TANGLE_BAND = 0.15;
+export const TANGLE_STEPS = 600;
 
 export function gimmickCaps(L) {
   const n = L * (L - 1) / 2;
@@ -14,19 +16,60 @@ export function gimmickCaps(L) {
 }
 
 export const STAGES = [
-  { seed: 1101, L: 4 },
-  { seed: 1202, L: 4 },
-  { seed: 1303, L: 5 },
-  { seed: 1404, L: 5 },
-  { seed: 1505, L: 6 },
+  { seed: 1101, L: 4, opts: { cross: 3, pins: 0, taut: 0 } },
+  { seed: 1202, L: 4, opts: { cross: 5, pins: 0, taut: 0 } },
+  { seed: 1303, L: 5, opts: { cross: 6, pins: 0, taut: 0 } },
+  { seed: 1404, L: 5, opts: { cross: 9, pins: 0, taut: 0 } },
+  { seed: 1505, L: 5, opts: { cross: 12, pins: 0, taut: 0 } },
+  { seed: 1606, L: 6, opts: { cross: 13, pins: 0, taut: 0 } },
+  { seed: 1707, L: 6, opts: { cross: 16, pins: 0, taut: 0 } },
+  { seed: 1808, L: 6, opts: { cross: 14, pins: 1, taut: 0 } },
+  { seed: 1909, L: 6, opts: { cross: 18, pins: 1, taut: 0 } },
+  { seed: 2010, L: 6, opts: { cross: 20, pins: 2, taut: 0 } },
+  { seed: 2111, L: 6, opts: { cross: 16, pins: 0, taut: 1 } },
+  { seed: 2212, L: 6, opts: { cross: 22, pins: 1, taut: 2 } },
+  { seed: 2313, L: 7, opts: { cross: 24, pins: 0, taut: 0 } },
+  { seed: 2414, L: 7, opts: { cross: 26, pins: 1, taut: 0 } },
+  { seed: 2515, L: 7, opts: { cross: 28, pins: 0, taut: 2 } },
+  { seed: 2616, L: 7, opts: { cross: 30, pins: 2, taut: 1 } },
+  { seed: 2717, L: 7, opts: { cross: 32, pins: 1, taut: 3 } },
+  { seed: 2818, L: 7, opts: { cross: 36, pins: 2, taut: 2 } },
+  { seed: 2919, L: 7, opts: { cross: 40, pins: 3, taut: 3 } },
+  { seed: 3020, L: 7, opts: { cross: 44, pins: 2, taut: 4 } },
+  { seed: 3121, L: 8, opts: { cross: 40, pins: 0, taut: 0 } },
+  { seed: 3222, L: 8, opts: { cross: 42, pins: 1, taut: 1 } },
+  { seed: 3323, L: 8, opts: { cross: 44, pins: 2, taut: 2 } },
+  { seed: 3424, L: 8, opts: { cross: 46, pins: 2, taut: 3 } },
+  { seed: 3525, L: 8, opts: { cross: 50, pins: 3, taut: 3 } },
+  { seed: 3626, L: 8, opts: { cross: 54, pins: 3, taut: 4 } },
+  { seed: 3727, L: 8, opts: { cross: 58, pins: 3, taut: 5 } },
+  { seed: 3828, L: 8, opts: { cross: 62, pins: 4, taut: 5 } },
+  { seed: 3929, L: 8, opts: { cross: 66, pins: 4, taut: 6 } },
+  { seed: 4030, L: 8, opts: { cross: 72, pins: 4, taut: 7 } },
 ];
+
+export const FREE_CROSS = { 4: 5, 5: 10, 6: 18, 7: 30, 8: 44 };
 
 export function stageParams(stage) {
   return STAGES[Math.max(0, Math.min(STAGES.length - 1, stage - 1))];
 }
 
+const DAILY_WEEK = [
+  { L: 8, opts: { cross: 52, pins: 3, taut: 5 } },
+  { L: 6, opts: { cross: 16, pins: 1, taut: 1 } },
+  { L: 6, opts: { cross: 20, pins: 1, taut: 2 } },
+  { L: 7, opts: { cross: 26, pins: 1, taut: 2 } },
+  { L: 7, opts: { cross: 32, pins: 2, taut: 3 } },
+  { L: 7, opts: { cross: 38, pins: 2, taut: 3 } },
+  { L: 8, opts: { cross: 44, pins: 2, taut: 4 } },
+];
+export const DAILY_CURVE_FROM = 20261221;
+
 export function dailyParams(year, month, day) {
-  return { seed: dailySeed(year, month, day), L: 7, opts: { pins: 2, taut: 3 } };
+  const seed = dailySeed(year, month, day);
+  if (year * 10000 + month * 100 + day < DAILY_CURVE_FROM) return { seed, L: 7, opts: { pins: 2, taut: 3 } };
+  const w = DAILY_WEEK[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
+  return { seed, L: w.L, opts: { ...w.opts } };
 }
 
 function arrangement(rng, L) {
@@ -272,7 +315,82 @@ function startSlots(rng, rect, inner, solution, pins, freeCount, dMin) {
     for (let i = 0; i < freeCount; i++) pick.push(slots[Math.floor(i * slots.length / freeCount)]);
     slots = pick;
   }
-  return slots.map((s) => ({ x: Math.round(s.x), y: Math.round(s.y) }));
+  slots = slots.map((s) => ({ x: Math.round(s.x), y: Math.round(s.y) }));
+  if (slots.length === freeCount && minDist(slots.map((q) => q.x), slots.map((q) => q.y)) >= dMin) return slots;
+  return arcSlots(cx, cy, inner.w / 2, inner.h / 2, freeCount, phase, solution, pins, dMin);
+}
+
+function arcSlots(cx, cy, a, b, count, phase, solution, pins, dMin) {
+  const samples = 2880;
+  const px = [], py = [], acc = [0];
+  for (let i = 0; i <= samples; i++) {
+    const t = phase + 6.283185307179586 * i / samples;
+    px.push(cx + a * dcos(t));
+    py.push(cy + b * dsin(t));
+  }
+  const okAt = (i) => pins.every((p) => len({ x: px[i], y: py[i] }, solution[p]) >= dMin * 1.05);
+  for (let i = 1; i <= samples; i++) {
+    const step = okAt(i - 1) && okAt(i) ? Math.hypot(px[i] - px[i - 1], py[i] - py[i - 1]) : 0;
+    acc.push(acc[i - 1] + step);
+  }
+  const total = acc[samples];
+  const out = [];
+  let seg = 0;
+  for (let s = 0; s < count; s++) {
+    const target = total * (s + 0.5) / count;
+    while (seg < samples - 1 && acc[seg + 1] < target) seg++;
+    const span = acc[seg + 1] - acc[seg];
+    const f = span > 0 ? (target - acc[seg]) / span : 0;
+    out.push({ x: Math.round(px[seg] + (px[seg + 1] - px[seg]) * f), y: Math.round(py[seg] + (py[seg + 1] - py[seg]) * f) });
+  }
+  return out;
+}
+
+function calmOrder(rect, solution, free, slots) {
+  const cx = rect.x + rect.w / 2, cy = rect.y + rect.h / 2;
+  const ang = (q) => Math.atan2((q.y - cy) / rect.h, (q.x - cx) / rect.w);
+  const byAng = free.slice().sort((a, b) => ang(solution[a]) - ang(solution[b]) || a - b);
+  const m = byAng.length;
+  let bestOff = 0, bestCost = Infinity;
+  for (let off = 0; off < m; off++) {
+    let cost = 0;
+    for (let i = 0; i < m; i++) cost += len(slots[(i + off) % m], solution[byAng[i]]);
+    if (cost < bestCost) { bestCost = cost; bestOff = off; }
+  }
+  const perm = new Array(m);
+  for (let i = 0; i < m; i++) perm[(i + bestOff) % m] = byAng[i];
+  return perm;
+}
+
+function tangleToTarget(rng, rect, solution, edges, free, slots, crossTarget, tautCount, pickTaut) {
+  const hi = crossTarget + Math.max(1, Math.floor(crossTarget * TANGLE_BAND));
+  const place = (perm) => {
+    const cand = solution.map((q) => ({ x: q.x, y: q.y }));
+    perm.forEach((v, i) => { cand[v] = slots[i]; });
+    return cand;
+  };
+  const evalPerm = (perm) => {
+    const cand = place(perm);
+    const c = countCrossings(cand, edges);
+    const tt = pickTaut(cand);
+    const dev = c < crossTarget ? (crossTarget - c) * 2 : c > hi ? c - hi : 0;
+    return { perm, cand, c, tt, key: Math.min(tt.placed, tautCount) * 1e6 - dev };
+  };
+  let cur = evalPerm(calmOrder(rect, solution, free, slots));
+  let best = cur;
+  const m = free.length;
+  for (let t = 0; t < TANGLE_STEPS && m > 1; t++) {
+    if (best.key === tautCount * 1e6) break;
+    const perm = cur.perm.slice();
+    const i = rng.int(m);
+    let j = rng.int(m - 1);
+    if (j >= i) j++;
+    const tmp = perm[i]; perm[i] = perm[j]; perm[j] = tmp;
+    const nx = evalPerm(perm);
+    if (nx.key >= cur.key) cur = nx;
+    if (cur.key > best.key) best = cur;
+  }
+  return { start: best.cand, startCrossings: best.c, maxLen: best.tt.ml };
 }
 
 export function generate(seed, L, opts = {}) {
@@ -316,16 +434,22 @@ export function generate(seed, L, opts = {}) {
     return { ml, placed };
   };
 
-  let start = null, startCrossings = -1, maxLen = null, bestKey = -1;
-  for (let t = 0; t < 80; t++) {
-    const perm = rng.shuffle(free.slice());
-    const cand = solution.map((q) => ({ x: q.x, y: q.y }));
-    perm.forEach((v, i) => { cand[v] = slots[i % slots.length]; });
-    const c = countCrossings(cand, edges);
-    const tt = pickTaut(cand);
-    const key = Math.min(tt.placed, tautCount) * 100000 + Math.min(c, target) * 10 + (c >= target ? 1 : 0);
-    if (key > bestKey) { bestKey = key; start = cand; startCrossings = c; maxLen = tt.ml; }
-    if (c >= target && tt.placed >= tautCount) break;
+  let start = null, startCrossings = -1, maxLen = null;
+  const crossTarget = opts.cross > 0 ? Math.max(3, opts.cross | 0) : 0;
+  if (crossTarget > 0) {
+    ({ start, startCrossings, maxLen } = tangleToTarget(rng, rect, solution, edges, free, slots, crossTarget, tautCount, pickTaut));
+  } else {
+    let bestKey = -1;
+    for (let t = 0; t < 80; t++) {
+      const perm = rng.shuffle(free.slice());
+      const cand = solution.map((q) => ({ x: q.x, y: q.y }));
+      perm.forEach((v, i) => { cand[v] = slots[i % slots.length]; });
+      const c = countCrossings(cand, edges);
+      const tt = pickTaut(cand);
+      const key = Math.min(tt.placed, tautCount) * 100000 + Math.min(c, target) * 10 + (c >= target ? 1 : 0);
+      if (key > bestKey) { bestKey = key; start = cand; startCrossings = c; maxLen = tt.ml; }
+      if (c >= target && tt.placed >= tautCount) break;
+    }
   }
 
   let k = 0;
