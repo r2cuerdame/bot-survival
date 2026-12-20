@@ -1,5 +1,5 @@
 import { STAGES } from '../js/stages.js';
-import { auditStage, createState, slide, tick, walkOnly, withoutGimmick } from '../js/core.js';
+import { auditStage, createState, slide, solveFrom, tick, walkOnly, withoutGimmick } from '../js/core.js';
 
 let failed = 0;
 
@@ -103,6 +103,14 @@ const cl = createState(clash);
 const clEv = [];
 for (let i = 0; i < 12; i++) clEv.push(...tick(cl));
 check('twin: walkers bounce off each other', clEv.includes('bounce') && cl.walkers[0].col !== cl.walkers[1].col);
+
+// Re-solving right after a branch slide must not grant a second slide on the same tick.
+const r2 = STAGES.find(st => st.code === 'ROOM 02');
+const freshSol = solveFrom(createState(r2), { maxStates: 60000 });
+const spentSol = solveFrom(createState(r2), { maxStates: 60000, slidesThisTick: 1 });
+check('solver: slidesThisTick blocks a 2nd slide on the start tick',
+  freshSol.solved && freshSol.slides[0].t === 0 && spentSol.solved && spentSol.slides[0].t > 0,
+  `first slide t${freshSol.slides?.[0]?.t} → t${spentSol.slides?.[0]?.t}`);
 
 const unitFailed = failed;
 if (process.argv.includes('--units')) {

@@ -17,6 +17,7 @@ const args = Object.fromEntries(process.argv.slice(2).map(a => a.replace(/^--/, 
 const ROOMS_FILE = new URL('./gimmick-rooms.json', import.meta.url);
 const CAP = Number(args.cap ?? 150000);
 const BCAP = Number(args.bcap ?? 60000);
+const BCAP2 = Number(args.bcap2 ?? 450000); // first-decision options still unresolved at BCAP are retried once here
 
 function rng(seed) {
   let a = seed >>> 0;
@@ -114,14 +115,18 @@ function firstDecision(stage, sol) {
     let total = null;
     if (o.s.mode === 'won') total = o.slid;
     else if (o.s.mode === 'playing') {
-      const r = solveFrom(o.s, { maxStates: BCAP });
+      const q = { slidesThisTick: o.slid };
+      let r = solveFrom(o.s, { ...q, maxStates: BCAP });
+      if (!r.solved && !r.exhausted) r = solveFrom(o.s, { ...q, maxStates: BCAP2 });
       if (r.solved) total = r.par + o.slid;
-      else if (!r.exhausted) unk += 1;
+      else if (!r.exhausted) { unk += 1; o.unknown = true; }
+      o.explored = r.explored;
     }
     o.total = total;
     if (total !== null) ok += 1;
     if (total === sol.par) opt += 1;
-    detail.push(`${o.label}:${total === null ? (o.s.mode === 'failed' ? o.s.reason : 'dead') : total}`);
+    const verdict = o.s.mode === 'failed' ? o.s.reason : o.unknown ? '미판정' : 'dead';
+    detail.push(`${o.label}:${total === null ? verdict : total}`);
   }
   const slides = opts.filter(o => o.slid);
   let greedy = null;
@@ -129,7 +134,8 @@ function firstDecision(stage, sol) {
     const score = o => o.s.walkers.filter(x => !x.asleep).reduce((a, x) => a + nearestBed(o.s, x), 0);
     slides.sort((a, b) => score(a) - score(b) || (b.carried ? 1 : 0) - (a.carried ? 1 : 0));
     const g = slides[0];
-    greedy = { pick: g.label, gap: g.total === null ? 'dead' : `+${g.total - sol.par}` };
+    const gap = g.total !== null ? `+${g.total - sol.par}` : g.unknown ? `미판정(${BCAP2})` : `dead${g.s.mode === 'failed' ? '' : ` (소진 ${g.explored})`}`;
+    greedy = { pick: g.label, gap };
   }
   return { t: t0, options: opts.length, ok, opt, unk, detail: detail.join(' '), greedy };
 }

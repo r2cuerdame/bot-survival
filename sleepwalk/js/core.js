@@ -341,8 +341,10 @@ export function solveFrom(start, opts = {}) {
   const fast = Boolean(opts.fast);
   const maxPerTick = opts.maxSlidesPerTick ?? 1;
   const maxStates = opts.maxStates ?? 400000;
+  // slidesThisTick: slides already spent on start's current tick (e.g. re-solving right after a branch slide),
+  // so the per-tick limit also holds across the branch boundary.
   const best = new Map();
-  let head = [{ s: start, st: 0, path: [] }];
+  let head = [{ s: start, st: opts.slidesThisTick ?? 0, path: [] }];
   let tail = [];
   let explored = 0;
   while (head.length || tail.length) {
@@ -459,7 +461,7 @@ export function branchAudit(stage, solution, opts = {}) {
         alts.push(`${o.label}:dead`);
         continue;
       }
-      const r = solveFrom(o.s, cap);
+      const r = solveFrom(o.s, { ...cap, slidesThisTick: o.slid || 0 });
       if (!r.solved && !r.exhausted) {
         unknown += 1;
         alts.push(`${o.label}:?`);
