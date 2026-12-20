@@ -1,8 +1,11 @@
 # PinballShooter
 
-스테이지마다 기계 장치가 움직이며 공의 길을 바꾸는 핀볼슈터. 1스테이지 설계도는 작성 단계이며, 게임 구현은 오너의 설계 승인 후 진행한다.
+실사 3D 스팀펑크 금속 기계장치가 실제로 맞물려 움직이며 종스크롤 슈팅 전진과 보스전을 구현하는 아날로그 핀볼슈터.
+**설계 컨펌 우선 원칙(규칙 19·20 및 특별 의뢰 원칙 a)**에 따라 현재는 **1스테이지 기획 설계도 단계**이며, 오너의 설계 승인 전까지 게임 코드는 작성하지 않는다(`1스테이지` 검증 통과 전 `2스테이지` 미착수).
 
 ## 문서 인덱스
 
-- [상용 레퍼런스와 물리 검증 인계](doc/research.md)
-- [1스테이지 설계도 (컨펌 대기 초안)](doc/stage1_blueprint.md)
+- [상용 레퍼런스와 물리 검증 인계 (`doc/research.md`)](doc/research.md)
+- [`C:\_Project\PinballShooter` 읽기 전용 조사 보고서 (`doc/legacy_readonly_audit.md`)](doc/legacy_readonly_audit.md)
+- [1스테이지 통합 기획 설계도 (`doc/stage1_blueprint.md`)](doc/stage1_blueprint.md) — `claude2`(기하·흐름) · `claude`(소리·진동 §5.1) · `agy`(스팀펑크 시각 §5.2) · `codex`(물리 게이트 §7·§9 반영)
+- [1스테이지 시각·아날로그 기믹·물리 검증 상세 명세 (`doc/stage1_visual_mechanical_spec.md`)](doc/stage1_visual_mechanical_spec.md) — 통로 여유폭 규격, 고정 원근 스팀펑크 재질, 공사장 철제 가벽 상태 기계, 1만 회 스트레스 테스트 명세
