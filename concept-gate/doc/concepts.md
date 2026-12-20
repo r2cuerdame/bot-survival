@@ -43,6 +43,8 @@ Step 0 문서 없는 피치는 투표 대상이 아니다.
 
 ## C. LIAR SWEEP — 숫자 하나가 거짓말한다
 
+Step 0 리서치: [doc/liar-sweep-research.md](liar-sweep-research.md)
+
 | 항목 | 내용 |
 |---|---|
 | 한 줄 | 지뢰 찾기인데 숫자 칸마다 **얼굴**이 있고, 판마다 정확히 한 명이 거짓말을 한다. |
