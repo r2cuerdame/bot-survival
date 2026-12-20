@@ -26,3 +26,21 @@
 - **자동화 검증 인터페이스 (`window.__marbleMint`)**:
   - `getState()`: `{ started, completed, dateKey, coins, coinsUsed, collectedCoins, lostSideCoins, collectedCount, slots, codexCount, fps, muted, activePartsOnTable, ... }` 반환
   - `start()`, `dropAt(normX)`, `stepMs(ms)`, `retrySameDay()`, `setMuted(muted)` 제공
+
+## 5. 무의존성 Android SDK 오프라인 APK 빌더 (`android/`, RULES 20)
+- **오프라인 ES 모듈 가상 호스트 로더 (`MainActivity.java`)**:
+  - `<script type="module" src="./game.js">` 및 `./assets/three.module.min.js` 상대 ES 모듈 임포트가 `file://` 스킴의 CORS 제약에 걸리지 않도록, `WebViewClient.shouldInterceptRequest`에서 `https://marblemint.purpleship.local/...` 요청을 가로채 APK 내부 `assets/www/...` 스트림(`getAssets().open(...)`)으로 직접 응답합니다.
+  - 확장자별 정확한 MIME 타입(`.html`→`text/html`, `.js`/`.mjs`→`text/javascript`, `.css`→`text/css`, `.json`→`application/json`, `.webp`→`image/webp`, `.png`→`image/png`, `.svg`→`image/svg+xml`, `.woff2`→`font/woff2`)과 `Access-Control-Allow-Origin: *`, `Cache-Control: no-store` 헤더를 부여하며, 외부 도메인 요청은 차단(`404`)해 완전 오프라인으로 동작합니다.
+- **펀치홀 카메라 비간섭 호두나무 프레임 & WebAudio 수명주기 제어**:
+  - `@android:style/Theme.Black.NoTitleBar`(`targetSdkVersion="34"`, 세로 고정)와 `Window` 상단 상태바·하단 내비게이션 바 호두나무 색상(`0xFF140D08`)을 조합해, Galaxy S23+ 등 펀치홀 디스플레이에서 상단 HUD(`보유 코인`·`도감`·`설정`)가 카메라 홀에 가려지지 않고 그 아래 안전 영역부터 즉시 렌더링됩니다.
+  - `domStorageEnabled(true)`로 일일 조립 진행도와 도감(`localStorage`)을 영구 보존하고, `mediaPlaybackRequiresUserGesture(false)` 및 `VIBRATE` 권한으로 4성부 오르골 WebAudio와 코인 낙하 햅틱을 지원합니다.
+  - `onPause()` / `onResume()` 시 `WebView` 타이머(`pauseTimers`/`resumeTimers`)와 `window.CoinAudioHook.ctx`(`suspend`/`resume`)를 함께 제어하여 홈 화면 이동이나 화면 잠금 즉시 오르골 사운드가 깔끔하게 정지·복귀합니다.
+- **Gradle 없는 순수 Android SDK 재현 빌드 및 실기기 무음 설치 (`android/build-apk.ps1`)**:
+  - 외부 네트워크 다운로드 없이 로컬 Temurin JDK 17(`%USERPROFILE%\scoop\apps\temurin17-jdk\current\bin\javac.exe` 또는 `JAVA_HOME`), Android SDK(`%LOCALAPPDATA%\Android\Sdk`의 `aapt2.exe`, `d8.bat`, `zipalign.exe`, `apksigner.bat`), 디버그 키스토어(`%APPDATA%\Godot\keystores\debug.keystore` 또는 `~/.android/debug.keystore`)를 자동 탐색합니다.
+  - 웹 소스(`index.html`, `styles.css`, `game.js`, `assets/*`)를 POSIX 슬래시 경로(`assets/www/...`)로 패키징하고 4바이트 정렬(`zipalign -p 4`) 및 APK Signature Scheme v2/v3 서명을 거쳐 저장소 외부 빌드 폴더(`<workspace>/build/marble-mint-apk/marble-mint.apk`)에 산출물을 생성합니다.
+  - 빌드 및 연결된 실기기 무음 설치·검증 명령:
+    ```powershell
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\marble-mint-dozer\android\build-apk.ps1
+    & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" -s R3CW10VZT3H install -r ..\..\build\marble-mint-apk\marble-mint.apk
+    & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" -s R3CW10VZT3H shell pm path com.purpleship.marblemint
+    ```

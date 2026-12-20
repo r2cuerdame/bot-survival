@@ -16,3 +16,8 @@ selftick/
 node_modules/
 check/*.json
 *.png.tmp
+build/
+*.apk
+*.idsig
+*.dex
+*.class
