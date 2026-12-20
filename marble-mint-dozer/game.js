@@ -1998,8 +1998,27 @@ function isAnyModalOpen() {
   );
 }
 
+function isInsideDropZone(clientX, clientY) {
+  const rect = dom.shell.getBoundingClientRect();
+  const localX = clientX - rect.left;
+  const localY = clientY - rect.top;
+  const hudBottom = dom.hudTop ? dom.hudTop.offsetHeight + 4 : 124;
+  const crownTopY = worldToShellPx(0, 3.65, -5.05).y - 12;
+  const minDropY = Math.max(hudBottom, crownTopY);
+  const maxDropY = worldToShellPx(0, 0, LIP_Z).y;
+  const minDropX = worldToShellPx(-BED_HALF_W - 0.85, 0, 0.5).x;
+  const maxDropX = worldToShellPx(BED_HALF_W + 0.85, 0, 0.5).x;
+  return (
+    localY >= minDropY &&
+    localY <= maxDropY &&
+    localX >= minDropX &&
+    localX <= maxDropX
+  );
+}
+
 dom.canvas.addEventListener('pointermove', (e) => {
   if (!state.started || isAnyModalOpen()) return;
+  if (!isInsideDropZone(e.clientX, e.clientY)) return;
   state.aimNormX = clientXToNormX(e.clientX);
 });
 
@@ -2007,6 +2026,7 @@ dom.canvas.addEventListener('pointerdown', (e) => {
   if (!e.isPrimary) return;
   if (typeof e.button === 'number' && e.button > 0) return;
   if (!state.started || isAnyModalOpen()) return;
+  if (!isInsideDropZone(e.clientX, e.clientY)) return;
   e.preventDefault();
   const normX = clientXToNormX(e.clientX);
   state.aimNormX = normX;
