@@ -293,6 +293,13 @@ html, body {
   padding: 0 2px;
 }
 
+.objective-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 .room-title {
   font-size: 11px;
   font-weight: 800;
@@ -308,6 +315,33 @@ html, body {
   letter-spacing: 0.06em;
   color: var(--cyan);
   white-space: nowrap;
+}
+
+.speed-btn {
+  height: 24px;
+  padding: 0 8px;
+  border: 1.2px solid rgba(255, 196, 92, 0.62);
+  background: rgba(14, 22, 50, 0.92);
+  color: #ffe28a;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+  transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease, transform 0.1s ease;
+}
+
+.speed-btn:active {
+  transform: translateY(1px);
+}
+
+.speed-btn.active {
+  color: #161004;
+  border-color: #fff2be;
+  background: linear-gradient(135deg, #ffe082, #ff9f43);
+  box-shadow: 0 0 12px rgba(255, 196, 92, 0.65);
 }
 
 .room-tabs {
@@ -552,6 +586,17 @@ html, body {
   .result-copy h2 {
     font-size: 15px;
   }
+  .room-title {
+    font-size: 10.5px;
+  }
+  .objective-controls {
+    gap: 4px;
+  }
+  .speed-btn {
+    height: 22px;
+    padding: 0 6px;
+    font-size: 9.5px;
+  }
 }
 
 @media (min-height: 740px) {
@@ -581,5 +626,10 @@ html, body {
   .room-tab {
     height: 40px;
     font-size: 12px;
+  }
+  .speed-btn {
+    height: 26px;
+    padding: 0 10px;
+    font-size: 11px;
   }
 }

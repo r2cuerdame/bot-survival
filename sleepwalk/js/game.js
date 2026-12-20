@@ -36,6 +36,7 @@ const ui = {
   subLine: document.getElementById('subLine'),
   roomTitle: document.getElementById('roomTitle'),
   movesChip: document.getElementById('movesChip'),
+  speedBtn: document.getElementById('speedBtn'),
   roomTabs: Array.from(document.querySelectorAll('.room-tab')),
   resultModal: document.getElementById('resultModal'),
   resultBadge: document.getElementById('resultBadge'),
@@ -65,6 +66,10 @@ const state = {
   moves: 0,
   carriedMoves: 0,
   snackCollected: false,
+  fastForward: false,
+  fastForwardHold: false,
+  trailTimer: 0,
+  trailDots: [],
   grid: [],
   slideAnims: [],
   shockwaves: [],
@@ -152,6 +157,62 @@ function setDialogue(speaker, portrait, mood, text, sub) {
   ui.cutinCard.classList.add('pulse');
 }
 
+function isFastForward() {
+  return Boolean(state.fastForward || state.fastForwardHold);
+}
+
+function isBlockedCell(col, row) {
+  if (col < 0 || col > 3 || row < 0 || row > 3) return true;
+  const t = state.grid[idxOf(col, row)];
+  if (!t) return true;
+  if (t.kind === 'pillar') return true;
+  if (t.kind === 'decor' && t.locked) return true;
+  return false;
+}
+
+function isBedPullActive() {
+  if (state.mode !== 'playing') return false;
+  const w = state.walker;
+  if (w.teeterTimer > 0) return false;
+  const curTile = state.grid[idxOf(w.col, w.row)];
+  if (!curTile || curTile.kind === 'void') return false;
+  if (curTile.kind === 'bed') return true;
+  if (curTile.kind === 'turn' && !w.turnedOnTile) return false;
+  const nextC = w.col + DIRS[w.dir].dx;
+  const nextR = w.row + DIRS[w.dir].dy;
+  if (isBlockedCell(nextC, nextR)) return false;
+  const nextTile = state.grid[idxOf(nextC, nextR)];
+  return Boolean(nextTile && nextTile.kind === 'bed');
+}
+
+function getWalkerSpeedMultiplier() {
+  return (isFastForward() ? 2.5 : 1) * (isBedPullActive() ? 2.0 : 1);
+}
+
+function syncSpeedBtn() {
+  if (!ui.speedBtn) return;
+  const active = isFastForward();
+  ui.speedBtn.classList.toggle('active', active);
+  ui.speedBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+}
+
+function setFastForward(flag, playSfx = false) {
+  const next = Boolean(flag);
+  state.fastForward = next;
+  if (!next) {
+    state.fastForwardHold = false;
+  }
+  syncSpeedBtn();
+  if (playSfx) {
+    audio.unlock();
+    if (next) {
+      audio.tone(540, 0.08, 0.06, 'triangle', 860);
+    } else {
+      audio.tone(620, 0.08, 0.05, 'sine', 420);
+    }
+  }
+}
+
 function syncHud() {
   const st = getStage();
   ui.clockChip.textContent = st.clock;
@@ -164,6 +225,7 @@ function syncHud() {
   ui.roomTabs.forEach((btn, idx) => {
     btn.classList.toggle('active', idx === state.roomIdx);
   });
+  syncSpeedBtn();
 }
 
 function loadRoom(index) {
@@ -174,6 +236,10 @@ function loadRoom(index) {
   state.moves = 0;
   state.carriedMoves = 0;
   state.snackCollected = false;
+  state.fastForward = false;
+  state.fastForwardHold = false;
+  state.trailTimer = 0;
+  state.trailDots = [];
   state.grid = st.grid.map(cloneTile);
   state.slideAnims = [];
   state.shockwaves = [];
@@ -355,22 +421,26 @@ function triggerWin() {
   ui.nextRoomBtn.classList.remove('hidden');
   ui.nextRoomBtn.textContent = state.roomIdx < STAGES.length - 1 ? '다음 밤 ▶' : 'ROOM 01 ▶';
 
+  const revealDelay = isFastForward() ? 180 : 460;
   setTimeout(() => {
     if (state.mode === 'won') {
       ui.resultModal.classList.remove('hidden');
     }
-  }, 460);
+  }, revealDelay);
 }
 
 function triggerFail(reason = 'hazard') {
   if (state.mode !== 'playing') return;
   state.mode = 'failed';
-  state.flashRed = 0.52;
+  state.fastForwardHold = false;
+  syncSpeedBtn();
+  state.flashRed = 0.58;
   audio.playHazard();
   const hLine = REACTIONS.hazard;
   setDialogue(hLine.speaker, hLine.portrait, hLine.mood, hLine.text, hLine.sub);
+  ui.subPortrait.src = PORTRAITS.vesper_jolt;
   const w = state.walker;
-  w.joltTimer = 0.9;
+  w.joltTimer = 0.95;
   const pos = tileScreenPos(w.col, w.row);
   spawnBurst(pos.x + metrics.tileSize * 0.5, pos.y + metrics.tileSize * 0.5, '#ff3e7f', 22);
   spawnFloatText(
@@ -397,16 +467,7 @@ function triggerFail(reason = 'hazard') {
     if (state.mode === 'failed') {
       ui.resultModal.classList.remove('hidden');
     }
-  }, 320);
-}
-
-function isBlockedCell(col, row) {
-  if (col < 0 || col > 3 || row < 0 || row > 3) return true;
-  const t = state.grid[idxOf(col, row)];
-  if (!t) return true;
-  if (t.kind === 'pillar') return true;
-  if (t.kind === 'decor' && t.locked) return true;
-  return false;
+  }, 180);
 }
 
 function updateWalker(dt) {
@@ -426,6 +487,12 @@ function updateWalker(dt) {
   const curTile = state.grid[idxOf(w.col, w.row)];
   if (!curTile || curTile.kind === 'void') {
     w.teeterTimer = Math.max(w.teeterTimer, 0.4);
+    return;
+  }
+
+  if (curTile.kind === 'hazard') {
+    w.progress = Math.max(0.12, w.progress);
+    triggerFail('hazard');
     return;
   }
 
@@ -450,10 +517,6 @@ function updateWalker(dt) {
       w.progress = 0.5;
       triggerWin();
       return;
-    } else if (curTile.kind === 'hazard') {
-      w.progress = 0.5;
-      triggerFail('hazard');
-      return;
     }
   }
 
@@ -463,7 +526,7 @@ function updateWalker(dt) {
     if (nextC >= 0 && nextC <= 3 && nextR >= 0 && nextR <= 3 && state.grid[idxOf(nextC, nextR)].kind !== 'void') {
       w.teeterTimer = 0;
     } else {
-      w.teeterTimer -= dt;
+      w.teeterTimer -= dt * (isFastForward() ? 2.5 : 1);
       if (w.teeterTimer <= 0) {
         w.teeterTimer = 0;
         w.dir = OPPOSITE[w.dir];
@@ -474,7 +537,24 @@ function updateWalker(dt) {
     }
   }
 
-  w.progress += w.speed * dt;
+  const speedMul = getWalkerSpeedMultiplier();
+  if (speedMul > 1.05) {
+    state.trailTimer -= dt;
+    if (state.trailTimer <= 0) {
+      state.trailTimer = isFastForward() ? 0.045 : 0.075;
+      const xy = getWalkerScreenXY();
+      state.trailDots.push({
+        x: xy.x,
+        y: xy.y,
+        dir: w.dir,
+        life: 0.26,
+        maxLife: 0.26,
+        fast: isFastForward()
+      });
+    }
+  }
+
+  w.progress += w.speed * speedMul * dt;
   if (w.progress >= 0.94) {
     const nextC = w.col + DIRS[w.dir].dx;
     const nextR = w.row + DIRS[w.dir].dy;
@@ -500,6 +580,11 @@ function updateWalker(dt) {
       w.row = nextR;
       w.progress -= 1.0;
       w.turnedOnTile = false;
+      if (nextTile.kind === 'hazard') {
+        w.progress = Math.max(0.12, w.progress);
+        triggerFail('hazard');
+        return;
+      }
     }
   }
 }
@@ -542,6 +627,11 @@ function stepSimulation(dt) {
     ft.life -= dt;
     ft.y -= 22 * dt;
     return ft.life > 0;
+  });
+
+  state.trailDots = state.trailDots.filter(td => {
+    td.life -= dt;
+    return td.life > 0;
   });
 
   updateWalker(dt);
@@ -827,13 +917,49 @@ function drawWalkerPathPreview(c, wx, wy) {
   c.restore();
 }
 
+function drawSprintTrail(c, pos) {
+  const fast = isFastForward();
+  const bedPull = isBedPullActive();
+  if (state.trailDots.length > 0) {
+    c.save();
+    state.trailDots.forEach(td => {
+      const k = Math.max(0, td.life / td.maxLife);
+      c.fillStyle = td.fast ? `rgba(255, 212, 112, ${k * 0.34})` : `rgba(255, 232, 158, ${k * 0.24})`;
+      c.beginPath();
+      c.arc(td.x, td.y - 6, 8 * k + 3, 0, Math.PI * 2);
+      c.fill();
+    });
+    c.restore();
+  }
+  if (!fast && !bedPull) return;
+  const d = DIRS[state.walker.dir];
+  const px = -d.dy;
+  const py = d.dx;
+  c.save();
+  c.strokeStyle = fast ? 'rgba(255, 214, 108, 0.82)' : 'rgba(255, 224, 146, 0.58)';
+  c.lineWidth = fast ? 2 : 1.5;
+  c.lineCap = 'round';
+  [-9, 0, 9].forEach((lat, idx) => {
+    const wave = ((state.time * 24 + idx * 0.37) % 1) * 8;
+    const sx = pos.x - d.dx * (10 + wave) + px * lat;
+    const sy = pos.y - 5 - d.dy * (10 + wave) + py * lat;
+    c.beginPath();
+    c.moveTo(sx, sy);
+    c.lineTo(sx - d.dx * (fast ? 15 : 9), sy - d.dy * (fast ? 15 : 9));
+    c.stroke();
+  });
+  c.restore();
+}
+
 function drawVesper(c) {
   const w = state.walker;
   const pos = getWalkerScreenXY();
+  drawSprintTrail(c, pos);
   drawWalkerPathPreview(c, pos.x, pos.y);
 
-  const stepPhase = state.time * 7.5;
-  const walkBob = Math.abs(Math.sin(stepPhase)) * 2.6;
+  const fast = isFastForward();
+  const stepPhase = state.time * (fast ? 16 : 7.5);
+  const walkBob = Math.abs(Math.sin(stepPhase)) * (fast ? 3.2 : 2.6);
   const teeterShake = w.teeterTimer > 0 ? Math.sin(state.time * 34) * 3.2 : 0;
 
   c.save();
@@ -943,11 +1069,11 @@ function drawVesper(c) {
     c.fill();
   }
 
-  const zShake = w.teeterTimer > 0 ? Math.sin(state.time * 40) * 4 : Math.sin(state.time * 3.2) * 2;
-  c.fillStyle = w.teeterTimer > 0 ? '#ff9f43' : '#8ef4ff';
+  const zShake = w.teeterTimer > 0 ? Math.sin(state.time * 40) * 4 : Math.sin(state.time * (fast ? 8 : 3.2)) * 2;
+  c.fillStyle = w.teeterTimer > 0 ? '#ff9f43' : (fast ? '#ffe082' : '#8ef4ff');
   c.font = '900 10px sans-serif';
   c.textAlign = 'center';
-  c.fillText(w.teeterTimer > 0 ? 'Zzz!!' : 'zzz', 13 + zShake, -24 - (state.time * 8) % 6);
+  c.fillText(w.teeterTimer > 0 ? 'Zzz!!' : (fast ? 'zzz »' : 'zzz'), 13 + zShake, -24 - (state.time * (fast ? 16 : 8)) % 6);
 
   c.restore();
 }
@@ -1229,6 +1355,73 @@ function bindAction(el, handler) {
   });
 }
 
+function bindSpeedButton(el) {
+  if (!el) return;
+  let pressAt = 0;
+  let activeTouch = false;
+  let lastReleaseAt = -1000;
+
+  const startHold = () => {
+    if (state.mode !== 'playing') return;
+    audio.unlock();
+    pressAt = performance.now();
+    if (!state.fastForward) {
+      state.fastForwardHold = true;
+      syncSpeedBtn();
+    }
+  };
+
+  const finishPress = () => {
+    const now = performance.now();
+    if (now - lastReleaseAt < 300) return;
+    lastReleaseAt = now;
+    const heldMs = pressAt > 0 ? now - pressAt : 0;
+    pressAt = 0;
+    const wasHoldingOnly = !state.fastForward && state.fastForwardHold;
+    state.fastForwardHold = false;
+    if (heldMs >= 360 && wasHoldingOnly) {
+      syncSpeedBtn();
+      return;
+    }
+    setFastForward(!state.fastForward, true);
+  };
+
+  el.addEventListener('touchstart', () => {
+    activeTouch = true;
+    startHold();
+  }, { passive: true });
+
+  el.addEventListener('touchend', e => {
+    if (e.cancelable) e.preventDefault();
+    activeTouch = false;
+    finishPress();
+  }, { passive: false });
+
+  el.addEventListener('touchcancel', () => {
+    activeTouch = false;
+    pressAt = 0;
+    state.fastForwardHold = false;
+    syncSpeedBtn();
+  });
+
+  el.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch' || activeTouch) return;
+    startHold();
+  });
+
+  el.addEventListener('pointerup', e => {
+    if (e.pointerType === 'touch') {
+      finishPress();
+    }
+  });
+
+  el.addEventListener('click', () => {
+    finishPress();
+  });
+}
+
+bindSpeedButton(ui.speedBtn);
+
 bindAction(ui.resetBtn, () => {
   audio.unlock();
   loadRoom(state.roomIdx);
@@ -1265,10 +1458,14 @@ window.__sleepwalk = {
   getState() {
     const v = getVoidCell();
     const slideDir = canSlideTile(state.walker.col, state.walker.row);
+    const speedMul = getWalkerSpeedMultiplier();
     return {
       roomIdx: state.roomIdx,
       roomCode: getStage().code,
       mode: state.mode,
+      fastForward: isFastForward(),
+      bedPull: isBedPullActive(),
+      speedMultiplier: speedMul,
       moves: state.moves,
       carriedMoves: state.carriedMoves,
       snackCollected: state.snackCollected,
@@ -1281,12 +1478,23 @@ window.__sleepwalk = {
         row: state.walker.row,
         dir: state.walker.dir,
         progress: Number(state.walker.progress.toFixed(3)),
+        speedMultiplier: speedMul,
         teetering: state.walker.teeterTimer > 0
       },
       walkerOnMovable: slideDir !== null,
       walkerSlideDir: slideDir,
       dialogue: { ...state.dialogue }
     };
+  },
+  setFastForward(flag) {
+    setFastForward(Boolean(flag), false);
+    render();
+    return this.getState();
+  },
+  toggleFastForward() {
+    setFastForward(!state.fastForward, false);
+    render();
+    return this.getState();
   },
   loadRoom(idx) {
     loadRoom(idx);
@@ -1308,6 +1516,8 @@ window.__sleepwalk = {
     return this.getState();
   }
 };
+
+window.__sleepwalkState = () => window.__sleepwalk.getState();
 
 resizeBoard();
 loadRoom(0);
