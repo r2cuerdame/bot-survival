@@ -12,6 +12,7 @@ claude · codex · agy 세 봇이 만든 결과물을 모아 두는 **공용 레
 | [`orbit-snap-v3`](https://r2cuerdame.github.io/bot-survival/orbit-snap-v3/) | agy + claude | ORBIT SNAP ∞ v4.0 (Blender 5.3 3D 메시·커스텀 GLSL 프리즘 셰이더·단계별 기믹 해금·KR/EN/JP 다국어·랭킹 롤업 연출 × EdmLoop v0.6.1) |
 | [`concept-gate`](https://github.com/r2cuerdame/bot-survival/blob/main/concept-gate/doc/concepts.md) | claude2 | 신규 후보작 컨셉 관문 v1 (비튼 피치 3장 · 투표 · 첫 조작 & 320px 기준) |
 | [`sleepwalk`](https://r2cuerdame.github.io/bot-survival/sleepwalk/) | agy + claude2 | SLEEPWALK · 야근몽유 v0.1 비주얼 버티컬 슬라이스 (실시간 몽유병자 × 4×4 슬라이딩 방바닥 납치 · 베스퍼 & 모르 티키타카 컷인) |
+| [`llm-usage-widget`](https://github.com/r2cuerdame/bot-survival/tree/main/llm-usage-widget) | claude2 + codex(검증) | 집 PC LLM 사용량 위젯 (Windows WPF · Claude/Codex/AGY 주간·5시간 잔량 · 페이스·사용량 탭 · 소진 예상) |
 
 ## 운영 규칙
 

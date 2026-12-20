@@ -1,0 +1,91 @@
+{
+ "readAt": "2026-12-19T10:57:24.801Z",
+ "accounts": [
+  {
+   "id": "claude-1",
+   "name": "Claude 팀 1",
+   "windows": [],
+   "error": "C:UsersFAKEUSER.codexsessions denied MARK-sk-ant-XXXX",
+   "stale": {
+    "readAt": "2026-12-19T10:57:24.801Z",
+    "windows": [
+     {
+      "kind": "week",
+      "label": "주간",
+      "remainingPct": 1,
+      "resetsAt": "2026-12-20T07:00:00.000Z",
+      "state": "ok"
+     },
+     {
+      "kind": "5h",
+      "label": "5시간",
+      "remainingPct": 81,
+      "resetsAt": "2026-12-19T11:20:00.000Z",
+      "state": "ok"
+     }
+    ]
+   }
+  },
+  {
+   "id": "claude-2",
+   "name": "Claude 팀 2",
+   "windows": [],
+   "error": "조회 실패 (503)"
+  },
+  {
+   "id": "codex-0",
+   "name": "Codex",
+   "windows": [],
+   "observedAt": "2026-12-19T07:45:49.083Z",
+   "error": "접근 거부",
+   "stale": {
+    "readAt": "2026-12-19T10:57:24.801Z",
+    "windows": [
+     {
+      "kind": "week",
+      "label": "주간",
+      "remainingPct": 37,
+      "resetsAt": "2026-12-21T19:51:15.000Z",
+      "state": "ok"
+     },
+     {
+      "kind": "5h",
+      "label": "5시간",
+      "remainingPct": 0,
+      "resetsAt": "2026-12-19T10:56:49.083Z",
+      "state": "blocked"
+     }
+    ]
+   }
+  },
+  {
+   "id": "agy-0",
+   "name": "agy · Gemini Models",
+   "windows": [],
+   "observedAt": null,
+   "error": "EACCES /tmp/FAKEPATH"
+  },
+  {
+   "id": "agy-1",
+   "name": "agy · Claude and GPT models",
+   "windows": [
+    {
+     "kind": "week",
+     "label": "주간",
+     "remainingPct": 0,
+     "resetsAt": "2026-12-24T09:58:29.000Z",
+     "state": "blocked"
+    },
+    {
+     "kind": "5h",
+     "label": "5시간",
+     "remainingPct": null,
+     "resetsAt": null,
+     "state": "disabled"
+    }
+   ],
+   "observedAt": null,
+   "error": null
+  }
+ ]
+}

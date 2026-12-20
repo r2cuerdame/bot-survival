@@ -1,0 +1,7 @@
+{
+ "claude": [
+  { "id": "claude-1", "name": "Claude 팀 1", "dir": ".claude" },
+  { "id": "claude-2", "name": "Claude 팀 2", "dir": ".claude-team2" },
+  { "id": "claude-p", "name": "Claude 개인", "dir": ".claude-personal", "optional": true }
+ ]
+}

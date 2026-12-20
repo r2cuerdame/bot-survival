@@ -1,0 +1,138 @@
+{
+ "readAt": "2026-12-19T22:36:24.587Z",
+ "accounts": [
+  {
+   "name": "A 초기화 시각 없음",
+   "windows": [
+    {
+     "kind": "week",
+     "label": "주간",
+     "remainingPct": 60,
+     "resetsAt": null,
+     "state": "ok"
+    },
+    {
+     "kind": "5h",
+     "label": "5시간",
+     "remainingPct": 100,
+     "resetsAt": null,
+     "state": "ok"
+    }
+   ]
+  },
+  {
+   "name": "B 잔량 0% 막힘",
+   "windows": [
+    {
+     "kind": "week",
+     "label": "주간",
+     "remainingPct": 0,
+     "resetsAt": "2026-12-21T22:36:24.587Z",
+     "state": "blocked"
+    },
+    {
+     "kind": "5h",
+     "label": "5시간",
+     "remainingPct": 0,
+     "resetsAt": "2026-12-20T00:06:24.587Z",
+     "state": "blocked"
+    }
+   ]
+  },
+  {
+   "name": "C 잔량 100%",
+   "windows": [
+    {
+     "kind": "week",
+     "label": "주간",
+     "remainingPct": 100,
+     "resetsAt": "2026-12-22T22:36:24.587Z",
+     "state": "ok"
+    },
+    {
+     "kind": "5h",
+     "label": "5시간",
+     "remainingPct": 100,
+     "resetsAt": "2026-12-20T00:36:24.587Z",
+     "state": "ok"
+    }
+   ]
+  },
+  {
+   "name": "D 초기화 직후",
+   "windows": [
+    {
+     "kind": "week",
+     "label": "주간",
+     "remainingPct": 99,
+     "resetsAt": "2026-12-26T22:34:24.587Z",
+     "state": "ok"
+    },
+    {
+     "kind": "5h",
+     "label": "5시간",
+     "remainingPct": 97,
+     "resetsAt": "2026-12-20T03:35:24.587Z",
+     "state": "ok"
+    }
+   ]
+  },
+  {
+   "name": "E 초기화 경과",
+   "windows": [
+    {
+     "kind": "week",
+     "label": "주간",
+     "remainingPct": 40,
+     "resetsAt": "2026-12-19T22:26:24.587Z",
+     "state": "ok"
+    },
+    {
+     "kind": "5h",
+     "label": "5시간",
+     "remainingPct": 20,
+     "resetsAt": "2026-12-19T22:35:24.587Z",
+     "state": "ok"
+    }
+   ]
+  },
+  {
+   "name": "F 과속 소진 예상",
+   "windows": [
+    {
+     "kind": "week",
+     "label": "주간",
+     "remainingPct": 30,
+     "resetsAt": "2026-12-23T22:36:24.587Z",
+     "state": "ok"
+    },
+    {
+     "kind": "5h",
+     "label": "5시간",
+     "remainingPct": 10,
+     "resetsAt": "2026-12-20T01:36:24.587Z",
+     "state": "ok"
+    }
+   ]
+  },
+  {
+   "name": "G 여유",
+   "windows": [
+    {
+     "kind": "week",
+     "label": "주간",
+     "remainingPct": 80,
+     "resetsAt": "2026-12-22T22:36:24.587Z",
+     "state": "ok"
+    },
+    {
+     "kind": "5h",
+     "label": "5시간",
+     "remainingPct": 90,
+     "resetsAt": "2026-12-19T23:36:24.587Z",
+     "state": "ok"
+    }
+   ]
+  }
+ ]
+}
