@@ -342,6 +342,7 @@ function triggerWin() {
 
   const st = getStage();
   const rank = state.moves <= st.par + 1 && state.snackCollected ? 'S' : (state.moves <= st.par + 3 ? 'A' : 'B');
+  ui.resultModal.dataset.outcome = 'won';
   ui.resultBadge.textContent = `${st.code} CLEAR · 강제 퇴근 승인`;
   ui.resultPortrait.src = PORTRAITS.vesper_snug;
   ui.resultHeading.textContent = '황금 침대 착륙 성공!';
@@ -350,6 +351,8 @@ function triggerWin() {
   ui.statMoves.textContent = `${state.moves}`;
   ui.statSnack.textContent = state.snackCollected ? '★ 푸딩 확보' : '미확보';
   ui.statRank.textContent = rank;
+  ui.retryModalBtn.textContent = '다시 하기';
+  ui.nextRoomBtn.classList.remove('hidden');
   ui.nextRoomBtn.textContent = state.roomIdx < STAGES.length - 1 ? '다음 밤 ▶' : 'ROOM 01 ▶';
 
   setTimeout(() => {
@@ -359,18 +362,42 @@ function triggerWin() {
   }, 460);
 }
 
-function triggerHazardBounce() {
-  state.flashRed = 0.42;
+function triggerFail(reason = 'hazard') {
+  if (state.mode !== 'playing') return;
+  state.mode = 'failed';
+  state.flashRed = 0.52;
   audio.playHazard();
   const hLine = REACTIONS.hazard;
   setDialogue(hLine.speaker, hLine.portrait, hLine.mood, hLine.text, hLine.sub);
   const w = state.walker;
+  w.joltTimer = 0.9;
   const pos = tileScreenPos(w.col, w.row);
-  spawnBurst(pos.x + metrics.tileSize * 0.5, pos.y + metrics.tileSize * 0.5, '#ff3e7f', 18);
-  spawnFloatText(pos.x + metrics.tileSize * 0.5, pos.y + 12, '출근 도장 회피!', '#ff6b9d');
-  w.dir = OPPOSITE[w.dir];
-  w.progress = 0.56;
-  w.joltTimer = 0.6;
+  spawnBurst(pos.x + metrics.tileSize * 0.5, pos.y + metrics.tileSize * 0.5, '#ff3e7f', 22);
+  spawnFloatText(
+    pos.x + metrics.tileSize * 0.5,
+    pos.y + 12,
+    reason === 'alarm' ? '기상 알람 폭주!' : '강제 출근 판정!',
+    '#ff6b9d'
+  );
+
+  const st = getStage();
+  ui.resultModal.dataset.outcome = 'failed';
+  ui.resultBadge.textContent = `${st.code} OVERTIME · 강제 출근 판정`;
+  ui.resultPortrait.src = PORTRAITS.vesper_jolt;
+  ui.resultHeading.textContent = reason === 'alarm' ? '기상 알람이 울렸습니다!' : '토요일 출근문 진입!';
+  ui.resultQuote.textContent = `"${hLine.text}"`;
+  ui.resultSub.textContent = hLine.sub;
+  ui.statMoves.textContent = `${state.moves}`;
+  ui.statSnack.textContent = state.snackCollected ? '★ 푸딩 확보' : '미확보';
+  ui.statRank.textContent = 'OT';
+  ui.retryModalBtn.textContent = '시간 되감기 ↻';
+  ui.nextRoomBtn.classList.add('hidden');
+
+  setTimeout(() => {
+    if (state.mode === 'failed') {
+      ui.resultModal.classList.remove('hidden');
+    }
+  }, 320);
 }
 
 function isBlockedCell(col, row) {
@@ -424,7 +451,8 @@ function updateWalker(dt) {
       triggerWin();
       return;
     } else if (curTile.kind === 'hazard') {
-      triggerHazardBounce();
+      w.progress = 0.5;
+      triggerFail('hazard');
       return;
     }
   }
@@ -484,7 +512,7 @@ function stepSimulation(dt) {
       syncHud();
     }
     if (state.alarmLeft <= 0) {
-      loadRoom(state.roomIdx);
+      triggerFail('alarm');
       return;
     }
   }
@@ -1140,6 +1168,7 @@ canvas.addEventListener('pointerdown', e => {
     row: cell.row,
     startX: e.clientX,
     startY: e.clientY,
+    dragged: false,
     slid: false
   };
   canvas.setPointerCapture?.(e.pointerId);
@@ -1150,6 +1179,7 @@ canvas.addEventListener('pointermove', e => {
   const dx = e.clientX - pointerDown.startX;
   const dy = e.clientY - pointerDown.startY;
   if (Math.hypot(dx, dy) < 12) return;
+  pointerDown.dragged = true;
   const dir = canSlideTile(pointerDown.col, pointerDown.row);
   if (!dir) return;
   const want = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
@@ -1161,38 +1191,68 @@ canvas.addEventListener('pointermove', e => {
 
 canvas.addEventListener('pointerup', e => {
   if (!pointerDown || pointerDown.id !== e.pointerId) return;
-  if (!pointerDown.slid) {
+  if (canvas.hasPointerCapture?.(e.pointerId)) {
+    canvas.releasePointerCapture(e.pointerId);
+  }
+  if (!pointerDown.slid && !pointerDown.dragged) {
     executeSlide(pointerDown.col, pointerDown.row);
   }
   pointerDown = null;
 });
 
-canvas.addEventListener('pointercancel', () => {
+canvas.addEventListener('pointercancel', e => {
+  if (pointerDown && canvas.hasPointerCapture?.(e.pointerId)) {
+    canvas.releasePointerCapture(e.pointerId);
+  }
   pointerDown = null;
 });
 
-ui.resetBtn.addEventListener('click', () => {
+function bindAction(el, handler) {
+  let lastTriggerAt = -1000;
+  const invoke = () => {
+    const now = performance.now();
+    if (now - lastTriggerAt < 320) return;
+    lastTriggerAt = now;
+    handler();
+  };
+  el.addEventListener('touchend', e => {
+    if (e.cancelable) e.preventDefault();
+    invoke();
+  }, { passive: false });
+  el.addEventListener('pointerup', e => {
+    if (e.pointerType === 'touch') {
+      invoke();
+    }
+  });
+  el.addEventListener('click', () => {
+    invoke();
+  });
+}
+
+bindAction(ui.resetBtn, () => {
   audio.unlock();
   loadRoom(state.roomIdx);
 });
 
-ui.soundBtn.addEventListener('click', () => {
+bindAction(ui.soundBtn, () => {
   const on = audio.toggle();
   ui.soundBtn.style.opacity = on ? '1' : '0.45';
 });
 
 ui.roomTabs.forEach(btn => {
-  btn.addEventListener('click', () => {
+  bindAction(btn, () => {
     audio.unlock();
     loadRoom(Number(btn.dataset.room) || 0);
   });
 });
 
-ui.retryModalBtn.addEventListener('click', () => {
+bindAction(ui.retryModalBtn, () => {
+  audio.unlock();
   loadRoom(state.roomIdx);
 });
 
-ui.nextRoomBtn.addEventListener('click', () => {
+bindAction(ui.nextRoomBtn, () => {
+  audio.unlock();
   loadRoom((state.roomIdx + 1) % STAGES.length);
 });
 

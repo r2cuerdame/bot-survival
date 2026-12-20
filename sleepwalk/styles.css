@@ -141,6 +141,7 @@ html, body {
   font-size: 12px;
   font-weight: 800;
   cursor: pointer;
+  touch-action: manipulation;
   clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
 }
 
@@ -248,13 +249,12 @@ html, body {
 }
 
 .sub-line {
-  font-size: 10px;
+  font-size: 9.8px;
   font-weight: 500;
-  line-height: 1.25;
+  line-height: 1.24;
   color: var(--text-dim);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  word-break: keep-all;
 }
 
 .board-stage {
@@ -325,6 +325,7 @@ html, body {
   font-weight: 900;
   letter-spacing: 0.05em;
   cursor: pointer;
+  touch-action: manipulation;
   clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
   transition: all 0.16s ease;
 }
@@ -392,11 +393,48 @@ html, body {
   clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
 }
 
+.result-modal[data-outcome="failed"] .result-card {
+  border-color: var(--crimson);
+  box-shadow: 0 0 32px rgba(255, 62, 127, 0.36);
+}
+
+.result-modal[data-outcome="failed"] .result-badge {
+  color: #ffffff;
+  background: linear-gradient(90deg, var(--crimson), #ff76a8);
+}
+
+.result-modal[data-outcome="failed"] #resultPortrait {
+  border-color: var(--crimson);
+  box-shadow: 0 0 18px rgba(255, 62, 127, 0.45);
+}
+
+.result-modal[data-outcome="failed"] .rank-val {
+  color: var(--crimson);
+  text-shadow: 0 0 10px rgba(255, 62, 127, 0.75);
+}
+
+.result-modal[data-outcome="failed"] .result-actions {
+  grid-template-columns: 1fr;
+}
+
+.result-modal[data-outcome="failed"] .ghost-btn {
+  background: linear-gradient(135deg, var(--crimson), #ff759f);
+  color: #ffffff;
+  border: none;
+  box-shadow: 0 0 16px rgba(255, 62, 127, 0.45);
+}
+
+.action-btn.hidden {
+  display: none;
+}
+
 .result-copy h2 {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 900;
+  line-height: 1.25;
   color: #fff5d6;
   margin-bottom: 4px;
+  word-break: keep-all;
 }
 
 .result-copy p {
@@ -459,6 +497,7 @@ html, body {
   font-size: 12.5px;
   font-weight: 900;
   cursor: pointer;
+  touch-action: manipulation;
   clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
 }
 
@@ -497,6 +536,21 @@ html, body {
     width: 22px;
     height: 22px;
     font-size: 11px;
+  }
+  .cutin-card {
+    padding: 5px 7px;
+    gap: 7px;
+  }
+  .main-line {
+    font-size: 11px;
+    line-height: 1.26;
+  }
+  .sub-line {
+    font-size: 9.2px;
+    line-height: 1.2;
+  }
+  .result-copy h2 {
+    font-size: 15px;
   }
 }
 
