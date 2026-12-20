@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>SLEEPWALK · 야근몽유</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="bg-layer" aria-hidden="true"></div>
+  <div class="vignette-layer" aria-hidden="true"></div>
+
+  <main class="app-shell">
+    <header class="top-bar">
+      <div class="brand-group">
+        <span class="brand-title">SLEEPWALK</span>
+        <span class="clock-chip" id="clockChip">02:15 AM</span>
+      </div>
+      <div class="hud-pills">
+        <span class="hud-pill snack-pill" id="snackPill">푸딩 0/1</span>
+        <span class="hud-pill alarm-pill" id="alarmPill">기상 45.0s</span>
+        <button type="button" class="icon-btn" id="soundBtn" aria-label="사운드 전환">♪</button>
+        <button type="button" class="icon-btn" id="resetBtn" aria-label="다시 시작">↺</button>
+      </div>
+    </header>
+
+    <section class="cutin-card" id="cutinCard" data-speaker="morr">
+      <div class="portrait-frame">
+        <img id="mainPortrait" src="./assets/morr_smirk.webp" alt="캐릭터 초상화">
+        <img id="subPortrait" class="sub-portrait" src="./assets/vesper_sleep.webp" alt="보조 초상화">
+      </div>
+      <div class="dialogue-box">
+        <div class="speaker-row">
+          <span class="speaker-name" id="speakerName">모르 · MORR</span>
+          <span class="mood-tag" id="moodTag">ALERT</span>
+        </div>
+        <p class="main-line" id="mainLine">선 채로 기절해서 토요일 출근문으로 직진 중이야. 발밑 타일째 오른쪽으로 밀어!</p>
+        <p class="sub-line" id="subLine">베스퍼: "…제4조 야근 수당… 현관에 도장 찍으러… zzz"</p>
+      </div>
+    </section>
+
+    <section class="board-stage">
+      <div class="board-frame">
+        <canvas id="boardCanvas" width="320" height="328"></canvas>
+      </div>
+    </section>
+
+    <footer class="bottom-bar">
+      <div class="objective-row">
+        <span class="room-title" id="roomTitle">ROOM 01 · 현관 앞 강제 회군</span>
+        <span class="moves-chip" id="movesChip">0 SWIPE</span>
+      </div>
+      <div class="room-tabs" role="tablist" aria-label="스테이지 선택">
+        <button type="button" class="room-tab active" data-room="0">ROOM 01</button>
+        <button type="button" class="room-tab" data-room="1">ROOM 02</button>
+        <button type="button" class="room-tab" data-room="2">ROOM 03</button>
+      </div>
+    </footer>
+  </main>
+
+  <div class="result-modal hidden" id="resultModal" role="dialog" aria-modal="true">
+    <div class="result-card">
+      <div class="result-badge" id="resultBadge">FORCED CLOCK-OUT · 강제 퇴근 완료</div>
+      <div class="result-hero">
+        <img id="resultPortrait" src="./assets/vesper_snug.webp" alt="강제 퇴근 초상화">
+        <div class="result-copy">
+          <h2 id="resultHeading">침대 착륙 성공!</h2>
+          <p id="resultQuote">"…강제 퇴근 결재 완료… 내일 정오 전에 깨우는 자는 계약 해지야… 쿨…"</p>
+          <p class="result-sub" id="resultSub">모르: "휴, 오늘 밤 호위도 끝. 이제 내 연어캔 내놔."</p>
+        </div>
+      </div>
+      <div class="result-stats">
+        <div class="stat-cell">
+          <span class="stat-label">SWIPES</span>
+          <strong class="stat-val" id="statMoves">1</strong>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-label">SNACK</span>
+          <strong class="stat-val" id="statSnack">★ 획득</strong>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-label">RANK</span>
+          <strong class="stat-val rank-val" id="statRank">S</strong>
+        </div>
+      </div>
+      <div class="result-actions">
+        <button type="button" class="action-btn ghost-btn" id="retryModalBtn">다시 밀기</button>
+        <button type="button" class="action-btn primary-btn" id="nextRoomBtn">다음 밤 ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/game.js"></script>
+</body>
+</html>
