@@ -1,0 +1,7 @@
+# concept-gate
+
+신규 후보작을 만들기 전에 거치는 컨셉 관문. 피치 3장을 놓고 2/3 투표로 통과작을 고른 뒤 목업으로 넘어간다.
+
+## 문서 인덱스
+
+- [doc/concepts.md](doc/concepts.md) — 컨셉 관문 v1: PIPE KEEPER · SLEEPWALK · LIAR SWEEP 피치 3장과 판정 기준
