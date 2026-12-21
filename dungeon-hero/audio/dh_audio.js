@@ -1,0 +1,165 @@
+import { createAudio, THEMES, noteFreq, clear } from '../../shared-audio/js/index.js';
+import { tone, noise } from '../../shared-audio/js/voices.js';
+
+const T = THEMES.stone;
+const CHORD = [0, 2, 3];
+const OFFSET = { F: 0, W: 1, L: 2 };
+const STAGGER = 0.035;
+const MUTE_KEY = 'dungeonHero.muted';
+
+const num = (v, d) => (Number.isFinite(v) ? v : d);
+const elem = (e) => (OFFSET[e] != null ? e : 'F');
+
+export function elemFreq(e, lv) {
+  const k = OFFSET[elem(e)] + Math.max(0, Math.min(8, num(lv, 1) - 1));
+  return noteFreq(T, CHORD[k % 3] + 5 * Math.floor(k / 3));
+}
+
+function elemVoice(engine, t, e, f, o) {
+  const bus = o.bus || 'sfx';
+  const dur = o.dur || 0.22;
+  const gain = o.gain || 0.2;
+  if (e === 'F') {
+    tone(engine, t, { wave: 'sawtooth', freq: f, to: o.to, glide: o.glide, dur, gain: gain * 0.8, lp: 1800, lpq: 1.1, attack: 0.004, bus });
+    tone(engine, t, { wave: 'sine', freq: f / 2, dur: dur * 0.8, gain: gain * 0.5, bus });
+  } else if (e === 'W') {
+    tone(engine, t, { wave: 'sine', freq: f * 1.25, to: o.to || f * 0.82, glide: dur * 0.35, partials: [1, 2], amps: [1, 0.25], dur, gain, attack: 0.002, bus });
+  } else {
+    tone(engine, t, { wave: 'triangle', freq: f, to: o.to, glide: o.glide, partials: [1, 3], amps: [1, 0.2], dur, gain: gain * 1.1, attack: 0.002, bus });
+    noise(engine, t, { freq: 2300, q: 3, dur: 0.012, gain: gain * 2.2, bus });
+  }
+}
+
+const SOUNDS = {
+  S1(engine, t, d, bus) {
+    const v = engine.rand();
+    noise(engine, t, { freq: 1900 + v * 700, q: 1.5, dur: 0.03, gain: 0.75, bus });
+    tone(engine, t, { wave: 'sine', freq: 95 + v * 25, to: 52, dur: 0.04, gain: 0.12, bus });
+  },
+  S2(engine, t, d, bus) {
+    noise(engine, t, { type: 'bandpass', freq: 900, to: 420, q: 0.9, dur: 0.13, attack: 0.02, gain: 0.5, bus });
+    noise(engine, t + 0.12, { freq: 1600, q: 1.2, dur: 0.02, gain: 0.6, bus });
+    tone(engine, t + 0.12, { ...T.body, freq: 120, to: 44, dur: 0.09, gain: 0.32, bus });
+  },
+  S3(engine, t, d, bus) {
+    const e = elem(d.e);
+    const lv = num(d.lv, 2);
+    const f = elemFreq(e, lv);
+    elemVoice(engine, t, e, f, { dur: 0.28, gain: 0.2, bus });
+    elemVoice(engine, t + 0.045, e, f * 1.5, { dur: 0.26, gain: 0.14, bus });
+    tone(engine, t + 0.045, { wave: 'triangle', freq: f * 2, dur: 0.16, gain: 0.06 + 0.015 * Math.min(4, lv), lp: 4200, bus });
+    noise(engine, t, { freq: 2500, q: 1.6, dur: 0.014, gain: 0.35, bus });
+  },
+  S4(engine, t, d, bus) {
+    const e = elem(d.e);
+    const lv = num(d.lv, 1);
+    const f = elemFreq(e, lv);
+    elemVoice(engine, t, e, f / 2, { to: f, glide: 0.11, dur: 0.18, gain: 0.16 + 0.02 * Math.min(4, lv), bus });
+    if (lv >= 2) elemVoice(engine, t + 0.02, e, f / 1.33, { to: f * 1.5, glide: 0.11, dur: 0.16, gain: 0.07 + 0.015 * Math.min(4, lv), bus });
+    const sp = Math.max(1100, f * 2);
+    tone(engine, t + 0.03, { wave: 'triangle', freq: sp, to: sp * 2, glide: 0.1, dur: 0.14, gain: 0.15 + 0.01 * Math.min(4, lv), lp: 5000, bus });
+  },
+  S5(engine, t, d, bus) {
+    const e = elem(d.e);
+    tone(engine, t, { wave: 'sine', freq: 2637, partials: [1, 1.5, 2.76], amps: [1, 0.6, 0.35], decays: [1, 0.7, 0.4], dur: 0.32, gain: 0.08, bus });
+    tone(engine, t + 0.03, { wave: 'sine', freq: 3951, dur: 0.2, gain: 0.04, bus });
+    elemVoice(engine, t + 0.06, e, elemFreq(e, 1), { dur: 0.24, gain: d.hero ? 0.16 : 0.12, bus });
+  },
+  S6(engine, t, d, bus) {
+    const e = elem(d.e);
+    const lv = num(d.lv, 1);
+    const spare = num(d.pow, lv) > lv;
+    const f = elemFreq(e, lv);
+    noise(engine, t, { freq: 2500, q: 1.6, dur: 0.016, gain: 0.7, bus });
+    noise(engine, t + 0.004, { freq: 3200, q: 1.2, dur: 0.05, gain: 0.55, bus });
+    tone(engine, t, { ...T.body, dur: 0.09, gain: 0.26, bus });
+    noise(engine, t + 0.03, { type: 'lowpass', freq: 2200, to: 300, q: 0.7, dur: 0.26, gain: 0.32, bus });
+    elemVoice(engine, t + 0.03, e, f, { to: f * 0.5, glide: 0.22, dur: 0.26, gain: 0.15, bus });
+    tone(engine, t + 0.03, { wave: 'triangle', freq: f * 2, to: f, glide: 0.2, dur: 0.22, gain: 0.08, lp: 4200, bus });
+    if (spare) tone(engine, t + 0.03, { wave: 'triangle', freq: f * 3, dur: 0.18, gain: 0.06, lp: 5000, bus });
+  },
+  S7(engine, t, d, bus) {
+    clear(engine, { at: t, theme: 'stone', stars: 3, bus });
+  },
+};
+
+export const SOUND_KEYS = Object.keys(SOUNDS);
+
+export function createDungeonAudio(engine, o = {}) {
+  const canPlay = o.canPlay || (() => engine.ready && engine.state === 'running');
+  let lastAt = -1;
+  let lastCall = -1;
+
+  function play(id, detail, at) {
+    try {
+      const fn = SOUNDS[id];
+      if (!fn || !canPlay()) return false;
+      const now = at != null ? at : engine.now();
+      let t = now;
+      if (lastCall >= 0 && now - lastCall < 0.001 && lastAt >= now) t = lastAt + STAGGER;
+      lastCall = now;
+      lastAt = t;
+      fn(engine, t, detail && typeof detail === 'object' ? detail : {}, o.bus || 'sfx');
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function warm() {
+    if (!engine.ready) return false;
+    const t = engine.now();
+    for (const id of SOUND_KEYS) {
+      for (const e of ['F', 'W', 'L']) SOUNDS[id](engine, t, { e, lv: 2, pow: 3, hero: true }, 'mute');
+    }
+    return true;
+  }
+
+  return { play, warm };
+}
+
+function readMuted() {
+  try {
+    return globalThis.localStorage.getItem(MUTE_KEY) === '1';
+  } catch (e) {
+    return false;
+  }
+}
+
+function install() {
+  if (typeof window === 'undefined' || window.DungeonHeroAudio) return;
+  const engine = createAudio({ theme: 'stone', seed: 7, latencyKey: null });
+  const dh = createDungeonAudio(engine);
+  let muted = readMuted();
+  const applyMute = () => engine.setVolume('master', muted ? -Infinity : 0);
+  const unlock = () => {
+    const p = engine.unlock();
+    applyMute();
+    dh.warm();
+    return p;
+  };
+  engine.attachUnlock(window, () => {
+    applyMute();
+    dh.warm();
+  });
+  window.DungeonHeroAudio = {
+    play: (id, detail) => (muted ? false : dh.play(id, detail)),
+    unlock,
+    warm: dh.warm,
+    setMuted(on) {
+      muted = !!on;
+      try {
+        globalThis.localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
+      } catch (e) {}
+      applyMute();
+    },
+    get muted() {
+      return muted;
+    },
+    get state() {
+      return engine.state;
+    },
+  };
+}
+
+install();

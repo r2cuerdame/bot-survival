@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><title>DUNGEON HERO audio self-test</title></head>
+<body>
+<pre id="out">running</pre>
+<script type="module">
+import './selftest.js';
+const r = window.__SELFTEST;
+document.getElementById('out').textContent = (r ? r.lines.join('\n') : 'no result') + '\n' + (r && r.pass ? 'SELFTEST_PASS' : 'SELFTEST_FAIL');
+</script>
+</body>
+</html>

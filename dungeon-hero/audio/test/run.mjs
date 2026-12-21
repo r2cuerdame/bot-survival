@@ -1,0 +1,94 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png' };
+
+const server = http.createServer((req, res) => {
+  let rel = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (rel.endsWith('/')) rel += 'index.html';
+  const p = path.join(root, rel);
+  if (!p.startsWith(root) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) {
+    res.writeHead(404);
+    res.end();
+    return;
+  }
+  res.writeHead(200, { 'content-type': types[path.extname(p)] || 'application/octet-stream' });
+  fs.createReadStream(p).pipe(res);
+});
+
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const base = `http://127.0.0.1:${server.address().port}`;
+const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+let pass = false;
+try {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.goto(`${base}/dungeon-hero/audio/test/selftest.html`);
+  await page.waitForFunction(() => window.__SELFTEST, null, { timeout: 120000 });
+  const r = await page.evaluate(() => window.__SELFTEST);
+  console.log(r.lines.join('\n'));
+  console.log('\nsound peak_dB mid_1-4k_% call_ms');
+  r.stats.forEach((s) => console.log(`${s.name} ${s.peakDb} ${s.midPct} ${s.callMs}`));
+  errors.forEach((e) => console.log('  selftest error: ' + e));
+
+  const game = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  const gameErrors = [];
+  game.on('pageerror', (e) => gameErrors.push(String(e)));
+  game.on('console', (m) => m.type() === 'error' && gameErrors.push(m.text()));
+  await game.goto(`${base}/dungeon-hero/index.html`);
+  await game.addScriptTag({ type: 'module', url: '/dungeon-hero/audio/dh_audio.js' });
+  await game.waitForFunction(() => window.DungeonHeroAudio && window.DungeonHero, null, { timeout: 5000 });
+  const before = await game.evaluate(() => {
+    const A = window.DungeonHeroAudio;
+    const orig = A.play;
+    window.__calls = [];
+    A.play = (id, d) => {
+      const ok = orig(id, d);
+      window.__calls.push([id, ok]);
+      return ok;
+    };
+    return { state: A.state, early: orig('S1', {}) };
+  });
+  await game.touchscreen.tap(195, 30);
+  await game.waitForFunction(() => window.DungeonHeroAudio.state === 'running', null, { timeout: 5000 });
+  const replay = await game.evaluate(async () => {
+    const { solveBFS } = await import('/dungeon-hero/js/solver.js');
+    const G = window.DungeonHero;
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const out = [];
+    for (let i = 0; i < G.LEVELS.length; i++) {
+      G.loadLevel(i);
+      await wait(80);
+      const path = solveBFS(G.level).path;
+      const from = window.__calls.length;
+      for (const c of path) {
+        G.move(c);
+        await wait(170);
+      }
+      await wait(300);
+      const calls = window.__calls.slice(from);
+      out.push({ id: G.level.id, moves: path.length, cleared: calls.some(([id]) => id === 'S7'), calls: calls.length, silent: calls.filter(([, ok]) => !ok).length });
+    }
+    const ids = [...new Set(window.__calls.map(([id]) => id))].sort();
+    return { out, ids, state: window.DungeonHeroAudio.state };
+  });
+  replay.out.forEach((l) => console.log(`${l.id} moves ${l.moves} cleared ${l.cleared} sound calls ${l.calls} silent ${l.silent}`));
+  console.log(`\nbefore first tap: state ${before.state}, play() -> ${before.early}; after: state ${replay.state}; ids heard ${replay.ids.join(',')}; errors ${gameErrors.length}`);
+  gameErrors.forEach((e) => console.log('  game error: ' + e));
+  const all = ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7'].every((id) => replay.ids.includes(id));
+  const gameOk = gameErrors.length === 0 && all && replay.out.every((l) => l.cleared && l.silent === 0);
+  pass = r.pass && errors.length === 0 && gameOk;
+} finally {
+  await browser.close();
+  server.close();
+}
+console.log(pass ? 'SELFTEST_PASS' : 'SELFTEST_FAIL');
+process.exitCode = pass ? 0 : 1;
