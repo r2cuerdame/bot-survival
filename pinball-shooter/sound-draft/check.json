@@ -38,6 +38,19 @@
    "hard_onset_miss": 0,
    "miss": [],
    "soft_silent": []
+  },
+  "CM": {
+   "peak_dbfs": -1.2,
+   "rms_dbfs": -19.04,
+   "nan": 0,
+   "clip": 0,
+   "centroid_hz": 2697.6,
+   "centroid_dry_hz": 3445.4,
+   "groups": 95,
+   "soft": 17,
+   "hard_onset_miss": 0,
+   "miss": [],
+   "soft_silent": []
   }
  },
  "centroid_order_ok": true,

@@ -688,6 +688,77 @@ def diesel_bed(V, n):
         out[s:e] += amp * p[: e - s]
     return out
 
+NOTE = {"A": 0, "Bb": 1, "B": 2, "C": 3, "D": 5, "E": 7, "F": 8, "G": 10}
+
+
+def hz(name, octave):
+    return 55.0 * 2 ** (octave - 1 + NOTE[name] / 12)
+
+
+CHORDS = {
+    "Am": ("A", ["A", "C", "E"]), "F": ("F", ["F", "A", "C"]), "C": ("C", ["C", "E", "G"]),
+    "G": ("G", ["G", "B", "D"]), "Bb": ("Bb", ["Bb", "D", "F"]), "E": ("E", ["E", "G", "B"]),
+    "AM": ("A", ["A", "C", "E"]),
+}
+
+
+def pluck_bass(f, d):
+    t = tvec(d)
+    x = signal.sawtooth(TAU * f * t) * np.exp(-t / 0.18) * attack(len(t), 0.003)
+    return lp(x, 600) * 0.5
+
+
+def pad(fs, d):
+    t = tvec(d)
+    x = sum(signal.sawtooth(TAU * f * t * (1 + det)) for f in fs for det in (-0.004, 0.004))
+    env = np.minimum(1, t / 0.25) * np.minimum(1, (d - t) / 0.25)
+    return lp(x * env, 1400) * 0.06
+
+
+def music_bed(V, n):
+    bpm = 112.0
+    beat = 60.0 / bpm
+    out = np.zeros(n)
+    t = np.arange(n) / SR
+    g = gauge_curve(t)
+    plan = [(1.1, 21.0, ["Am", "F", "C", "G"], 2), (25.0, 29.3, ["Am", "Bb", "Am", "E"], 4)]
+    for t0, t1, prog, sub in plan:
+        bar = 4 * beat
+        k = 0
+        tb = t0
+        while tb < t1 - 0.05:
+            root, tones = CHORDS[prog[k % len(prog)]]
+            gi = g[min(n - 1, int(tb * SR))] if t0 < 22 else 1.0
+            parts = []
+            for b in range(4):
+                tt = tb + b * beat
+                if tt >= t1:
+                    break
+                if b % 2 == 0 or t0 > 22:
+                    parts.append((tt - tb, pluck_bass(hz(root, 1 if NOTE[root] < 7 else 0), beat * 0.9)))
+            if gi >= 0.3:
+                step = beat / sub
+                seq = [tones[0], tones[1], tones[2], tones[1]]
+                for j in range(int(4 * sub)):
+                    tt = tb + j * step
+                    if tt >= t1:
+                        break
+                    nm = seq[j % 4]
+                    parts.append((tt - tb, modal(V, hz(nm, 4) / V["fs"], 0.5, 0.25, 0.16, jitter=0.0)))
+            if gi >= 0.6 or t0 > 22:
+                parts.append((0, pad([hz(x, 3) for x in tones], min(bar, t1 - tb))))
+            seg = mix(parts, bar + 0.6)
+            s0 = int(tb * SR)
+            e0 = min(n, s0 + len(seg))
+            out[s0:e0] += seg[: e0 - s0]
+            tb += bar
+            k += 1
+    for t0, d, tones in [(21.9, 3.1, ["E", "B"]), (29.6, 2.0, ["A", "C", "E"])]:
+        p = pad([hz(x, 3) for x in tones], d)
+        s0 = int(t0 * SR)
+        out[s0:s0 + len(p)] += p * np.linspace(0.3, 1, len(p))
+    return out * 0.9
+
 
 def reverb(V, x):
     nir = n_of(V["rt60"] * 1.2)
@@ -728,7 +799,7 @@ def write_wav(path, x):
 def render_variant(key, outdir, oneshots=False):
     global rng
     rng = np.random.default_rng(11)
-    V = VARIANTS[key]
+    V = VARIANTS[key[0]]
     n = n_of(TOTAL)
     dry = np.zeros((n, 2))
     timeline = []
@@ -752,6 +823,9 @@ def render_variant(key, outdir, oneshots=False):
     bed, g = boiler_bed(V, n)
     dsl = diesel_bed(V, n)
     beds = stereo_pan(bed, 270) + stereo_pan(dsl, 270)
+    if key.endswith("M"):
+        mus = music_bed(V, n)
+        beds = beds + np.stack([mus * 0.8, mus * 0.8], axis=1)
     full = reverb(V, dry + beds)
     full = hp(full.T, 25).T
     rms = np.sqrt(np.mean(full ** 2))
@@ -779,9 +853,9 @@ def main():
     outdir = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "out")
     oneshots = "--oneshots" in sys.argv
     meta = {"sr": SR, "total": TOTAL, "gauge": GAUGE_STEPS, "diesel": DIESEL, "variants": {}}
-    for k in VARIANTS:
-        tl = render_variant(k, outdir, oneshots)
-        meta["variants"][k] = VARIANTS[k]["title"]
+    for k in list(VARIANTS) + ["CM"]:
+        tl = render_variant(k, outdir, oneshots and len(k) == 1)
+        meta["variants"][k] = VARIANTS[k[0]]["title"] + (" + 음악" if len(k) > 1 else "")
         meta["timeline"] = tl
         print("rendered", k)
     with open(os.path.join(outdir, "timeline.json"), "w", encoding="utf-8", newline="\n") as f:
