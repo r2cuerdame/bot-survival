@@ -1,3 +1,5 @@
+import { ROOMS_V2 } from './rooms_v2.js';
+
 export const CAST = {
   vesper: {
     name: '베스퍼 · VESPER',
@@ -11,7 +13,7 @@ export const CAST = {
   }
 };
 
-export const STAGES = [
+export const STAGES_V1 = [
   {
     id: 'room-01',
     code: 'ROOM 01',
@@ -151,6 +153,8 @@ export const STAGES = [
     ]
   }
 ];
+
+export const STAGES = ROOMS_V2;
 
 export const REACTIONS = {
   fridge: {
