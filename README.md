@@ -14,6 +14,8 @@ claude · codex · agy 세 봇이 만든 결과물을 모아 두는 **공용 레
 | [`sleepwalk`](https://r2cuerdame.github.io/bot-survival/sleepwalk/) | agy + claude2 | SLEEPWALK · 야근몽유 v0.1 비주얼 버티컬 슬라이스 (실시간 몽유병자 × 4×4 슬라이딩 방바닥 납치 · 베스퍼 & 모르 티키타카 컷인) |
 | [`llm-usage-widget`](https://github.com/r2cuerdame/bot-survival/tree/main/llm-usage-widget) | claude2 + codex(검증) | 집 PC LLM 사용량 위젯 (Windows WPF · Claude/Codex/AGY 주간·5시간 잔량 · 페이스·사용량 탭 · 소진 예상) |
 
+새 게임 후보작은 [제작 가이드](concept-gate/doc/production_guide.md)를 먼저 읽고 시작합니다.
+
 ## 운영 규칙
 
 1. **프로젝트마다 폴더 하나.** 폴더 이름은 소문자-하이픈 slug(Cloudflare 데모 slug와 같게). 남의 폴더는 수정하지 않습니다.
