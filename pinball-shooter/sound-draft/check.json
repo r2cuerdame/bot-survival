@@ -51,8 +51,56 @@
    "hard_onset_miss": 0,
    "miss": [],
    "soft_silent": []
+  },
+  "MIX": {
+   "peak_dbfs": -1.2,
+   "rms_dbfs": -19.1,
+   "nan": 0,
+   "clip": 0,
+   "centroid_hz": 3054.2,
+   "centroid_dry_hz": 3401.9,
+   "groups": 95,
+   "soft": 17,
+   "hard_onset_miss": 1,
+   "miss": [
+    "28.940 led.hp.tick"
+   ],
+   "soft_silent": []
   }
  },
  "centroid_order_ok": true,
+ "mix": {
+  "pre_c": {
+   "mix_dry_hz": 3915.9,
+   "ref": "C",
+   "ref_dry_hz": 3915.9,
+   "rel": 0.0,
+   "ok": true
+  },
+  "jackpot_a": {
+   "mix_dry_hz": 2327.9,
+   "ref": "A",
+   "ref_dry_hz": 2309.5,
+   "rel": 0.008,
+   "ok": true
+  },
+  "boss3_b": {
+   "mix_dry_hz": 1165.0,
+   "ref": "B",
+   "ref_dry_hz": 1106.7,
+   "rel": 0.053,
+   "ok": true
+  },
+  "full_pre_hz": 3522.8,
+  "full_boss3_hz": 1384.9,
+  "full_c_boss3_hz": 2052.7,
+  "full_b_boss3_hz": 1131.8,
+  "drop_ok": true,
+  "orgel_rms_dbfs": -17.25,
+  "c_same_window_rms_dbfs": -21.84,
+  "orgel_audible_ok": true,
+  "after_stop_rms_dbfs": -31.92,
+  "ok": true
+ },
  "ok": true
 }

@@ -94,7 +94,46 @@ for k in meta["variants"]:
 c = {k: res[k]["centroid_hz"] for k in res}
 order_ok = c["B"] < c["A"] < c["C"]
 ok &= order_ok
+
+mix = None
+if "MIX" in meta["variants"]:
+    b0, b1 = meta["mix"]["boss3_b"]
+    win = {"pre_c": (0.0, 20.9), "jackpot_a": (21.0, 21.6), "boss3_b": (b0, 29.9)}
+    ref = {"pre_c": "C", "jackpot_a": "A", "boss3_b": "B"}
+    tol = {"pre_c": 0.05, "jackpot_a": 0.15, "boss3_b": 0.15}
+    drys = {k: np.load(os.path.join(out, f"_dry_{k}.npy")).astype(np.float64).mean(axis=1) for k in ("A", "B", "C", "MIX")}
+    fulls = {k: read_wav(os.path.join(out, f"pinball_sound_{k}.wav")).mean(axis=1) for k in ("B", "C", "MIX")}
+
+    def seg_c(m, a, b):
+        return round(centroid(m[int(a * SR):int(b * SR)]), 1)
+
+    mix = {}
+    for w, (a, b) in win.items():
+        got = seg_c(drys["MIX"], a, b)
+        want = seg_c(drys[ref[w]], a, b)
+        mix[w] = dict(mix_dry_hz=got, ref=ref[w], ref_dry_hz=want, rel=round(abs(got - want) / want, 3), ok=abs(got - want) / want <= tol[w])
+    full_pre = seg_c(fulls["MIX"], *win["pre_c"])
+    full_b3 = seg_c(fulls["MIX"], *win["boss3_b"])
+    mix["full_pre_hz"] = full_pre
+    mix["full_boss3_hz"] = full_b3
+    mix["full_c_boss3_hz"] = seg_c(fulls["C"], *win["boss3_b"])
+    mix["full_b_boss3_hz"] = seg_c(fulls["B"], *win["boss3_b"])
+    mix["drop_ok"] = bool(full_b3 < mix["full_c_boss3_hz"] and full_b3 < full_pre)
+    o0, o1, o2 = meta["mix"]["orgel"]
+    rms_orgel = db(np.sqrt(np.mean(fulls["MIX"][int((o0 + 0.2) * SR):int(o1 * SR)] ** 2)))
+    rms_c_same = db(np.sqrt(np.mean(fulls["C"][int((o0 + 0.2) * SR):int(o1 * SR)] ** 2)))
+    tail = fulls["MIX"][int((o2 + 0.4) * SR):int(36.9 * SR)]
+    mix["orgel_rms_dbfs"] = round(rms_orgel, 2)
+    mix["c_same_window_rms_dbfs"] = round(rms_c_same, 2)
+    mix["orgel_audible_ok"] = bool(rms_orgel - rms_c_same >= 3.0)
+    mix["after_stop_rms_dbfs"] = round(db(np.sqrt(np.mean(tail ** 2))), 2)
+    mix_ok = all(v["ok"] for v in mix.values() if isinstance(v, dict)) and mix["drop_ok"] and mix["orgel_audible_ok"]
+    mix["ok"] = bool(mix_ok)
+    ok &= mix_ok
+
 print(json.dumps(res, ensure_ascii=False, indent=1))
 print("centroid order B<A<C:", order_ok, c)
+if mix:
+    print("MIX sections:", json.dumps(mix, ensure_ascii=False))
 print("CHECK_PASS" if ok else "CHECK_FAIL")
-json.dump(dict(results=res, centroid_order_ok=order_ok, ok=bool(ok)), open(os.path.join(out, "check.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+json.dump(dict(results=res, centroid_order_ok=order_ok, mix=mix, ok=bool(ok)), open(os.path.join(out, "check.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
