@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#12141a">
+  <meta name="description" content="36구역의 증언에서 단 한 명의 거짓말쟁이를 찾아내는 추리 퍼즐.">
+  <title>LIAR SWEEP — 제4구역 심문기록</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="dossier" id="dossier">
+    <header class="masthead">
+      <div>
+        <p class="division">특별수사국 / 제4구역</p>
+        <h1>LIAR SWEEP</h1>
+      </div>
+      <button id="pause" class="utility" type="button" aria-label="일시정지">Ⅱ</button>
+    </header>
+
+    <section class="facts" aria-label="사건 현황">
+      <span>사건 <b id="episode">01</b></span>
+      <span class="counter">남은 위험물 <b id="hazards">06</b></span>
+      <span>거짓말 <b id="liars">1</b></span>
+      <span class="trust" id="trust" aria-label="신뢰 3개">♥♥♥</span>
+    </section>
+
+    <section class="witness" id="witness" aria-label="증인 진술">
+      <div class="witness-photo"><div class="portrait" id="portrait" aria-hidden="true"></div></div>
+      <div class="deposition">
+        <p class="eyebrow" id="witnessLabel"></p>
+        <p id="message" role="status"></p>
+        <p id="pairLabel"></p>
+      </div>
+      <button id="nextPair" class="utility pair-arrow" type="button" aria-label="다음 모순 쌍" hidden>↻</button>
+    </section>
+
+    <section aria-label="증거판" class="evidence">
+      <div id="board" class="board"></div>
+      <svg class="thread" id="thread" viewBox="0 0 600 600" preserveAspectRatio="none" aria-hidden="true">
+        <path class="thread-shadow"></path>
+        <path class="thread-ink"></path>
+      </svg>
+    </section>
+    <footer class="controls">
+      <button id="mark" type="button" aria-pressed="false">위험 표식</button>
+      <button id="accuse" type="button">거짓말쟁이 지목</button>
+    </footer>
+    <dialog id="titleScreen" class="title-screen" aria-labelledby="titleText">
+      <div class="title-photo"><div class="portrait" style="--px:100%;--py:0%"></div></div>
+      <p class="eyebrow">제4구역 / 심문 기록 01</p>
+      <h2 id="titleText">LIAR<br>SWEEP<span>.</span></h2>
+      <p>심야 사고를 목격한 증인들.<br>단 한 명이 위험물 수를 속이고 있다.</p>
+      <button type="button" class="primary" id="start" autofocus>심문 시작 <span aria-hidden="true">→</span></button>
+    </dialog>
+    <dialog id="notes" aria-labelledby="notesTitle">
+      <h2 id="notesTitle">수사기록</h2>
+      <p>증인은 자기 칸을 뺀 인접 8칸의 위험물 수를 말합니다.</p>
+      <p id="modeRule"></p>
+      <p>붉은 실의 두 증언은 동시에 참일 수 없습니다. 두 칸의 같은 번호와 다른 윤곽으로 짝을 찾으세요.</p>
+      <p>표식 모드에서 봉인에 위험 표식, 사진에 의심 핀을 남깁니다. 위험물을 열거나 엉뚱한 증인을 지목하면 신뢰를 하나 잃습니다.</p>
+      <label class="setting"><input type="checkbox" id="soundToggle" checked> 소리</label>
+      <label class="setting"><input type="checkbox" id="vibrationToggle" checked> 진동</label>
+      <button type="button" class="primary" id="resume">심문 계속</button>
+    </dialog>
+  </main>
+  <script type="module" src="./play.mjs"></script>
+</body>
+</html>
