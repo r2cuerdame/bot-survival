@@ -1,0 +1,656 @@
+{
+ "sr": 44100,
+ "total": 37.0,
+ "gauge": [
+  [
+   5.65,
+   0.11
+  ],
+  [
+   7.15,
+   0.22
+  ],
+  [
+   8.5,
+   0.33
+  ],
+  [
+   13.05,
+   0.5
+  ],
+  [
+   15.45,
+   0.66
+  ],
+  [
+   18.5,
+   0.75
+  ],
+  [
+   19.95,
+   0.83
+  ],
+  [
+   20.5,
+   0.92
+  ],
+  [
+   21.0,
+   1.0
+  ]
+ ],
+ "diesel": [
+  [
+   25.0,
+   6.0
+  ],
+  [
+   26.3,
+   8.0
+  ],
+  [
+   27.8,
+   11.0
+  ],
+  [
+   29.3,
+   11.0
+  ],
+  [
+   29.75,
+   0.0
+  ]
+ ],
+ "variants": {
+  "A": "A 황동 공방 (3400K 텅스텐)",
+  "B": "B 주철 용광로 (심야 적열)",
+  "C": "C 강철 크로노미터 (6200K 천창)"
+ },
+ "timeline": [
+  {
+   "t": 0.0,
+   "id": "plunger.pull",
+   "x": 507
+  },
+  {
+   "t": 1.05,
+   "id": "plunger.release",
+   "x": 507
+  },
+  {
+   "t": 1.083,
+   "id": "plunger.hit",
+   "x": 507
+  },
+  {
+   "t": 1.1,
+   "id": "rail.roll",
+   "x": 507,
+   "d": 0.45
+  },
+  {
+   "t": 1.52,
+   "id": "gate.lane.pass",
+   "x": 507
+  },
+  {
+   "t": 1.55,
+   "id": "rail.roll",
+   "x": 507,
+   "d": 0.5
+  },
+  {
+   "t": 2.05,
+   "id": "rollover.01.pass",
+   "x": 430
+  },
+  {
+   "t": 2.1,
+   "id": "rail.roll",
+   "x": 430,
+   "d": 0.55
+  },
+  {
+   "t": 2.15,
+   "id": "shutter.rise",
+   "x": 170
+  },
+  {
+   "t": 2.22,
+   "id": "shutter.rise",
+   "x": 270
+  },
+  {
+   "t": 2.29,
+   "id": "shutter.rise",
+   "x": 370
+  },
+  {
+   "t": 2.7,
+   "id": "bumper.hit",
+   "x": 200
+  },
+  {
+   "t": 2.92,
+   "id": "bumper.hit",
+   "x": 340
+  },
+  {
+   "t": 3.12,
+   "id": "bumper.hit",
+   "x": 270
+  },
+  {
+   "t": 3.36,
+   "id": "bumper.hit",
+   "x": 200
+  },
+  {
+   "t": 3.56,
+   "id": "bumper.hit",
+   "x": 340
+  },
+  {
+   "t": 3.74,
+   "id": "bumper.hit",
+   "x": 270
+  },
+  {
+   "t": 4.02,
+   "id": "rail.hit",
+   "x": 60
+  },
+  {
+   "t": 4.05,
+   "id": "rail.roll",
+   "x": 60,
+   "d": 0.5
+  },
+  {
+   "t": 4.58,
+   "id": "sling.hit",
+   "x": 118
+  },
+  {
+   "t": 4.62,
+   "id": "rail.roll",
+   "x": 118,
+   "d": 0.4
+  },
+  {
+   "t": 5.05,
+   "id": "flipper.up",
+   "x": 168
+  },
+  {
+   "t": 5.07,
+   "id": "flipper.hit",
+   "x": 200
+  },
+  {
+   "t": 5.35,
+   "id": "flipper.down",
+   "x": 168
+  },
+  {
+   "t": 5.45,
+   "id": "shutter.hit",
+   "x": 170
+  },
+  {
+   "t": 5.47,
+   "id": "shutter.drop",
+   "x": 170
+  },
+  {
+   "t": 5.5,
+   "id": "rail.roll",
+   "x": 170,
+   "d": 0.8
+  },
+  {
+   "t": 5.65,
+   "id": "gauge.needle",
+   "x": 60
+  },
+  {
+   "t": 6.4,
+   "id": "flipper.up",
+   "x": 372
+  },
+  {
+   "t": 6.42,
+   "id": "flipper.hit",
+   "x": 340
+  },
+  {
+   "t": 6.62,
+   "id": "flipper.down",
+   "x": 372
+  },
+  {
+   "t": 6.95,
+   "id": "shutter.hit",
+   "x": 370
+  },
+  {
+   "t": 6.97,
+   "id": "shutter.drop",
+   "x": 370
+  },
+  {
+   "t": 7.0,
+   "id": "rail.roll",
+   "x": 370,
+   "d": 0.75
+  },
+  {
+   "t": 7.15,
+   "id": "gauge.needle",
+   "x": 60
+  },
+  {
+   "t": 7.8,
+   "id": "flipper.up",
+   "x": 168
+  },
+  {
+   "t": 7.82,
+   "id": "flipper.hit",
+   "x": 210
+  },
+  {
+   "t": 8.02,
+   "id": "flipper.down",
+   "x": 168
+  },
+  {
+   "t": 8.3,
+   "id": "shutter.hit",
+   "x": 270
+  },
+  {
+   "t": 8.32,
+   "id": "shutter.drop",
+   "x": 270
+  },
+  {
+   "t": 8.5,
+   "id": "gauge.needle",
+   "x": 60
+  },
+  {
+   "t": 8.7,
+   "id": "drum.advance",
+   "x": 270
+  },
+  {
+   "t": 10.05,
+   "id": "piston.fire",
+   "x": 150,
+   "pre": 0.3
+  },
+  {
+   "t": 10.75,
+   "id": "flipper.up",
+   "x": 372
+  },
+  {
+   "t": 10.77,
+   "id": "flipper.hit",
+   "x": 330
+  },
+  {
+   "t": 10.95,
+   "id": "flipper.down",
+   "x": 372
+  },
+  {
+   "t": 11.25,
+   "id": "piston.hit",
+   "x": 150
+  },
+  {
+   "t": 11.45,
+   "id": "piston.fire",
+   "x": 390,
+   "pre": 0.3
+  },
+  {
+   "t": 11.7,
+   "id": "shot.graze",
+   "x": 300
+  },
+  {
+   "t": 12.05,
+   "id": "piston.hit",
+   "x": 150
+  },
+  {
+   "t": 12.35,
+   "id": "bumper.hit",
+   "x": 200
+  },
+  {
+   "t": 12.8,
+   "id": "piston.break",
+   "x": 150
+  },
+  {
+   "t": 13.05,
+   "id": "gauge.needle",
+   "x": 60
+  },
+  {
+   "t": 13.55,
+   "id": "flipper.up",
+   "x": 168
+  },
+  {
+   "t": 13.57,
+   "id": "flipper.hit",
+   "x": 200
+  },
+  {
+   "t": 13.8,
+   "id": "flipper.down",
+   "x": 168
+  },
+  {
+   "t": 14.0,
+   "id": "piston.fire",
+   "x": 390,
+   "pre": 0.3
+  },
+  {
+   "t": 14.2,
+   "id": "piston.hit",
+   "x": 390
+  },
+  {
+   "t": 14.6,
+   "id": "piston.hit",
+   "x": 390
+  },
+  {
+   "t": 14.85,
+   "id": "rail.hit",
+   "x": 470
+  },
+  {
+   "t": 15.2,
+   "id": "piston.break",
+   "x": 390
+  },
+  {
+   "t": 15.45,
+   "id": "gauge.needle",
+   "x": 60
+  },
+  {
+   "t": 15.65,
+   "id": "drum.advance",
+   "x": 270
+  },
+  {
+   "t": 17.05,
+   "id": "turntable.turn",
+   "x": 230
+  },
+  {
+   "t": 17.95,
+   "id": "turntable.lock",
+   "x": 390
+  },
+  {
+   "t": 18.3,
+   "id": "shutter.hit",
+   "x": 270
+  },
+  {
+   "t": 18.32,
+   "id": "shutter.drop",
+   "x": 270
+  },
+  {
+   "t": 18.5,
+   "id": "gauge.needle",
+   "x": 60
+  },
+  {
+   "t": 18.65,
+   "id": "turntable.turn",
+   "x": 230
+  },
+  {
+   "t": 19.55,
+   "id": "turntable.lock",
+   "x": 390
+  },
+  {
+   "t": 19.8,
+   "id": "shutter.drop",
+   "x": 200
+  },
+  {
+   "t": 19.95,
+   "id": "gauge.needle",
+   "x": 60
+  },
+  {
+   "t": 20.35,
+   "id": "shutter.drop",
+   "x": 340
+  },
+  {
+   "t": 20.5,
+   "id": "gauge.needle",
+   "x": 60
+  },
+  {
+   "t": 20.8,
+   "id": "shutter.drop",
+   "x": 270
+  },
+  {
+   "t": 21.0,
+   "id": "gauge.redline",
+   "x": 60
+  },
+  {
+   "t": 21.9,
+   "id": "steam.vent",
+   "x": 270
+  },
+  {
+   "t": 23.0,
+   "id": "boss.lift.up",
+   "x": 270
+  },
+  {
+   "t": 25.1,
+   "id": "flipper.up",
+   "x": 372
+  },
+  {
+   "t": 25.12,
+   "id": "flipper.hit",
+   "x": 330
+  },
+  {
+   "t": 25.3,
+   "id": "boss.hit",
+   "x": 220.0
+  },
+  {
+   "t": 25.3,
+   "id": "flipper.down",
+   "x": 372
+  },
+  {
+   "t": 25.34,
+   "id": "led.hp.tick",
+   "x": 368
+  },
+  {
+   "t": 25.7,
+   "id": "boss.hit",
+   "x": 290.0
+  },
+  {
+   "t": 25.74,
+   "id": "led.hp.tick",
+   "x": 348
+  },
+  {
+   "t": 26.0,
+   "id": "boss.hit",
+   "x": 260.0
+  },
+  {
+   "t": 26.04,
+   "id": "led.hp.tick",
+   "x": 328
+  },
+  {
+   "t": 26.3,
+   "id": "boss.phase",
+   "x": 270
+  },
+  {
+   "t": 26.7,
+   "id": "flipper.up",
+   "x": 168
+  },
+  {
+   "t": 26.72,
+   "id": "flipper.hit",
+   "x": 210
+  },
+  {
+   "t": 26.9,
+   "id": "boss.hit",
+   "x": 230.0
+  },
+  {
+   "t": 26.92,
+   "id": "flipper.down",
+   "x": 168
+  },
+  {
+   "t": 26.94,
+   "id": "led.hp.tick",
+   "x": 308
+  },
+  {
+   "t": 27.2,
+   "id": "boss.hit",
+   "x": 300.0
+  },
+  {
+   "t": 27.24,
+   "id": "led.hp.tick",
+   "x": 288
+  },
+  {
+   "t": 27.5,
+   "id": "boss.hit",
+   "x": 270.0
+  },
+  {
+   "t": 27.54,
+   "id": "led.hp.tick",
+   "x": 268
+  },
+  {
+   "t": 27.8,
+   "id": "boss.phase",
+   "x": 270
+  },
+  {
+   "t": 28.1,
+   "id": "flipper.up",
+   "x": 372
+  },
+  {
+   "t": 28.12,
+   "id": "flipper.hit",
+   "x": 330
+  },
+  {
+   "t": 28.3,
+   "id": "boss.hit",
+   "x": 240.0
+  },
+  {
+   "t": 28.3,
+   "id": "flipper.down",
+   "x": 372
+  },
+  {
+   "t": 28.34,
+   "id": "led.hp.tick",
+   "x": 248
+  },
+  {
+   "t": 28.6,
+   "id": "boss.hit",
+   "x": 310.0
+  },
+  {
+   "t": 28.64,
+   "id": "led.hp.tick",
+   "x": 228
+  },
+  {
+   "t": 28.9,
+   "id": "boss.hit",
+   "x": 280.0
+  },
+  {
+   "t": 28.94,
+   "id": "led.hp.tick",
+   "x": 208
+  },
+  {
+   "t": 29.15,
+   "id": "boss.hit",
+   "x": 250.0
+  },
+  {
+   "t": 29.19,
+   "id": "led.hp.tick",
+   "x": 188
+  },
+  {
+   "t": 29.3,
+   "id": "boss.down",
+   "x": 270
+  },
+  {
+   "t": 31.5,
+   "id": "scoop.catch",
+   "x": 60
+  },
+  {
+   "t": 31.9,
+   "id": "wall.shutter.close",
+   "x": 270
+  },
+  {
+   "t": 32.9,
+   "id": "wall.shutter.latch",
+   "x": 270
+  },
+  {
+   "t": 34.6,
+   "id": "wall.shutter.open",
+   "x": 270
+  },
+  {
+   "t": 35.65,
+   "id": "scoop.eject",
+   "x": 60
+  }
+ ]
+}

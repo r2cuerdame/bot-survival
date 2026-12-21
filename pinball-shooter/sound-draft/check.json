@@ -1,0 +1,45 @@
+{
+ "results": {
+  "A": {
+   "peak_dbfs": -1.2,
+   "rms_dbfs": -19.08,
+   "nan": 0,
+   "clip": 0,
+   "centroid_hz": 2463.6,
+   "centroid_dry_hz": 2821.1,
+   "groups": 95,
+   "soft": 17,
+   "hard_onset_miss": 0,
+   "miss": [],
+   "soft_silent": []
+  },
+  "B": {
+   "peak_dbfs": -1.2,
+   "rms_dbfs": -19.01,
+   "nan": 0,
+   "clip": 0,
+   "centroid_hz": 1593.1,
+   "centroid_dry_hz": 2158.6,
+   "groups": 95,
+   "soft": 17,
+   "hard_onset_miss": 0,
+   "miss": [],
+   "soft_silent": []
+  },
+  "C": {
+   "peak_dbfs": -1.2,
+   "rms_dbfs": -19.12,
+   "nan": 0,
+   "clip": 0,
+   "centroid_hz": 3258.6,
+   "centroid_dry_hz": 3445.4,
+   "groups": 95,
+   "soft": 17,
+   "hard_onset_miss": 0,
+   "miss": [],
+   "soft_silent": []
+  }
+ },
+ "centroid_order_ok": true,
+ "ok": true
+}
