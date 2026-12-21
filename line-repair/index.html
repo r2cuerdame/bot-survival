@@ -245,10 +245,24 @@
     const previousLines = lines;
     const previousBoundaries = boundaries;
     lines = source.value.split('\n');
+    const lineOffset = previousLines.length - lines.length;
+    let suffixStart = lines.length;
+    if (preserveChoices && lineOffset !== 0) {
+      let prefixLength = 0;
+      const sharedLength = Math.min(lines.length, previousLines.length);
+      while (prefixLength < sharedLength && lines[prefixLength] === previousLines[prefixLength]) {
+        prefixLength++;
+      }
+      while (suffixStart > prefixLength && suffixStart + lineOffset > prefixLength &&
+             lines[suffixStart - 1] === previousLines[suffixStart + lineOffset - 1]) {
+        suffixStart--;
+      }
+    }
     boundaries = lines.slice(0, -1).map((left, index) => {
       const right = lines[index + 1];
-      if (preserveChoices && left === previousLines[index] && right === previousLines[index + 1]) {
-        return previousBoundaries[index] ?? null;
+      const previousIndex = index >= suffixStart ? index + lineOffset : index;
+      if (preserveChoices && left === previousLines[previousIndex] && right === previousLines[previousIndex + 1]) {
+        return previousBoundaries[previousIndex] ?? null;
       }
       return left.trim() && right.trim() ? { choice: guessSeparator(left, right) } : null;
     });
