@@ -18,16 +18,6 @@ export const DIRS = {
 
 export const OPPOSITE = { up: 'down', down: 'up', left: 'right', right: 'left' };
 
-// Opt-in twist gimmicks (all off unless the stage declares them):
-//   ear   — stage.ear = { cap, decaySec? }: a slide whose source cell is within 1 step of an awake
-//           walker (incl. carrying it) adds 1 noise; noise >= cap wakes the room (fail 'woke').
-//           With decaySec, 1 noise drains after each quiet decaySec.
-//   dream — tiles of kind 'moon' (walk like floor) toggle s.phase when a walker reaches their centre.
-//           Any tile may carry `dream: { kind, turnDir?, locked? }` = its role while phase is 1.
-//           Dream roles are limited to floor/pillar/decor/hazard/turn/bed (no flip/fridge mutation).
-//   twin  — stage.walkerStarts = [ws0, ws1]: two walkers tick in order. A walker reaching a bed
-//           centre falls asleep and stops; the room is won when every walker sleeps. A cell holding
-//           another walker (or a sleeper's bed) blocks like a pillar. A slide carries every walker on it.
 export const GIMMICKS = ['ear', 'dream', 'twin'];
 
 export function tickSeconds(walkerSpeed) {
@@ -94,7 +84,6 @@ export function cloneState(s) {
   };
 }
 
-// Tile as it behaves right now (dream role while phase 1). Mutations go to the raw tile.
 export function effTile(s, t) {
   if (!t) return t;
   if (s.phase && t.dream) return { ...t, locked: false, ...t.dream };
@@ -341,8 +330,6 @@ export function solveFrom(start, opts = {}) {
   const fast = Boolean(opts.fast);
   const maxPerTick = opts.maxSlidesPerTick ?? 1;
   const maxStates = opts.maxStates ?? 400000;
-  // slidesThisTick: slides already spent on start's current tick (e.g. re-solving right after a branch slide),
-  // so the per-tick limit also holds across the branch boundary.
   const best = new Map();
   let head = [{ s: start, st: opts.slidesThisTick ?? 0, path: [] }];
   let tail = [];
@@ -400,7 +387,6 @@ export function walkOnly(stage, fast = false) {
   return { mode: s.mode, reason: s.reason, ticks: s.tick, walker: { ...s.walker } };
 }
 
-// Same room with one gimmick switched off (for "does the twist change the choice?" comparisons).
 export function withoutGimmick(stage, g) {
   if (g === 'ear') {
     const { ear, ...rest } = stage;

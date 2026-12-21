@@ -21,7 +21,6 @@ function room(rows, walkerStart, extra = {}) {
         'F': { kind: 'fridge' },
         '#': { kind: 'pillar', locked: true },
         'L': { kind: 'decor', locked: true },
-        'd': { kind: 'decor' },
         '>': { kind: 'turn', turnDir: 'right' },
         'v': { kind: 'turn', turnDir: 'down' },
         '<': { kind: 'turn', turnDir: 'left' },
@@ -105,8 +104,7 @@ const clEv = [];
 for (let i = 0; i < 12; i++) clEv.push(...tick(cl));
 check('twin: walkers bounce off each other', clEv.includes('bounce') && cl.walkers[0].col !== cl.walkers[1].col);
 
-// Re-solving right after a branch slide must not grant a second slide on the same tick.
-const r2 = room(['L v . L', '. _ . X', 'd F . d', 'L X B L'], { col: 0, row: 1, dir: 'right', progress: 0.14 }, { id: 'v1-room-02', alarmSec: 50 });
+const r2 = STAGES.find(st => st.code === 'ROOM 02');
 const freshSol = solveFrom(createState(r2), { maxStates: 60000 });
 const spentSol = solveFrom(createState(r2), { maxStates: 60000, slidesThisTick: 1 });
 check('solver: slidesThisTick blocks a 2nd slide on the start tick',
