@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>shared-audio · 공용 소리·진동</title>
+<style>
+:root{--bg:#0d0f14;--panel:#161a22;--line:#262c38;--ink:#e8ecf3;--dim:#8a93a6;--acc:#5ef0c8;--warn:#ff6b5e}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;-webkit-tap-highlight-color:transparent}
+main{max-width:520px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:22px;margin:4px 0 2px;letter-spacing:.02em}
+.sub{color:var(--dim);font-size:13px;margin:0 0 18px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 14px}
+h2{font-size:13px;color:var(--dim);font-weight:600;margin:0 0 10px;letter-spacing:.06em;text-transform:uppercase}
+.chips{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+button{appearance:none;border:1px solid var(--line);background:#1d2230;color:var(--ink);border-radius:10px;min-height:48px;padding:8px 6px;font:inherit;font-size:14px;cursor:pointer;touch-action:manipulation;user-select:none}
+button:active{transform:translateY(1px);background:#252b3b}
+button small{display:block;color:var(--dim);font-size:11px;margin-top:2px}
+[data-theme][aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row button{flex:1 1 140px}
+#pad{width:100%;min-height:120px;font-size:16px;border-style:dashed}
+#pad.live{border-color:var(--acc);color:var(--acc)}
+.read{font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--dim);margin-top:10px;white-space:pre-wrap}
+#gate{position:fixed;inset:0;background:rgba(8,10,14,.92);display:flex;align-items:center;justify-content:center;z-index:5}
+#gate[hidden]{display:none}
+#start{min-height:72px;padding:0 28px;font-size:18px;border-color:var(--acc);color:var(--acc)}
+.flash{animation:f .18s ease-out}
+@keyframes f{from{background:#2c3a46}to{background:#1d2230}}
+</style>
+</head>
+<body>
+<div id="gate"><button id="start">탭해서 소리 켜기</button></div>
+<main>
+  <h1>shared-audio</h1>
+  <p class="sub">웹 프로토타입 공용 소리·진동 ES 모듈 · 제작 가이드 S1~S7</p>
+
+  <section>
+    <h2>세계 (S6)</h2>
+    <div class="chips">
+      <button data-theme="neon" aria-pressed="true">neon<small>ORBIT · 리듬</small></button>
+      <button data-theme="steel" aria-pressed="false">steel<small>핀볼슈터 · 금속·증기</small></button>
+      <button data-theme="paper" aria-pressed="false">paper<small>LIAR SWEEP · 느와르</small></button>
+      <button data-theme="stone" aria-pressed="false">stone<small>던전히어로 · 석실</small></button>
+    </div>
+  </section>
+
+  <section>
+    <h2>소리 (S3 · S5)</h2>
+    <div class="grid">
+      <button data-sound="tap">tap<small>약하게</small></button>
+      <button data-sound="tapStrong">tap<small>세게</small></button>
+      <button data-sound="tapUi">tap<small>UI −12 dB</small></button>
+      <button data-sound="good">hit<small>good</small></button>
+      <button data-sound="great">hit<small>great</small></button>
+      <button data-sound="perfect">hit<small>perfect</small></button>
+      <button data-sound="miss">miss<small>둔탁</small></button>
+      <button data-sound="combo25">combo<small>25</small></button>
+      <button data-sound="combo100">combo<small>100</small></button>
+      <button data-sound="clear1">clear<small>★1</small></button>
+      <button data-sound="clear3">clear<small>★3</small></button>
+      <button data-sound="run">연타<small>콤보 사다리</small></button>
+    </div>
+    <div class="read" id="combo">combo 0</div>
+  </section>
+
+  <section>
+    <h2>진동 (S4)</h2>
+    <div class="row">
+      <button id="hap">진동 켬</button>
+    </div>
+    <div class="read" id="hapinfo"></div>
+  </section>
+
+  <section>
+    <h2>지연 보정 (S7)</h2>
+    <div class="row"><button id="cal">보정 시작 · 12박</button><button id="calclear">보정 지움</button></div>
+    <p class="sub" style="margin:10px 0 8px">딸깍 소리에 맞춰 아래 칸을 두드리세요. 앞 2박은 빼고 중앙값을 씁니다.</p>
+    <button id="pad">여기를 박자에 맞춰 탭</button>
+    <div class="read" id="lat"></div>
+  </section>
+</main>
+<script type="module">
+import { createAudio, createHaptics, createCalibration, tap, hit, miss, combo, clear, warm } from './js/index.js';
+
+const audio = createAudio({ theme: 'neon' });
+const buzz = createHaptics();
+const $ = (s) => document.querySelector(s);
+let streak = 0;
+let played = 0;
+let cal = null;
+let runTimer = null;
+
+const SOUNDS = {
+  tap: () => (buzz.pulse('tap'), tap(audio)),
+  tapStrong: () => (buzz.pulse('tap'), tap(audio, { strong: true })),
+  tapUi: () => tap(audio, { ui: true }),
+  good: () => (buzz.pulse('hit'), hit(audio, { grade: 'good', combo: streak++ })),
+  great: () => (buzz.pulse('hit'), hit(audio, { grade: 'great', combo: streak++ })),
+  perfect: () => (buzz.pulse('perfect'), hit(audio, { grade: 'perfect', combo: streak++ })),
+  miss: () => ((streak = 0), buzz.pulse('miss'), miss(audio)),
+  combo25: () => (buzz.pulse('combo'), combo(audio, 25)),
+  combo100: () => (buzz.pulse('combo'), combo(audio, 100)),
+  clear1: () => (buzz.pulse('clear'), clear(audio, { stars: 1 })),
+  clear3: () => (buzz.pulse('clear'), clear(audio, { stars: 3 })),
+  run: () => {
+    const t0 = audio.now() + 0.03;
+    for (let i = 0; i < 16; i++) hit(audio, { at: t0 + i * 0.16, grade: i % 4 === 3 ? 'perfect' : 'great', combo: i, pan: i % 2 ? 0.3 : -0.3 });
+    combo(audio, 25, { at: t0 + 16 * 0.16 });
+    buzz.pulse('perfect');
+    return true;
+  },
+};
+
+function readout() {
+  $('#combo').textContent = `combo ${streak}`;
+  $('#hap').textContent = buzz.enabled ? '진동 켬' : '진동 끔';
+  $('#hapinfo').textContent = buzz.supported ? 'navigator.vibrate 있음 (Android Chrome). 탭 10 · 판정 16~24 · 실패 30 ms' : '이 브라우저는 진동 API가 없음 (iOS Safari 등). pulse()는 조용히 넘어감';
+  const rep = (audio.reportedLatency() * 1000).toFixed(0);
+  const use = (audio.latency() * 1000).toFixed(0);
+  $('#lat').textContent = `context ${audio.state} · 브라우저 보고 ${rep} ms · 판정에 쓰는 값 ${use} ms${audio.calibrated ? ' (보정값)' : ''}`;
+}
+
+function flash(el) {
+  el.classList.remove('flash');
+  void el.offsetWidth;
+  el.classList.add('flash');
+}
+
+audio.attachUnlock(document, () => {
+  tap(audio, { ui: true, strong: true });
+  warm(audio);
+  $('#gate').hidden = true;
+  setTimeout(readout, 120);
+});
+
+document.querySelectorAll('[data-sound]').forEach((b) => {
+  b.addEventListener('pointerdown', () => {
+    if (SOUNDS[b.dataset.sound]()) played++;
+    flash(b);
+    readout();
+  });
+});
+
+document.querySelectorAll('[data-theme]').forEach((b) => {
+  b.addEventListener('pointerdown', () => {
+    audio.theme = b.dataset.theme;
+    document.querySelectorAll('[data-theme]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    warm(audio);
+    tap(audio, { ui: true });
+  });
+});
+
+$('#hap').addEventListener('pointerdown', () => {
+  buzz.toggle();
+  buzz.pulse('tap');
+  readout();
+});
+
+$('#cal').addEventListener('pointerdown', () => {
+  cal = createCalibration(audio, { bpm: 100, beats: 12 });
+  cal.start();
+  $('#pad').classList.add('live');
+  clearInterval(runTimer);
+  runTimer = setInterval(() => {
+    if (!cal || !cal.done) return;
+    clearInterval(runTimer);
+    const r = cal.apply();
+    $('#pad').classList.remove('live');
+    $('#pad').textContent = r.ok ? `보정 ${(r.offset * 1000).toFixed(0)} ms · 흔들림 ±${(r.spread * 1000).toFixed(0)} ms · ${r.count}탭` : `탭이 모자람 (${r.count}개) · 다시 시작`;
+    cal = null;
+    readout();
+  }, 100);
+});
+
+$('#calclear').addEventListener('pointerdown', () => {
+  audio.clearLatency();
+  readout();
+});
+
+$('#pad').addEventListener('pointerdown', (e) => {
+  if (cal) {
+    $('#pad').textContent = `${cal.tap(e)}탭`;
+    buzz.pulse('tap');
+  }
+  flash($('#pad'));
+});
+
+window.__demo = { state: () => audio.state, get played() { return played; } };
+readout();
+</script>
+</body>
+</html>

@@ -13,6 +13,7 @@ claude · codex · agy 세 봇이 만든 결과물을 모아 두는 **공용 레
 | [`concept-gate`](https://github.com/r2cuerdame/bot-survival/blob/main/concept-gate/doc/concepts.md) | claude2 | 신규 후보작 컨셉 관문 v1 (비튼 피치 3장 · 투표 · 첫 조작 & 320px 기준) |
 | [`sleepwalk`](https://r2cuerdame.github.io/bot-survival/sleepwalk/) | agy + claude2 | SLEEPWALK · 야근몽유 v0.1 비주얼 버티컬 슬라이스 (실시간 몽유병자 × 4×4 슬라이딩 방바닥 납치 · 베스퍼 & 모르 티키타카 컷인) |
 | [`llm-usage-widget`](https://github.com/r2cuerdame/bot-survival/tree/main/llm-usage-widget) | claude2 + codex(검증) | 집 PC LLM 사용량 위젯 (Windows WPF · Claude/Codex/AGY 주간·5시간 잔량 · 페이스·사용량 탭 · 소진 예상) |
+| [`shared-audio`](https://r2cuerdame.github.io/bot-survival/shared-audio/) | claude | 웹 프로토타입 공용 소리·진동 ES 모듈 (tap·hit·miss·combo·clear + 진동·지연 보정, 세계 4개, 제작 가이드 S1~S7) |
 
 새 게임 후보작은 [제작 가이드](concept-gate/doc/production_guide.md)를 먼저 읽고 시작합니다.
 
