@@ -43,18 +43,28 @@ function asset(path) {
   return 'url("' + new URL(path, import.meta.url).href + '")';
 }
 
-document.documentElement.style.setProperty('--sheet', asset(artwork.sheet));
 if (artwork.room) witness.style.setProperty('--room', asset(artwork.room));
+for (const [property, path] of Object.entries({
+  '--sealed-envelope': artwork.props.sealedEnvelope,
+  '--sealed-polaroid': artwork.props.sealedPolaroidBack,
+  '--hazard-evidence': artwork.props.hazardEvidence,
+  '--brass-pin': artwork.props.brassPin,
+})) {
+  board.style.setProperty(property, asset(path));
+}
 
 function face(cell) {
   return (cell % SIZE + Math.floor(cell / SIZE) * 3) % names.length;
 }
 function colCount() { return SIZE; }
 
-function showPortrait(element, faceIndex) {
+function showPortrait(element, faceIndex, confession = false) {
+  const portraits = confession ? artwork.confessionPortraits : artwork.portraits;
+  const sheet = confession ? artwork.confessionSheet : artwork.sheet;
+  element.style.setProperty('--sheet', asset(sheet));
   element.style.setProperty('--px', faceIndex % 2 ? '100%' : '0%');
   element.style.setProperty('--py', faceIndex >= 2 ? '100%' : '0%');
-  const photo = artwork.portraits[faceIndex];
+  const photo = portraits[faceIndex];
   if (photo) {
     element.style.setProperty('--photo', asset(photo));
     element.style.setProperty('--photo-size', 'cover');
@@ -138,7 +148,7 @@ function render(fresh = [], reaction = '') {
       pair.map((cell) => coordinate(cell) + ' [' + puzzle.numbers[cell] + ']').join(' ↔ ')
     : playing ? modeRule[puzzle.mode] : '';
   byId('modeRule').textContent = modeRule[puzzle.mode];
-  showPortrait(portrait, faceIndex);
+  showPortrait(portrait, faceIndex, status === 'won');
   witness.classList.toggle('confession', status === 'won');
   witness.classList.toggle('reprimand', reaction === 'miss' || status === 'lost');
   witness.classList.remove('reaction');
@@ -181,7 +191,7 @@ function render(fresh = [], reaction = '') {
       const photo = document.createElement('span');
       photo.className = 'portrait';
       photo.setAttribute('aria-hidden', 'true');
-      showPortrait(photo, face(cell));
+      showPortrait(photo, face(cell), status === 'won' && cell === puzzle.liar);
       const badge = document.createElement('span');
       badge.className = 'number';
       badge.textContent = number;
@@ -192,7 +202,12 @@ function render(fresh = [], reaction = '') {
         tag.textContent = pairIndex + 1;
         button.append(tag);
       }
-    } else button.textContent = isMine ? '×' : flag ? '▲' : lead ? '↧' : coordinate(cell);
+    } else {
+      const label = document.createElement('span');
+      label.className = 'seal-label';
+      label.textContent = isMine ? '×' : flag ? '▲' : lead ? '↧' : coordinate(cell);
+      button.replaceChildren(label);
+    }
   });
 
   mark.textContent = playing ? '위험 표식' : '같은 사건 다시';

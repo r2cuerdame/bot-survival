@@ -59,6 +59,7 @@ try {
     const cell = (index) => page.locator('.cell').nth(index);
     const touch = (id) => page.locator('#' + id).tap();
     const snapshot = (name) => screenshots && page.screenshot({ path: resolve(screenshots, width + '-' + name + '.png'), animations: 'disabled' });
+    const background = (locator, pseudo) => locator.evaluate((element, pseudo) => getComputedStyle(element, pseudo).backgroundImage, pseudo);
 
     await page.goto(url);
     await page.locator('#start').waitFor();
@@ -89,14 +90,19 @@ try {
     successes.push('no clipping and 44px+ controls');
 
     const sealed = game.mines[0];
+    assert.match(await background(cell(sealed)), /sealed_envelope\.webp/);
+    assert.match(await background(cell(game.lead)), /sealed_polaroid_back\.webp/);
+    assert.match(await background(page.locator('#witness'), '::before'), /interrogation_room\.webp/);
     await touch('mark');
     await cell(sealed).tap();
     assert.match(await cell(sealed).getAttribute('aria-label'), /위험 표식/);
+    assert.match(await background(cell(sealed)), /brass_pin\.webp/);
     assert.equal(await page.locator('#hazards').textContent(), '05');
     await cell(sealed).tap();
     assert.equal(await page.locator('#hazards').textContent(), '06');
     await cell(game.liar).tap();
     assert.match(await cell(game.liar).getAttribute('aria-label'), /용의자 핀/);
+    assert.match(await background(cell(game.liar).locator('.portrait'), '::after'), /brass_pin\.webp/);
     await cell(game.liar).tap();
     await touch('mark');
 
@@ -125,8 +131,14 @@ try {
     successes.push('reveal, flag, numbered and outlined pair');
 
     await cell(game.liar).tap();
+    const witnessPortrait = page.locator('#portrait');
+    assert.doesNotMatch(await background(witnessPortrait), /_confess\.webp/);
     await touch('accuse');
     assert.match(await page.locator('#witnessLabel').textContent(), /사건 종결/);
+    assert.match(await background(witnessPortrait), /_confess\.webp/);
+    assert.equal(await background(witnessPortrait), await background(cell(game.liar).locator('.portrait')));
+    assert.equal(await page.locator('.cell.open .portrait').evaluateAll((portraits) =>
+      portraits.filter((element) => getComputedStyle(element).backgroundImage.includes('_confess.webp')).length), 1);
     assert.equal(await cell(game.liar).locator('.number').textContent(), String(game.corrected));
     assert.equal(await boardCount(page, '.cell.open'), 30);
     assert.equal(await boardCount(page, '.cell.mine'), 6);
@@ -134,6 +146,7 @@ try {
     await snapshot('success');
     await touch('accuse');
     assert.equal(await page.locator('#episode').textContent(), '02');
+    assert.doesNotMatch(await background(witnessPortrait), /_confess\.webp/);
     successes.push('correct accusation and next case');
 
     await page.goto(url);
@@ -155,6 +168,8 @@ try {
     assert.equal(await page.locator('#trust').getAttribute('aria-label'), '신뢰 3개');
     await cell(game.mines[0]).tap();
     assert.equal(await page.locator('#trust').getAttribute('aria-label'), '신뢰 2개');
+    assert.match(await background(cell(game.mines[0])), /hazard_evidence\.webp/);
+    successes.push('A WebP props and witness confession');
     await touch('pause');
     assert.equal(await page.locator('#notes').evaluate((dialog) => dialog.open), true);
     await touch('soundToggle');

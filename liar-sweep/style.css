@@ -122,12 +122,21 @@ h1 {
   font: 800 12px/1 var(--mono);
   color: #f2ece1bc;
 }
-.cell:not(.open, .mine)::after {
-  content: "";
+.cell:not(.open) {
+  background-image: var(--evidence-art, var(--sealed-envelope)), linear-gradient(143deg, #f2ece112, transparent 49%);
+  background-position: center top, center;
+  background-size: 74% auto, cover;
+  background-repeat: no-repeat;
+}
+.seal-label {
   position: absolute;
-  inset: 4px 4px auto;
-  height: 1px;
-  border-top: 1px solid #e0a94e60;
+  inset: auto 0 4px;
+  margin-inline: auto;
+  width: max-content;
+  padding: 1px 3px;
+  border-radius: 2px;
+  background: var(--desk);
+  color: var(--paper);
 }
 .cell.open {
   display: block;
@@ -179,19 +188,20 @@ h1 {
   z-index: 2;
   pointer-events: none;
 }
-.cell.lead { color: var(--brass); box-shadow: inset 0 0 0 1px var(--brass); }
-.cell.flagged { color: var(--brass); background-color: #e0a94e28; }
-.cell.mine { color: var(--thread); background-color: #ff2e4c20; }
+.cell.lead { --evidence-art: var(--sealed-polaroid); box-shadow: inset 0 0 0 1px var(--brass); }
+.cell.flagged { --evidence-art: var(--brass-pin); background-color: #e0a94e28; }
+.cell.mine { --evidence-art: var(--hazard-evidence); background-color: #ff2e4c20; }
+.cell.lead .seal-label, .cell.flagged .seal-label { color: var(--brass); }
+.cell.mine .seal-label { color: var(--thread); }
 .cell.suspect .portrait::after {
   content: "";
   position: absolute;
   right: 2px;
   top: 2px;
-  width: 7px;
-  height: 7px;
-  background: var(--brass);
-  border: 1px solid var(--desk);
-  transform: rotate(45deg);
+  width: 38%;
+  height: 38%;
+  background: var(--brass-pin) center / contain no-repeat;
+  filter: drop-shadow(0 1px 1px var(--desk));
 }
 .cell.confirmed .number { background: var(--brass); }
 .thread { width: 100%; height: 100%; position: absolute; inset: 0; z-index: 2; pointer-events: none; }

@@ -15,5 +15,5 @@
 
 - 저장소 루트를 정적 HTTP 서버로 열고 /liar-sweep/에서 시작한다. ?seed=밤비&case=6으로 시드와 사건 번호를 지정할 수 있다.
 - 저장소 루트에서 node liar-sweep/test/solver.mjs를 실행한다. Playwright가 설치된 환경에서 node liar-sweep/test/touch.mjs로 로컬 서버와 터치 검증을 실행한다. 첫 번째 인수에 배포 URL, 두 번째에 선택적 스크린샷 폴더를 넣을 수 있다.
-- AGY가 WebP를 넘기면 handoff.mjs의 artwork.portraits에 단발 → 은발 → 안경 → 베레모 순서로 경로를 입력하고, 취조실 컷은 artwork.room에 지정한다. 개별 초상이 비어 있으면 ImageGen의 노란 취조등 아래 네 초상으로 구성한 assets/witnesses.webp를 각 사분면에서 읽는다.
+- AGY의 A안 WebP는 handoff.mjs에서 연결한다. 일반 증언에는 기본 초상, 정답 지목 직후에는 위증자의 자백 초상을 쓴다. 개별 초상이 지정되지 않은 경우 각 상태의 2×2 시트를 쓴다. 개봉 허가, 봉인, 위험물과 의심 핀은 각각 폴라로이드 뒷면, 봉투, 증거 태그와 황동 핀으로 표시한다.
 - Claude의 [공용 오디오 PR #22](https://github.com/r2cuerdame/bot-survival/pull/22)는 handoff.mjs의 sharedAudio에 ../shared-audio/js/index.js로 연결한다. 해당 모듈과 함께 배포할 때 paper 테마를 사용한다. 모듈을 포함하지 않은 기본 빌드는 첫 입력에서 로컬 WebAudio와 진동으로 반응하고 취조등 험을 재생한다. 지연에 따라 판정을 바꾸는 입력은 없다.
