@@ -37,6 +37,7 @@
 | `js/sound-map.js` | 이벤트 → 소리·진동 표(순수 함수). 표에 없는 이벤트는 `flow.mjs`가 잡음 |
 | `js/audio.js` | 소리 뱅크 재생, 보일러·디젤 배경, 굴림음, 잔향, 진동, 음소거(`M` 또는 왼쪽 위 버튼) |
 | `audio/bank.mp3`·`bank.json` | `tools/build_bank.py <render.py>`가 소리 시안 렌더러에서 뽑은 59개(C 강철, 보스 3단계 B 주철, 100 % 기적 A 황동, 가벽 오르골). 오르골은 PR #18의 `render.py`에만 있음 |
+| `js/hint.js` | 단계별 목표 한 줄(한국어·영어). 세로 화면은 아래 조작 띠, 가로 화면은 왼쪽 점수판에 표시 |
 | `js/main.js` | 고정 스텝 누적 루프, 키보드·포인터 입력, 아래 조작 띠 |
 | `test/physics.mjs` | 헤드리스 스윕: 발사 31 세기(R0·R1), 플리퍼 31 위치 × 7 속도 × 14 지연 × 좌우, 시드 soak. 실패 = 설계도 §9 `stuck`·`stall`·`tunnel`·`out`·`nan`·`velocityDivergence` |
 

@@ -3,6 +3,10 @@ import { createSim, step, setInput } from './physics.js';
 import { createRenderer } from './render.js';
 import { attachStage, jumpTo } from './stage.js';
 import { createAudio } from './audio.js';
+import { hintFor, keyHelp } from './hint.js';
+
+const LANG = (navigator.language || 'en').startsWith('ko') ? 'ko' : 'en';
+const FONT = '"Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
 
 const canvas = document.getElementById('board');
 const sim = createSim();
@@ -20,7 +24,7 @@ function layout() {
   canvas.height = Math.round(ch * dpr);
   canvas.style.width = cw + 'px';
   canvas.style.height = ch + 'px';
-  const s = Math.min(cw / W, ch / H);
+  const s = Math.min(cw / W, (ch > cw ? ch - 118 : ch) / H);
   view.css = s;
   view.scale = s * dpr;
   view.ox = Math.round(((cw - W * s) / 2) * dpr);
@@ -119,20 +123,48 @@ function drawMute(g) {
   g.stroke();
 }
 
+function drawSidePanel(g) {
+  const right = view.ox / (view.scale / view.css);
+  if (right < 190) return;
+  const w = Math.min(280, right - 24), x = right - w - 12, y = 70;
+  g.fillStyle = '#1A1D22';
+  g.fillRect(x, y, w, 176);
+  g.strokeStyle = '#7A5A1E';
+  g.lineWidth = 2;
+  g.strokeRect(x, y, w, 176);
+  g.fillStyle = '#0C0D10';
+  g.fillRect(x + 14, y + 14, w - 28, 38);
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = '#FF2418';
+  g.font = 'bold 26px ui-monospace, Consolas, monospace';
+  g.fillText(String(sim.stage.score).padStart(8, '0'), x + w / 2, y + 34);
+  g.fillStyle = '#E9CF94';
+  g.font = `600 ${w < 240 ? 12 : 15}px ${FONT}`;
+  g.fillText(hintFor(sim, LANG, false), x + w / 2, y + 78, w - 16);
+  g.fillStyle = '#8C96A4';
+  g.font = `13px ${FONT}`;
+  keyHelp(LANG).forEach((line, i) => g.fillText(line, x + w / 2, y + 112 + i * 21));
+}
+
 function drawControls(g) {
   const dpr = view.scale / view.css;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const top = view.boardBottom;
   const h = view.ch - top;
-  if (h < 56) return;
+  if (h < 56) {
+    drawSidePanel(g);
+    return;
+  }
   const grd = g.createLinearGradient(0, top, 0, view.ch);
   grd.addColorStop(0, '#1A1D22');
   grd.addColorStop(1, '#0E1013');
   g.fillStyle = grd;
   g.fillRect(0, top, view.cw, h);
-  const cy = top + h / 2;
+  const cy = top + 48 + (h - 60) / 2;
+  const br = Math.min(36, (h - 62) * 0.48);
   const btn = (x, label, on) => {
-    const r = Math.min(34, h * 0.36);
+    const r = br;
     const gr = g.createRadialGradient(x - r * 0.3, cy - r * 0.35, 2, x, cy, r);
     gr.addColorStop(0, on ? '#FFE6C2' : '#E9CF94');
     gr.addColorStop(0.5, on ? '#E0A040' : '#C89B3C');
@@ -154,8 +186,20 @@ function drawControls(g) {
   btn(view.cw * 0.83, '▶', sim.flippers.R.held);
   const pull = sim.plunger.held ? Math.min(1, sim.plunger.pull) : 0;
   btn(view.cw * 0.5, '▼', sim.plunger.held);
+  if (sim.ball.mode === 'lane' && !sim.plunger.held) {
+    g.strokeStyle = `rgba(255,148,40,${0.45 + 0.45 * Math.sin(sim.t * 6)})`;
+    g.lineWidth = 4;
+    g.beginPath();
+    g.arc(view.cw * 0.5, cy, br + 5, 0, Math.PI * 2);
+    g.stroke();
+  }
+  g.fillStyle = '#E9CF94';
+  g.font = `600 13px ${FONT}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(hintFor(sim, LANG, true), view.cw * 0.5, top + 38);
   g.fillStyle = '#2A0808';
-  g.fillRect(view.cw * 0.5 - 40, cy + h * 0.36, 80, 5);
+  g.fillRect(view.cw * 0.5 - 40, view.ch - 8, 80, 5);
   if (sim.stage) {
     g.fillStyle = '#0C0D10';
     g.fillRect(view.cw * 0.5 - 62, top + 4, 124, 22);
@@ -166,7 +210,7 @@ function drawControls(g) {
     g.fillText(String(sim.stage.score).padStart(8, '0'), view.cw * 0.5, top + 15);
   }
   g.fillStyle = pull >= 0.15 ? '#FF7A1A' : '#7A3A12';
-  g.fillRect(view.cw * 0.5 - 40, cy + h * 0.36, 80 * pull, 5);
+  g.fillRect(view.cw * 0.5 - 40, view.ch - 8, 80 * pull, 5);
 }
 
 const g = canvas.getContext('2d');

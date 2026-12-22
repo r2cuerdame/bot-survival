@@ -1,13 +1,19 @@
 import { createSim, step, setInput } from '../js/physics.js';
 import { attachStage, jumpTo } from '../js/stage.js';
 import { readFileSync } from 'node:fs';
+import { hintFor } from '../js/hint.js';
 import { soundsFor } from '../js/sound-map.js';
 import { STEP } from '../js/table.js';
 
 const sim = createSim();
 const st = attachStage(sim);
-const run = (sec) => { for (let i = 0, n = Math.round(sec / STEP); i < n; i++) step(sim); };
 const errors = [];
+const run = (sec) => {
+  for (let i = 0, n = Math.round(sec / STEP); i < n; i++) {
+    step(sim);
+    if (i % 96 === 0) for (const lang of ['ko', 'en']) if (!hintFor(sim, lang, true)) errors.push(`no hint in ${sim.stage.state}`);
+  }
+};
 const expect = (cond, msg) => { if (!cond) errors.push(msg); };
 const park = () => { sim.ball.mode = 'drained'; sim.respawnAt = 1e9; };
 
