@@ -2,13 +2,15 @@ import { W, H, STEP } from './table.js';
 import { createSim, step, setInput } from './physics.js';
 import { createRenderer } from './render.js';
 import { attachStage, jumpTo } from './stage.js';
+import { createAudio } from './audio.js';
 
 const canvas = document.getElementById('board');
 const sim = createSim();
 attachStage(sim);
+const audio = createAudio(sim);
 const render = createRenderer(canvas);
 const view = { scale: 1, ox: 0, oy: 0, gauge: 0, strip: 0 };
-window.__PB__ = { sim, setInput, jumpTo, step, errors: [] };
+window.__PB__ = { sim, setInput, jumpTo, step, audio, errors: [] };
 window.addEventListener('error', (e) => window.__PB__.errors.push(String(e.message)));
 
 function layout() {
@@ -24,6 +26,7 @@ function layout() {
   view.ox = Math.round(((cw - W * s) / 2) * dpr);
   view.oy = 0;
   view.boardBottom = H * s;
+  view.muteX = view.ox / dpr + 48;
   view.cw = cw;
   view.ch = ch;
 }
@@ -31,7 +34,13 @@ window.addEventListener('resize', layout);
 layout();
 
 const KEYS = { ArrowLeft: 'L', KeyZ: 'L', ArrowRight: 'R', Slash: 'R', ArrowDown: 'P', Space: 'P' };
+for (const ev of ['pointerdown', 'pointerup', 'touchend', 'keydown']) window.addEventListener(ev, audio.unlock, { capture: true, passive: true });
+window.addEventListener('blur', () => {
+  pointers.clear();
+  for (const k of ['L', 'R', 'P']) if (k === 'P' ? sim.plunger.held : sim.flippers[k].held) setInput(sim, k, false);
+});
 window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyM' && !e.repeat) audio.toggle();
   const k = KEYS[e.code];
   if (!k) return;
   e.preventDefault();
@@ -61,6 +70,10 @@ function refreshTouch() {
 }
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
+  if (e.clientX < view.muteX && e.clientY < 48) {
+    audio.toggle();
+    return;
+  }
   canvas.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, zoneOf(e.clientX, e.clientY));
   refreshTouch();
@@ -72,6 +85,39 @@ for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   });
 }
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+function drawMute(g) {
+  const dpr = view.scale / view.css;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const x = view.muteX - 26, y = 24;
+  g.fillStyle = '#C89B3C';
+  g.beginPath();
+  g.arc(x, y, 14, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#17191C';
+  g.beginPath();
+  g.moveTo(x - 8, y - 3);
+  g.lineTo(x - 4, y - 3);
+  g.lineTo(x + 1, y - 7);
+  g.lineTo(x + 1, y + 7);
+  g.lineTo(x - 4, y + 3);
+  g.lineTo(x - 8, y + 3);
+  g.fill();
+  g.strokeStyle = '#17191C';
+  g.lineWidth = 2;
+  g.beginPath();
+  if (audio.muted) {
+    g.moveTo(x + 4, y - 4);
+    g.lineTo(x + 10, y + 4);
+    g.moveTo(x + 10, y - 4);
+    g.lineTo(x + 4, y + 4);
+  } else {
+    g.arc(x + 1, y, 5, -0.9, 0.9);
+    g.moveTo(x + 7, y - 7);
+    g.arc(x + 1, y, 9, -0.9, 0.9);
+  }
+  g.stroke();
+}
 
 function drawControls(g) {
   const dpr = view.scale / view.css;
@@ -137,7 +183,9 @@ function frame(now) {
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.fillStyle = '#0B0C0E';
   g.fillRect(0, 0, canvas.width, canvas.height);
+  audio.frame();
   render(sim, view);
+  drawMute(g);
   drawControls(g);
   requestAnimationFrame(frame);
 }

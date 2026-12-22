@@ -139,6 +139,13 @@ function pushFrom(b, cx, cy, min, fnx, fny) {
   return [nx, ny];
 }
 
+function railContact(sim, jn, x, y) {
+  sim.contactAt.rail = sim.t;
+  if (jn < 150 || sim.t - (sim.railHitAt ?? -9) < 0.06) return;
+  sim.railHitAt = sim.t;
+  emit(sim, 'rail.hit', 'WALL', { jn: +jn.toFixed(1), x: +x.toFixed(1), y: +y.toFixed(1) });
+}
+
 function collideStatic(sim, b) {
   for (const s of SEGS) {
     const [cx, cy] = closest(b.x, b.y, s.ax, s.ay, s.bx, s.by);
@@ -151,9 +158,7 @@ function collideStatic(sim, b) {
         sim.slingFlash[id] = sim.t;
         emit(sim, `sling.${id === 'SL' ? 'L' : 'R'}.hit`, id, { jn: +jn.toFixed(1), x: +cx.toFixed(1), y: +cy.toFixed(1) });
       }
-    } else {
-      resolve(b, n[0], n[1], { e: s.e, f: s.f });
-    }
+    } else railContact(sim, resolve(b, n[0], n[1], { e: s.e, f: s.f }), cx, cy);
   }
   if (b.y < ARCH.cy) {
     const dx = b.x - ARCH.cx, dy = b.y - ARCH.cy;
@@ -163,7 +168,7 @@ function collideStatic(sim, b) {
       const nx = -dx / d, ny = -dy / d;
       b.x = ARCH.cx - nx * lim;
       b.y = ARCH.cy - ny * lim;
-      resolve(b, nx, ny, { e: 0.15, f: FRICTION.arch });
+      railContact(sim, resolve(b, nx, ny, { e: 0.15, f: FRICTION.arch }), b.x, b.y);
     }
   }
 }

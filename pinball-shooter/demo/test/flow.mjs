@@ -1,5 +1,7 @@
 import { createSim, step, setInput } from '../js/physics.js';
 import { attachStage, jumpTo } from '../js/stage.js';
+import { readFileSync } from 'node:fs';
+import { soundsFor } from '../js/sound-map.js';
 import { STEP } from '../js/table.js';
 
 const sim = createSim();
@@ -88,6 +90,12 @@ expect(st.state === 'S1' && tr.clears === 2, `wave 1 after eject, got ${st.state
 expect(!sim.events.some((e) => e.ev === 'transitionLoss' || e.ev === 'waitTimeout'), 'no transition loss');
 const evs = sim.events.map((e) => e.ev);
 for (const ev of ['shutter.E1a.drop', 'piston.01.break', 'piston.02.break', 'drum.advance', 'gauge.needle', 'turntable.turn', 'turret.E3a.drop', 'steam.vent', 'boss.lift.up', 'boss.hit', 'boss.phase.2', 'boss.phase.3', 'boss.fire', 'led.hp.tick', 'boss.down', 'scoop.catch', 'wall.shutter.close', 'wall.shutter.latch', 'wall.shutter.open']) expect(evs.includes(ev), `event ${ev}`);
+const bank = JSON.parse(readFileSync(new URL('../audio/bank.json', import.meta.url))).sounds;
+for (const e of sim.events) {
+  const list = soundsFor(e);
+  expect(list, `no sound rule for ${e.ev}`);
+  for (const o of list || []) expect(bank[`${o.name}@${o.mat || 'C'}`], `bank lacks ${o.name}@${o.mat || 'C'} (${e.ev})`);
+}
 console.log(JSON.stringify({ score: st.score, events: evs.length, errors }));
 console.log(errors.length ? 'FLOW_FAIL' : 'FLOW_PASS');
 process.exit(errors.length ? 1 : 0);

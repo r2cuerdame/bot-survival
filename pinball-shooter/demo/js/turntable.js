@@ -83,6 +83,7 @@ export function tickTurntable(sim, tt, dt, active) {
   placeCards(tt);
   if (tt.k >= 1) {
     tt.turning = false;
+    emit(sim, 'turntable.lock', 'T1');
     tt.nextTurn = sim.t + DWELL;
   }
 }
