@@ -105,12 +105,12 @@ export function makeOffice() {
 
   scene.add(camera);
   const veil = put(camera, new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-    transparent: true, depthTest: false, depthWrite: false, uniforms: { at: { value: new THREE.Vector2() }, k: { value: 0 }, ratio: { value: 2 }, time: { value: 0 } },
+    transparent: true, depthTest: false, depthWrite: false, uniforms: { at: { value: new THREE.Vector2() }, tel: { value: new THREE.Vector2() }, k: { value: 0 }, ratio: { value: 2 }, time: { value: 0 } },
     vertexShader: 'varying vec2 v; void main(){ v=position.xy; gl_Position=vec4(position.xy,0.,1.); }',
-    fragmentShader: 'precision mediump float; varying vec2 v; uniform vec2 at; uniform float k,ratio,time; void main(){ vec2 d=(v-at)*vec2(1.,ratio); float r=length(d)+sin(time*1.35)*.015; gl_FragColor=vec4(.012,.008,.016,k*.965*smoothstep(.34,.92,r)); }'
+    fragmentShader: 'precision mediump float; varying vec2 v; uniform vec2 at,tel; uniform float k,ratio,time; void main(){ vec2 d=(v-at)*vec2(1.,ratio); float r=length(d)+sin(time*1.35)*.015; gl_FragColor=vec4(.012,.008,.016,k*.965*smoothstep(.34,.92,r)*mix(.5,1.,smoothstep(.08,.36,length((v-tel)*vec2(1.,ratio))))); }'
   }));
   veil.frustumCulled = false; veil.renderOrder = 99; veil.castShadow = false; veil.visible = false;
-  function narrow(k, x, y, t) { const u = veil.material.uniforms; veil.visible = k > 0.005; u.k.value = k; u.at.value.set(x, y); u.ratio.value = 1 / camera.aspect; u.time.value = t; }
+  function narrow(k, x, y, t) { const u = veil.material.uniforms; veil.visible = k > 0.005; u.k.value = k; u.at.value.set(x, y); u.tel.value.set((layout.phone.x + layout.phone.w * 0.55) / W * 2 - 1, 1 - (layout.phone.y + layout.phone.h * 0.4) / layout.H * 2); u.ratio.value = 1 / camera.aspect; u.time.value = t; }
 
   const frames = [];
   const casing = mat('#4b4853', { roughness: 0.5, metalness: 0.25 }), inner = mat('#121015', { roughness: 0.5 });
