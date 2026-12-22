@@ -84,9 +84,9 @@ const costumeAt = (id) => {
   if (!costumes[id]) { costumes[id] = makeCostume(DISGUISE[id].as, DISGUISE[id].size); setAt(CAMS.indexOf(id)).scene.add(costumes[id].root); }
   return costumes[id];
 };
-const TWITCH = [1.1, 2.9, 4.0, 6.3, 8.2], WAG = 0.55;
+const TWITCH = [0.7, 2.5, 4.0, 6.3, 8.2], WAG = 0.55;
 const twitch = (a, t) => {
-  const seen = (gaze[a.who] || 0) * 2.8, from = shift.watched(a.at) ? seen - (TWITCH.filter((x) => x <= seen).pop() ?? 99) : (t % 3.7) - 1.5;
+  const seen = (gaze[a.who] || 0) * 2.8, from = shift.watched(a.at) ? seen - (TWITCH.filter((x) => x <= seen).pop() ?? 99) : -1;
   return from >= 0 && from < WAG ? from / WAG : 0;
 };
 
@@ -255,8 +255,9 @@ function seatAnimal(i, a, t) {
     const c = costumeAt(CAMS[i]), p = waiting ? a.hitAt : a.p, eye = set.eyes.A.camera.position;
     if (root.parent !== set.scene) set.scene.add(root);
     set.place(p, root.position); root.visible = false;
+    const [, , side = 1, lift, off] = spotAt(CAMS[i], p) || []; if (off) root.position.add(X.set(...off));
     c.root.position.copy(root.position); c.root.rotation.y = Math.atan2(eye.x - root.position.x, eye.z - root.position.z);
-    c.pose(spotAt(CAMS[i], p)?.[2] ?? 1, waiting ? 0 : twitch(a, t)); c.root.visible = true;
+    c.pose(side, waiting ? 0 : twitch(a, t), lift); c.root.visible = true;
     return;
   }
   if (waiting && root.parent === set.scene) { root.visible = true; return; }
@@ -267,6 +268,7 @@ function seatAnimal(i, a, t) {
   if (flying && impact.hit) {
     const u = clamp(impact.u / 0.85), from = a.hitAt ?? a.p;
     set.place(from, P); set.place(Math.max(0, from - 0.7), Q);
+    const off = impact.guise && spotAt(CAMS[i], from)?.[4]; if (off) P.add(X.set(...off));
     root.position.lerpVectors(P, Q, ease(u) * 0.9 + u * 0.1); root.position.y += Math.sin(u * Math.PI) * (set.crawl ? 0.25 : 1.05);
     root.rotation.set(-u * 9, set.heading(from) + u * 5, u * 3);
     const q = u < 0.13 ? 1 - Math.sin(u / 0.13 * Math.PI) * 0.35 : 1; root.scale.y *= q;

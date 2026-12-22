@@ -10,7 +10,7 @@ const W = 114, H = 86, rt = new THREE.WebGLRenderTarget(W, H), buf = new Uint8Ar
 const red = new THREE.MeshBasicMaterial({ color: '#ff0000', fog: false, toneMapped: false }), black = new THREE.MeshBasicMaterial({ color: '#000000', fog: false, side: THREE.DoubleSide });
 window.ids = Object.keys(DISGUISE);
 window.scan = (id) => {
-  const set = makeSet(id), c = makeCostume(DISGUISE[id].as), rows = [], P = new THREE.Vector3(), ray = new THREE.Raycaster(); set.scene.add(c.root); c.root.visible = true;
+  const set = makeSet(id), c = makeCostume(DISGUISE[id].as, DISGUISE[id].size), rows = [], P = new THREE.Vector3(), ray = new THREE.Raycaster(); set.scene.add(c.root); c.root.visible = true;
   const face = set.eyes.A.camera.position;
   const count = (part) => { const back = [], bg = set.scene.background, fog = set.scene.fog; set.scene.traverse((o) => { if (!o.isMesh) return; back.push([o, o.material]); let a = false; for (let q = o; q; q = q.parent) if (q === part) a = true; o.material = a ? red : black; }); set.scene.background = new THREE.Color(0); set.scene.fog = null; r.setRenderTarget(rt); r.render(set.scene, set.camera); r.readRenderTargetPixels(rt, 0, 0, W, H, buf); r.setRenderTarget(null); set.scene.background = bg; set.scene.fog = fog; back.forEach(([o, m]) => { o.material = m; }); let n = 0; for (let i = 0; i < buf.length; i += 4) if (buf[i] > 128) n++; return n; };
   set.scene.updateMatrixWorld(true);

@@ -44,7 +44,7 @@ const CAMS = ['room', 'hall', 'vent', 'door', 'kitchen', 'laundry'];
     for (const [id, cam, q] of list.filter(([id]) => want.includes(id))) for (const eye of await p.evaluate((cam) => window.__p.state().shift.eyes[cam].map((_, k) => k), cam)) {
       const n = `${id}_${q}_${'AB'[eye]}`, i = await p.evaluate(([cam, eye]) => window.__p.state().shift.eyes[cam][eye], [cam, eye]);
       await until((s) => s.view === null && s.lock <= 0, 4000); await put(cam, q, true); await at(...await mid(i)); await until((s) => s.view === i && s.zoom <= 0, 5000); const t = Date.now();
-      await p.waitForTimeout(450); await snap(`${n}_1still`); await p.waitForTimeout(Math.max(0, 1230 - (Date.now() - t))); await snap(`${n}_2twitch`);
+      await p.waitForTimeout(450); await snap(`${n}_1still`); await p.waitForTimeout(Math.max(0, 930 - (Date.now() - t))); await snap(`${n}_2twitch`);
       await p.evaluate(([q]) => { const a = window.__p.state().shift.crew.find((x) => x.who === 'raccoon'); a.stops = [{ p: q, hold: 0 }, { p: Math.min(1, q + 0.2), hold: 1e9 }]; }, [q]);
       const peel = await until((s) => s.flip, 1500); const seen = await until((s) => !s.guise, 1500); await snap(`${n}_3static`); await until((s) => s.crackle <= 0, 1500); await p.waitForTimeout(600); await snap(`${n}_4out`);
       await put(cam, q, true); await p.waitForTimeout(150); await at(big.x + big.width / 2, big.y + big.height / 2); const hit = await until((s) => s.state === 'kicked', 800); await p.waitForTimeout(60); await snap(`${n}_5swing`); await until((s) => s.u > 0.18, 900); await p.waitForTimeout(30); await snap(`${n}_6hit`);

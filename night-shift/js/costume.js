@@ -47,9 +47,9 @@ export function makeCostume(kind, size = 1) {
   root.scale.setScalar(SIZE * size); root.visible = false;
   return {
     root, clue,
-    pose(side, flick) {
+    pose(side, flick, lift = 0.12) {
       const wag = sin(flick * PI) * (0.75 + 0.25 * sin(flick * PI * 5));
-      tail.position.set(side * wide * 0.8, 0.12, 0.12);
+      tail.position.set(side * wide * 0.8, lift, 0.12);
       tail.rotation.set(-0.55 * wag, -side * (PI / 2 + 0.1) + 0.18 * wag, 0.3 * wag);
       ears.forEach((h, i) => { h.rotation.z = i ? -0.35 * wag : 0; });
     }
