@@ -1,0 +1,408 @@
+import { W, H, ARCH, LANE, FLIPPER, BUMPERS, SLINGS, RAILS, APRON, GATE, RO1, GAUGE, PLUNGER, WALL_L, WALL_R } from './table.js';
+import { flipperPose } from './physics.js';
+
+const C = {
+  floor: '#232830', iron: '#1A1D22', brass: '#C89B3C', brassHi: '#FFE6C2', brassLo: '#7A5A1E',
+  steel: '#8C96A4', steelHi: '#B8C2CC', copper: '#B86B43', rubber: '#141518', lamp: '#FF9428',
+  lampOff: '#3A2414', led: '#FF2418', ledOff: '#2A0808', chrome: '#F2F5F8', glass: '#EEF6F8',
+};
+
+function brassGrad(g, x0, y0, x1, y1) {
+  const gr = g.createLinearGradient(x0, y0, x1, y1);
+  gr.addColorStop(0, C.brassHi);
+  gr.addColorStop(0.35, C.brass);
+  gr.addColorStop(1, C.brassLo);
+  return gr;
+}
+
+function rivet(g, x, y, r = 2.2) {
+  const gr = g.createRadialGradient(x - r * 0.4, y - r * 0.4, 0.2, x, y, r);
+  gr.addColorStop(0, '#D7DEE6');
+  gr.addColorStop(0.6, C.steel);
+  gr.addColorStop(1, '#3B424C');
+  g.fillStyle = gr;
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.fill();
+}
+
+function pipe(g, pts, w, col, hi) {
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  g.strokeStyle = '#0B0C0E';
+  g.lineWidth = w + 3;
+  g.beginPath();
+  pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+  g.stroke();
+  g.strokeStyle = col;
+  g.lineWidth = w;
+  g.stroke();
+  g.strokeStyle = hi;
+  g.lineWidth = Math.max(1, w * 0.28);
+  g.globalAlpha = 0.7;
+  g.beginPath();
+  pts.forEach(([x, y], i) => (i ? g.lineTo(x - w * 0.18, y - w * 0.18) : g.moveTo(x - w * 0.18, y - w * 0.18)));
+  g.stroke();
+  g.globalAlpha = 1;
+}
+
+function drawStatic(g) {
+  g.fillStyle = C.iron;
+  g.fillRect(0, 0, W, H);
+  g.save();
+  g.beginPath();
+  g.moveTo(WALL_L, ARCH.cy);
+  g.arc(ARCH.cx, ARCH.cy, ARCH.r, Math.PI, 0);
+  g.lineTo(WALL_R, H);
+  g.lineTo(WALL_L, H);
+  g.closePath();
+  g.clip();
+  const fl = g.createLinearGradient(0, 0, W, H);
+  fl.addColorStop(0, '#2C323B');
+  fl.addColorStop(0.5, C.floor);
+  fl.addColorStop(1, '#1B1F25');
+  g.fillStyle = fl;
+  g.fillRect(0, 0, W, H);
+  g.globalAlpha = 0.05;
+  g.strokeStyle = '#C9D2DC';
+  g.lineWidth = 1;
+  for (let y = 0; y < H; y += 3) {
+    g.beginPath();
+    g.moveTo(0, y + Math.sin(y * 0.37) * 1.5);
+    g.lineTo(W, y + Math.cos(y * 0.21) * 1.5);
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+  g.strokeStyle = '#14171C';
+  g.lineWidth = 2;
+  for (const y of [430, 720]) {
+    g.beginPath();
+    g.moveTo(WALL_L, y);
+    g.lineTo(LANE.inner, y);
+    g.stroke();
+    for (let x = 34; x < LANE.inner; x += 22) rivet(g, x, y + 6, 1.8);
+  }
+  g.fillStyle = '#15181D';
+  g.fillRect(60, 60, 420, 360);
+  const drum = g.createLinearGradient(0, 120, 0, 360);
+  drum.addColorStop(0, '#3A2218');
+  drum.addColorStop(0.5, '#8A4E30');
+  drum.addColorStop(1, '#3A2218');
+  g.fillStyle = drum;
+  g.fillRect(70, 120, 400, 240);
+  g.strokeStyle = 'rgba(0,0,0,0.45)';
+  g.lineWidth = 2;
+  for (let y = 132; y < 360; y += 24) {
+    g.beginPath();
+    g.moveTo(70, y);
+    g.lineTo(470, y);
+    g.stroke();
+    for (let x = 82; x < 470; x += 34) rivet(g, x, y + 6, 1.6);
+  }
+  g.strokeStyle = C.iron;
+  g.lineWidth = 6;
+  g.strokeRect(63, 63, 414, 354);
+  for (let x = 72; x < 480; x += 40) { rivet(g, x, 66); rivet(g, x, 414); }
+  g.restore();
+
+  g.fillStyle = '#121418';
+  g.fillRect(LANE.inner, LANE.top, LANE.outer - LANE.inner, LANE.floor - LANE.top);
+  for (let y = LANE.top + 20; y < LANE.floor; y += 40) rivet(g, LANE.outer - 4, y, 1.6);
+
+  pipe(g, [[WALL_L - 1, RAILS.L[0][1]], [WALL_L - 1, ARCH.cy]], 7, C.copper, '#E0A07A');
+  g.lineWidth = 9;
+  g.strokeStyle = '#0B0C0E';
+  g.beginPath();
+  g.arc(ARCH.cx, ARCH.cy, ARCH.r + 2, Math.PI, 0);
+  g.stroke();
+  g.lineWidth = 6;
+  g.strokeStyle = brassGrad(g, 0, 20, 0, 268);
+  g.beginPath();
+  g.arc(ARCH.cx, ARCH.cy, ARCH.r + 2, Math.PI, 0);
+  g.stroke();
+  g.lineWidth = 1.6;
+  g.strokeStyle = C.brassHi;
+  g.globalAlpha = 0.6;
+  g.beginPath();
+  g.arc(ARCH.cx, ARCH.cy, ARCH.r - 0.5, Math.PI * 1.05, Math.PI * 1.95);
+  g.stroke();
+  g.globalAlpha = 1;
+  for (let a = Math.PI + 0.12; a < Math.PI * 2; a += 0.2) rivet(g, ARCH.cx + Math.cos(a) * (ARCH.r + 2), ARCH.cy + Math.sin(a) * (ARCH.r + 2), 1.8);
+  pipe(g, [[WALL_R + 1, ARCH.cy], [WALL_R + 1, LANE.floor]], 7, C.copper, '#E0A07A');
+  pipe(g, [[LANE.inner, LANE.top], [LANE.inner, LANE.floor]], 5, C.brass, C.brassHi);
+  pipe(g, RAILS.L, 6, C.brass, C.brassHi);
+  pipe(g, RAILS.R, 6, C.brass, C.brassHi);
+  pipe(g, [[WALL_L, RAILS.L[0][1]], [WALL_L, ARCH.cy]], 4, C.brass, C.brassHi);
+  pipe(g, APRON.L, 6, C.steel, C.steelHi);
+  pipe(g, APRON.R, 6, C.steel, C.steelHi);
+  g.fillStyle = C.iron;
+  g.beginPath();
+  g.moveTo(APRON.L[0][0], APRON.L[0][1]);
+  g.lineTo(APRON.L[1][0], H);
+  g.lineTo(0, H);
+  g.lineTo(0, RAILS.L[0][1]);
+  g.lineTo(RAILS.L[0][0], RAILS.L[0][1]);
+  g.lineTo(RAILS.L[1][0], RAILS.L[1][1] + 6);
+  g.closePath();
+  g.fill();
+  g.beginPath();
+  g.moveTo(APRON.R[0][0], APRON.R[0][1]);
+  g.lineTo(APRON.R[1][0], H);
+  g.lineTo(LANE.inner - 3, H);
+  g.lineTo(LANE.inner - 3, RAILS.R[0][1]);
+  g.lineTo(RAILS.R[1][0], RAILS.R[1][1] + 6);
+  g.closePath();
+  g.fill();
+  for (const [x, y] of [[60, 900], [120, 930], [420, 930], [470, 900], [100, 870], [440, 870]]) rivet(g, x, y, 2.4);
+  g.fillStyle = '#0E1013';
+  g.font = 'bold 10px ui-monospace, Consolas, monospace';
+  g.textAlign = 'center';
+  g.fillText('BOILER WORKS No.1', 270, 952);
+
+  g.fillStyle = '#0C0D10';
+  g.fillRect(160, 70, 220, 22);
+  g.strokeStyle = C.brassLo;
+  g.lineWidth = 2;
+  g.strokeRect(160, 70, 220, 22);
+}
+
+function drawSling(g, s, lit) {
+  g.beginPath();
+  g.moveTo(...s.a);
+  g.lineTo(...s.b);
+  g.lineTo(...s.c);
+  g.closePath();
+  g.fillStyle = brassGrad(g, s.a[0], s.a[1], s.c[0], s.c[1]);
+  g.fill();
+  g.lineWidth = 2;
+  g.strokeStyle = '#0B0C0E';
+  g.stroke();
+  const kick = lit ? 3 : 0;
+  const nx = s.side === 'L' ? 0.86 : -0.86, ny = -0.5;
+  g.strokeStyle = C.rubber;
+  g.lineWidth = 7;
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(s.a[0] + nx * 2, s.a[1] + 4);
+  g.quadraticCurveTo((s.a[0] + s.c[0]) / 2 + nx * (4 + kick), (s.a[1] + s.c[1]) / 2 + ny * (4 + kick), s.c[0] - nx * 2, s.c[1] - 2);
+  g.stroke();
+  const cx = (s.a[0] + s.b[0] + s.c[0]) / 3, cy = (s.a[1] + s.b[1] + s.c[1]) / 3;
+  for (const dy of [-14, 6]) lamp(g, cx - (s.side === 'L' ? 6 : -6), cy + dy, 5, lit ? 1 : 0.15);
+  rivet(g, s.b[0] + (s.side === 'L' ? 6 : -6), s.b[1] - 4, 1.8);
+}
+
+function lamp(g, x, y, r, k) {
+  const gr = g.createRadialGradient(x, y, 0, x, y, r * (1 + k * 1.6));
+  gr.addColorStop(0, k > 0.5 ? '#FFF1C9' : '#7A4A22');
+  gr.addColorStop(0.4, k > 0.5 ? C.lamp : '#4A2A14');
+  gr.addColorStop(1, 'rgba(255,148,40,0)');
+  g.fillStyle = gr;
+  g.beginPath();
+  g.arc(x, y, r * (1 + k * 1.6), 0, Math.PI * 2);
+  g.fill();
+}
+
+function drawBumper(g, bp, k) {
+  const drop = k * 3;
+  g.fillStyle = 'rgba(0,0,0,0.35)';
+  g.beginPath();
+  g.ellipse(bp.x + 4, bp.y + 6, bp.r + 2, bp.r - 2, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = C.steel;
+  g.beginPath();
+  g.arc(bp.x, bp.y + drop * 0.3, bp.r, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = '#3B424C';
+  g.lineWidth = 2;
+  g.stroke();
+  const cap = g.createRadialGradient(bp.x - 7, bp.y - 8 + drop, 2, bp.x, bp.y + drop, bp.r - 5);
+  cap.addColorStop(0, C.brassHi);
+  cap.addColorStop(0.45, C.brass);
+  cap.addColorStop(1, C.brassLo);
+  g.fillStyle = cap;
+  g.beginPath();
+  g.arc(bp.x, bp.y + drop, bp.r - 6, 0, Math.PI * 2);
+  g.fill();
+  lamp(g, bp.x, bp.y + drop, 6, k);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    rivet(g, bp.x + Math.cos(a) * (bp.r - 3), bp.y + Math.sin(a) * (bp.r - 3) + drop * 0.3, 1.4);
+  }
+}
+
+function drawFlipper(g, f) {
+  const p = flipperPose(f);
+  const ang = Math.atan2(p.ty - p.py, p.tx - p.px);
+  g.save();
+  g.translate(p.px, p.py);
+  g.rotate(ang);
+  const L = FLIPPER.len;
+  const shape = (rp, rt) => {
+    g.beginPath();
+    g.arc(0, 0, rp, Math.PI / 2, Math.PI * 1.5);
+    g.lineTo(L, -rt);
+    g.arc(L, 0, rt, -Math.PI / 2, Math.PI / 2);
+    g.closePath();
+  };
+  shape(FLIPPER.rp, FLIPPER.rt);
+  g.fillStyle = C.rubber;
+  g.fill();
+  shape(FLIPPER.rp - 3, FLIPPER.rt - 2.5);
+  g.fillStyle = brassGrad(g, 0, -FLIPPER.rp, 0, FLIPPER.rp);
+  g.fill();
+  g.restore();
+  rivet(g, p.px, p.py, 4);
+}
+
+function drawPlunger(g, pull) {
+  const x = LANE.x, top = PLUNGER.rest + 9;
+  const d = pull * PLUNGER.stroke;
+  const tipY = top + d;
+  g.fillStyle = C.steelHi;
+  g.fillRect(x - 5, tipY, 10, 6);
+  g.strokeStyle = C.steel;
+  g.lineWidth = 2;
+  const coils = 9, y0 = tipY + 6, y1 = H - 4;
+  g.beginPath();
+  for (let i = 0; i <= coils * 8; i++) {
+    const t = i / (coils * 8);
+    const y = y0 + (y1 - y0) * t;
+    const xx = x + Math.sin(t * coils * Math.PI * 2) * 7;
+    i ? g.lineTo(xx, y) : g.moveTo(xx, y);
+  }
+  g.stroke();
+  g.fillStyle = brassGrad(g, x - 9, 0, x + 9, 0);
+  g.fillRect(x - 2, y0, 4, y1 - y0);
+  if (pull >= 0.15) lamp(g, LANE.inner - 9, PLUNGER.rest - 30, 4, 1);
+  else lamp(g, LANE.inner - 9, PLUNGER.rest - 30, 4, 0.1);
+}
+
+function drawGate(g, t) {
+  const open = Math.max(0, 1 - (t / 0.27)) * 1.2;
+  g.save();
+  g.translate(GATE.b[0], GATE.b[1]);
+  g.rotate(Math.atan2(GATE.a[1] - GATE.b[1], GATE.a[0] - GATE.b[0]) - open);
+  g.fillStyle = brassGrad(g, 0, -3, 0, 3);
+  g.fillRect(0, -2.5, 25, 5);
+  g.restore();
+  rivet(g, GATE.b[0], GATE.b[1], 2.5);
+}
+
+function drawRollover(g, k) {
+  const a = Math.atan2(RO1.y - ARCH.cy, RO1.x - ARCH.cx);
+  const ux = Math.cos(a), uy = Math.sin(a);
+  g.strokeStyle = C.brass;
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(ARCH.cx + ux * 206, ARCH.cy + uy * 206);
+  g.lineTo(ARCH.cx + ux * 238, ARCH.cy + uy * 238);
+  g.stroke();
+  lamp(g, ARCH.cx + ux * 194, ARCH.cy + uy * 194, 5, k);
+}
+
+function drawGauge(g, value, t) {
+  const { x, y } = GAUGE;
+  g.fillStyle = 'rgba(0,0,0,0.4)';
+  g.beginPath();
+  g.arc(x + 3, y + 4, 27, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = brassGrad(g, x - 26, y - 26, x + 26, y + 26);
+  g.beginPath();
+  g.arc(x, y, 26, 0, Math.PI * 2);
+  g.fill();
+  const face = g.createRadialGradient(x - 6, y - 8, 2, x, y, 21);
+  face.addColorStop(0, '#F4EEDC');
+  face.addColorStop(1, '#BDB59E');
+  g.fillStyle = face;
+  g.beginPath();
+  g.arc(x, y, 20, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = '#D92B20';
+  g.lineWidth = 3;
+  g.beginPath();
+  g.arc(x, y, 16, -Math.PI / 2 + (100 / 180) * Math.PI, -Math.PI / 2 + (120 / 180) * Math.PI);
+  g.stroke();
+  g.strokeStyle = '#1A1D22';
+  g.lineWidth = 1;
+  for (let i = 0; i <= 8; i++) {
+    const a = -Math.PI / 2 + ((-120 + i * 30) / 180) * Math.PI;
+    g.beginPath();
+    g.moveTo(x + Math.cos(a) * 14, y + Math.sin(a) * 14);
+    g.lineTo(x + Math.cos(a) * 18, y + Math.sin(a) * 18);
+    g.stroke();
+  }
+  const a = -Math.PI / 2 + ((-120 + value * 240 + Math.sin(t * 31) * 0.6) / 180) * Math.PI;
+  g.strokeStyle = '#1A1D22';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(x, y);
+  g.lineTo(x + Math.cos(a) * 17, y + Math.sin(a) * 17);
+  g.stroke();
+  g.strokeStyle = '#FF3B20';
+  g.beginPath();
+  g.moveTo(x + Math.cos(a) * 12, y + Math.sin(a) * 12);
+  g.lineTo(x + Math.cos(a) * 17, y + Math.sin(a) * 17);
+  g.stroke();
+  rivet(g, x, y, 2.5);
+  g.fillStyle = 'rgba(255,255,255,0.18)';
+  g.beginPath();
+  g.ellipse(x - 6, y - 8, 9, 5, -0.6, 0, Math.PI * 2);
+  g.fill();
+}
+
+function drawLeds(g, lit) {
+  for (let i = 0; i < 10; i++) {
+    const x = 172 + i * 20;
+    g.fillStyle = i < lit ? C.led : C.ledOff;
+    g.fillRect(x, 75, 16, 10);
+    if (i < lit) {
+      g.fillStyle = 'rgba(255,107,94,0.55)';
+      g.fillRect(x + 2, 76, 12, 3);
+    }
+  }
+}
+
+function drawBall(g, b) {
+  g.fillStyle = 'rgba(0,0,0,0.35)';
+  g.beginPath();
+  g.ellipse(b.x + 4, b.y + 5, b.r, b.r * 0.8, 0, 0, Math.PI * 2);
+  g.fill();
+  const gr = g.createRadialGradient(b.x - 3, b.y - 4, 0.5, b.x, b.y, b.r);
+  gr.addColorStop(0, '#FFFFFF');
+  gr.addColorStop(0.35, C.chrome);
+  gr.addColorStop(0.7, '#8E98A6');
+  gr.addColorStop(1, '#2B3038');
+  g.fillStyle = gr;
+  g.beginPath();
+  g.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = 'rgba(200,155,60,0.35)';
+  g.beginPath();
+  g.arc(b.x + 2, b.y + 4, b.r * 0.45, 0, Math.PI);
+  g.fill();
+}
+
+export function createRenderer(canvas) {
+  const g = canvas.getContext('2d');
+  const base = document.createElement('canvas');
+  base.width = W * 2;
+  base.height = H * 2;
+  const bg = base.getContext('2d');
+  bg.scale(2, 2);
+  drawStatic(bg);
+  return function render(sim, view) {
+    const t = sim.t;
+    g.setTransform(view.scale, 0, 0, view.scale, view.ox, view.oy);
+    g.drawImage(base, 0, 0, W, H);
+    drawLeds(g, 0);
+    drawGauge(g, view.gauge || 0, t);
+    drawRollover(g, sim.roFlash && t - sim.roFlash < 0.2 ? 1 : 0.15);
+    for (const s of SLINGS) drawSling(g, s, t - (sim.slingFlash[s.id] || -9) < 0.12);
+    BUMPERS.forEach((bp, i) => drawBumper(g, bp, Math.max(0, 1 - (t - sim.bumperFlash[i]) / 0.1)));
+    drawGate(g, sim.gateAt ? t - sim.gateAt : 9);
+    drawPlunger(g, sim.plunger.held ? Math.min(1, sim.plunger.pull) : 0);
+    if (sim.ball.mode !== 'drained') drawBall(g, sim.ball);
+    drawFlipper(g, sim.flippers.L);
+    drawFlipper(g, sim.flippers.R);
+  };
+}

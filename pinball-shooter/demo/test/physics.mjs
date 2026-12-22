@@ -96,7 +96,7 @@ function placeOnFlipper(sim, side, ratio, speed) {
 }
 
 const hitStats = { runs: 0, upward: 0, reachedStage: 0 };
-for (const side of ['L', 'R']) {
+for (const side of (process.env.SKIP_FLIP ? [] : ['L', 'R'])) {
   for (let ri = 0; ri < 31; ri++) {
     const ratio = 0.1 + (0.9 * ri) / 30;
     for (let vi = 0; vi < 7; vi++) {

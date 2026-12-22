@@ -169,6 +169,7 @@ function collideGate(sim, b) {
   const side = (b.x - g.a[0]) * nx + (b.y - g.a[1]) * ny;
   if (b.x > LANE.inner - 2 && b.y < LANE.top - 2 && !b.gatePassed && b.mode === 'field') {
     b.gatePassed = true;
+    sim.gateAt = sim.t;
     emit(sim, 'gate.lane.pass', 'GT');
   }
   if (side <= 0) return;

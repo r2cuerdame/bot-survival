@@ -15,9 +15,9 @@ export const FLIPPER = {
   L: { x: 168, y: 852 }, R: { x: 372, y: 852 },
 };
 
-export const E = { wall: 0.4, flipper: 0.25, sling: 0.45, bumper: 0.6, gate: 0.2 };
+export const E = { wall: 0.4, flipper: 0.25, sling: 0.3, bumper: 0.6, gate: 0.2 };
 export const FRICTION = { wall: 0.08, flipper: 0.2, arch: 0.02 };
-export const KICK = { bumper: 420, sling: 560, slingMin: 60 };
+export const KICK = { bumper: 420, sling: 430, slingMin: 60 };
 
 export const BUMPERS = [
   { id: 'BP01', x: 200, y: 520, r: 26, note: 0 },
