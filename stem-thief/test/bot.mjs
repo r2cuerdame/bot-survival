@@ -88,7 +88,7 @@ function risk(sim, plan, view) {
   return worst + (c.heardCount - sim.heardCount) * 1.5;
 }
 
-export function makeBot(order, style = 'careful', random = Math.random, delay = 0.35) {
+export function makeBot(order, style = 'careful', random = Math.random, delay = 0.35, uneven = false) {
   const late = style === 'late';
   const view = late ? {} : style === 'deaf' ? { deaf: true } : style === 'offbeat' ? { deafToMusic: true } : {};
   const clumsy = style === 'clumsy';
@@ -130,7 +130,7 @@ export function makeBot(order, style = 'careful', random = Math.random, delay = 
     }
     choice = best.plan;
     waited = choice.goal === goal ? Math.max(0, waited - 0.5) : waited + 0.12;
-    hold = 0.12;
+    hold = uneven ? 0.08 + random() * 0.08 : 0.12;
     if (clumsy) {
       hold = 0.35 + random() * 0.2;
       if (random() < 0.12) choice = { ...choice, goal: choice.goal || goal, fast: true };
