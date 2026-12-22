@@ -1,0 +1,118 @@
+@font-face {
+  font-family: "Ember Do Hyeon";
+  src: url("assets/dohyeon-subset.woff2") format("woff2");
+  font-display: block;
+}
+
+* { box-sizing: border-box; margin: 0; }
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #1c1430;
+  color: #f0ead2;
+  font-family: "Ember Do Hyeon", system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+body { display: grid; place-items: center; }
+
+#stage {
+  --u: 1px;
+  position: relative;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity .35s;
+}
+
+#stage.lit { opacity: 1; }
+
+#room { display: block; width: 100%; height: 100%; touch-action: none; }
+
+#title {
+  position: absolute;
+  inset: auto 0 calc(22 * var(--u));
+  text-align: center;
+  font-size: calc(58 * var(--u));
+  font-weight: 400;
+  line-height: 1;
+  color: #ffe58a;
+  -webkit-text-stroke: calc(9 * var(--u)) #1c1430;
+  paint-order: stroke fill;
+  pointer-events: none;
+  transition: opacity .25s, transform .25s;
+}
+
+#title.gone { opacity: 0; transform: translateY(40%); }
+
+#sound {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 48px;
+  height: 48px;
+  padding: 10px;
+  border: 0;
+  border-radius: 14px;
+  background: rgba(28, 20, 48, .7);
+  touch-action: manipulation;
+}
+
+#sound svg { display: block; fill: #f0ead2; stroke: #f0ead2; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#sound .wave, #sound .off { fill: none; }
+#sound[aria-pressed="true"] .off, #sound[aria-pressed="false"] .wave { display: none; }
+
+#status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+#result {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: calc(34 * var(--u)) calc(24 * var(--u)) calc(28 * var(--u));
+  background: #1c1430;
+  clip-path: polygon(0 9%, 11% 5%, 24% 8%, 38% 2%, 52% 6%, 67% 1%, 81% 6%, 92% 3%, 100% 7%, 100% 100%, 0 100%);
+  animation: rise .4s cubic-bezier(.2, .9, .3, 1);
+}
+
+#result[hidden] { display: none; }
+
+#result-key { width: calc(160 * var(--u)); height: calc(90 * var(--u)); }
+#result-key[hidden], #result-time:empty { display: none; }
+#result-time { font-size: calc(62 * var(--u)); line-height: 1; color: #ffe58a; }
+#result h2 { font-size: calc(26 * var(--u)); font-weight: 400; margin-top: calc(8 * var(--u)); }
+#result[data-kind="out"] h2 { margin-top: calc(22 * var(--u)); }
+#result-note { font-size: calc(17 * var(--u)); color: #b9b0d6; margin-top: calc(6 * var(--u)); }
+
+#again {
+  margin-top: calc(20 * var(--u));
+  min-width: calc(220 * var(--u));
+  min-height: max(52px, calc(56 * var(--u)));
+  border: 0;
+  border-radius: calc(16 * var(--u));
+  background: #ff8a1f;
+  color: #1c1430;
+  font: inherit;
+  font-size: calc(24 * var(--u));
+  touch-action: manipulation;
+}
+
+#again:active { background: #ffe58a; }
+button:focus-visible { outline: 3px solid #ffe58a; outline-offset: 3px; }
+
+@keyframes rise { from { transform: translateY(100%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  #stage, #title { transition: none; }
+  #result { animation: none; }
+}

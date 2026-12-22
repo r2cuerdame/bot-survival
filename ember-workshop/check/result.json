@@ -1,0 +1,54 @@
+[
+  {
+    "size": "320x568",
+    "run": "clear",
+    "result": "PASS",
+    "hp": 3,
+    "steps": [
+      "first hit@0.3s",
+      "shell broken@3.6s",
+      "defeat@9.7s",
+      "both materials@14.1s",
+      "fused@18.7s",
+      "gate open@24.4s",
+      "clear@25.9s",
+      "restart = initial state"
+    ],
+    "problems": []
+  },
+  {
+    "size": "320x568",
+    "run": "out",
+    "result": "PASS",
+    "steps": [
+      "out → relight = initial state"
+    ],
+    "problems": []
+  },
+  {
+    "size": "390x844",
+    "run": "clear",
+    "result": "PASS",
+    "hp": 3,
+    "steps": [
+      "first hit@0.4s",
+      "shell broken@3.7s",
+      "defeat@9.7s",
+      "both materials@14.5s",
+      "fused@19.2s",
+      "gate open@24.8s",
+      "clear@26.4s",
+      "restart = initial state"
+    ],
+    "problems": []
+  },
+  {
+    "size": "390x844",
+    "run": "out",
+    "result": "PASS",
+    "steps": [
+      "out → relight = initial state"
+    ],
+    "problems": []
+  }
+]
