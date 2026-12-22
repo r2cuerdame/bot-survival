@@ -218,10 +218,10 @@ export function makeBoot() {
 }
 
 function makeHand(parent, side, skin) {
-  const hand = group(parent);
-  soft(hand, 0.2, 0.21, 0.09, 0.04, skin, 0, -0.52, 0);
-  [[-0.098, 0.1, 0], [-0.034, 0.14, 0.02], [0.034, 0.15, 0.025], [0.098, 0.12, 0.01]].forEach(([x, len, drop]) => pill(hand, 0.027, len, skin, -x * side, -0.69 - drop, 0, 0, 0, -x * side * 1.75));
-  pill(hand, 0.031, 0.1, skin, side * 0.135, -0.54, 0, 0, 0, side * 0.75);
+  const hand = group(parent, 0, -0.4, 0);
+  soft(hand, 0.2, 0.21, 0.09, 0.04, skin, 0, -0.12, 0);
+  [[-0.098, 0.1, 0], [-0.034, 0.14, 0.02], [0.034, 0.15, 0.025], [0.098, 0.12, 0.01]].forEach(([x, len, drop]) => pill(hand, 0.027, len, skin, -x * side, -0.29 - drop, 0, 0, 0, -x * side * 1.75));
+  pill(hand, 0.031, 0.1, skin, side * 0.135, -0.14, 0, 0, 0, side * 0.75);
   return hand;
 }
 
@@ -297,23 +297,31 @@ export function makeGuard() {
   const wrist = group(left, 0, -0.52, 0);
   pill(wrist, 0.12, 0.3, cloth, 0, -0.17, 0);
   ring(wrist, 0.108, 0.03, mat('#1a2438'), 0, -0.38, 0, PI / 2);
-  const palms = [makeHand(wrist, -1, skin), makeHand(fore, 1, skin)];
+  const glove = skin.clone();
+  const palms = [makeHand(wrist, -1, glove), makeHand(fore, 1, glove)];
+  const shade = (k) => glove.color.setRGB(...['r', 'g', 'b'].map((c) => skin.color[c] * (DUSK[c] / skin.color[c]) ** k));
 
-  return { root, spin, man, head, arm, fore, phone, left, wrist, palms, whiskers, shoulders };
+  return { root, shade, spin, man, head, arm, fore, phone, left, wrist, palms, whiskers, shoulders };
 }
 
 const LIFT = 2.18;
+const DUSK = new THREE.Color().setRGB(0.108, 0.0836, 0.0675);
+const REST = { arm: [-0.137, 0.419], fore: [0.992, -0.512], hand: [0.626, -3.281, -0.417] };
+const mix = (a, b, k) => a + (b - a) * k;
 
 export function poseGuard(g, { t, lean = 0, call = 0, raise = 0, turn = 0, fear = 0 }) {
-  g.man.position.y = sin(t * 1.35) * 0.012;
+  const down = clamp(turn / 0.36), rest = down * down * (3 - 2 * down);
+  g.man.position.y = sin(t * 1.35) * 0.012 * (1 - rest);
   g.spin.rotation.set(0, turn * PI + sin(t * 0.5) * 0.02 * (1 - fear), 0);
   g.root.rotation.z = -lean * 0.05;
   g.head.rotation.set(sin(t * 0.7) * 0.02, -lean * 0.32 + call * -0.12, -lean * 0.08 + call * 0.16);
-  g.arm.rotation.set(0.5 + call * 0.35, 0, 0.12 + call * 0.62);
-  g.fore.rotation.set(1.0 * (1 - call), 0, call * 2.62);
-  g.left.rotation.set(0.5 - raise * 0.4, 0, -0.12 - raise * (LIFT - 0.12));
-  g.wrist.rotation.set(1.0 * (1 - raise), 0, -raise * (PI - LIFT) - sin(raise * PI) * 0.7);
-  g.palms[0].rotation.y = (1 - raise) * PI; g.palms[1].rotation.y = (call - 1) * PI;
+  const { arm, fore, hand } = REST;
+  g.arm.rotation.set(mix(0.5 + call * 0.35, arm[0], rest), 0, mix(0.12 + call * 0.62, arm[1], rest));
+  g.fore.rotation.set(mix(1.0 * (1 - call), fore[0], rest), 0, mix(call * 2.62, fore[1], rest));
+  g.left.rotation.set(mix(0.5 - raise * 0.4, arm[0], rest), 0, mix(-0.12 - raise * (LIFT - 0.12), -arm[1], rest));
+  g.wrist.rotation.set(mix(1.0 * (1 - raise), fore[0], rest), 0, mix(-raise * (PI - LIFT) - sin(raise * PI) * 0.7, -fore[1], rest));
+  g.palms[0].rotation.set(hand[0] * rest, mix((1 - raise) * PI, -hand[1], rest), -hand[2] * rest);
+  g.palms[1].rotation.set(hand[0] * rest, mix((call - 1) * PI, hand[1], rest), hand[2] * rest);
   const grown = clamp((turn - 0.42) / 0.16);
   g.whiskers.forEach((w) => { w.visible = grown > 0; w.scale.x = max(0.02, grown); });
   g.phone.visible = call > 0.25;

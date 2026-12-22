@@ -306,14 +306,15 @@ function renderWatcher(i, rehearse) {
   m.root.visible = false;
 }
 
+const dusk = () => ending?.step === 'raise' ? 1 : ending?.step === 'turn' ? 1 - ease((turn - 0.3) / 0.3) : 0;
 function renderMirror(rehearse) {
   mirror.reverse();
   const f = office.frames[4], shown = [f.u.feed.value, f.u.label.value];
   f.u.feed.value = mirror[1].texture;
   office.frames.forEach((x) => { x.u.linear.value = 1; });
-  const seen = office.guard.root.visible; office.guard.root.visible = true;
+  const seen = office.guard.root.visible; office.guard.root.visible = true; office.guard.shade(0);
   renderer.setRenderTarget(mirror[0]); renderer.render(office.scene, mirrorCam); renderer.setRenderTarget(null);
-  office.guard.root.visible = seen;
+  office.guard.root.visible = seen; office.guard.shade(dusk());
   office.frames.forEach((x) => { x.u.linear.value = 0; });
   f.u.feed.value = mirror[0].texture;
   f.u.label.value = tenth;
@@ -345,7 +346,7 @@ const panOf = (i) => clamp((L.mon[i].x + L.mon[i].w / 2 - W / 2) / 190, -0.7, 0.
 function driveCall(dt) {
   const c = call; c.t += dt;
   if (c.step === 'ring') {
-    if (Math.floor(c.t / 1.6) !== c.rung) { c.rung = Math.floor(c.t / 1.6); sound.ring(); }
+    if (Math.floor(c.t / 1.6) !== c.rung && (c.rung >= 0 || sound.audio.state === 'running' || c.t > 0.5)) { c.rung = Math.floor(c.t / 1.6); sound.ring(); }
     if (c.t > 6.4) { c.step = 'hang'; c.t = 0; }
   } else if (c.step === 'pick') { c.k = ease(c.t / 0.85); if (c.t > 0.85) nextLine(); }
   else if (c.step === 'talk') { c.k = 1; if (c.t > 1.0 + c.lines[c.i].length * 0.085) nextLine(); }
@@ -431,7 +432,8 @@ box.addEventListener('pointerdown', (e) => {
 });
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('resize', layout);
-sound.audio.attachUnlock(document, () => {});
+const wake = () => { if (sound.audio.state !== 'running') sound.audio.unlock(); };
+['pointerup', 'touchend', 'mousedown', 'keydown'].forEach((n) => document.addEventListener(n, wake, true));
 
 function drive(dt) {
   if (mode === 'play') drivePlay(dt);
@@ -474,6 +476,7 @@ function draw(dt) {
   office.ringing(clock, mode === 'call' && call.step === 'ring', !!call && call.k > 0.25);
   office.wash.intensity = 15 + Math.sin(clock * 9) * 0.6;
   if (live) { renderMirror(); if (woken(WAKE[0]) > 0 || (ending.step === 'stare' && ending.t > 0.4)) for (let j = 0; j < 2; j++) renderWatcher(WAKE[(tick * 2 + j) % 8]); }
+  office.guard.shade(dusk());
   renderer.render(office.scene, office.camera);
 }
 let leaning = 0;
