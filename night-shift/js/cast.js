@@ -1,0 +1,290 @@
+import * as THREE from 'three';
+import { mat, ball, pill, rod, box, soft, cone, ring, group, picture, put, speckle } from './stuff.js';
+
+const { sin, cos, PI, max, min, abs } = Math;
+const clamp = (x, a = 0, b = 1) => max(a, min(b, x));
+
+function uniform(number) {
+  return picture(256, 128, (g, w, h) => {
+    for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#3b3742' : '#d9d2c2'; g.fillRect(0, i * h / 8, w, h / 8); }
+    speckle(g, w, h, 1500, 0.16);
+    g.fillStyle = '#e9e2cf'; g.fillRect(41, 40, 46, 26); g.strokeStyle = '#2a2630'; g.lineWidth = 2; g.strokeRect(41, 40, 46, 26);
+    g.fillStyle = '#2a2630'; g.font = 'bold 22px monospace'; g.textAlign = 'center'; g.fillText(number, 64, 61);
+  });
+}
+
+function hide(base, spot, count, size) {
+  return picture(256, 256, (g, w, h) => {
+    g.fillStyle = base; g.fillRect(0, 0, w, h);
+    g.fillStyle = spot;
+    for (let i = 0; i < count; i++) {
+      const x = (i * 0.618 % 1) * w, y = ((i * 0.377 + (i % 3) * 0.11) % 1) * h;
+      g.beginPath();
+      for (let k = 0; k < 7; k++) { const a = k / 7 * PI * 2, r = size * (0.7 + ((i * 7 + k * 5) % 9) / 14); g.lineTo(x + cos(a) * r, y + sin(a) * r); }
+      g.closePath(); g.fill();
+    }
+    speckle(g, w, h, 2600, 0.12);
+  });
+}
+
+function eyes(head, y, z, gap, r, lid) {
+  const white = mat('#efe9dc', { roughness: 0.25 });
+  const black = mat('#0c0a0e', { roughness: 0.08 });
+  const shine = mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 1.3 });
+  return [-1, 1].map((s) => {
+    const e = group(head, s * gap, y, z);
+    ball(e, r, white);
+    const pupil = group(e);
+    ball(pupil, r * 0.62, black, 0, 0, r * 0.5);
+    ball(pupil, r * 0.17, shine, r * 0.24, r * 0.26, r * 0.98);
+    const cap = ball(e, r * 1.1, lid, 0, r * 0.42, -r * 0.05, 1, 0.8, 1);
+    return { pupil, cap, r };
+  });
+}
+
+function limb(parent, x, y, z, r, len, m, tip, tipR) {
+  const g = group(parent, x, y, z);
+  pill(g, r, len, m, 0, -len / 2 - r * 0.4, 0);
+  const end = ball(g, tipR, tip, 0, -len - r * 0.9, tipR * 0.25, 1, 0.8, 1.25);
+  return { g, end };
+}
+
+const BUILD = {
+  rabbit(a) {
+    const fur = mat('#e6ddd0', { fur: true }), pink = mat('#d98f8f', { fur: true }), nose = mat('#c4616b', { roughness: 0.4 });
+    a.skin(fur, fur, '102');
+    const h = a.head;
+    ball(h, 0.27, fur, 0, 0.17, 0, 1, 0.92, 0.95);
+    ball(h, 0.12, fur, -0.08, 0.08, 0.19); ball(h, 0.12, fur, 0.08, 0.08, 0.19);
+    ball(h, 0.04, nose, 0, 0.14, 0.3, 1.3, 0.8, 0.8);
+    box(h, 0.085, 0.09, 0.02, mat('#f7f2e6', { roughness: 0.3 }), 0, 0.0, 0.28);
+    a.eyes = eyes(h, 0.24, 0.17, 0.115, 0.078, fur);
+    a.ears = [-1, 1].map((s) => {
+      const e = group(h, s * 0.11, 0.36, -0.02);
+      pill(e, 0.075, 0.34, fur, 0, 0.2, 0).scale.z = 0.6;
+      pill(e, 0.042, 0.28, pink, 0, 0.2, 0.026).scale.z = 0.6;
+      e.rotation.z = -s * 0.14;
+      return e;
+    });
+    const flop = group(a.ears[1], 0, 0.36, 0); a.flop = flop;
+    ball(a.body, 0.09, fur, 0, 0.2, -0.25);
+  },
+  raccoon(a) {
+    const fur = mat('#7d7a80', { fur: true }), dark = mat('#29262d', { fur: true }), pale = mat('#d8d2c8', { fur: true });
+    a.skin(fur, dark, '207');
+    const h = a.head;
+    ball(h, 0.28, fur, 0, 0.17, 0, 1.14, 0.88, 0.92);
+    ball(h, 0.13, pale, 0, 0.08, 0.2, 1.1, 0.8, 1.1);
+    [-1, 1].forEach((s) => { ball(h, 0.13, dark, s * 0.13, 0.19, 0.155, 1.15, 0.8, 0.75).rotation.z = -s * 0.5; ball(h, 0.1, pale, s * 0.24, 0.06, 0.08, 0.8, 1, 0.8); ball(h, 0.06, pale, s * 0.12, 0.33, 0.16, 1.4, 0.5, 0.6); });
+    ball(h, 0.045, mat('#100d12', { roughness: 0.25 }), 0, 0.12, 0.335, 1.2, 0.85, 0.8);
+    a.eyes = eyes(h, 0.2, 0.215, 0.12, 0.062, dark);
+    a.ears = [-1, 1].map((s) => { const e = group(h, s * 0.21, 0.36, -0.02); ball(e, 0.1, dark, 0, 0, 0, 1, 1, 0.5); ball(e, 0.06, pale, 0, -0.01, 0.035, 1, 1, 0.4); return e; });
+    a.tail = group(a.body, 0, 0.12, -0.2);
+    for (let i = 0; i < 6; i++) ball(a.tail, 0.125 - abs(i - 2.5) * 0.012, i % 2 ? dark : fur, 0, 0.02 + i * 0.06, -0.08 - i * 0.1);
+  },
+  giraffe(a) {
+    const skin = new THREE.MeshStandardMaterial({ map: hide('#d9a94c', '#7a4526', 34, 20), roughness: 1 });
+    const plain = mat('#d9b05e', { fur: true }), dark = mat('#4c2d1e', { fur: true });
+    a.skin(plain, dark, '311');
+    a.neckLen = 0.72;
+    pill(a.neck, 0.105, 0.66, skin, 0, 0.32, 0);
+    for (let i = 0; i < 7; i++) ball(a.neck, 0.05, dark, 0, 0.1 + i * 0.1, -0.1, 0.5, 1.1, 1);
+    a.head.position.y = 0.72;
+    const h = a.head;
+    ball(h, 0.19, plain, 0, 0.1, 0, 0.95, 0.95, 1.05);
+    ball(h, 0.135, mat('#e6cfa0', { fur: true }), 0, 0.03, 0.2, 1.1, 0.78, 1.15);
+    [-1, 1].forEach((s) => { ball(h, 0.018, dark, s * 0.05, 0.07, 0.345); rod(h, 0.022, 0.028, 0.15, plain, s * 0.075, 0.33, -0.03); ball(h, 0.042, dark, s * 0.075, 0.42, -0.03); });
+    a.eyes = eyes(h, 0.15, 0.11, 0.125, 0.062, plain);
+    a.ears = [-1, 1].map((s) => { const e = group(h, s * 0.18, 0.17, -0.04); ball(e, 0.1, plain, s * 0.07, 0, 0, 1, 0.45, 0.4); return e; });
+  },
+  sheep(a) {
+    const wool = mat('#e9e3d6', { fur: true }), face = mat('#3a3238', { fur: true }), apron = mat('#5f8f86', { roughness: 0.95 });
+    a.skin(wool, face, null);
+    for (let i = 0; i < 26; i++) { const t = i * 2.399, y = 1 - i / 13; const r = Math.sqrt(max(0, 1 - y * y)); ball(a.body, 0.13, wool, cos(t) * r * 0.24, 0.3 + y * 0.27, sin(t) * r * 0.22); }
+    soft(a.body, 0.36, 0.42, 0.05, 0.02, apron, 0, 0.24, 0.31);
+    const h = a.head;
+    ball(h, 0.2, face, 0, 0.13, 0.05, 0.95, 1.05, 1);
+    ball(h, 0.11, face, 0, 0.05, 0.2);
+    for (let i = 0; i < 9; i++) ball(h, 0.105, wool, cos(i * 0.7) * 0.15, 0.3 + (i % 3) * 0.035, sin(i * 0.7) * 0.13 - 0.03);
+    a.eyes = eyes(h, 0.17, 0.2, 0.09, 0.052, face);
+    a.ears = [-1, 1].map((s) => { const e = group(h, s * 0.19, 0.17, 0); ball(e, 0.09, face, s * 0.07, 0, 0, 1.2, 0.5, 0.5); return e; });
+    a.mop = group(a.arms[1].g, 0, -0.36, 0.06);
+    rod(a.mop, 0.018, 0.018, 1.2, mat('#a8794c'), 0, 0.12, 0);
+    for (let i = 0; i < 9; i++) pill(a.mop, 0.028, 0.16, mat('#cfd6d2'), cos(i * 0.7) * 0.08, -0.5, sin(i * 0.7) * 0.08, sin(i * 0.7) * 0.5, 0, -cos(i * 0.7) * 0.5);
+  }
+};
+
+export function makeAnimal(who) {
+  const root = new THREE.Group();
+  const lean = group(root, 0, 0.36, 0);
+  const body = group(lean);
+  const neck = group(body, 0, 0.56, 0);
+  const head = group(neck);
+  const a = { who, root, lean, body, neck, head, arms: [], legs: [], ears: [], eyes: [], tail: null, blink: 2 + Math.random() * 3 };
+  a.skin = (fur, paw, number) => {
+    if (number) {
+      const shirt = new THREE.MeshStandardMaterial({ map: uniform(number), roughness: 0.95 });
+      const t = ball(body, 0.27, shirt, 0, 0.28, 0, 1, 1.18, 0.9); t.rotation.y = 0;
+      ball(body, 0.25, fur, 0, 0.1, 0, 1, 0.8, 0.95);
+      ring(body, 0.13, 0.035, fur, 0, 0.55, 0, PI / 2);
+    }
+    a.legs = [-1, 1].map((s) => limb(root, s * 0.13, 0.36, 0, 0.085, 0.18, number ? mat('#3b3742', { roughness: 0.95 }) : paw, paw, 0.11));
+    a.arms = [-1, 1].map((s) => limb(body, s * 0.25, 0.42, 0, 0.068, 0.24, number ? mat('#d0c9b8', { roughness: 0.95 }) : fur, paw, 0.082));
+  };
+  BUILD[who](a);
+  a.stars = group(root, 0, 1.25, 0);
+  for (let i = 0; i < 4; i++) { const s = put(a.stars, new THREE.OctahedronGeometry(0.075), mat('#ffd94a', { emissive: '#ffb300', emissiveIntensity: 1.6 }), cos(i * PI / 2) * 0.36, 0, sin(i * PI / 2) * 0.36); s.castShadow = false; }
+  a.stars.visible = false;
+  return a;
+}
+
+export function poseAnimal(a, { mode, t, phase = 0, act = 0, look = 0 }) {
+  const { root, lean, body, neck, head, arms, legs } = a;
+  const giraffe = a.who === 'giraffe';
+  lean.rotation.set(0, 0, 0); lean.position.set(0, 0.36, 0); body.scale.set(1, 1, 1);
+  neck.rotation.set(0, 0, 0); head.rotation.set(0, 0, 0);
+  arms.forEach((x, i) => x.g.rotation.set(0, 0, (i ? 1 : -1) * 0.22));
+  legs.forEach((x) => { x.g.rotation.set(0, 0, 0); x.g.position.y = 0.36; });
+  a.stars.visible = mode === 'dazed';
+  const s = sin(t * 1.7 + phase);
+  if (mode === 'idle') {
+    body.scale.y = 1 + sin(t * 2.2 + phase) * 0.018;
+    head.rotation.y = s * 0.35 + look; head.rotation.z = sin(t * 0.9 + phase) * 0.06;
+    if (act) { arms[0].g.rotation.x = -1.5 + sin(t * 7) * 0.16; arms[1].g.rotation.x = -1.5 - sin(t * 7) * 0.16; head.rotation.x = 0.16 + sin(t * 7) * 0.05; }
+    else { lean.rotation.z = s * 0.05; arms[0].g.rotation.x = s * 0.2; arms[1].g.rotation.x = -s * 0.2; }
+  } else if (mode === 'hint') {
+    lean.rotation.x = 0.22; lean.rotation.z = sin(t * 9) * 0.03;
+    head.rotation.y = sin(t * 3.4) * 1.0;
+    arms.forEach((x, i) => { x.g.rotation.x = -1.1; x.g.rotation.z = (i ? -1 : 1) * 0.25; });
+    if (giraffe) { neck.rotation.x = 0.5 + sin(t * 2) * 0.1; }
+  } else if (mode === 'sneak' || mode === 'back') {
+    const w = t * (mode === 'sneak' ? 7.4 : 5.6) + phase;
+    legs.forEach((x, i) => { const k = sin(w + i * PI); x.g.rotation.x = k * 0.75; x.g.position.y = 0.36 + max(0, cos(w + i * PI)) * 0.07; });
+    lean.position.y = 0.33 + abs(sin(w)) * 0.045;
+    if (mode === 'sneak') {
+      lean.rotation.x = 0.34;
+      arms.forEach((x, i) => { x.g.rotation.x = -1.35 + sin(w + i * PI) * 0.18; x.g.rotation.z = (i ? 1 : -1) * 0.12; });
+      neck.rotation.x = giraffe ? 0.62 : -0.1; head.rotation.x = giraffe ? -0.8 : -0.2;
+      head.rotation.y = sin(t * 2.3) * 0.65;
+    } else {
+      lean.rotation.x = 0.12; head.rotation.x = 0.42; neck.rotation.x = giraffe ? 0.55 : 0.12;
+      arms.forEach((x, i) => { x.g.rotation.x = sin(w + i * PI) * 0.3; });
+    }
+  } else if (mode === 'crawl') {
+    const w = t * 6.4 + phase;
+    lean.rotation.x = 1.25; lean.position.y = 0.27; lean.position.z = -0.1;
+    neck.rotation.x = giraffe ? -0.15 : -0.5; head.rotation.x = -0.65; head.rotation.y = sin(t * 2.6) * 0.45;
+    arms.forEach((x, i) => { x.g.rotation.x = -1.35 + sin(w + i * PI) * 0.55; });
+    legs.forEach((x, i) => { x.g.rotation.x = 1.15 + sin(w + i * PI) * 0.35; x.g.position.y = 0.2; });
+  } else if (mode === 'mop') {
+    lean.rotation.x = 0.16; lean.rotation.y = sin(t * 2.6) * 0.3;
+    arms[0].g.rotation.x = -1.0; arms[0].g.rotation.z = 0.5; arms[1].g.rotation.x = -0.75 + sin(t * 2.6) * 0.18; arms[1].g.rotation.z = -0.1;
+    head.rotation.z = sin(t * 2.6) * 0.1; head.rotation.x = 0.2;
+  } else if (mode === 'fly') {
+    arms.forEach((x, i) => { x.g.rotation.x = -2.4 + sin(t * 26 + i * 2) * 0.6; x.g.rotation.z = (i ? 1 : -1) * 0.9; });
+    legs.forEach((x, i) => { x.g.rotation.x = sin(t * 24 + i * 2.4) * 0.9; });
+    head.rotation.x = -0.4;
+  } else if (mode === 'dazed') {
+    lean.rotation.z = sin(t * 4) * 0.13; lean.position.y = 0.2; head.rotation.z = sin(t * 4 + 1) * 0.25;
+    legs.forEach((x) => { x.g.rotation.x = -1.45; x.g.position.y = 0.16; });
+    a.stars.rotation.y = t * 4; a.stars.position.y = giraffe ? 1.7 : 1.15;
+  }
+  if (a.mop) a.mop.visible = mode !== 'fly';
+  a.ears.forEach((e, i) => { const side = i ? 1 : -1; e.rotation.x = mode === 'sneak' ? 0.35 + sin(t * 9 + i) * 0.08 : sin(t * 2 + i) * 0.07; if (a.who === 'rabbit') e.rotation.z = -side * (0.14 + (i ? 0.22 : 0)); });
+  if (a.tail) a.tail.rotation.y = sin(t * 3) * 0.35;
+  const shut = (t + a.blink * 3) % (a.blink + 2.2) < 0.13 || mode === 'dazed';
+  const wide = mode === 'fly' || mode === 'sneak' || mode === 'crawl';
+  a.eyes.forEach((e) => { e.cap.rotation.x = shut ? 1.1 : wide ? -0.7 : 0.12; e.pupil.rotation.y = mode === 'sneak' ? sin(t * 4.6) * 0.5 : s * 0.2; });
+}
+
+export function makeBoot() {
+  const g = new THREE.Group();
+  const cloth = mat('#23304a', { roughness: 0.95 }), leather = mat('#1b1518', { roughness: 0.42 }), sole = mat('#4b3a2e', { roughness: 0.9 });
+  rod(g, 0.17, 0.25, 1.5, cloth, 0, 0.92, 0);
+  ring(g, 0.172, 0.03, mat('#1a2438'), 0, 0.2, 0, PI / 2);
+  rod(g, 0.135, 0.15, 0.3, leather, 0, 0.06, 0);
+  ball(g, 0.18, leather, 0, -0.13, 0.12, 0.92, 0.75, 1.75);
+  soft(g, 0.31, 0.09, 0.66, 0.04, sole, 0, -0.26, 0.12);
+  soft(g, 0.27, 0.1, 0.18, 0.03, sole, 0, -0.29, -0.13);
+  for (let i = 0; i < 4; i++) pill(g, 0.014, 0.14, mat('#c9b88a'), 0, 0.12 - i * 0.065, 0.17 + i * 0.05, 0, 0, PI / 2);
+  g.traverse((o) => { o.castShadow = false; });
+  return g;
+}
+
+export function makeGuard() {
+  const root = new THREE.Group();
+  const leather = mat('#3a2620', { roughness: 0.5 }), seam = mat('#1c1210', { roughness: 0.7 }), steel = mat('#5a5a62', { roughness: 0.35, metalness: 0.8 });
+  const cloth = mat('#26344f', { roughness: 0.95 }), skin = mat('#b98d72', { roughness: 0.8 }), hair = mat('#1a1416', { roughness: 0.9 });
+  const spin = group(root);
+  soft(spin, 1.24, 1.34, 0.24, 0.12, leather, 0, -1.02, 0.18);
+  soft(spin, 1.0, 1.06, 0.06, 0.03, seam, 0, -1.02, 0.295);
+  soft(spin, 0.92, 0.98, 0.09, 0.045, leather, 0, -1.02, 0.3);
+  for (let i = 0; i < 9; i++) ball(spin, 0.026, steel, -0.28 + (i % 3) * 0.28, -0.72 - (i / 3 | 0) * 0.3, 0.35);
+  [-1, 1].forEach((s) => { soft(spin, 0.18, 0.11, 0.86, 0.05, leather, s * 0.72, -1.42, -0.2); rod(spin, 0.035, 0.035, 0.42, steel, s * 0.72, -1.66, -0.1); });
+  soft(spin, 1.2, 0.24, 1.0, 0.1, leather, 0, -1.84, -0.2);
+  rod(root, 0.075, 0.075, 0.9, steel, 0, -2.36, -0.1);
+  for (let i = 0; i < 5; i++) { const a = i / 5 * PI * 2; box(root, 0.09, 0.07, 0.78, steel, sin(a) * 0.36, -2.8, cos(a) * 0.36 - 0.1, 0, a, 0); ball(root, 0.08, seam, sin(a) * 0.74, -2.88, cos(a) * 0.74 - 0.1); }
+
+  const man = group(spin);
+  const shoulders = ball(man, 0.5, cloth, 0, -0.52, -0.08, 1.42, 0.56, 0.62);
+  ball(man, 0.52, cloth, 0, -1.0, -0.12, 1.0, 1.1, 0.62);
+  rod(man, 0.13, 0.16, 0.26, skin, 0, -0.2, -0.06);
+  ring(man, 0.17, 0.055, cloth, 0, -0.27, -0.06, PI / 2);
+  const head = group(man, 0, 0.08, -0.06);
+  ball(head, 0.265, skin, 0, 0, 0, 0.95, 1.1, 1);
+  ball(head, 0.275, hair, 0, 0.0, 0.03, 0.97, 1.0, 0.95);
+  const cap = mat('#1d2942', { roughness: 0.9 });
+  rod(head, 0.3, 0.285, 0.13, cap, 0, 0.17, 0);
+  ball(head, 0.325, cap, 0, 0.23, 0.01, 1.02, 0.42, 1.02);
+  ball(head, 0.24, cap, 0, 0.125, -0.24, 0.95, 0.12, 0.7);
+  ball(head, 0.05, mat('#c9a24a', { metalness: 0.7, roughness: 0.35 }), 0, 0.19, -0.29);
+  const strap = mat('#8c6f52', { roughness: 0.75 });
+  ring(head, 0.272, 0.022, strap, 0, -0.02, 0.0, PI / 2 + 0.05).scale.set(0.99, 1, 1);
+  soft(head, 0.085, 0.07, 0.03, 0.012, steel, 0.03, -0.02, 0.29);
+
+  const face = group(head, 0, 0, -0.03);
+  const felt = mat('#c9b49c', { fur: true }), patch = mat('#a4796a', { fur: true }), thread = mat('#2a1518', { roughness: 0.7 });
+  ball(face, 0.3, felt, 0, -0.01, -0.035, 0.98, 1.06, 0.9);
+  ball(face, 0.15, mat('#e0d2bb', { fur: true }), 0, -0.1, -0.235, 1.25, 0.8, 0.7);
+  ball(face, 0.045, thread, 0, -0.03, -0.335, 1.3, 0.8, 0.7);
+  const smile = new THREE.CatmullRomCurve3(Array.from({ length: 15 }, (_, i) => { const u = i / 7 - 1; return new THREE.Vector3(u * 0.2, -0.17 + u * u * 0.1, -0.33 + abs(u) ** 2.2 * 0.085); }));
+  put(face, new THREE.TubeGeometry(smile, 40, 0.011, 8), thread);
+  for (let i = 0; i < 9; i++) { const p = smile.getPoint((i + 0.5) / 9); box(face, 0.012, 0.062, 0.018, thread, p.x, p.y, p.z - 0.004, 0, 0, (i - 4) * 0.09); }
+  [-1, 1].forEach((s) => {
+    const e = group(face, s * 0.115, 0.065, -0.272); e.rotation.y = s * 0.36;
+    const b = rod(e, 0.056, 0.056, 0.022, mat('#0d0a0c', { roughness: 0.15 }), 0, 0, 0, PI / 2); b.castShadow = false;
+    ring(e, 0.05, 0.009, mat('#241d20', { roughness: 0.3 }), 0, 0, -0.012);
+    [-1, 1].forEach((k) => pill(e, 0.006, 0.045, mat('#8c2f33'), 0, 0, -0.02, 0, 0, k * PI / 4));
+    ball(face, 0.095, felt, s * 0.3, 0.16, -0.02, 1, 1, 0.55);
+    ball(face, 0.06, patch, s * 0.3, 0.16, -0.055, 1, 1, 0.5);
+  });
+  soft(face, 0.14, 0.12, 0.02, 0.008, patch, 0.17, -0.12, -0.262, 0, -0.55, 0.3);
+  for (let i = 0; i < 4; i++) box(face, 0.008, 0.035, 0.012, thread, 0.125 + i * 0.03, -0.055 - i * 0.008, -0.292 + i * 0.012, 0, -0.5, 0.3);
+
+  const arm = group(man, 0.6, -0.5, -0.08);
+  pill(arm, 0.15, 0.36, cloth, 0, -0.24, 0);
+  const fore = group(arm, 0, -0.52, 0);
+  pill(fore, 0.12, 0.34, cloth, 0, -0.2, 0);
+  ball(fore, 0.12, skin, 0, -0.5, 0, 0.9, 1.1, 0.9);
+  const phone = group(fore, 0, -0.55, 0.02);
+  const red = mat('#8e2a2a', { roughness: 0.3 });
+  pill(phone, 0.045, 0.28, red); [-1, 1].forEach((s) => ball(phone, 0.08, red, 0, s * 0.17, -0.04, 1, 0.8, 0.9));
+  phone.visible = false;
+  const left = group(man, -0.6, -0.5, -0.08);
+  pill(left, 0.15, 0.36, cloth, 0, -0.24, 0);
+  left.rotation.set(0.5, 0, -0.12);
+
+  return { root, spin, man, head, arm, fore, phone, left, shoulders };
+}
+
+export function poseGuard(g, { t, lean = 0, call = 0, raise = 0, turn = 0, fear = 0 }) {
+  g.man.position.y = sin(t * 1.35) * 0.012;
+  g.spin.rotation.set(0, turn * PI + sin(t * 0.5) * 0.02 * (1 - fear), 0);
+  g.root.rotation.z = -lean * 0.09;
+  g.head.rotation.set(sin(t * 0.7) * 0.02, -lean * 0.32 + call * -0.12, -lean * 0.08 + call * 0.16);
+  const up = max(call, raise);
+  g.arm.rotation.set(0.5 + up * 0.35, 0, 0.12 + up * 0.62 + raise * 0.5);
+  g.fore.rotation.set(1.0 * (1 - up), 0, up * (call > raise ? 2.62 : 2.0));
+  g.phone.visible = call > 0.25;
+  g.phone.rotation.z = -0.35;
+}

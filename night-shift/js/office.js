@@ -1,0 +1,134 @@
+import * as THREE from 'three';
+import { mat, glow, box, soft, rod, ball, pill, ring, put, group, picture, speckle, grime, rand } from './stuff.js';
+import { makeGuard, poseGuard } from './cast.js';
+import { W } from './layout.js';
+
+export const FAR = 7;
+const CHAIR = 3.35;
+const { PI, sin } = Math;
+
+const SCREEN = {
+  vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+  fragmentShader: `
+    precision highp float;
+    varying vec2 vUv;
+    uniform sampler2D feed, label; uniform float time, snow, dim, lines, gain, linear, id;
+    float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+    vec3 tone(vec3 c){ c=1.-exp(-c*gain); return pow(c,vec3(.4545)); }
+    void main(){
+      vec2 q=vUv*2.-1.;
+      vec2 e=abs(q); float r=.09; vec2 k=max(e-(1.-vec2(r*.75,r)),0.)/vec2(r*.75,r); if(length(k)>1.) discard;
+      vec2 c=q*(1.+dot(q.yx*q.yx,vec2(.035,.045))); vec2 uv=c*.5+.5;
+      float row=floor(uv.y*120.); float tick=floor(time*14.);
+      float tear=step(.985,hash(vec2(floor(uv.y*14.),tick+id)))*.012;
+      uv.x+=(hash(vec2(row,tick))-.5)*(.0016+snow*.09)+tear;
+      vec3 a; a.r=texture2D(feed,uv+vec2(.0022,0.)).r; a.g=texture2D(feed,uv).g; a.b=texture2D(feed,uv-vec2(.0022,0.)).b;
+      a=tone(a); float l=dot(a,vec3(.3,.59,.11));
+      a=mix(vec3(l)*vec3(.80,1.06,.95),a*vec3(.95,1.03,.97),.66);
+      float n=hash(uv*vec2(311.,217.)+fract(time)*17.); a+=(n-.5)*.085;
+      a=mix(a,vec3(n*.62+.06)*(.75+.25*sin(uv.y*9.+time*7.)),snow);
+      a*=.90+.10*sin(uv.y*lines*3.14159);
+      float roll=fract(uv.y*.5+time*.09); a+=smoothstep(.97,1.,roll)*.05;
+      a*=1.-.62*pow(clamp(length(q*vec2(.74,.80)),0.,1.),3.2);
+      vec4 t=texture2D(label,uv); a=mix(a,t.rgb,t.a*(1.-snow*.7));
+      a+=vec3(.10,.13,.13)*smoothstep(.75,.0,length((vUv-vec2(.26,.95))*vec2(1.1,3.2)))*.55;
+      a*=1.-dim; a=clamp(a,0.,1.);
+      if(linear>.5) a=pow(a,vec3(2.2));
+      gl_FragColor=vec4(a,1.);
+    }`
+};
+
+export function makeOffice() {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#07060a');
+  const camera = new THREE.PerspectiveCamera(50, 0.46, 0.05, 40);
+  scene.add(new THREE.HemisphereLight('#7f8fb0', '#2a1a16', 0.62));
+  const wash = new THREE.PointLight('#9fe0d0', 16, 9, 1.8); wash.position.set(0, 1.0, 1.7); scene.add(wash);
+  const top = new THREE.SpotLight('#ffc98f', 46, 0, 0.62, 0.8, 2); top.position.set(0.9, 4.6, 6.6); top.target.position.set(0, -1.6, 2.6); scene.add(top, top.target);
+  const rim = new THREE.PointLight('#7fd6ff', 9, 6, 2); rim.position.set(0, -0.4, 1.9); scene.add(rim);
+
+  const wallMap = picture(1024, 1024, (g, w, h) => {
+    g.fillStyle = '#5f6066'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < 6; y++) for (let x = 0; x < 4; x++) { const v = 84 + rand() * 18; g.fillStyle = `rgb(${v},${v + 1},${v + 8})`; g.fillRect(x * 256 + 3, y * 171 + 3, 250, 165); for (const [a, b] of [[18, 18], [238, 18], [18, 153], [238, 153]]) { g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.arc(x * 256 + a, y * 171 + b, 4, 0, 7); g.fill(); } }
+    speckle(g, w, h, 9000, 0.12); grime(g, w, h, 46, 0.55);
+  });
+  const wall = put(scene, new THREE.PlaneGeometry(11, 11), new THREE.MeshStandardMaterial({ map: wallMap, roughness: 0.9 }), 0, 0, -0.5); wall.castShadow = false;
+  const floor = put(scene, new THREE.PlaneGeometry(14, 10), mat('#2a2529', { roughness: 0.6 }), 0, -4.9, 3, -PI / 2); floor.castShadow = false;
+
+  const bank = group(scene);
+  const desk = group(scene);
+  const top1 = mat('#5f4334', { roughness: 0.55 });
+  soft(desk, 7, 0.16, 1.7, 0.05, top1, 0, 0, 0.55); soft(desk, 7, 1.3, 0.12, 0.03, mat('#3f2b22'), 0, -0.72, 1.3);
+  const phone = group(desk, 1.42, 0.08, 0.95);
+  const red = mat('#a02c2c', { roughness: 0.28 });
+  soft(phone, 0.62, 0.16, 0.46, 0.06, red, 0, 0.08, 0, 0.18); rod(phone, 0.13, 0.13, 0.04, mat('#e6dcc4'), 0, 0.2, 0.04, 0.18);
+  const handset = group(phone, 0, 0.29, -0.05); pill(handset, 0.045, 0.42, red, 0, 0, 0, 0, 0, PI / 2); [-1, 1].forEach((s) => ball(handset, 0.09, red, s * 0.25, -0.04, 0, 1, 0.8, 1));
+  const bulb = ball(phone, 0.045, new THREE.MeshStandardMaterial({ color: '#ffb23c', emissive: '#ff8a1c', emissiveIntensity: 0 }), 0.22, 0.2, 0.15);
+  const mug = group(desk, -1.55, 0.08, 0.98); rod(mug, 0.17, 0.15, 0.36, mat('#e2d8c2', { roughness: 0.4 }), 0, 0.18, 0); ring(mug, 0.1, 0.025, mat('#e2d8c2', { roughness: 0.4 }), -0.19, 0.18, 0); rod(mug, 0.145, 0.145, 0.02, mat('#2a1710', { roughness: 0.2 }), 0, 0.355, 0);
+  const plate = group(desk, -0.98, 0.08, 1.05); rod(plate, 0.24, 0.18, 0.03, mat('#cfc8b8')); const donut = ring(plate, 0.12, 0.06, mat('#d98094', { roughness: 0.4 }), 0, 0.07, 0, PI / 2); donut.castShadow = false;
+  soft(desk, 1.3, 0.05, 0.42, 0.02, mat('#27252c'), 0.1, 0.1, 0.9, 0.05); for (let r = 0; r < 3; r++) for (let i = 0; i < 9; i++) soft(desk, 0.11, 0.035, 0.09, 0.012, mat(r === 1 && i === 6 ? '#8e2a2a' : '#6d6a72'), -0.42 + i * 0.13, 0.14, 0.79 + r * 0.11);
+  const cable = mat('#0f0d11', { roughness: 0.7 });
+  for (let i = 0; i < 5; i++) { const x = -1.6 + i * 0.8; put(scene, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(x, 1.2, -0.42), new THREE.Vector3(x + 0.2, -0.6, -0.36), new THREE.Vector3(x - 0.12, -2.4, -0.38)]), 20, 0.028, 6), cable); }
+
+  const guard = makeGuard();
+  scene.add(guard.root);
+
+  const frames = [];
+  const casing = mat('#4b4853', { roughness: 0.5, metalness: 0.25 }), inner = mat('#121015', { roughness: 0.5 });
+  let layout;
+
+  function build(L, feeds, labels) {
+    frames.splice(0).forEach((f) => { bank.remove(f.node); f.screen.material.dispose(); });
+    layout = L;
+    L.mon.forEach((m, i) => {
+      const w = m.w / 100, h = m.h / 100;
+      const node = group(bank, (m.x + m.w / 2 - W / 2) / 100, (L.H / 2 - m.y - m.h / 2) / 100, 0);
+      put(node, new THREE.BoxGeometry(w + 0.17, h + 0.19, 0.3), casing, 0, -0.012, -0.2);
+      put(node, new THREE.BoxGeometry(w + 0.05, h + 0.05, 0.04), inner, 0, 0, -0.04);
+      const led = ball(node, 0.018, new THREE.MeshStandardMaterial({ color: '#69ff9a', emissive: '#3dff7f', emissiveIntensity: 2 }), w / 2 - 0.02, -h / 2 - 0.052, -0.04);
+      const screen = put(node, new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({ ...SCREEN, uniforms: { feed: { value: feeds[i] }, label: { value: labels[i] }, time: { value: i * 3.1 }, snow: { value: 0 }, dim: { value: 0 }, lines: { value: 110 }, gain: { value: 2.1 }, linear: { value: 0 }, id: { value: i } } }), 0, 0, 0);
+      screen.castShadow = false;
+      frames.push({ node, screen, led, u: screen.material.uniforms });
+    });
+    desk.position.set(0, (L.H / 2 - L.base) / 100 - 0.42, 0);
+  }
+
+  const home = new THREE.Vector3(0, 0, FAR);
+  const near = new THREE.Vector3();
+  function aim(view, k, shake) {
+    if (view !== null && frames[view]) {
+      const m = layout.mon[view];
+      const d = FAR * m.w / layout.big.w;
+      const y = (layout.H / 2 - m.y - m.h / 2) / 100 - (layout.H / 2 - layout.big.y - layout.big.h / 2) / 100 * d / FAR;
+      near.set((m.x + m.w / 2 - W / 2) / 100, y, d);
+    } else near.copy(home);
+    camera.position.lerpVectors(home, near, k);
+    camera.position.x += shake[0]; camera.position.y += shake[1];
+    camera.rotation.set(0, 0, 0);
+  }
+
+  function size(L) {
+    camera.aspect = W / L.H;
+    camera.fov = 2 * Math.atan(L.H / 200 / FAR) * 180 / PI;
+    camera.updateProjectionMatrix();
+  }
+
+  function seat(pos, L, k, o) {
+    const f = (FAR - CHAIR) / FAR;
+    const eased = pos * (1.5 - 0.5 * pos * pos);
+    const headY = L.base - L.mon[0].h * 0 - L.mon[L.mon.length - 1].h * 0.42 + 31;
+    const x = eased * L.reach / 100 * f;
+    guard.root.scale.setScalar(0.545);
+    guard.root.position.set(x, (L.H / 2 - headY) / 100 * f - 0.045, CHAIR);
+    guard.root.visible = k < 0.72;
+    poseGuard(guard, o);
+  }
+
+  function ringing(t, on, taken) {
+    phone.rotation.z = on ? sin(t * 60) * 0.03 * (t % 1.6 < 0.9 ? 1 : 0) : 0;
+    bulb.material.emissiveIntensity = on && t % 0.8 < 0.4 ? 5 : 0;
+    handset.visible = !taken;
+  }
+
+  return { scene, camera, frames, guard, build, aim, size, seat, ringing, wash, top, phone };
+}

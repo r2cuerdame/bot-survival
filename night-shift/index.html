@@ -3,18 +3,57 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#1a1420">
+<meta name="theme-color" content="#07060a">
 <title>야간 근무</title>
 <link rel="icon" href="assets/icon.svg">
 <link rel="preload" href="assets/jua-subset.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face{font-family:Jua;src:url(assets/jua-subset.woff2) format("woff2");font-display:block}
-html,body{margin:0;height:100%;overflow:hidden;background:#1a1420;overscroll-behavior:none}
-canvas{display:block;margin:0 auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;outline:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#07060a;overscroll-behavior:none}
+#frame{position:relative;margin:0 auto;overflow:hidden;font-family:Jua,sans-serif;color:#f1e8cf;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;font-size:calc(var(--u)*18)}
+canvas{display:block;width:100%;height:100%}
+#ui{position:absolute;inset:0;pointer-events:none;text-align:center}
+#ui>*{position:absolute;left:0;right:0;margin:auto}
+[hidden]{display:none!important}
+#clock{top:calc(var(--u)*18);width:calc(var(--u)*128);height:calc(var(--u)*38);line-height:calc(var(--u)*40);font-size:calc(var(--u)*27);color:#ff9f6b;background:#120b0c;border:calc(var(--u)*3) solid #3d3743;border-radius:calc(var(--u)*7);letter-spacing:.04em;text-shadow:0 0 calc(var(--u)*9) rgba(255,120,60,.75)}
+#clock.held{color:#74443a;text-shadow:none}
+#title{inset:0;background:linear-gradient(180deg,rgba(5,4,8,.9),rgba(5,4,8,.1) 26%,rgba(5,4,8,0) 60%,rgba(5,4,8,.86))}
+#title h1{position:absolute;left:0;right:0;top:calc(var(--u)*30);margin:0;font-weight:400;font-size:calc(var(--u)*50);letter-spacing:.02em;text-shadow:0 calc(var(--u)*3) calc(var(--u)*16) #000}
+#title p{position:absolute;left:0;right:0;top:calc(var(--u)*90);margin:0;font-size:calc(var(--u)*18);color:#c9bda0}
+.go{position:absolute;left:0;right:0;margin:auto;width:calc(var(--u)*210);height:calc(var(--u)*58);line-height:calc(var(--u)*60);font-size:calc(var(--u)*26);background:#a8323a;color:#fff3dc;border-radius:calc(var(--u)*10);box-shadow:0 calc(var(--u)*5) 0 #581a20,0 calc(var(--u)*12) calc(var(--u)*22) rgba(0,0,0,.6)}
+#title .go{bottom:calc(var(--u)*42)}
+#say{bottom:calc(var(--u)*36);width:calc(var(--u)*330);padding:calc(var(--u)*13) calc(var(--u)*12) calc(var(--u)*11);font-size:calc(var(--u)*21);line-height:1.35;background:rgba(8,6,10,.84);border-radius:calc(var(--u)*12);word-break:keep-all}
+#say small{display:block;margin-top:calc(var(--u)*3);font-size:calc(var(--u)*14);color:#b3a78b}
+#tip{font-size:calc(var(--u)*20);text-shadow:0 0 calc(var(--u)*8) #000,0 calc(var(--u)*2) calc(var(--u)*4) #000}
+#pow{font-size:calc(var(--u)*66);color:#ffe066;-webkit-text-stroke:calc(var(--u)*10) #2a1c2b;paint-order:stroke fill;transform:translateX(calc(var(--u)*84)) rotate(9deg)}
+#card{width:calc(var(--u)*346);padding:calc(var(--u)*18) 0 calc(var(--u)*16);background:#efe5c6;color:#3a2430;border-radius:calc(var(--u)*8);box-shadow:0 calc(var(--u)*12) calc(var(--u)*40) rgba(0,0,0,.7);word-break:keep-all}
+#card h2{margin:0;font-weight:400;font-size:calc(var(--u)*28);color:#8c2431}
+#card p{margin:calc(var(--u)*7) calc(var(--u)*18) 0;font-size:calc(var(--u)*18);color:#5d4048}
+#card p b{font-weight:400;color:#a8323a}
+#again{z-index:2}
+#shade{inset:0;background:#040307;opacity:0}
+#last{top:45%;font-size:calc(var(--u)*27);opacity:0}
+#qa{top:calc(var(--u)*122);display:flex;justify-content:center;gap:calc(var(--u)*6);width:calc(var(--u)*370);pointer-events:auto}
+#qa span{flex:1;height:calc(var(--u)*44);line-height:calc(var(--u)*45);font-size:calc(var(--u)*16);background:#24433d;color:#d8ffe9;border-radius:calc(var(--u)*7)}
 </style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
 <body>
+<div id="frame">
 <canvas id="stage" aria-label="야간 근무"></canvas>
+<div id="ui">
+<div id="clock" hidden></div>
+<div id="tip" hidden></div>
+<div id="pow" hidden>뻥!</div>
+<div id="say" hidden></div>
+<div id="card" hidden></div>
+<div id="again" class="go" hidden></div>
+<div id="title" hidden><h1>야간 근무</h1><p>한 마리도 내보내지 말 것</p><div class="go">근무 시작</div></div>
+<div id="qa" hidden></div>
+<div id="shade"></div>
+<div id="last">내일도 출근하세요</div>
+</div>
+</div>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>
