@@ -167,12 +167,12 @@ function fuse(root) {
   return out;
 }
 
-export function clutter(scene, id) {
+export function clutter(scene, id, merge = true) {
   const rows = PLAN[id]?.props;
   if (!rows) return null;
   const g = new THREE.Group(); g.name = 'clutter';
   for (const [, , , kind, ...at] of rows) KIND[kind](group(g), ...at);
-  const one = fuse(g);
+  const one = merge ? fuse(g) : g;
   scene.add(one);
   return one;
 }

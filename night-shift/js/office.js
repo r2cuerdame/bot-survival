@@ -65,6 +65,12 @@ export function makeOffice() {
   soft(board, 1.12, 1.56, 0.2, 0.03, tin); soft(board, 0.98, 1.42, 0.05, 0.02, hollow, 0, 0, 0.09);
   const door = group(board, -0.56, 0, 0.1); door.rotation.y = -1.9; soft(door, 1.08, 1.5, 0.04, 0.02, tin, 0.54, 0, 0);
   for (let i = 0; i < 8; i++) { const x = -0.33 + (i % 4) * 0.22, y = -0.28 - (i / 4 | 0) * 0.24; soft(board, 0.16, 0.19, 0.06, 0.01, mat('#d2ccba', { roughness: 0.6 }), x, y, 0.13); soft(board, 0.07, 0.08, 0.05, 0.01, mat('#191719'), x, y - 0.02, 0.17, 0.4); }
+  const plate = (p, text, w, h, x, y, z, c = '#d9d2bd') => { const m = put(p, new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ roughness: 0.9, map: picture(128, Math.round(128 * h / w), (g, a, b) => { g.fillStyle = c; g.fillRect(0, 0, a, b); g.fillStyle = '#2a2320'; g.font = `${b * 0.84 | 0}px Jua`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, a / 2, b * 0.54); grime(g, a, b, 5, 0.3); }) }), x, y, z); m.castShadow = false; return m; };
+  for (let i = 0; i < 8; i++) plate(board, String(i + 1), 0.075, 0.05, -0.33 + (i % 4) * 0.22, -0.158 - (i / 4 | 0) * 0.24, 0.135);
+  const spareFuse = group(board, 0.3, -0.645, 0.12); spareFuse.rotation.z = -0.07;
+  soft(spareFuse, 0.16, 0.13, 0.05, 0.01, mat('#a79f8b', { roughness: 0.7 })); soft(spareFuse, 0.06, 0.06, 0.04, 0.01, mat('#191719'), 0, -0.01, 0.035, 0.7);
+  [0.32, -0.26].forEach((r, i) => { const t = soft(spareFuse, 0.3, 0.045, 0.006, 0.002, mat('#b9a98a', { roughness: 0.85 }), 0, 0, 0.062 + i * 0.004); t.rotation.z = r; });
+  plate(spareFuse, '10', 0.11, 0.065, -0.155, 0.005, 0.01);
   for (let i = 0; i < 6; i++) put(board, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-0.4 + i * 0.16, 0.7, 0.12), new THREE.Vector3(-0.34 + i * 0.13, 0.48, 0.17), new THREE.Vector3(-0.42 + i * 0.17, 0.3, 0.12)]), 10, 0.013, 5), mat(['#8e2a2a', '#26344f', '#c9a53a'][i % 3], { roughness: 0.6 }));
   [-0.4, 0.05, 0.3].forEach((x, i) => rod(board, 0.045, 0.045, 3, mat('#4c4f55', { roughness: 0.5, metalness: 0.5 }), x, 2.25 + i * 0.02, 0));
   soft(board, 0.5, 0.5, 0.08, 0.02, mat('#2b2f30', { roughness: 0.6 }), 0, 0.2, 0.12);
@@ -85,6 +91,8 @@ export function makeOffice() {
   soft(phone, 0.62, 0.16, 0.46, 0.06, red, 0, 0.08, 0, 0.18); rod(phone, 0.13, 0.13, 0.04, mat('#e6dcc4'), 0, 0.2, 0.04, 0.18);
   const handset = group(phone, 0, 0.29, -0.05); pill(handset, 0.045, 0.42, red, 0, 0, 0, 0, 0, PI / 2); [-1, 1].forEach((s) => ball(handset, 0.09, red, s * 0.25, -0.04, 0, 1, 0.8, 1));
   const bulb = ball(phone, 0.045, new THREE.MeshStandardMaterial({ color: '#ffb23c', emissive: '#ff8a1c', emissiveIntensity: 0 }), 0.22, 0.2, 0.15);
+  ball(phone, 0.04, mat('#5b3b22', { roughness: 0.45 }), 0.22, 0.185, 0.0);
+  [['1', 0.15], ['10', 0.0]].forEach(([n, z]) => { const m = plate(phone, n, 0.1, 0.07, 0.115, 0.178, z); m.rotation.x = -0.9; });
   const mug = group(desk, -1.55, 0.08, 0.98); rod(mug, 0.17, 0.15, 0.36, mat('#e2d8c2', { roughness: 0.4 }), 0, 0.18, 0); ring(mug, 0.1, 0.025, mat('#e2d8c2', { roughness: 0.4 }), -0.19, 0.18, 0); rod(mug, 0.145, 0.145, 0.02, mat('#2a1710', { roughness: 0.2 }), 0, 0.355, 0);
   const plate = group(desk, -0.98, 0.08, 1.05); rod(plate, 0.24, 0.18, 0.03, mat('#cfc8b8')); const donut = ring(plate, 0.12, 0.06, mat('#d98094', { roughness: 0.4 }), 0, 0.07, 0, PI / 2); donut.castShadow = false;
   soft(desk, 1.3, 0.05, 0.42, 0.02, mat('#27252c'), 0.1, 0.1, 0.9, 0.05); for (let r = 0; r < 3; r++) for (let i = 0; i < 9; i++) soft(desk, 0.11, 0.035, 0.09, 0.012, mat(r === 1 && i === 6 ? '#8e2a2a' : '#6d6a72'), -0.42 + i * 0.13, 0.14, 0.79 + r * 0.11);

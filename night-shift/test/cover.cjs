@@ -15,10 +15,11 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff
   let ok = true;
   const table = {};
   for (const id of only.split(',')) {
-    const r = await p.evaluate((id) => window.cover(id), id);
-    table[id] = r.sum; ok &&= r.sum.hidden >= 35 && r.sum.hidden <= 55 && (['hall', 'kitchen'].includes(id) || r.sum.lastClear >= 1.5) && r.sum.touch === 0;
+    const [set, eye = 'A'] = id.split(':');
+    const r = await p.evaluate(([set, eye]) => window.cover(set, eye), [set, eye]);
+    table[id] = r.sum; if (eye === 'A') ok &&= r.sum.hidden >= 35 && r.sum.hidden <= 55 && (['hall', 'kitchen'].includes(id) || r.sum.lastClear >= 1.5) && r.sum.touch === 0;
     console.log(id, r.lines.join('\n   '));
-    if (out) for (const [n, url] of Object.entries(r.shots)) fs.writeFileSync(path.join(out, `${id}-${n}.png`), Buffer.from(url.split(',')[1], 'base64'));
+    if (out) for (const [n, url] of Object.entries(r.shots)) fs.writeFileSync(path.join(out, `${id.replace(':', '-')}-${n}.png`), Buffer.from(url.split(',')[1], 'base64'));
   }
   console.table(table); console.log(ok && !errs.length ? 'COVER_PASS' : 'COVER_FAIL', errs.slice(0, 3));
   clearTimeout(kill); await browser.close(); srv.close(); process.exit(ok && !errs.length ? 0 : 1);

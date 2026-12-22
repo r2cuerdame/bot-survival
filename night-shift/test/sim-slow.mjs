@@ -1,12 +1,14 @@
-import { createShift, random } from '../js/core.js';
+import { createShift, random, screensFor } from '../js/core.js';
 import { arrange } from '../js/layout.js';
 const DT = 1 / 60;
 const N = Number(process.argv[2] || 1000);
 const SHIFT = 3;
 const CAP = Number(process.env.CAP || 1800);
 const only = process.argv[3];
-const L = arrange(6);
+const SCREENS = screensFor(SHIFT), L = arrange(SCREENS.length);
 const free = (S) => S.view === null && S.want === null && S.lock <= 0 && !S.away();
+const some = (S, p, r) => { const e = S.eyes[p].filter((i) => !S.hides(i)); return e.length ? e[Math.floor(r() * e.length)] : S.eyes[p][0]; };
+const first = (p) => SCREENS.findIndex((s) => s.place === p);
 const out = (a) => a.at > 0 && ['cross', 'back', 'mop'].includes(a.state);
 
 const jobs = ({ wait, spare }, r) => {
@@ -27,8 +29,8 @@ const jobs = ({ wait, spare }, r) => {
       S.act(); return true;
     }
     if (j.kind === 'screen') {
-      if (S.view === null) { if (free(S)) S.look(j.cam); return true; }
-      if (S.view !== j.cam) return false;
+      if (S.view === null) { if (free(S)) S.look(j.screen); return true; }
+      if (S.view !== j.screen) return false;
       if (S.zoomLeft <= 0 && S.lock <= 0 && t >= tap) { S.kick(); tap = t + 0.5; }
       return true;
     }
@@ -51,23 +53,24 @@ const person = (o) => (r) => {
       const door = S.crew.find((a) => a.state === 'cross' && a.last && a.stage === a.stops.length - 1);
       if (door && r() < o.ear) heard = [door.at, t];
       const fresh = heard && t - heard[1] < 2.5;
-      eye = fresh && r() < o.ear ? heard[0] : 1 + Math.floor(r() * (S.count - 1));
+      eye = fresh && r() < o.ear ? some(S, heard[0], r) : 1 + Math.floor(r() * (S.screens.length - 1));
+      const place = S.screens[eye].place;
       shift = t + o.dwell * (0.7 + r() * 0.6);
-      if ((skip.get(eye) || 0) > t || S.cams[eye].dark > 0 || S.hides(eye)) return;
-      const there = S.crew.find((a) => a.at === eye && out(a)), clear = there ? 1 - S.veil(there) * o.fooled : 0;
-      if (there ? r() < o.catch * clear * (S.broken(eye) ? 0.4 : 1) : r() < o.check * (fresh && heard[0] === eye ? 3 : 1)) { target = eye; shift += o.react * (0.7 + r() * 0.6); }
+      if ((skip.get(place) || 0) > t || S.cams[place].dark > 0 || S.hides(eye)) return;
+      const there = S.crew.find((a) => a.at === place && out(a)), clear = there ? 1 - S.veil(there, S.screens[eye].eye) * o.fooled : 0;
+      if (there ? r() < o.catch * clear * (S.broken(eye) ? 0.4 : 1) : r() < o.check * (fresh && heard[0] === place ? 3 : 1)) { target = eye; shift += o.react * (0.7 + r() * 0.6); }
       return;
     }
     if (S.lock > 0 || S.zoomLeft > 0) return;
     if (!until) until = t + o.stay * (0.8 + r() * 0.4);
-    const seen = S.on(S.view).filter(out), a = seen.find((x) => x.state === 'cross') || seen[0];
-    if (a && decided === null) decided = t + o.react * (0.7 + r() * 0.6) * (1 + S.veil(a) * o.fooled);
+    const here = S.screens[S.view], seen = S.on(here.place).filter(out), a = seen.find((x) => x.state === 'cross') || seen[0];
+    if (a && decided === null) decided = t + o.react * (0.7 + r() * 0.6) * (1 + S.veil(a, here.eye) * o.fooled);
     if (a && decided !== null && t >= decided) {
       const right = a.state === 'cross';
-      if ((right || r() < o.slip)) S.kick(); else { skip.set(S.view, t + (a.who === 'sheep' ? 9 : 5)); S.back(); }
+      if ((right || r() < o.slip)) S.kick(); else { skip.set(here.place, t + (a.who === 'sheep' ? 9 : 5)); S.back(); }
       return;
     }
-    if (!a && t >= until + (decided !== null ? 2 : 0)) { skip.set(S.view, t + 1.5); if (r() < o.slip * 0.4) S.kick(); else S.back(); }
+    if (!a && t >= until + (decided !== null ? 2 : 0)) { skip.set(here.place, t + 1.5); if (r() < o.slip * 0.4) S.kick(); else S.back(); }
   };
 };
 
@@ -76,12 +79,12 @@ const BOTS = {
   careful: person({ dwell: 0.7, catch: 0.9, ear: 0.85, check: 0.02, fooled: 0.5, react: 0.6, stay: 2.6, slip: 0.05, wait: 0.9, spare: 0.1 }),
   ordinary: person({ dwell: 1.0, catch: 0.55, ear: 0.5, check: 0.05, fooled: 0.9, react: 1.0, stay: 3.0, slip: 0.35, wait: 2.0, spare: 0.5 }),
   distracted: person({ dwell: 1.3, catch: 0.35, ear: 0.2, check: 0.08, fooled: 1, react: 1.5, stay: 3.0, slip: 0.5, wait: 3.5, spare: 0.8 }),
-  random: (r) => { let at = 0; return blind(r, (S, t) => { if (t < at) return; at = t + 0.12 + r() * 0.3; if (S.view === null) S.look(Math.floor(r() * S.count)); else if (r() < 0.75) S.kick(); else S.back(); }); },
-  sweepKick: (r) => { let i = 0; return blind(r, (S) => { if (free(S)) S.look(1 + (i++ % (S.count - 1))); else if (S.view !== null) S.kick(); }); },
-  doorKick: (r) => blind(r, (S) => { if (free(S)) S.look(3); else if (S.view !== null) S.kick(); }),
-  camper: (r) => blind(r, (S) => { if (free(S)) S.look(3); else if (S.view !== null && S.on(3).some((a) => a.state === 'cross')) S.kick(); }),
+  random: (r) => { let at = 0; return blind(r, (S, t) => { if (t < at) return; at = t + 0.12 + r() * 0.3; if (S.view === null) S.look(Math.floor(r() * S.screens.length)); else if (r() < 0.75) S.kick(); else S.back(); }); },
+  sweepKick: (r) => { let i = 0; return blind(r, (S) => { if (free(S)) S.look(1 + (i++ % (S.screens.length - 1))); else if (S.view !== null) S.kick(); }); },
+  doorKick: (r) => blind(r, (S) => { if (free(S)) S.look(first(3)); else if (S.view !== null) S.kick(); }),
+  camper: (r) => blind(r, (S) => { if (free(S)) S.look(first(3)); else if (S.view !== null && S.on(3).some((a) => a.state === 'cross')) S.kick(); }),
   ignoreJobs: person({ dwell: 0.7, catch: 0.9, ear: 0.85, check: 0.02, fooled: 0.5, react: 0.6, stay: 2.6, slip: 0.05, wait: 1e9, spare: 0 }),
-  starer: (r) => blind(r, (S) => { const a = S.crew.find((x) => x.state === 'cross'); if (free(S) && a) S.look(a.at); }),
+  starer: (r) => blind(r, (S) => { const a = S.crew.find((x) => x.state === 'cross'); if (free(S) && a) S.look(some(S, a.at, r)); }),
   nothing: () => () => {}
 };
 

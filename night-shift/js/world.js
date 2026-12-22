@@ -100,7 +100,7 @@ const SETS = {
   },
   hall(s) {
     const L = rig(s, { key: [0, 2.75, -0.8], aim: [0, 0, -0.4], color: '#d8ecdf', power: 40, cone: 0.92, pen: 0.8, fill: [0, 2.2, 1.8, 5], fillTint: '#cfe6da', sign: [0.9, 2.1, 1.0], tintPower: 2.2, amb: 0.213, sky: '#7fa0a8', ground: '#2a1f1c', void: '#040607', fog: 0.06 });
-    shell(s, 2.9, 11, 2.9, tiles('#6d6a66', '#857f74', '#474440'), wallpaint('#8a8f86', '#5c4a4a', '#392b2c'), { wet: 0.32 });
+    shell(s, 2.9, 11, 2.9, tiles('#6d6a66', '#857f74', '#474440'), wallpaint('#8a8f86', '#5c4a4a', '#392b2c'), { wet: 0.32, front: true });
     [-3.6, -0.8, 2].forEach((z) => lamp(s, 0, 2.83, z));
     [-4, -1.7, 0.6].forEach((z, i) => { metalDoor(s, -1.42, z, PI / 2, 1.0, 2.05, i % 2 ? '#6a5a54' : '#5b6a72'); if (i !== 1) metalDoor(s, 1.42, z - 0.4, -PI / 2, 1.0, 2.05); });
     pipe(s, -1.2, 2.65, 0, 11, 'z', 0.07); pipe(s, -1.02, 2.72, 0, 11, 'z', 0.04);
@@ -243,34 +243,39 @@ function pane(scene, id) {
 
 export function makeSet(id) {
   const scene = new THREE.Scene();
-  const s = { ...SETS[id](scene), ...PLAN[id]?.cams?.A }, glow = PLAN[id]?.light;
+  const s = SETS[id](scene), views = PLAN[id]?.cams || {}, glow = PLAN[id]?.light;
   if (glow) {
     s.L.hemi.intensity = glow.hemi; s.L.sign.intensity = glow.sign; s.L.fill.intensity = glow.fill;
     s.L.power = s.L.key.intensity = glow.key[0]; s.L.key.angle = glow.key[1]; s.L.key.position.set(...glow.key[2]); s.L.key.target.position.set(...glow.key[3]);
   }
   if (PLAN[id]?.seats) s.slots = ['rabbit', 'raccoon', 'giraffe', 'sheep'].map((k) => V(...PLAN[id].seats[k]));
-  const camera = new THREE.PerspectiveCamera(s.fov, 4 / 3, 0.1, 40);
-  camera.position.set(...s.eye); camera.lookAt(...s.aim); camera.rotateZ(s.roll || 0);
   const props = clutter(scene, id), glass = pane(scene, id);
-  scene.add(camera); camera.updateMatrixWorld();
-  const rest = camera.quaternion.clone(), toward = new THREE.Quaternion(), look = new THREE.Matrix4();
+  const eyes = Object.fromEntries(['A', 'B'].filter((k) => k === 'A' || views[k]).map((k) => {
+    const v = { ...s, ...views[k] }, camera = new THREE.PerspectiveCamera(v.fov, 4 / 3, 0.1, 40);
+    camera.position.set(...v.eye); camera.lookAt(...v.aim); camera.rotateZ(v.roll || 0);
+    scene.add(camera); camera.updateMatrixWorld();
+    return [k, { camera, fov: v.fov, light: v.light ?? 1, rest: camera.quaternion.clone() }];
+  }));
+  let { camera, fov: wide, rest, light } = eyes.A;
+  const toward = new THREE.Quaternion(), look = new THREE.Matrix4();
   const curve = s.path ? new THREE.CatmullRomCurve3(s.path, false, 'centripetal') : null;
-  const swing = s.hinge ? s.hinge.rotation.y : 0;
+  const swing = s.hinge ? s.hinge.rotation.y : 0, lamps = [s.L.hemi.intensity, s.L.fill.intensity];
   return {
-    id, scene, camera, props, glass, open: PLAN[id]?.open, curve, slots: s.slots, crawl: !!s.crawl, tally: s.tally,
+    id, scene, eyes, get camera() { return camera; }, props, glass, open: PLAN[id]?.open, curve, slots: s.slots, crawl: !!s.crawl, tally: s.tally,
+    use(k = 'A') { ({ camera, fov: wide, rest, light } = eyes[k] || eyes.A); s.L.hemi.intensity = lamps[0] * light; s.L.fill.intensity = lamps[1] * light; return this; },
     place(p, out) { curve.getPointAt(Math.max(0, Math.min(1, p)), out); return out; },
     heading(p) { const t = curve.getTangentAt(Math.max(0.001, Math.min(0.999, p))); return Math.atan2(t.x, t.z); },
     punch(k, spot) {
       if (spot) { look.lookAt(camera.position, spot, camera.up); toward.setFromRotationMatrix(look); }
       camera.quaternion.copy(rest); if (k > 0) camera.quaternion.slerp(toward, k * 0.75);
-      const fov = s.fov * (1 - k * 0.36);
+      const fov = wide * (1 - k * 0.36);
       if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
       camera.updateMatrixWorld();
     },
     tick(t, open = 0) {
       const bad = sin(t * 0.61 + s.fov) * sin(t * 0.23 + 2) > 0.62;
       const f = bad ? (sin(t * 31) * sin(t * 11.3) > 0.1 ? 0.22 : 0.75) : sin(t * 7.7) * sin(t * 2.1 + 1) > 0.93 ? 0.6 : 1;
-      s.L.key.intensity = s.L.power * f * (0.97 + 0.03 * sin(t * 40));
+      s.L.key.intensity = s.L.power * light * f * (0.97 + 0.03 * sin(t * 40));
       if (s.hinge) s.hinge.rotation.y = swing - open * 1.25;
     }
   };

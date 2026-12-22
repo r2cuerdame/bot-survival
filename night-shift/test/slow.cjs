@@ -20,11 +20,11 @@ const stop = setTimeout(async () => { console.log('FAIL timeout', mode, W); awai
   const cdp = await c.newCDPSession(p);
   const down = (x, y) => cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }), up = () => cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   const at = async (x, y) => { await down(x, y); await up(); };
-  const spot = (kind, i) => p.evaluate(([kind, i]) => { const l = window.__p.layout(), b = document.getElementById('frame').getBoundingClientRect(), k = b.width / l.W; const r = kind === 'mon' ? l.mon[i] : kind === 'big' ? l.big : kind === 'phone' ? l.phone : { x: 170, y: l.H - 50, w: 50, h: 20 }; return [b.left + (r.x + r.w / 2) * k, b.top + (r.y + r.h / 2) * k]; }, [kind, i]);
+  const spot = (kind, i) => p.evaluate(([kind, i]) => { const l = window.__p.layout(), b = document.getElementById('frame').getBoundingClientRect(), k = b.width / l.W; const r = kind === 'mon' ? l.mon[i] : kind === 'place' ? l.mon[window.__p.state().shift.eyes[i][0]] : kind === 'big' ? l.big : kind === 'phone' ? l.phone : { x: 170, y: l.H - 50, w: 50, h: 20 }; return [b.left + (r.x + r.w / 2) * k, b.top + (r.y + r.h / 2) * k]; }, [kind, i]);
   const tap = async (kind, i = 0) => at(...await spot(kind, i));
   const took = new Set();
   const shot = async (n) => { if (out && !took.has(n)) { took.add(n); await p.screenshot({ path: path.join(out, `${n}-${W}.png`) }); } };
-  const read = () => p.evaluate(() => { const { mode, shift: s, ending, call, since, zoomK, impact, side, lift } = window.__p.state(); return { side, lift, mode, view: s.view, want: s.want, zoom: s.zoomLeft, lock: s.lock, time: s.time, kicks: s.kicks, wrong: s.wrong, done: s.done, since, zoomK, u: impact?.u ?? -1, call: call?.step, end: ending?.step, et: ending?.t, job: s.job && { ...s.job }, away: s.away(), cams: s.cams.map((x) => x.dark), crew: s.crew.map((a) => [a.who, a.state, a.at, a.p, a.stage, a.last]) }; });
+  const read = () => p.evaluate(() => { const { mode, shift: s, ending, call, since, zoomK, impact, side, lift } = window.__p.state(); return { side, lift, mode, view: s.view, place: s.view === null ? null : s.screens[s.view].place, want: s.want, zoom: s.zoomLeft, lock: s.lock, time: s.time, kicks: s.kicks, wrong: s.wrong, done: s.done, since, zoomK, u: impact?.u ?? -1, call: call?.step, end: ending?.step, et: ending?.t, job: s.job && { ...s.job }, away: s.away(), cams: s.cams.map((x) => x.dark), crew: s.crew.map((a) => [a.who, a.state, a.at, a.p, a.stage, a.last]) }; });
   const until = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < ms) { const s = await read(); if (fn(s)) return s; await p.waitForTimeout(25); } return null; };
   const chip = async (n) => { const b = await p.locator(`#qa span[data-n="${n}"]`).boundingBox(); await at(b.x + b.width / 2, b.y + b.height / 2); };
   const answer = async () => { await until((s) => s.mode === 'call', 4000); await p.waitForTimeout(250); let talked = 0; for (let i = 0; i < 40; i++) { const s = await read(); if (s.mode !== 'call') break; if (s.call === 'talk') talked++; await tap('low'); await p.waitForTimeout(220); } return talked; };
@@ -33,7 +33,7 @@ const stop = setTimeout(async () => { console.log('FAIL timeout', mode, W); awai
   const works = {
     async screen() {
       const s = await until((q) => q.job?.kind === 'screen', 8000); await p.waitForTimeout(900); await shot('screen-1-broken');
-      await tap('mon', s.job.cam); await until((q) => q.want === null && q.view === s.job.cam && q.zoom <= 0, 6000); await p.waitForTimeout(250); await shot('screen-2-near');
+      await tap('mon', s.job.screen); await until((q) => q.want === null && q.view === s.job.screen && q.zoom <= 0, 6000); await p.waitForTimeout(250); await shot('screen-2-near');
       for (let i = 0; i < 3; i++) { await tap('big'); await p.waitForTimeout(110); await shot(`screen-3-knock${i}`); await until((q) => q.lock <= 0, 1500); }
       const q = await until((x) => !x.job, 1500); await p.waitForTimeout(500); await shot('screen-4-fixed'); if (q) { await tap('low'); await until((x) => x.view === null && x.lock <= 0, 3000); } return !!q;
     },
@@ -71,11 +71,11 @@ const stop = setTimeout(async () => { console.log('FAIL timeout', mode, W); awai
       await put(cam, who, hid); await p.waitForTimeout(1500); await shot(`hid-${cam}`);
       if (mode === 'pair') {
         const pair = await p.evaluate((cam) => { const ids = ['room', 'hall', 'vent', 'door', 'kitchen', 'laundry']; return ids.indexOf(window.__plan[ids[cam]].pair.cam); }, cam);
-        await tap('mon', pair); await until((s) => s.view === pair && s.zoom <= 0, 5000); await p.waitForTimeout(1500); await shot(`pair-${cam}`);
+        await tap('place', pair); await until((s) => s.place === pair && s.zoom <= 0, 5000); await p.waitForTimeout(1500); await shot(`pair-${cam}`);
         info[cam] = await p.evaluate((i) => +Math.max(...Object.values(window.__p.sets[i].glass.shades).map((m) => m.material.opacity)).toFixed(2), pair);
         await tap('low'); await until((s) => s.view === null && s.lock <= 0, 4000); continue;
       }
-      await tap('mon', cam); await until((s) => s.view === cam && s.zoom <= 0, 5000); await shot(`near-${cam}-hid`); await put(cam, who, 2); await p.waitForTimeout(500); await shot(`near-${cam}-mid`); await put(cam, who, 3); await p.waitForTimeout(3300); await shot(`near-${cam}-last`);
+      await tap('place', cam); await until((s) => s.place === cam && s.zoom <= 0, 5000); await shot(`near-${cam}-hid`); await put(cam, who, 2); await p.waitForTimeout(500); await shot(`near-${cam}-mid`); await put(cam, who, 3); await p.waitForTimeout(3300); await shot(`near-${cam}-last`);
       await tap('low'); await until((s) => s.view === null && s.lock <= 0, 4000);
     }
     await tap('mon', 0); await until((s) => s.view === 0 && s.zoom <= 0, 5000); await shot('cam-0'); pass = !errs.length && Object.values(info).every((k) => k > 0.8);
@@ -98,8 +98,8 @@ const stop = setTimeout(async () => { console.log('FAIL timeout', mode, W); awai
       if (s.mode === 'out') { tries++; await p.waitForTimeout(1500); lost ||= (await p.locator('#card').innerText()).replace(/\n+/g, ' / '); await shot('out'); await tap('big'); await p.waitForTimeout(300); continue; }
       if (s.mode !== 'play') break;
       if (s.job && !(s.job.kind === 'phone' && s.crew.some((a) => a[1] === 'cross' && a[5]))) { const k = s.job.kind; if (k === 'screen' && s.view !== null) { await tap('low'); await until((q) => q.view === null && q.lock <= 0, 3000); continue; } const ok = s.lock > 0 ? undefined : await works[k](); if (ok !== undefined) seen[k] = (seen[k] || 0) + (ok ? 1 : 0); continue; }
-      if (s.view === null && s.want === null && s.lock <= 0) { const hot = s.crew.filter((a) => ['cross', 'mop'].includes(a[1]) && !s.cams[a[2]] && (skip.get(a[2]) || 0) < Date.now()).sort((a, b) => (b[1] === 'cross') - (a[1] === 'cross') || b[3] - a[3])[0]; if (hot) await tap('mon', hot[2]); }
-      else if (s.view !== null && s.zoom <= 0 && s.lock <= 0) { const run = s.crew.find((a) => a[2] === s.view && a[1] === 'cross'); if (run) { await shot(`near-${run[0]}`); await tap('big'); if (await until((q) => q.u > 0.05, 700)) await shot('kick'); } else { skip.set(s.view, Date.now() + 8000); await tap('low'); } }
+      if (s.view === null && s.want === null && s.lock <= 0) { const hot = s.crew.filter((a) => ['cross', 'mop'].includes(a[1]) && !s.cams[a[2]] && (skip.get(a[2]) || 0) < Date.now()).sort((a, b) => (b[1] === 'cross') - (a[1] === 'cross') || b[3] - a[3])[0]; if (hot) await tap('place', hot[2]); }
+      else if (s.view !== null && s.zoom <= 0 && s.lock <= 0) { const run = s.crew.find((a) => a[2] === s.place && a[1] === 'cross'); if (run) { await shot(`near-${run[0]}`); await tap('big'); if (await until((q) => q.u > 0.05, 700)) await shot('kick'); } else { skip.set(s.place, Date.now() + 8000); await tap('low'); } }
       await p.waitForTimeout(60);
     }
     const s1 = await read(); const rang = await until((q) => q.mode === 'call', 6000); await answer(); await until((q) => q.mode === 'clear' && q.since > 0.9, 4000); await shot('clear');
