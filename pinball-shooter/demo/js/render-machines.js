@@ -1,5 +1,5 @@
 import { TABLE } from './turntable.js';
-import { BOSS, VENT, VANE_HALF } from './boss.js';
+import { BOSS, VENT, VANE_HALF, COVER_HW } from './boss.js';
 import { C, brassGrad, rivet, lamp, gear } from './render.js';
 
 const TAU = Math.PI * 2;
@@ -383,21 +383,22 @@ export function drawBoss(g, bo, t, ball) {
   }
   if (bo.phase === 2) {
     const slide = bo.coverOpen ? 1 : 0;
+    const w = COVER_HW;
     g.fillStyle = '#0B0C0E';
-    g.fillRect(x - 24, 232 - lift * 0.4, 48, 28 + lift * 0.4);
-    const heat = g.createRadialGradient(x, 249, 2, x, 249, 22);
+    g.fillRect(x - w, 232 - lift * 0.4, w * 2, 28 + lift * 0.4);
+    const heat = g.createRadialGradient(x, 249, 2, x, 249, w - 2);
     heat.addColorStop(0, '#FFC27A');
     heat.addColorStop(0.5, '#FF4210');
     heat.addColorStop(1, '#4A1206');
     g.fillStyle = heat;
-    g.fillRect(x - 21, 238, 42, 20);
+    g.fillRect(x - w + 3, 238, w * 2 - 6, 20);
     if (!slide) {
-      g.fillStyle = brassGrad(g, x - 24, 234, x + 24, 260);
-      g.fillRect(x - 24, 234 - morph * 28, 48, 26 * (1 - morph));
-      if (morph < 0.5) for (const s of [-1, 1]) for (const yy of [239, 254]) rivet(g, x + s * 19, yy, 1.8);
+      g.fillStyle = brassGrad(g, x - w, 234, x + w, 260);
+      g.fillRect(x - w, 234 - morph * 28, w * 2, 26 * (1 - morph));
+      if (morph < 0.5) for (const s of [-1, 1]) for (const yy of [239, 254]) rivet(g, x + s * (w - 5), yy, 1.8);
     } else {
-      g.fillStyle = brassGrad(g, x - 24, 206, x + 24, 222);
-      g.fillRect(x - 24, 208 - lift, 48, 13);
+      g.fillStyle = brassGrad(g, x - w, 206, x + w, 222);
+      g.fillRect(x - w, 208 - lift, w * 2, 13);
     }
   }
   if (bo.phase === 3) drawCore(g, bo, t);

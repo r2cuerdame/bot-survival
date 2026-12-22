@@ -14,7 +14,9 @@ const LIFT_WAIT = 3;
 const HIT_GAP = 0.12;
 const FORK_SWING = 40;
 const FORK_PERIOD = 3;
-const COVER_HALF = 1.2;
+export const COVER_HW = 30;
+const COVER_OPEN = 1.6;
+const COVER_SHUT = 0.8;
 const VANE_PERIOD = 2.4;
 const FIRE_EVERY = { 2: 2, 3: 1.5 };
 const FRONT = { 1: 290, 2: 240, 3: 225 };
@@ -34,7 +36,7 @@ export function createBoss(sim, st) {
     onHit(s, jn, v) { hitWeak(s, st, bo, id, jn, v); },
   });
   bo.forks = [230, 310].map((x, i) => ({ baseX: x, target: weak(`B1.fork${i + 1}`, { x, y: 300, hw: 12, hh: 12, e: 0.45, svx: 0 }) }));
-  bo.cover = weak('B1.cover', { x: 270, y: 248, hw: 24, hh: 12, e: 0.45 });
+  bo.cover = weak('B1.cover', { x: 270, y: 248, hw: COVER_HW, hh: 12, e: 0.45 });
   bo.core = weak('B1.core', { x: 270, y: 230, cr: 28, e: 0.5 });
   sim.targets.push(bo.body, ...bo.forks.map((f) => f.target), bo.cover, bo.core);
   return bo;
@@ -115,7 +117,7 @@ function moveParts(bo, dt) {
     f.target.x = f.baseX + bo.forkX;
     f.target.svx = (bo.forkX - prev) / dt;
   }
-  bo.coverOpen = bo.phase === 2 && bo.mode === 'fight' && bo.clock % (COVER_HALF * 2) < COVER_HALF;
+  bo.coverOpen = bo.phase === 2 && bo.mode === 'fight' && bo.clock % (COVER_OPEN + COVER_SHUT) < COVER_OPEN;
   bo.vane = bo.phase === 3 ? Math.sin((bo.clock * Math.PI * 2) / VANE_PERIOD) * (Math.PI / 3) : 0;
 }
 
