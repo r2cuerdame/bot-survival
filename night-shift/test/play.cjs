@@ -1,15 +1,12 @@
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
-const [W, H, out = '', url = '', mode = 'full', seed = '7'] = process.argv.slice(2);
+const [W = '390', H = '844', mode = 'clear', out = '', url = '', seed = '7'] = process.argv.slice(2);
 const root = path.resolve(__dirname, '../..');
-const T = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png' };
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 let browser;
+const stop = setTimeout(async () => { console.log('FAIL timeout', mode, W); await browser?.close(); process.exit(1); }, 230000);
 (async () => {
-  const srv = http.createServer((q, r) => {
-    let f = path.join(root, path.normalize(decodeURIComponent(q.url.split('?')[0])));
-    if (f.endsWith(path.sep)) f += 'index.html';
-    fs.readFile(f, (e, b) => { r.writeHead(e ? 404 : 200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); r.end(b); });
-  });
+  const srv = http.createServer((q, r) => { let f = path.join(root, path.normalize(decodeURIComponent(q.url.split('?')[0]))); if (f.endsWith(path.sep)) f += 'index.html'; fs.readFile(f, (e, b) => { r.writeHead(e ? 404 : 200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); r.end(b); }); });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', '--use-angle=d3d11', '--enable-gpu'] });
   const c = await browser.newContext({ viewport: { width: +W, height: +H }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, locale: 'ko-KR' });
@@ -18,62 +15,101 @@ let browser;
   p.on('console', (m) => ['error', 'warning'].includes(m.type()) && errs.push(m.text()));
   p.on('response', (r) => r.status() >= 400 && errs.push(r.status() + ' ' + r.url()));
   await p.addInitScript(() => { window.__nightShiftProbe = (x) => { window.__p = x; }; window.__buzz = 0; Navigator.prototype.vibrate = () => { window.__buzz++; return true; }; });
-  await p.goto((url || `http://127.0.0.1:${srv.address().port}/night-shift/`) + `?seed=${seed}${mode === 'ending' ? '&qa=1' : ''}`);
-  await p.waitForFunction(() => window.__p, null, { timeout: 20000 });
+  await p.goto((url || `http://127.0.0.1:${srv.address().port}/night-shift/`) + `?seed=${seed}&qa=1`);
+  await p.waitForFunction(() => window.__p, null, { timeout: 30000 });
   const cdp = await c.newCDPSession(p);
-  const spot = (kind, i) => p.evaluate(([kind, i]) => {
-    const l = window.__p.layout(), b = document.getElementById('stage').getBoundingClientRect(), k = b.width / l.W;
-    const r = kind === 'mon' ? l.mon[i] : kind === 'dead' ? l.dead : kind === 'big' ? l.big : { x: 150, y: l.H - 40, w: 90, h: 20 };
-    return [b.left + (r.x + r.w / 2) * k, b.top + (r.y + r.h * (kind === 'big' ? 0.62 : 0.5)) * k];
-  }, [kind, i]);
-  const tap = async (kind, i = 0) => { const [x, y] = await spot(kind, i); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
+  const at = async (x, y) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
+  const spot = (kind, i) => p.evaluate(([kind, i]) => { const l = window.__p.layout(), b = document.getElementById('frame').getBoundingClientRect(), k = b.width / l.W; const r = kind === 'mon' ? l.mon[i] : kind === 'big' ? l.big : { x: 170, y: l.H - 50, w: 50, h: 20 }; return [b.left + (r.x + r.w / 2) * k, b.top + (r.y + r.h / 2) * k]; }, [kind, i]);
+  const tap = async (kind, i = 0) => at(...await spot(kind, i));
   const took = new Set();
-  const shot = async (n) => { if (out && !took.has(n)) { took.add(n); await p.screenshot({ path: path.join(out, `${n}-${W}x${H}.png`) }); } };
-  const read = () => p.evaluate(() => { const { mode, shift: s, ending, since, impact } = window.__p.state(); return { mode, view: s.view, zoom: s.zoomLeft, lock: s.lock, time: s.time, kicks: s.kicks, wrong: s.wrong, over: s.over, since, u: impact?.u ?? -1, step: ending?.step, et: ending?.t, rooms: s.rooms.map((r) => [r.who, r.state, r.dark, r.t]) }; });
-  const until = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < ms) { const s = await read(); if (fn(s)) return s; await p.waitForTimeout(60); } return null; };
-  await p.waitForTimeout(900);
-  await shot('1-title');
+  const shot = async (n) => { if (out && !took.has(n)) { took.add(n); await p.screenshot({ path: path.join(out, `${n}-${W}.png`) }); } };
+  const read = () => p.evaluate(() => { const { mode, shift: s, ending, call, since, zoomK, chair, impact } = window.__p.state(); return { mode, view: s.view, want: s.want, zoom: s.zoomLeft, lock: s.lock, time: s.time, kicks: s.kicks, wrong: s.wrong, side: s.side, chair, zoomK, since, u: impact?.u ?? -1, call: call?.step, end: ending?.step, et: ending?.t, cams: s.cams.map((x) => x.dark), crew: s.crew.map((a) => [a.who, a.state, a.at, a.p]) }; });
+  const until = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < ms) { const s = await read(); if (fn(s)) return s; await p.waitForTimeout(30); } return null; };
+  const chip = async (n) => { const b = await p.locator(`#qa span[data-n="${n}"]`).boundingBox(); await at(b.x + b.width / 2, b.y + b.height / 2); };
+  const answer = async () => { await until((s) => s.mode === 'call', 4000); await p.waitForTimeout(250); let talked = 0; for (let i = 0; i < 40; i++) { const s = await read(); if (s.mode !== 'call') break; if (s.call === 'talk') talked++; await tap('low'); await p.waitForTimeout(220); } return talked; };
+  const meter = () => p.evaluate(() => { const L = (window.__log = { gaps: [], peak: 0 }); const { audio } = window.__p.sound; const an = audio.context.createAnalyser(); an.fftSize = 2048; audio.bus('sfx').connect(an); audio.bus('music').connect(an); const buf = new Float32Array(2048); let last = 0; const loop = (t) => { if (last) L.gaps.push(t - last); last = t; an.getFloatTimeDomainData(buf); for (const v of buf) L.peak = Math.max(L.peak, Math.abs(v)); requestAnimationFrame(loop); }; requestAnimationFrame(loop); });
+  const frames = () => p.evaluate(() => { const q = window.__log.gaps.slice().sort((a, b) => a - b); return { peak: +window.__log.peak.toFixed(2), p95: +q[(q.length * 0.95) | 0].toFixed(1), max: +q[q.length - 1].toFixed(1), over50: q.filter((x) => x > 50).length, frames: q.length, buzz: window.__buzz }; });
+  await p.waitForTimeout(500);
   let pass = false, info = {};
-  if (mode === 'ending') {
-    await tap('dead');
-    await until((s) => s.step === 'on' && s.et > 1.2, 9000); await shot('e1-on');
-    await tap('dead'); await until((s) => s.step === 'near' && s.et > 1.3, 5000); await shot('e2-near');
-    await tap('big'); await p.waitForTimeout(1900); await shot('e3-turning'); await until((s) => s.et > 5, 9000); await shot('e4-mask');
-    await until((s) => s.step === 'black' && s.et > 2, 12000); await shot('e5-end');
-    await tap('desk'); await p.waitForTimeout(300);
-    info = await read(); pass = info.mode === 'title' && !errs.length;
-  } else {
-    await tap('desk');
-    const lost = await until((s) => { return s.mode === 'out'; }, 40000);
-    await p.waitForTimeout(1900); await shot('2-out-clue');
-    await p.waitForTimeout(3000); await shot('3-out-gone');
-    await tap('desk');
-    const again = await until((s) => s.mode === 'play', 2000);
-    await p.evaluate(() => { const L = (window.__log = { gaps: [], peak: 0 }); const { audio } = window.__p.sound; const an = audio.context.createAnalyser(); an.fftSize = 2048; audio.bus('sfx').connect(an); audio.bus('music').connect(an); const buf = new Float32Array(2048); let last = 0; const loop = (t) => { if (last) L.gaps.push(t - last); last = t; an.getFloatTimeDomainData(buf); for (const v of buf) L.peak = Math.max(L.peak, Math.abs(v)); requestAnimationFrame(loop); }; requestAnimationFrame(loop); });
-    let s, wronged = false, tries = 1;
-    const t0 = Date.now();
-    while (Date.now() - t0 < 150000 && !errs.length) {
-      s = await read();
-      if (s.mode === 'out') { tries++; await p.waitForTimeout(900); await tap('desk'); await p.waitForTimeout(200); continue; }
-      if (s.mode !== 'play') break;
-      if (s.view === null) {
-        const hot = s.rooms.map((r, i) => [r, i]).filter(([r]) => !r[2] && (r[1] === 'suspicious' || r[1] === 'escape')).sort((a, b) => (b[0][1] === 'escape') - (a[0][1] === 'escape'));
-        if (hot.length) { if (hot[0][0][3] > 0.4) { await shot(`4-hot-${hot[0][0][0]}`); await tap('mon', hot[0][1]); } }
-        else if (!wronged && s.time > 15) { wronged = true; await tap('mon', s.rooms.findIndex((r) => r[0] === 'innocent')); await p.waitForTimeout(500); await shot('5-innocent'); await tap('big'); await p.waitForTimeout(700); await shot('6-wrong'); await until((q) => q.view === null, 3000); await shot('7-dark'); }
-      } else if (s.lock <= 0 && s.zoom <= 0) {
-        const r = s.rooms[s.view];
-        if (r[1] === 'escape') { await p.waitForTimeout(out ? 250 : 60); await shot(`8-escape-${r[0]}`); await tap('big'); const n = await until((q) => q.u > 0.03, 900); if (n) await shot('9-kick'); await p.waitForTimeout(180); await shot('9-kick2'); }
-        else if (r[1] === 'suspicious') await shot(`8-near-${r[0]}`);
-        else await tap('desk');
-      }
-      await p.waitForTimeout(90);
+  if (mode === 'chair') {
+    const rows = [];
+    for (const n of [1, 2, 3, 4, 5, 6]) {
+      await chip(n);
+      await answer();
+      await until((s) => s.mode === 'play', 5000);
+      const r = await p.evaluate(async (n) => {
+        const st = window.__p.state(), s = st.shift, L = window.__p.layout(), { office, renderer } = window.__p; s.next = 9999; s.chore = 9999;
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const grab = (vis) => { const g = office.guard.root; g.visible = vis; renderer.render(office.scene, office.camera); const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, b = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); g.visible = true; return { b, w, h }; };
+        let worst = 0;
+        for (const side of [-1, 1]) {
+          s.side = side; await wait(1000);
+          const a = grab(true), z = grab(false), k = a.w / L.W;
+          L.mon.forEach((m) => { let hit = 0, all = 0; for (let y = 1; y < m.h; y += 1.5) for (let x = 1; x < m.w; x += 1.5) { const i = ((a.h - 1 - Math.round((m.y + y) * k)) * a.w + Math.round((m.x + x) * k)) * 4; all++; if (Math.abs(a.b[i] - z.b[i]) + Math.abs(a.b[i + 1] - z.b[i + 1]) + Math.abs(a.b[i + 2] - z.b[i + 2]) > 6) hit++; } worst = Math.max(worst, hit / all); });
+        }
+        const b = L.mon[0], scale = document.getElementById('frame').getBoundingClientRect().width / L.W;
+        return { n: s.count, hidden: +(worst * 100).toFixed(1), px: `${Math.round(b.w * scale)}x${Math.round(b.h * scale)}`, right: Math.max(...L.mon.map((m) => m.x + m.w)) <= L.W, cover: { l: [...Array(s.count).keys()].filter((i) => s.hides(i, -1)), r: [...Array(s.count).keys()].filter((i) => s.hides(i, 1)) } };
+      }, n);
+      const s0 = await read();
+      const covered = (s0.side < 0 ? r.cover.l : r.cover.r)[0];
+      const t0 = Date.now();
+      await tap('mon', covered);
+      const heard = await until((s) => s.want === covered, 400);
+      const zoomed = await until((s) => s.view === covered && s.zoom <= 0, 4000);
+      r.slideMs = Date.now() - t0; r.moved = !!heard && !!zoomed && Math.sign(zoomed.chair) === -Math.sign(s0.side);
+      if (n === 1 || n === 6) await shot(`chair-zoom-${n}`);
+      await tap('low'); await until((s) => s.view === null && s.lock <= 0, 3000);
+      const s1 = await read(), other = (s1.side < 0 ? r.cover.l : r.cover.r)[0];
+      await tap('mon', 0); await p.waitForTimeout(80); await tap('mon', other);
+      const last = await until((s) => s.view !== null, 4000); r.replaced = last?.view === other;
+      await until((s) => s.zoom <= 0, 2000); await tap('low'); await until((s) => s.view === null && s.lock <= 0, 3000);
+      await p.evaluate(() => { const s = window.__p.state().shift; Object.assign(s.crew[0], { state: 'cross', at: 3, p: 0.4, dur: 60, route: [3], last: true, turnAt: 0, trail: [] }); });
+      await tap('mon', 3); await until((s) => s.view === 3 && s.zoom <= 0, 4000); await tap('big');
+      const k = await until((s) => s.kicks === 1 && s.u > 0.02, 2000); r.kick = !!k;
+      if (n === 6) await shot('chair-kick-9');
+      rows.push(r);
+      await p.reload(); await p.waitForFunction(() => window.__p, null, { timeout: 30000 }); await p.waitForTimeout(300);
     }
-    await p.waitForTimeout(1500); await shot('A-clear');
-    const m = await p.evaluate(() => { const q = window.__log.gaps.sort((a, b) => a - b); return { peak: +window.__log.peak.toFixed(2), p95: +q[(q.length * 0.95) | 0].toFixed(1), max: +q[q.length - 1].toFixed(1), over50: q.filter((x) => x > 50).length, frames: q.length, buzz: window.__buzz, saved: localStorage.getItem('nightShift.save') }; });
-    info = { lost: !!lost, again: !!again, mode: s.mode, tries, time: +s.time.toFixed(1), kicks: s.kicks, wrong: s.wrong, ...m };
-    pass = lost && again && s.mode === 'clear' && !errs.length;
+    console.table(rows.map(({ cover, ...r }) => r));
+    pass = rows.every((r) => r.hidden <= 33.4 && r.moved && r.replaced && r.kick && r.right) && !errs.length;
+  } else if (mode === 'ending') {
+    await chip(7); const talked = await answer();
+    await until((s) => s.mode === 'play', 5000); await p.waitForTimeout(3000); await shot('e0-play');
+    const live = await until((s) => s.end === 'live' && s.et > 1.2, 26000); await shot('e1-live');
+    const c0 = (await read()).chair;
+    await tap('mon', 4); await until((s) => s.end === 'raise' && s.et > 1.3, 3000); await shot('e2-raise');
+    const stayed = Math.abs((await read()).chair - c0) < 0.01;
+    await until((s) => s.end === 'turn' && s.et > 2.7, 6000); await shot('e3-turn');
+    await until((s) => s.end === 'stare' && s.et > 1, 8000); await shot('e4-mask');
+    await until((s) => s.end === 'black' && s.et > 2.2, 9000); await shot('e5-end');
+    await tap('low'); const home = await until((s) => s.mode === 'title', 2000);
+    info = { talked, live: !!live, stayed, home: !!home }; pass = live && stayed && home && !errs.length;
+  } else {
+    await chip(1); const talked = await answer();
+    await until((s) => s.mode === 'play', 5000); await meter();
+    let lost = null, again = null;
+    if (mode === 'lose') { lost = await until((s) => s.mode === 'out', 45000); await p.waitForTimeout(2600); await shot('out'); await tap('low'); await p.waitForTimeout(200); if ((await read()).mode === 'out') await tap('big'); again = await until((s) => s.mode === 'play', 2000); info = { talked, lost: !!lost, again: !!again, ...await frames() }; pass = lost && again && !errs.length; }
+    else {
+      let s, wronged = false, tries = 1; const t0 = Date.now(); const skip = new Map();
+      while (Date.now() - t0 < 180000 && !errs.length) {
+        s = await read();
+        if (s.mode === 'out') { tries++; await p.waitForTimeout(1000); await tap('big'); await p.waitForTimeout(200); continue; }
+        if (s.mode !== 'play') break;
+        if (s.view === null && s.want === null && s.lock <= 0) {
+          const hot = s.crew.filter(([w, st, i]) => ['cross', 'back', 'mop'].includes(st) && !s.cams[i] && (skip.get(i) || 0) < Date.now()).sort((a, b) => (b[1] === 'cross') - (a[1] === 'cross'))[0];
+          if (hot) { await shot(`hot-${hot[0]}`); await tap('mon', hot[2]); }
+        } else if (s.view !== null && s.zoom <= 0 && s.lock <= 0) {
+          const run = s.crew.find((a) => a[2] === s.view && a[1] === 'cross'), sheep = s.crew.find((a) => a[2] === s.view && a[1] === 'mop');
+          if (run) { await shot(`near-${run[0]}`); await tap('big'); if (await until((q) => q.u > 0.02, 700)) await shot('kick'); }
+          else if (sheep && !wronged) { wronged = true; await tap('big'); await until((q) => q.u > 0.2, 900); await shot('wrong'); await until((q) => q.view === null, 3000); await shot('dark'); }
+          else { skip.set(s.view, Date.now() + 2500); await tap('low'); }
+        }
+        await p.waitForTimeout(70);
+      }
+      const m = await frames(); const rang = await until((q) => q.mode === 'call', 5000); await p.waitForTimeout(300); await shot('call-end'); const talked2 = await answer(); await p.waitForTimeout(900); await shot('clear');
+      const e = await read(); info = { talked, tries, time: +s.time.toFixed(1), kicks: s.kicks, wrong: s.wrong, rang: !!rang, talked2, end: e.mode, ...m }; pass = rang && e.mode === 'clear' && !errs.length;
+    }
   }
-  console.log(pass ? 'PASS' : 'FAIL', `${W}x${H}`, JSON.stringify(info), 'errors', errs.length, errs.slice(0, 3).join(' | '));
-  await browser.close(); srv.close();
-  process.exit(pass ? 0 : 1);
-})().catch(async (e) => { await browser?.close(); console.log('FAIL', String(e).slice(0, 500)); process.exit(1); });
+  console.log(pass ? 'PASS' : 'FAIL', mode, `${W}x${H}`, JSON.stringify(info), 'errors', errs.length, errs.slice(0, 3).join(' | '));
+  clearTimeout(stop); await browser.close(); srv.close(); process.exit(pass ? 0 : 1);
+})().catch(async (e) => { await browser?.close(); console.log('FAIL', mode, W, String(e).slice(0, 500)); process.exit(1); });

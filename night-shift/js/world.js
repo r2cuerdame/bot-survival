@@ -49,12 +49,12 @@ function exitSign(s, x, y, z, ry = 0, flip = false) {
 function rig(s, o) {
   s.background = new THREE.Color(o.void || '#050507');
   s.fog = new THREE.FogExp2(o.void || '#050507', o.fog ?? 0.055);
-  s.add(new THREE.HemisphereLight(o.sky || '#6f86a8', o.ground || '#2a1d18', o.amb ?? 0.55));
+  s.add(new THREE.HemisphereLight(o.sky || '#7f93b4', o.ground || '#3a2a22', (o.amb ?? 0.55) * 1.5));
   const key = new THREE.SpotLight(o.color || '#ffe2b0', o.power ?? 70, 0, o.cone ?? 1.0, 0.7, 2);
   key.position.set(...o.key); key.target.position.set(...(o.aim || [0, 0, 0]));
   key.castShadow = true; key.shadow.mapSize.set(512, 512); key.shadow.bias = -0.002; key.shadow.normalBias = 0.03; key.shadow.camera.near = 0.3; key.shadow.camera.far = 16;
   s.add(key, key.target);
-  const sign = new THREE.PointLight(o.tint || '#38ff9a', o.tintPower ?? 5, 7, 2); sign.position.set(...o.sign); s.add(sign);
+  const sign = new THREE.PointLight(o.tint || '#38ff9a', (o.tintPower ?? 5) * 0.5, 7, 2); sign.position.set(...o.sign); s.add(sign);
   return { key, sign, power: key.intensity };
 }
 
@@ -96,7 +96,7 @@ const SETS = {
     return { L, hinge, tally, eye: [-2.3, 2.75, 2.85], aim: [0.35, 0.5, -0.65], fov: 60, slots: [V(-0.95, 0, -0.6), V(0.5, 0, 0.4), V(0.85, 0, -1.25), V(1.75, 0, -0.55)] };
   },
   hall(s) {
-    const L = rig(s, { key: [0, 2.75, -0.8], aim: [0, 0, -0.4], power: 44, cone: 1.2, sign: [0.9, 2.1, 1.0], amb: 0.42, fog: 0.09 });
+    const L = rig(s, { key: [0, 2.75, -0.8], aim: [0, 0, -0.4], power: 44, cone: 1.2, sign: [0.9, 2.1, 1.0], tintPower: 2.6, amb: 0.42, fog: 0.09 });
     shell(s, 2.9, 11, 2.9, tiles('#6d6a66', '#857f74', '#474440'), wallpaint('#8a8f86', '#5c4a4a', '#392b2c'), { wet: 0.32 });
     [-3.6, -0.8, 2].forEach((z) => lamp(s, 0, 2.83, z));
     [-4, -1.7, 0.6].forEach((z, i) => { metalDoor(s, -1.42, z, PI / 2, 1.0, 2.05, i % 2 ? '#6a5a54' : '#5b6a72'); if (i !== 1) metalDoor(s, 1.42, z - 0.4, -PI / 2, 1.0, 2.05); });
@@ -106,7 +106,7 @@ const SETS = {
     return { L, eye: [-0.95, 2.55, 3.7], aim: [0.12, 0.62, -0.6], fov: 58, path: [V(-0.35, 0, -4.6), V(0.25, 0, -2.6), V(-0.3, 0, -0.9), V(0.25, 0, 0.4), V(1.05, 0, 1.7)] };
   },
   vent(s) {
-    const L = rig(s, { key: [0.2, 1.05, 1.6], aim: [0, 0.2, -2.5], color: '#cfe4ff', power: 13, cone: 0.95, sign: [0, 1.0, -4.5], tint: '#ff7a4a', tintPower: 4, amb: 0.4, fog: 0.13 });
+    const L = rig(s, { key: [0.2, 1.05, 1.6], aim: [0, 0.2, -2.5], color: '#cfe4ff', power: 20, cone: 0.95, sign: [0, 1.0, -4.5], tint: '#ff7a4a', tintPower: 4, amb: 0.4, fog: 0.13 });
     const metal = new THREE.MeshStandardMaterial({ roughness: 0.42, metalness: 0.55, color: '#8c959d', map: picture(256, 256, (g, w, h) => { g.fillStyle = '#b8bec4'; g.fillRect(0, 0, w, h); speckle(g, w, h, 3200, 0.16); grime(g, w, h, 24, 0.6); }, [1, 1]) });
     const wide = 1.75, tall = 1.32;
     for (let i = 0; i < 8; i++) {

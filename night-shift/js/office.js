@@ -42,11 +42,12 @@ export function makeOffice() {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#07060a');
   const camera = new THREE.PerspectiveCamera(50, 0.46, 0.05, 40);
-  scene.add(new THREE.HemisphereLight('#7f8fb0', '#2a1a16', 0.62));
+  scene.add(new THREE.HemisphereLight('#8a9ac0', '#3a2620', 0.95));
   const wash = new THREE.PointLight('#9fe0d0', 16, 9, 1.8); wash.position.set(0, 1.0, 1.7); scene.add(wash);
-  const top = new THREE.SpotLight('#ffc98f', 46, 0, 0.62, 0.8, 2); top.position.set(0.9, 4.6, 6.6); top.target.position.set(0, -1.6, 2.6); scene.add(top, top.target);
+  const top = new THREE.SpotLight('#ffc98f', 105, 0, 0.7, 0.9, 2); top.position.set(1.4, 3.4, 7.6); top.target.position.set(0, -1.6, 2.6); scene.add(top, top.target);
   const rim = new THREE.PointLight('#7fd6ff', 9, 6, 2); rim.position.set(0, -0.4, 1.9); scene.add(rim);
 
+  const ceiling = new THREE.PointLight('#8fb0c8', 14, 7, 1.7); ceiling.position.set(0, 3.6, 1.6); scene.add(ceiling);
   const wallMap = picture(1024, 1024, (g, w, h) => {
     g.fillStyle = '#5f6066'; g.fillRect(0, 0, w, h);
     for (let y = 0; y < 6; y++) for (let x = 0; x < 4; x++) { const v = 84 + rand() * 18; g.fillStyle = `rgb(${v},${v + 1},${v + 8})`; g.fillRect(x * 256 + 3, y * 171 + 3, 250, 165); for (const [a, b] of [[18, 18], [238, 18], [18, 153], [238, 153]]) { g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.arc(x * 256 + a, y * 171 + b, 4, 0, 7); g.fill(); } }

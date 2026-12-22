@@ -243,10 +243,11 @@ export function makeGuard() {
   soft(head, 0.085, 0.07, 0.03, 0.012, steel, 0.03, -0.02, 0.29);
 
   const face = group(head, 0, 0, -0.03);
-  const felt = mat('#c9b49c', { fur: true }), patch = mat('#a4796a', { fur: true }), thread = mat('#2a1518', { roughness: 0.7 });
-  ball(face, 0.3, felt, 0, -0.01, -0.035, 0.98, 1.06, 0.9);
-  ball(face, 0.15, mat('#e0d2bb', { fur: true }), 0, -0.1, -0.235, 1.25, 0.8, 0.7);
-  ball(face, 0.045, thread, 0, -0.03, -0.335, 1.3, 0.8, 0.7);
+  const felt = mat('#b9b4ac', { fur: true }), patch = mat('#6f7f8c', { fur: true }), thread = mat('#2a1518', { roughness: 0.7 });
+  ball(face, 0.3, felt, 0, -0.01, -0.075, 0.87, 0.98, 0.82);
+  ball(face, 0.15, mat('#d8d2c6', { fur: true }), 0, -0.1, -0.235, 1.25, 0.72, 0.7);
+  ball(face, 0.032, mat('#a86a6a', { roughness: 0.6 }), 0, -0.035, -0.335, 1.25, 0.8, 0.7);
+  [-1, 1].forEach((s) => [-1, 0, 1].forEach((k) => pill(face, 0.005, 0.24, thread, s * 0.27, -0.08 + k * 0.035, -0.27, 0, s * 0.35, PI / 2 + s * k * 0.16)));
   const smile = new THREE.CatmullRomCurve3(Array.from({ length: 15 }, (_, i) => { const u = i / 7 - 1; return new THREE.Vector3(u * 0.2, -0.17 + u * u * 0.1, -0.33 + abs(u) ** 2.2 * 0.085); }));
   put(face, new THREE.TubeGeometry(smile, 40, 0.011, 8), thread);
   for (let i = 0; i < 9; i++) { const p = smile.getPoint((i + 0.5) / 9); box(face, 0.012, 0.062, 0.018, thread, p.x, p.y, p.z - 0.004, 0, 0, (i - 4) * 0.09); }
@@ -255,12 +256,15 @@ export function makeGuard() {
     const b = rod(e, 0.056, 0.056, 0.022, mat('#0d0a0c', { roughness: 0.15 }), 0, 0, 0, PI / 2); b.castShadow = false;
     ring(e, 0.05, 0.009, mat('#241d20', { roughness: 0.3 }), 0, 0, -0.012);
     [-1, 1].forEach((k) => pill(e, 0.006, 0.045, mat('#8c2f33'), 0, 0, -0.02, 0, 0, k * PI / 4));
-    ball(face, 0.095, felt, s * 0.3, 0.16, -0.02, 1, 1, 0.55);
-    ball(face, 0.06, patch, s * 0.3, 0.16, -0.055, 1, 1, 0.5);
+    const ear = cone(face, 0.1, 0.2, s > 0 ? patch : felt, s * 0.205, 0.215, -0.245, -0.12, 0, -s * 0.36); ear.scale.z = 0.5;
+    const inside = cone(face, 0.058, 0.13, mat('#7d5a5a', { fur: true }), s * 0.203, 0.2, -0.285, -0.12, 0, -s * 0.36); inside.scale.z = 0.4;
   });
   soft(face, 0.14, 0.12, 0.02, 0.008, patch, 0.17, -0.12, -0.262, 0, -0.55, 0.3);
   for (let i = 0; i < 4; i++) box(face, 0.008, 0.035, 0.012, thread, 0.125 + i * 0.03, -0.055 - i * 0.008, -0.292 + i * 0.012, 0, -0.5, 0.3);
 
+  const brass = mat('#c9a24a', { metalness: 0.7, roughness: 0.35 });
+  for (let i = 0; i < 4; i++) ball(man, 0.028, brass, 0, -0.62 - i * 0.2, -0.44 - (i === 1 || i === 2 ? 0.025 : 0));
+  soft(man, 0.2, 0.09, 0.02, 0.01, brass, 0.3, -0.56, -0.36, 0, 0.35, 0);
   const arm = group(man, 0.6, -0.5, -0.08);
   pill(arm, 0.15, 0.36, cloth, 0, -0.24, 0);
   const fore = group(arm, 0, -0.52, 0);
@@ -280,7 +284,7 @@ export function makeGuard() {
 export function poseGuard(g, { t, lean = 0, call = 0, raise = 0, turn = 0, fear = 0 }) {
   g.man.position.y = sin(t * 1.35) * 0.012;
   g.spin.rotation.set(0, turn * PI + sin(t * 0.5) * 0.02 * (1 - fear), 0);
-  g.root.rotation.z = -lean * 0.09;
+  g.root.rotation.z = -lean * 0.05;
   g.head.rotation.set(sin(t * 0.7) * 0.02, -lean * 0.32 + call * -0.12, -lean * 0.08 + call * 0.16);
   const up = max(call, raise);
   g.arm.rotation.set(0.5 + up * 0.35, 0, 0.12 + up * 0.62 + raise * 0.5);

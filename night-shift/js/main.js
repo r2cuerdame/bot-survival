@@ -21,7 +21,7 @@ try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catc
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { return; } };
 
 const WHO = { rabbit: '토끼가', raccoon: '너구리가', giraffe: '기린이', sheep: '양이' };
-const WAY = { vent: '환풍구로', door: '뒷문으로', laundry: '세탁물 통로로', fence: '담장을 넘어' };
+const WAY = { hall: '복도로', kitchen: '주방으로', stairs: '계단으로', storage: '창고로', vent: '환풍구로', door: '뒷문으로', laundry: '세탁물 통로로', fence: '담장을 넘어' };
 const CALLS = {
   first: ['오늘부터 나오는 분이죠?', '애들이 방에서 나오면 발로 차 넣으세요.', '한 마리도 나가면 안 됩니다.'],
   again: ['어제 일은 못 본 걸로 할게요.', '한 마리도 나가면 안 됩니다.'],
@@ -46,13 +46,15 @@ const smallAt = (i) => (small[i] ||= target(300, 225));
 const large = target(756, 567);
 large.samples = 4;
 const mirror = [target(560, 420), target(560, 420)];
-const mirrorCam = new THREE.PerspectiveCamera(46, 4 / 3, 0.1, 40);
-const labels = CAMS.map((id, i) => picture(320, 240, (g) => {
+const mirrorCam = new THREE.PerspectiveCamera(33, 4 / 3, 0.1, 40);
+const tag = (id, i) => picture(320, 240, (g) => {
   g.font = '23px Jua'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(0,0,0,.55)';
-  const s = `${i + 1} ${NAMES[id]}`; const w = g.measureText(s).width;
+  const s = `${i + 1} ${NAMES[id] || id}`; const w = g.measureText(s).width;
   g.beginPath(); g.roundRect(12, 12, w + 18, 32, 6); g.fill(); g.fillStyle = '#eafff2'; g.fillText(s, 21, 29);
   g.beginPath(); g.arc(296, 28, 6, 0, 7); g.fillStyle = '#ff5147'; g.fill();
-}, null, false));
+}, null, false);
+const labels = CAMS.map(tag);
+const tenth = tag('감시실', 9);
 const cast = { rabbit: makeAnimal('rabbit'), raccoon: makeAnimal('raccoon'), giraffe: makeAnimal('giraffe'), sheep: makeAnimal('sheep') };
 const boot = makeBoot();
 
@@ -96,6 +98,7 @@ function layout() {
   const y = (L.H / 2 - L.base) / 100;
   mirrorCam.position.set(0.0, y * 0.5 + 1.5, 9.2); mirrorCam.lookAt(0, y * 0.5 + 0.1, 2);
   ui.tip.style.top = `calc(var(--u)*${L.big.y + L.big.h + 26})`;
+  ui.clock.style.top = `calc(var(--u)*${Math.min(L.mon[0].y, L.big.y) - 62})`;
   ui.pow.style.top = `calc(var(--u)*${L.big.y + 8})`;
 }
 
@@ -150,10 +153,8 @@ const DOORWAY = new THREE.Vector3(1.8, 0, -1.95), DUCT = new THREE.Vector3(-0.35
 function seatAnimal(i, a, t) {
   const set = setAt(i), m = cast[a.who], root = m.root;
   if (root.parent !== set.scene) set.scene.add(root);
-  root.visible = true; root.scale.setScalar(set.crawl ? 0.8 : 1); root.rotation.set(0, 0, 0);
+  root.visible = true; root.scale.setScalar(set.crawl ? 0.98 : i ? 1.32 : 1.2); root.rotation.set(0, 0, 0);
   const phase = a.slot * 1.9;
-  const small = a.who === 'giraffe' && !set.crawl ? 1.05 : 1;
-  root.scale.multiplyScalar(small);
   const flying = impact && impact.cam === i && impact.who === a.who && impact.u >= 0;
   if (flying && impact.hit) {
     const u = clamp(impact.u / 0.85), from = a.hitAt ?? a.p;
@@ -256,6 +257,7 @@ function renderMirror() {
   office.guard.root.visible = seen;
   office.frames.forEach((x) => { x.u.linear.value = 0; });
   f.u.feed.value = mirror[0].texture;
+  f.u.label.value = tenth;
 }
 
 function drivePlay(dt) {
@@ -318,7 +320,7 @@ function hud() {
     else if (!shift.zoomLeft) tip = save.clears === 0 && shift.kicks === 0 && shift.crew.some((a) => a.at === shift.view && a.state === 'cross') ? '지금 톡!' : '바깥을 누르면 뒤로';
   }
   show(ui.tip, !!tip, tip);
-  ui.tip.style.top = `calc(var(--u)*${mode === 'play' && shift.view === null ? L.base + 26 : L.big.y + L.big.h + 26})`;
+  ui.tip.style.top = `calc(var(--u)*${mode === 'play' && shift.view === null ? L.H - 84 : L.big.y + L.big.h + 22})`;
   show(ui.pow, !!impact && impact.hit && impact.u > 0 && impact.u < 0.5);
   if (mode === 'call') {
     const c = call;
@@ -326,7 +328,7 @@ function hud() {
   } else show(ui.say, false);
   if (mode === 'out') {
     const a = shift.out;
-    show(ui.card, since > 0.5, `<h2>${WHO[a.who]} 나갔다</h2><p>${a.trail.map((x) => NAMES[CAMS[x.cam]]).join(' → ')} → ${WAY[CAMS[a.at]] || '밖으로'} 탈출</p><p>${Math.ceil(shift.R.length - shift.time)}초만 더 버티면 퇴근이었다</p>`);
+    show(ui.card, since > 0.5, `<h2>${WHO[a.who]} 나갔다</h2><p>${[...a.trail.slice(0, -1).map((x) => `${NAMES[CAMS[x.cam]]} 지나`), WAY[CAMS[a.at]]].join(' ')} 탈출</p><p>${Math.ceil(shift.R.length - shift.time)}초만 더 버티면 퇴근이었다</p>`);
     ui.card.style.top = `calc(var(--u)*${L.big.y + L.big.h + 34})`;
     show(ui.again, since > 0.8, '다시 근무'); ui.again.style.top = `calc(var(--u)*${L.big.y + L.big.h + 190})`;
   } else if (mode === 'clear') {
