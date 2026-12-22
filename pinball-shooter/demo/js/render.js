@@ -1,7 +1,9 @@
 import { W, H, ARCH, LANE, FLIPPER, BUMPERS, SLINGS, RAILS, APRON, GATE, RO1, GAUGE, PLUNGER, WALL_L, WALL_R } from './table.js';
 import { flipperPose } from './physics.js';
 import { drawScoop, drawWall } from './render-wall.js';
-import { drawTurntable, drawHatch, drawCard, drawVent, drawVentSlats, drawSteam, drawBoss } from './render-machines.js';
+import { drawTurntable, drawHatch, drawCard, drawVent, drawVentSlats, drawSteam, drawBoss, puff } from './render-machines.js';
+import { drawDrum, DRUM } from './render-drum.js';
+import { drawFloorArt, drawCabinet, drawAprons, drawInserts, drawStageDigit } from './render-floor.js';
 
 export const C = {
   floor: '#232830', iron: '#1A1D22', brass: '#C89B3C', brassHi: '#FFE6C2', brassLo: '#7A5A1E',
@@ -28,7 +30,7 @@ export function rivet(g, x, y, r = 2.2) {
   g.fill();
 }
 
-function pipe(g, pts, w, col, hi) {
+export function pipe(g, pts, w, col, hi) {
   g.lineCap = 'round';
   g.lineJoin = 'round';
   g.strokeStyle = '#0B0C0E';
@@ -90,7 +92,9 @@ function drawStatic(g) {
   g.lineWidth = 6;
   g.strokeRect(63, 63, 414, 354);
   for (let x = 72; x < 480; x += 40) { rivet(g, x, 66); rivet(g, x, 414); }
+  drawFloorArt(g);
   g.restore();
+  drawCabinet(g);
 
   g.fillStyle = '#121418';
   g.fillRect(LANE.inner, LANE.top, LANE.outer - LANE.inner, LANE.floor - LANE.top);
@@ -140,12 +144,7 @@ function drawStatic(g) {
   g.lineTo(RAILS.R[1][0], RAILS.R[1][1] + 6);
   g.closePath();
   g.fill();
-  for (const [x, y] of [[60, 900], [120, 930], [420, 930], [470, 900], [100, 870], [440, 870]]) rivet(g, x, y, 2.4);
-  g.fillStyle = '#0E1013';
-  g.font = 'bold 10px ui-monospace, Consolas, monospace';
-  g.textAlign = 'center';
-  g.fillText('BOILER WORKS No.1', 270, 952);
-
+  drawAprons(g);
   drawVent(g);
 
   g.fillStyle = '#0C0D10';
@@ -153,41 +152,6 @@ function drawStatic(g) {
   g.strokeStyle = C.brassLo;
   g.lineWidth = 2;
   g.strokeRect(160, 70, 220, 22);
-}
-
-const FACES = ['IRON DOOR', 'STEAM PIPES', 'FURNACE PIT'];
-
-function drawDrum(g, pos) {
-  g.save();
-  g.beginPath();
-  g.rect(70, 120, 400, 240);
-  g.clip();
-  const drum = g.createLinearGradient(0, 120, 0, 360);
-  drum.addColorStop(0, '#2A1812');
-  drum.addColorStop(0.5, '#8A4E30');
-  drum.addColorStop(1, '#2A1812');
-  g.fillStyle = drum;
-  g.fillRect(70, 120, 400, 240);
-  const off = (pos * 240) % 24;
-  g.strokeStyle = 'rgba(0,0,0,0.5)';
-  g.lineWidth = 2;
-  for (let y = 108 + off; y < 372; y += 24) {
-    const k = 1 - Math.abs(y - 240) / 130;
-    g.globalAlpha = Math.max(0.15, k);
-    g.beginPath();
-    g.moveTo(70, y);
-    g.lineTo(470, y);
-    g.stroke();
-    for (let x = 82; x < 470; x += 34) rivet(g, x, y + 6, 1.6);
-  }
-  g.globalAlpha = 1;
-  const face = Math.round(pos) % 3;
-  const fy = 240 + (Math.round(pos) - pos) * 240;
-  g.fillStyle = 'rgba(20,12,8,0.55)';
-  g.font = 'bold 15px ui-monospace, Consolas, monospace';
-  g.textAlign = 'center';
-  g.fillText(FACES[face], 270, fy + 105);
-  g.restore();
 }
 
 function drawShutter(g, sh, t) {
@@ -334,31 +298,72 @@ export function lamp(g, x, y, r, k) {
   g.fill();
 }
 
-function drawBumper(g, bp, k) {
-  const drop = k * 3;
-  g.fillStyle = 'rgba(0,0,0,0.35)';
+function drawBumper(g, bp, age, jn) {
+  const hard = Math.max(0, Math.min(1, (jn - 400) / 1100));
+  const kick = age < 0.083 ? Math.sin((age / 0.083) * Math.PI) : 0;
+  const k = Math.max(0, 1 - age / 0.1);
+  const drop = kick * (1 + hard * 2.2);
+  g.fillStyle = 'rgba(0,0,0,0.4)';
   g.beginPath();
-  g.ellipse(bp.x + 4, bp.y + 6, bp.r + 2, bp.r - 2, 0, 0, Math.PI * 2);
+  g.ellipse(bp.x + 5, bp.y + 7, bp.r + 2, bp.r - 1, 0, 0, Math.PI * 2);
   g.fill();
-  g.fillStyle = C.steel;
+  const skirt = g.createRadialGradient(bp.x - 8, bp.y - 10, 6, bp.x, bp.y, bp.r);
+  skirt.addColorStop(0, C.steelHi);
+  skirt.addColorStop(0.75, C.steel);
+  skirt.addColorStop(1, '#3B424C');
+  g.fillStyle = skirt;
   g.beginPath();
-  g.arc(bp.x, bp.y + drop * 0.3, bp.r, 0, Math.PI * 2);
+  g.arc(bp.x, bp.y, bp.r, 0, Math.PI * 2);
   g.fill();
-  g.strokeStyle = '#3B424C';
-  g.lineWidth = 2;
+  g.strokeStyle = '#0B0C0E';
+  g.lineWidth = 1.5;
   g.stroke();
-  const cap = g.createRadialGradient(bp.x - 7, bp.y - 8 + drop, 2, bp.x, bp.y + drop, bp.r - 5);
+  g.strokeStyle = kick ? '#14171C' : '#59626E';
+  g.lineWidth = 2 + kick * 3;
+  g.beginPath();
+  g.arc(bp.x, bp.y, bp.r - 5, 0, Math.PI * 2);
+  g.stroke();
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + 0.2;
+    rivet(g, bp.x + Math.cos(a) * (bp.r - 2.6), bp.y + Math.sin(a) * (bp.r - 2.6), 1.3);
+  }
+  const cy = bp.y - 3 + drop;
+  const r = bp.r - 7;
+  g.fillStyle = 'rgba(0,0,0,0.45)';
+  g.beginPath();
+  g.arc(bp.x + 2, cy + 4, r, 0, Math.PI * 2);
+  g.fill();
+  const cap = g.createRadialGradient(bp.x - 7, cy - 8, 1, bp.x, cy, r);
   cap.addColorStop(0, C.brassHi);
   cap.addColorStop(0.45, C.brass);
   cap.addColorStop(1, C.brassLo);
   g.fillStyle = cap;
   g.beginPath();
-  g.arc(bp.x, bp.y + drop, bp.r - 6, 0, Math.PI * 2);
+  g.arc(bp.x, cy, r, 0, Math.PI * 2);
   g.fill();
-  lamp(g, bp.x, bp.y + drop, 6, k);
+  g.strokeStyle = k > 0 ? '#FFD9A0' : '#3A2A0E';
+  g.lineWidth = 2.4;
+  g.lineCap = 'round';
+  g.beginPath();
   for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    rivet(g, bp.x + Math.cos(a) * (bp.r - 3), bp.y + Math.sin(a) * (bp.r - 3) + drop * 0.3, 1.4);
+    const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+    g.moveTo(bp.x + Math.cos(a) * 10, cy + Math.sin(a) * 10);
+    g.lineTo(bp.x + Math.cos(a) * 15, cy + Math.sin(a) * 15);
+  }
+  g.stroke();
+  g.fillStyle = '#17191C';
+  g.beginPath();
+  g.arc(bp.x, cy, 7, 0, Math.PI * 2);
+  g.fill();
+  lamp(g, bp.x, cy, 6, Math.max(0.1, k));
+  const life = 0.1 + hard * 0.05;
+  if (age < life) {
+    const p = age / life;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+      const d = 14 + p * (8 + hard * 12);
+      puff(g, bp.x + Math.cos(a) * d, cy + Math.sin(a) * d - p * 6, 6 + p * (5 + hard * 7), 0.42 * (1 - p));
+    }
   }
 }
 
@@ -535,12 +540,16 @@ export function createRenderer(canvas) {
     const st = sim.stage;
     if (st) {
       const p = st.state.includes('>') ? Math.min(1, (t - st.drumAt) / 1.05) : 0;
-      drawDrum(g, st.drum + p * p * (3 - 2 * p));
-    } else drawDrum(g, 0);
+      drawDrum(g, st.drum + p * p * (3 - 2 * p), t);
+      const vent = t - st.drumAt - DRUM.turn;
+      if (vent >= 0 && vent < 0.18) for (const x of [DRUM.x - 7, DRUM.x + DRUM.w + 7]) puff(g, x, 238 - vent * 50, 8 + vent * 40, 0.5 * (1 - vent / 0.18));
+      drawInserts(g, st.state, t);
+    } else drawDrum(g, 0, t);
+    drawStageDigit(g, 1);
     drawLeds(g, st ? ledCount(st.boss, t) : 0);
     drawGauge(g, st ? st.gaugeShown : 0, t);
-    if (st) for (const sh of st.shutters) drawShutter(g, sh, t);
-    if (st) for (const pc of st.pistons) drawPiston(g, pc, t);
+    if (st) for (const sh of st.shutters) if (sh.z > 0 || st.state === 'S1') drawShutter(g, sh, t);
+    if (st) for (const pc of st.pistons) if (pc.z > 0 || st.state === 'S2') drawPiston(g, pc, t);
     if (st && st.tableShow > 0) {
       g.globalAlpha = st.tableShow;
       drawTurntable(g, st.table, t);
@@ -558,7 +567,7 @@ export function createRenderer(canvas) {
     if (st) drawGauge(g, st.gaugeShown, t);
     drawRollover(g, sim.roFlash && t - sim.roFlash < 0.2 ? 1 : 0.15);
     for (const s of SLINGS) drawSling(g, s, t - (sim.slingFlash[s.id] || -9) < 0.12);
-    BUMPERS.forEach((bp, i) => drawBumper(g, bp, Math.max(0, 1 - (t - sim.bumperFlash[i]) / 0.1)));
+    BUMPERS.forEach((bp, i) => drawBumper(g, bp, sim.bumperFlash[i] ? t - sim.bumperFlash[i] : 9, sim.bumperJn[i]));
     drawGate(g, sim.gateAt ? t - sim.gateAt : 9);
     drawPlunger(g, sim.plunger.held ? Math.min(1, sim.plunger.pull) : 0);
     if (sim.ball.mode !== 'drained') drawBall(g, sim.ball);

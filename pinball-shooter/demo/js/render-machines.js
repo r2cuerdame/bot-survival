@@ -168,7 +168,7 @@ export function drawVentSlats(g, bo, t) {
   for (let i = 0; i < 4; i++) g.fillRect(x - 14 + i * 7.6, y - 5, 6 - open * 3.6, 10);
 }
 
-function puff(g, x, y, r, a) {
+export function puff(g, x, y, r, a) {
   const gr = g.createRadialGradient(x, y, 0, x, y, r);
   gr.addColorStop(0, `rgba(238,244,248,${a})`);
   gr.addColorStop(1, 'rgba(238,244,248,0)');

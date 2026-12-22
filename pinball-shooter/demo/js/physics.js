@@ -21,6 +21,7 @@ export function createSim(opts = {}) {
     holdBall: false,
     stats: { launches: 0, drains: 0 },
     bumperFlash: BUMPERS.map(() => 0),
+    bumperJn: BUMPERS.map(() => 0),
     slingFlash: { SL: 0, SR: 0 },
     contactAt: { flipper: 0 },
     targets: [],
@@ -200,6 +201,7 @@ function collideBumpers(sim, b) {
     const jn = resolve(b, n[0], n[1], { e: E.bumper, f: 0, kick: KICK.bumper, kickMin: 0 });
     if (jn > 0) {
       sim.bumperFlash[i] = sim.t;
+      sim.bumperJn[i] = jn;
       emit(sim, `bumper.0${i + 1}.hit`, bp.id, { jn: +jn.toFixed(1), v: +vIn.toFixed(1) });
     }
   });
