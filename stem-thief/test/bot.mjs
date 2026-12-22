@@ -72,12 +72,12 @@ function steer(sim, path, fast) {
   return { x: dx / d, y: dz / d, fast };
 }
 
-function risk(sim, plan, view) {
+function risk(sim, plan, view, lag, before) {
   const c = clone(sim, view);
   const path = plan.path.slice();
   let worst = 0;
-  for (let t = 0; t < plan.horizon; t += ROLL) {
-    c.step(ROLL, t > plan.until ? STOP : steer(c, path, plan.fast));
+  for (let t = -lag; t < plan.horizon; t += ROLL) {
+    c.step(ROLL, t < -1e-9 ? before(c) : t > plan.until ? STOP : steer(c, path, plan.fast));
     if (c.state === 'escaped') return -1;
     if (c.state === 'caught') return 100 - t;
     for (const g of c.guards) {
@@ -88,7 +88,11 @@ function risk(sim, plan, view) {
   return worst + (c.heardCount - sim.heardCount) * 1.5;
 }
 
-export function makeBot(order, style = 'careful', random = Math.random, delay = 0.35, uneven = false) {
+const same = (a, b) => !!a && (a.goal && b.goal
+  ? a.fast === b.fast && !a.goal.exit === !b.goal.exit && a.goal.cell[0] === b.goal.cell[0] && a.goal.cell[1] === b.goal.cell[1]
+  : !a.goal && !b.goal);
+
+export function makeBot(order, style = 'careful', random = Math.random, delay = 0.35, react = null, usual = 0) {
   const late = style === 'late';
   const view = late ? {} : style === 'deaf' ? { deaf: true } : style === 'offbeat' ? { deafToMusic: true } : {};
   const clumsy = style === 'clumsy';
@@ -96,6 +100,7 @@ export function makeBot(order, style = 'careful', random = Math.random, delay = 
   let waited = 0;
   let choice = null;
   let hold = 0;
+  let pending = null;
   return (sim) => {
     if (late) {
       const knew = !view.deafToBox;
@@ -108,7 +113,13 @@ export function makeBot(order, style = 'careful', random = Math.random, delay = 
     const goal = m ? { cell: [Math.floor(m.fx), Math.floor(m.fz)] } : { cell: [Math.floor(level.start.x), Math.floor(level.exit.z) - 1], exit: true };
     if (style === 'rush') return steer(sim, route(sim, goal), true);
     hold -= DT;
-    const act = () => (choice.goal ? steer(sim, route(sim, choice.goal, wary), choice.fast) : STOP);
+    const act = () => (choice && choice.goal ? steer(sim, route(sim, choice.goal, wary), choice.fast) : STOP);
+    if (pending) {
+      if (sim.time < pending.at) return act();
+      choice = pending.plan;
+      pending = null;
+      hold = 0.12;
+    }
     if (hold > 0 && choice) return act();
     const path = route(sim, goal, wary);
     const plans = [
@@ -121,16 +132,22 @@ export function makeBot(order, style = 'careful', random = Math.random, delay = 
       if (q.length < 2 || q.length > 8) continue;
       for (const fast of [true, false]) plans.push({ goal: { cell: spot }, path: q, fast, until: 1.6, horizon: 2.2, bias: 0.42 + waited * 0.03 });
     }
+    const old = choice && choice.goal && usual ? route(sim, choice.goal, wary) : null;
     let best = null;
     for (const plan of plans) {
       if (style === 'runner' && plan.goal && !plan.fast) continue;
-      const r = risk(sim, plan, view) + plan.bias;
+      const path = old && old.slice();
+      const r = risk(sim, plan, view, same(choice, plan) ? 0 : usual, (c) => (path ? steer(c, path, choice.fast) : STOP)) + plan.bias;
       if (!best || r < best.r) best = { r, plan };
       if (plan.goal === goal && r < 0.15) break;
     }
+    waited = best.plan.goal === goal ? Math.max(0, waited - 0.5) : waited + 0.12;
+    if (react && !same(choice, best.plan)) {
+      pending = { plan: best.plan, at: sim.time + react() };
+      return act();
+    }
     choice = best.plan;
-    waited = choice.goal === goal ? Math.max(0, waited - 0.5) : waited + 0.12;
-    hold = uneven ? 0.08 + random() * 0.08 : 0.12;
+    hold = 0.12;
     if (clumsy) {
       hold = 0.35 + random() * 0.2;
       if (random() < 0.12) choice = { ...choice, goal: choice.goal || goal, fast: true };
