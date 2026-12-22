@@ -1,9 +1,11 @@
 import { W, H, STEP } from './table.js';
 import { createSim, step, setInput } from './physics.js';
 import { createRenderer } from './render.js';
+import { attachStage } from './stage.js';
 
 const canvas = document.getElementById('board');
 const sim = createSim();
+attachStage(sim);
 const render = createRenderer(canvas);
 const view = { scale: 1, ox: 0, oy: 0, gauge: 0, strip: 0 };
 window.__PB__ = { sim, setInput, errors: [] };
@@ -108,6 +110,15 @@ function drawControls(g) {
   btn(view.cw * 0.5, '▼', sim.plunger.held);
   g.fillStyle = '#2A0808';
   g.fillRect(view.cw * 0.5 - 40, cy + h * 0.36, 80, 5);
+  if (sim.stage) {
+    g.fillStyle = '#0C0D10';
+    g.fillRect(view.cw * 0.5 - 62, top + 4, 124, 22);
+    g.fillStyle = '#FF2418';
+    g.font = 'bold 16px ui-monospace, Consolas, monospace';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(String(sim.stage.score).padStart(8, '0'), view.cw * 0.5, top + 15);
+  }
   g.fillStyle = pull >= 0.15 ? '#FF7A1A' : '#7A3A12';
   g.fillRect(view.cw * 0.5 - 40, cy + h * 0.36, 80 * pull, 5);
 }

@@ -1,4 +1,5 @@
-import { createSim, step, setInput, penetration, flipperPose } from '../js/physics.js';
+import { createSim, step, setInput, penetration, targetPenetration, flipperPose } from '../js/physics.js';
+import { attachStage } from '../js/stage.js';
 import { STEP, MAX_SPEED, FLIPPER, W, H, BALL_R } from '../js/table.js';
 
 const fails = [];
@@ -16,7 +17,7 @@ function monitor(sim, st, label) {
   st.drainChecked = false;
   if (![b.x, b.y, b.vx, b.vy].every(Number.isFinite)) return fail('nan', sim, label);
   if (b.x < 0 || b.x > W || b.y < -10) return fail('out', sim, label);
-  const pen = penetration(b);
+  const pen = Math.max(penetration(b), targetPenetration(sim, b));
   if (pen > 0.5) return fail('tunnel', sim, label, `pen ${pen.toFixed(2)}`);
   for (const f of Object.values(sim.flippers)) {
     const p = flipperPose(f);
@@ -126,12 +127,13 @@ function rng(seed) {
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
 }
 
-const soak = { seeds: 0, seconds: 0, launches: 0, drains: 0, events: {} };
+const soak = { seeds: 0, seconds: 0, launches: 0, drains: 0, waveClears: 0, events: {} };
 const SOAK_SEEDS = +(process.env.SOAK_SEEDS || 20);
 const SOAK_SEC = +(process.env.SOAK_SEC || 60);
 for (let seed = 1; seed <= SOAK_SEEDS; seed++) {
   const r = rng(seed);
   const sim = createSim();
+  attachStage(sim);
   let next = { L: 0, R: 0, P: 0 };
   run(sim, SOAK_SEC, `soak seed ${seed}`, (s, i) => {
     const t = s.t;
@@ -157,6 +159,7 @@ for (let seed = 1; seed <= SOAK_SEEDS; seed++) {
   soak.seconds += SOAK_SEC;
   soak.launches += sim.stats.launches;
   soak.drains += sim.stats.drains;
+  soak.waveClears += sim.stage.waveClears;
   for (const e of sim.events) soak.events[e.ev] = (soak.events[e.ev] || 0) + 1;
 }
 

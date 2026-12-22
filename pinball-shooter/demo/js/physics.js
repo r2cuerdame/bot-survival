@@ -22,6 +22,9 @@ export function createSim(opts = {}) {
     bumperFlash: BUMPERS.map(() => 0),
     slingFlash: { SL: 0, SR: 0 },
     contactAt: { flipper: 0 },
+    targets: [],
+    tickers: [],
+    listeners: [],
   };
   spawnBall(sim);
   return sim;
@@ -35,7 +38,10 @@ function emit(sim, ev, part, extra = {}) {
   const e = { t: +sim.t.toFixed(5), ev, part, ...extra };
   sim.events.push(e);
   if (sim.log) sim.log(e);
+  for (const fn of sim.listeners) fn(e, sim);
 }
+
+export { emit };
 
 export function flipperPose(f) {
   const p = FLIPPER[f.side];
@@ -212,6 +218,28 @@ function collideFlipper(sim, b, f) {
   return true;
 }
 
+function collideTargets(sim, b) {
+  for (const tg of sim.targets) {
+    if (!tg.solid) continue;
+    const qx = Math.max(tg.x - tg.hw, Math.min(tg.x + tg.hw, b.x));
+    const qy = Math.max(tg.y - tg.hh, Math.min(tg.y + tg.hh, b.y));
+    let n;
+    if (qx === b.x && qy === b.y) {
+      const dl = b.x - (tg.x - tg.hw), dr = tg.x + tg.hw - b.x, du = b.y - (tg.y - tg.hh), dd = tg.y + tg.hh - b.y;
+      const m = Math.min(dl, dr, du, dd);
+      n = m === du ? [0, -1] : m === dd ? [0, 1] : m === dl ? [-1, 0] : [1, 0];
+      b.x = n[0] ? (n[0] < 0 ? tg.x - tg.hw - b.r : tg.x + tg.hw + b.r) : b.x;
+      b.y = n[1] ? (n[1] < 0 ? tg.y - tg.hh - b.r : tg.y + tg.hh + b.r) : b.y;
+    } else {
+      n = pushFrom(b, qx, qy, b.r, 0, 1);
+      if (!n) continue;
+    }
+    const vIn = Math.hypot(b.vx, b.vy);
+    const jn = resolve(b, n[0], n[1], { e: tg.e ?? 0.45, f: 0.05 });
+    if (jn > 30 && tg.onHit) tg.onHit(sim, jn, vIn);
+  }
+}
+
 function checkRollover(sim, b) {
   const dx = b.x - ARCH.cx, dy = b.y - ARCH.cy;
   if (dy >= 0 || Math.hypot(dx, dy) < 180) { b.angPrev = null; return; }
@@ -231,6 +259,7 @@ function stepBall(sim, b, dt) {
   collideStatic(sim, b);
   collideGate(sim, b);
   collideBumpers(sim, b);
+  collideTargets(sim, b);
   sim.flippers.L.touch = collideFlipper(sim, b, sim.flippers.L);
   sim.flippers.R.touch = collideFlipper(sim, b, sim.flippers.R);
   const sp = Math.hypot(b.vx, b.vy);
@@ -257,9 +286,8 @@ export function step(sim, dt = STEP) {
   const b = sim.ball;
   if (b.mode === 'drained') {
     if (sim.t >= sim.respawnAt) spawnBall(sim);
-    return;
-  }
-  stepBall(sim, b, dt);
+  } else stepBall(sim, b, dt);
+  for (const fn of sim.tickers) fn(sim, dt);
 }
 
 export function advance(sim, seconds) {
@@ -275,6 +303,17 @@ export function penetration(b) {
     worst = Math.max(worst, b.r - d);
   }
   for (const bp of BUMPERS) worst = Math.max(worst, bp.r + b.r - Math.hypot(b.x - bp.x, b.y - bp.y));
+  return worst;
+}
+
+export function targetPenetration(sim, b) {
+  let worst = 0;
+  for (const tg of sim.targets) {
+    if (!tg.solid) continue;
+    const qx = Math.max(tg.x - tg.hw, Math.min(tg.x + tg.hw, b.x));
+    const qy = Math.max(tg.y - tg.hh, Math.min(tg.y + tg.hh, b.y));
+    worst = Math.max(worst, b.r - Math.hypot(b.x - qx, b.y - qy));
+  }
   return worst;
 }
 

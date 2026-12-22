@@ -84,21 +84,6 @@ function drawStatic(g) {
   }
   g.fillStyle = '#15181D';
   g.fillRect(60, 60, 420, 360);
-  const drum = g.createLinearGradient(0, 120, 0, 360);
-  drum.addColorStop(0, '#3A2218');
-  drum.addColorStop(0.5, '#8A4E30');
-  drum.addColorStop(1, '#3A2218');
-  g.fillStyle = drum;
-  g.fillRect(70, 120, 400, 240);
-  g.strokeStyle = 'rgba(0,0,0,0.45)';
-  g.lineWidth = 2;
-  for (let y = 132; y < 360; y += 24) {
-    g.beginPath();
-    g.moveTo(70, y);
-    g.lineTo(470, y);
-    g.stroke();
-    for (let x = 82; x < 470; x += 34) rivet(g, x, y + 6, 1.6);
-  }
   g.strokeStyle = C.iron;
   g.lineWidth = 6;
   g.strokeRect(63, 63, 414, 354);
@@ -164,6 +149,82 @@ function drawStatic(g) {
   g.strokeStyle = C.brassLo;
   g.lineWidth = 2;
   g.strokeRect(160, 70, 220, 22);
+}
+
+const FACES = ['IRON DOOR', 'STEAM PIPES', 'FURNACE PIT'];
+
+function drawDrum(g, pos) {
+  g.save();
+  g.beginPath();
+  g.rect(70, 120, 400, 240);
+  g.clip();
+  const drum = g.createLinearGradient(0, 120, 0, 360);
+  drum.addColorStop(0, '#2A1812');
+  drum.addColorStop(0.5, '#8A4E30');
+  drum.addColorStop(1, '#2A1812');
+  g.fillStyle = drum;
+  g.fillRect(70, 120, 400, 240);
+  const off = (pos * 240) % 24;
+  g.strokeStyle = 'rgba(0,0,0,0.5)';
+  g.lineWidth = 2;
+  for (let y = 108 + off; y < 372; y += 24) {
+    const k = 1 - Math.abs(y - 240) / 130;
+    g.globalAlpha = Math.max(0.15, k);
+    g.beginPath();
+    g.moveTo(70, y);
+    g.lineTo(470, y);
+    g.stroke();
+    for (let x = 82; x < 470; x += 34) rivet(g, x, y + 6, 1.6);
+  }
+  g.globalAlpha = 1;
+  const face = Math.round(pos) % 3;
+  const fy = 240 + (Math.round(pos) - pos) * 240;
+  g.fillStyle = 'rgba(20,12,8,0.55)';
+  g.font = 'bold 15px ui-monospace, Consolas, monospace';
+  g.textAlign = 'center';
+  g.fillText(FACES[face], 270, fy + 105);
+  g.restore();
+}
+
+function drawShutter(g, sh, t) {
+  if (sh.z <= 0.001) {
+    g.strokeStyle = '#0E1013';
+    g.lineWidth = 2;
+    g.strokeRect(sh.x - 24, sh.y - 8, 48, 16);
+    return;
+  }
+  const z = sh.z * 12;
+  const wob = t - sh.hitAt < 0.15 ? Math.sin((t - sh.hitAt) * 80) * 2 : 0;
+  g.fillStyle = 'rgba(0,0,0,0.4)';
+  g.fillRect(sh.x - 23 + z * 0.3, sh.y - 7 + z * 0.4, 46, 14);
+  g.fillStyle = '#0E1013';
+  g.fillRect(sh.x - 24, sh.y - 8, 48, 16);
+  const y = sh.y - 7 - z + wob;
+  const body = g.createLinearGradient(0, y, 0, y + 14 + z);
+  body.addColorStop(0, '#B8C2CC');
+  body.addColorStop(0.3, '#8C96A4');
+  body.addColorStop(1, '#3B424C');
+  g.fillStyle = body;
+  g.fillRect(sh.x - 23, y, 46, 14 + z);
+  g.save();
+  g.beginPath();
+  g.rect(sh.x - 21, y + 2, 42, 10);
+  g.clip();
+  g.fillStyle = '#17191C';
+  g.fillRect(sh.x - 21, y + 2, 42, 10);
+  g.fillStyle = '#D89B1C';
+  for (let i = -3; i < 6; i++) {
+    g.beginPath();
+    g.moveTo(sh.x - 21 + i * 10, y + 12);
+    g.lineTo(sh.x - 16 + i * 10, y + 2);
+    g.lineTo(sh.x - 11 + i * 10, y + 2);
+    g.lineTo(sh.x - 16 + i * 10, y + 12);
+    g.fill();
+  }
+  g.restore();
+  rivet(g, sh.x - 19, y + 14 + z * 0.5, 1.4);
+  rivet(g, sh.x + 19, y + 14 + z * 0.5, 1.4);
+  lamp(g, sh.x, y + 14 + z * 0.5, 3.5, t - sh.hitAt < 0.07 ? 1 : sh.z >= 1 ? 0.6 : 0.2);
 }
 
 function drawSling(g, s, lit) {
@@ -394,8 +455,14 @@ export function createRenderer(canvas) {
     const t = sim.t;
     g.setTransform(view.scale, 0, 0, view.scale, view.ox, view.oy);
     g.drawImage(base, 0, 0, W, H);
+    const st = sim.stage;
+    if (st) {
+      const p = st.state === 'S1>S2' ? Math.min(1, (t - st.drumAt) / 1.05) : 0;
+      drawDrum(g, st.drum + p * p * (3 - 2 * p));
+    } else drawDrum(g, 0);
     drawLeds(g, 0);
-    drawGauge(g, view.gauge || 0, t);
+    drawGauge(g, st ? st.gaugeShown : 0, t);
+    if (st) for (const sh of st.shutters) drawShutter(g, sh, t);
     drawRollover(g, sim.roFlash && t - sim.roFlash < 0.2 ? 1 : 0.15);
     for (const s of SLINGS) drawSling(g, s, t - (sim.slingFlash[s.id] || -9) < 0.12);
     BUMPERS.forEach((bp, i) => drawBumper(g, bp, Math.max(0, 1 - (t - sim.bumperFlash[i]) / 0.1)));
