@@ -87,14 +87,18 @@
    "action": "tick",
    "seconds": 0.2,
    "gain": 0.296,
-   "vibrate": null
+   "vibrate": null,
+   "intervalSeconds": 1,
+   "beats": 2
   },
   "clock_tock.wav": {
    "item": "clock",
    "action": "tock",
    "seconds": 0.2,
    "gain": 0.306,
-   "vibrate": null
+   "vibrate": null,
+   "intervalSeconds": 1,
+   "beats": 2
   },
   "musicbox_wind.wav": {
    "item": "musicbox",

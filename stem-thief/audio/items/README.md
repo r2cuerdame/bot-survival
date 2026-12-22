@@ -11,7 +11,8 @@ numpy, scipy, ffmpeg이 필요하다. 같은 시드(`SEED`)면 같은 파일이 
 
 ## items.json
 - `seconds`: 길이(초)
-- `gain`: `Sound.sfx`에 연결하는 GainNode 값. 드러난 발소리(`step(false)`)를 기준으로 맞췄다.
+- `gain`: `Sound.sfx`에 연결하는 GainNode 값. 드러난 발소리(`step(false)`)를 기준으로 맞춘 기준값이다. 거리에 따른 음량은 게임이 곱한다.
+- `intervalSeconds`, `beats`: 시계에만 있는 재생 간격
 - `vibrate`: `navigator.vibrate`에 넣을 배열. `null`이면 부르지 않는다. 빈 배열을 넣으면 울리던 진동이 꺼진다.
 
 ## 붙일 때
@@ -20,4 +21,4 @@ numpy, scipy, ffmpeg이 필요하다. 같은 시드(`SEED`)면 같은 파일이 
 - 오르골 진동은 `navigator.vibrate([...wind, ...ring])` 한 번으로 이어진다. 예고 배열은 쉬는 칸으로 끝나고 합이 1500ms다.
 - 새 진동을 부르면 앞 진동이 끊긴다. 오르골이 예고하거나 울리는 동안에는 촛대와 유리잔 진동을 부르지 않는다.
 - 예고를 취소하면 두 소스를 모두 `stop()`하고 `navigator.vibrate(0)`을 부른다.
-- 시계는 1스테이지에서 1초마다 똑과 딱을 번갈아, 2스테이지에서 박마다 재생한다.
+- 시계는 똑과 딱을 번갈아 한 번씩 낸다. 1스테이지는 `intervalSeconds`(1초)마다, 2스테이지는 음악 시계로 `beats`(두 박 = 120/134초)마다다. 초로 반올림해 쓰면 음악과 어긋난다.

@@ -21,6 +21,8 @@ TARGET = {
     'musicbox_ring': -20.0,
 }
 
+CLOCK_EVERY = {'intervalSeconds': 1, 'beats': 2}
+
 WIND_GAPS = [200, 186, 172, 157, 143, 130, 117, 104, 92, 78, 65, 56]
 WIND_ON = [34, 34, 33, 33, 32, 32, 31, 30, 30, 29, 28, 26]
 RING_VIBRATE = [900]
@@ -208,6 +210,8 @@ def build(folder):
             'gain': gain,
             'vibrate': vibrate,
         }
+        if item == 'clock':
+            files[f'{name}.wav'].update(CLOCK_EVERY)
     data = {'bus': 'sfx', 'files': files}
     text = json.dumps(data, indent=1, ensure_ascii=False)
     (folder / 'items.json').write_text(text + '\n', encoding='utf-8', newline='\n')

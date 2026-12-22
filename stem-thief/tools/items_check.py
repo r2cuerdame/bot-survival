@@ -93,6 +93,9 @@ def vibration(data, pcm):
         bad.append('wind click and vibration apart')
     if len(f['musicbox_ring.wav']['vibrate']) != 1:
         bad.append('ring pattern')
+    for name in ('clock_tick.wav', 'clock_tock.wav'):
+        if (f[name].get('intervalSeconds'), f[name].get('beats')) != (1, 2):
+            bad.append(f'interval {name}')
     for name, row in f.items():
         want = row['action'] in ('run', 'wind', 'ring')
         if (row['vibrate'] is not None) != want:
