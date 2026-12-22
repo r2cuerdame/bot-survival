@@ -12,8 +12,9 @@ const canvas = document.getElementById('board');
 const sim = createSim();
 attachStage(sim);
 const audio = createAudio(sim);
+audio.prepare();
 const render = createRenderer(canvas);
-const view = { scale: 1, ox: 0, oy: 0, gauge: 0, strip: 0 };
+const view = { scale: 1, ox: 0, oy: 0, gauge: 0, strip: 0, touch: matchMedia('(pointer: coarse)').matches };
 window.__PB__ = { sim, setInput, jumpTo, step, audio, errors: [] };
 window.addEventListener('error', (e) => window.__PB__.errors.push(String(e.message)));
 
@@ -33,6 +34,20 @@ function layout() {
   view.muteX = view.ox / dpr + 48;
   view.cw = cw;
   view.ch = ch;
+  const bar = ch - view.boardBottom, side = view.ox / dpr;
+  view.pads = null;
+  if (bar >= 56) {
+    const y = view.boardBottom + 48 + (bar - 60) / 2, r = Math.min(36, (bar - 62) * 0.48);
+    view.pads = { L: [cw * 0.17, y, r], P: [cw * 0.5, y, r], R: [cw * 0.83, y, r] };
+  } else if (view.touch && side >= 150) {
+    const r = Math.min(38, side * 0.18), y = ch - r - 24;
+    view.pads = { L: [r + 28, y, r], P: [cw - side + r + 16, y, r], R: [cw - r - 28, y, r] };
+  }
+}
+function setTouch(on) {
+  if (view.touch === on) return;
+  view.touch = on;
+  layout();
 }
 window.addEventListener('resize', layout);
 layout();
@@ -47,6 +62,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyM' && !e.repeat) audio.toggle();
   const k = KEYS[e.code];
   if (!k) return;
+  setTouch(false);
   e.preventDefault();
   if (!e.repeat) setInput(sim, k, true);
 });
@@ -60,6 +76,10 @@ window.addEventListener('keyup', (e) => {
 const pointers = new Map();
 function zoneOf(x, y) {
   const w = view.cw;
+  if (view.pads && view.ch - view.boardBottom < 56) {
+    const [px, py, pr] = view.pads.P;
+    if (Math.hypot(x - px, y - py) < pr + 12) return 'P';
+  }
   if (x < w * 0.38) return 'L';
   if (x > w * 0.62) return 'R';
   return y > view.ch * 0.55 ? 'P' : null;
@@ -74,6 +94,7 @@ function refreshTouch() {
 }
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
+  if (e.pointerType === 'touch') setTouch(true);
   if (e.clientX < view.muteX && e.clientY < 48) {
     audio.toggle();
     return;
@@ -126,12 +147,13 @@ function drawMute(g) {
 function drawSidePanel(g) {
   const right = view.ox / (view.scale / view.css);
   if (right < 190) return;
+  const h = view.touch ? 104 : 176;
   const w = Math.min(280, right - 24), x = right - w - 12, y = 70;
   g.fillStyle = '#1A1D22';
-  g.fillRect(x, y, w, 176);
+  g.fillRect(x, y, w, h);
   g.strokeStyle = '#7A5A1E';
   g.lineWidth = 2;
-  g.strokeRect(x, y, w, 176);
+  g.strokeRect(x, y, w, h);
   g.fillStyle = '#0C0D10';
   g.fillRect(x + 14, y + 14, w - 28, 38);
   g.textAlign = 'center';
@@ -141,7 +163,8 @@ function drawSidePanel(g) {
   g.fillText(String(sim.stage.score).padStart(8, '0'), x + w / 2, y + 34);
   g.fillStyle = '#E9CF94';
   g.font = `600 ${w < 240 ? 12 : 15}px ${FONT}`;
-  g.fillText(hintFor(sim, LANG, false), x + w / 2, y + 78, w - 16);
+  g.fillText(hintFor(sim, LANG, view.touch), x + w / 2, y + 78, w - 16);
+  if (view.touch) return;
   g.fillStyle = '#8C96A4';
   g.font = `13px ${FONT}`;
   keyHelp(LANG).forEach((line, i) => g.fillText(line, x + w / 2, y + 112 + i * 21));
@@ -169,31 +192,15 @@ function drawIntro(g) {
   g.strokeRect(cx - w / 2, y, w, h);
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  introFor(LANG, view.ch - view.boardBottom >= 56).forEach((line, i) => {
+  introFor(LANG, view.touch || view.ch - view.boardBottom >= 56).forEach((line, i) => {
     g.fillStyle = i ? '#E9CF94' : '#FF9428';
     g.font = `${i ? 600 : 700} ${Math.round((i ? 14 : 17) * k)}px ${FONT}`;
     g.fillText(line, cx, y + [24, 56, 81][i] * k, w - 16);
   });
 }
 
-function drawControls(g) {
-  const dpr = view.scale / view.css;
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const top = view.boardBottom;
-  const h = view.ch - top;
-  if (h < 56) {
-    drawSidePanel(g);
-    return;
-  }
-  const grd = g.createLinearGradient(0, top, 0, view.ch);
-  grd.addColorStop(0, '#1A1D22');
-  grd.addColorStop(1, '#0E1013');
-  g.fillStyle = grd;
-  g.fillRect(0, top, view.cw, h);
-  const cy = top + 48 + (h - 60) / 2;
-  const br = Math.min(36, (h - 62) * 0.48);
-  const btn = (x, label, on) => {
-    const r = br;
+function drawPads(g) {
+  const btn = ([x, cy, r], label, on) => {
     const gr = g.createRadialGradient(x - r * 0.3, cy - r * 0.35, 2, x, cy, r);
     gr.addColorStop(0, on ? '#FFE6C2' : '#E9CF94');
     gr.addColorStop(0.5, on ? '#E0A040' : '#C89B3C');
@@ -211,15 +218,32 @@ function drawControls(g) {
     g.textBaseline = 'middle';
     g.fillText(label, x, cy + (on ? 2 : 0));
   };
-  btn(view.cw * 0.17, '◀', sim.flippers.L.held);
-  btn(view.cw * 0.83, '▶', sim.flippers.R.held);
+  const { L, R, P } = view.pads;
+  btn(L, '◀', sim.flippers.L.held);
+  btn(R, '▶', sim.flippers.R.held);
+  btn(P, '▼', sim.plunger.held);
   if (sim.flippers.L.held || sim.flippers.R.held) view.flipped = true;
-  if (!view.flipped && sim.ball.mode === 'field') for (const x of [0.17, 0.83]) ring(g, view.cw * x, cy, br + 5);
-  const pull = sim.plunger.held ? Math.min(1, sim.plunger.pull) : 0;
-  btn(view.cw * 0.5, '▼', sim.plunger.held);
-  if (sim.ball.mode === 'lane' && !sim.plunger.held) {
-    ring(g, view.cw * 0.5, cy, br + 5);
+  if (!view.flipped && sim.ball.mode === 'field') for (const [x, y, r] of [L, R]) ring(g, x, y, r + 5);
+  if (sim.ball.mode === 'lane' && !sim.plunger.held) ring(g, P[0], P[1], P[2] + 5);
+}
+
+function drawControls(g) {
+  const dpr = view.scale / view.css;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const top = view.boardBottom;
+  const h = view.ch - top;
+  if (h < 56) {
+    drawSidePanel(g);
+    if (view.pads) drawPads(g);
+    return;
   }
+  const grd = g.createLinearGradient(0, top, 0, view.ch);
+  grd.addColorStop(0, '#1A1D22');
+  grd.addColorStop(1, '#0E1013');
+  g.fillStyle = grd;
+  g.fillRect(0, top, view.cw, h);
+  drawPads(g);
+  const pull = sim.plunger.held ? Math.min(1, sim.plunger.pull) : 0;
   g.fillStyle = '#E9CF94';
   g.font = `600 13px ${FONT}`;
   g.textAlign = 'center';

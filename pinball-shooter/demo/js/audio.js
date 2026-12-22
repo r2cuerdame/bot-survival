@@ -180,15 +180,18 @@ export function createAudio(sim) {
     }
   });
 
+  au.prepare = () => {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (au.ctx || !AC) return;
+    au.ctx = new AC({ latencyHint: 'interactive' });
+    if (!au.unlocked) au.ctx.suspend();
+    build();
+    load().catch((err) => { au.error = String(err); });
+  };
   au.unlock = () => {
-    if (!au.ctx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      au.ctx = new AC({ latencyHint: 'interactive' });
-      build();
-      load().catch((err) => { au.error = String(err); });
-    }
-    if (au.ctx.state !== 'running' && !document.hidden) au.ctx.resume();
+    au.unlocked = true;
+    au.prepare();
+    if (au.ctx && au.ctx.state !== 'running' && !document.hidden) au.ctx.resume();
   };
   au.toggle = () => {
     au.muted = !au.muted;
@@ -197,7 +200,7 @@ export function createAudio(sim) {
   document.addEventListener('visibilitychange', () => {
     if (!au.ctx) return;
     if (document.hidden) au.ctx.suspend();
-    else au.ctx.resume();
+    else if (au.unlocked) au.ctx.resume();
   });
 
   au.frame = () => {
