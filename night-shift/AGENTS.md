@@ -4,7 +4,7 @@
 
 - [doc/design.md](doc/design.md): 지향점, 규칙과 값, 의자·전화·엔딩
 - [doc/implementation.md](doc/implementation.md): 파일 구조, 검사 방법과 결과, 확인 못 한 것
-- [doc/research.md](doc/research.md): 유사작 조사와 다른 점(1차 때 조사)
+- [doc/research.md](doc/research.md): 유사작 조사(1차 2D 때 + 3D 구조 추가 조사)와 다른 점
 - 소리·진동 바탕은 [`shared-audio`](../shared-audio/README.md)를 import만 한다
 - 3D는 `vendor/`의 three.js r180(MIT)을 쓴다. 빌드 단계는 없다
 - 코드에 주석을 달지 않는다. 화면 문구를 바꾸면 글꼴 서브셋을 다시 만든다(implementation.md)

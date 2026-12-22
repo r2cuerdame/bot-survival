@@ -4,7 +4,7 @@ const [W = '390', H = '844', mode = 'clear', out = '', url = '', seed = '7', nig
 const root = path.resolve(__dirname, '../..');
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 let browser;
-const stop = setTimeout(async () => { console.log('FAIL timeout', mode, W); await browser?.close(); process.exit(1); }, 230000);
+const stop = setTimeout(async () => { console.log('FAIL timeout', mode, W); await browser?.close(); process.exit(1); }, 300000);
 (async () => {
   const srv = http.createServer((q, r) => { let f = path.join(root, path.normalize(decodeURIComponent(q.url.split('?')[0]))); if (f.endsWith(path.sep)) f += 'index.html'; fs.readFile(f, (e, b) => { r.writeHead(e ? 404 : 200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); r.end(b); }); });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
@@ -72,6 +72,30 @@ const stop = setTimeout(async () => { console.log('FAIL timeout', mode, W); awai
     }
     console.table(rows.map(({ cover, ...r }) => r));
     pass = rows.every((r) => r.hidden <= 33.4 && r.moved && r.replaced && r.kick && r.right) && !errs.length;
+  } else if (mode === 'see') {
+    const rows = [];
+    for (const n of [...nights].map(Number)) {
+      await chip(n); await answer(); await until((s) => s.mode === 'play', 5000);
+      const count = await p.evaluate(() => { const { shift: s } = window.__p.state(); s.next = s.chore = 1e9; return s.count; });
+      for (let cam = 1; cam < count; cam++) for (const who of [0, 1, 2]) {
+        const r = await p.evaluate(async ({ cam, who }) => {
+          const s = window.__p.state().shift, L = window.__p.layout(), gl = window.__p.renderer.getContext(), k = gl.drawingBufferWidth / L.W, m = L.mon[cam];
+          const x = Math.round((m.x + 6) * k), w = Math.round((m.w - 12) * k), h = Math.round((m.h - 12) * k), y = gl.drawingBufferHeight - Math.round((m.y + 6) * k) - h, buf = new Uint8Array(w * h * 4);
+          const next = () => new Promise((r) => requestAnimationFrame(r));
+          const grab = async () => { for (let i = 0; i < 7; i++) await next(); const sum = new Float32Array(w * h); const shots = []; for (let i = 0; i < 9; i++) { await next(); s.time = 0; gl.readPixels(x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf); const one = new Float32Array(w * h); let all = 0; for (let j = 0; j < one.length; j++) { one[j] = buf[j * 4] * 0.3 + buf[j * 4 + 1] * 0.59 + buf[j * 4 + 2] * 0.11; all += one[j]; } shots.push([all, one]); } const top = Math.max(...shots.map((q) => q[0])), lit = shots.filter((q) => q[0] > top * 0.96); for (const [, one] of lit) for (let j = 0; j < sum.length; j++) sum[j] += one[j] / lit.length; return sum; };
+          const a = s.crew[who], idle = { state: 'idle', at: 0, p: 0, t: 0, route: null, rest: 1e9, actLeft: 1e9 }, out = {};
+          Object.assign(a, idle); s.side = s.hides(cam, 1) ? -1 : 1; if (!who) await new Promise((r) => setTimeout(r, 750)); const none = await grab();
+          for (const at of [0.02, 0.1, 0.25, 0.5]) { Object.assign(a, { state: 'cross', at: cam, p: at, t: 1, dur: 1e9, route: [cam], leg: 0, last: false, turnAt: 0 }); const on = await grab(); let area = 0, gap = 0; for (let j = 0; j < on.length; j++) { const d = Math.abs(on[j] - none[j]); if (d > 14) { area++; gap += d; } } out[at] = [Math.round(area / k / k), area ? Math.round(gap / area) : 0]; }
+          Object.assign(a, idle, { state: 'cross', at: cam, p: 0.08, t: 1, dur: 1e9, route: [cam] });
+          return { who: a.who, out };
+        }, { cam, who });
+        rows.push({ n: count, cam, who: r.who, ...Object.fromEntries(Object.entries(r.out).map(([k, v]) => [k, v.join('px d')])), low: r.out[0.1][0] });
+        if (out) { await p.waitForTimeout(60); const [cx, cy] = await spot('mon', cam), b = await p.evaluate((i) => { const l = window.__p.layout(), k = document.getElementById('frame').getBoundingClientRect().width / l.W; return [l.mon[i].w * k, l.mon[i].h * k]; }, cam); await p.screenshot({ path: path.join(out, `see-${n}-${cam}-${r.who}-${W}.png`), clip: { x: cx - b[0] / 2, y: cy - b[1] / 2, width: b[0], height: b[1] } }); }
+        await p.evaluate((who) => Object.assign(window.__p.state().shift.crew[who], { state: 'idle', at: 0, p: 0, route: null, rest: 1e9 }), who);
+      }
+      await p.reload(); await p.waitForFunction(() => window.__p, null, { timeout: 30000 }); await p.waitForTimeout(300);
+    }
+    console.table(rows); info = { least: Math.min(...rows.map((r) => r.low)) }; pass = info.least >= +(process.env.LEAST || 70) && !errs.length;
   } else if (mode === 'ending') {
     await chip(7); const talked = await answer();
     await until((s) => s.mode === 'play', 5000); await p.waitForTimeout(3000); await shot('e0-play');
@@ -90,6 +114,12 @@ const stop = setTimeout(async () => { console.log('FAIL timeout', mode, W); awai
     let lost = null, again = null;
     if (mode === 'lose') { lost = await until((s) => s.mode === 'out', 45000); await p.waitForTimeout(2600); await shot('out'); await tap('low'); await p.waitForTimeout(200); if ((await read()).mode === 'out') await tap('big'); again = await until((s) => s.mode === 'play', 2000); info = { talked, lost: !!lost, again: !!again, ...await frames() }; pass = lost && again && !errs.length; }
     else {
+      if (mode === 'full') {
+        lost = await until((s) => s.mode === 'out', 60000); await p.waitForTimeout(1600);
+        const text = await p.locator('#card').innerText(); await shot('full-out');
+        await tap('low'); again = await until((s) => s.mode === 'play' && s.time < 1, 1000);
+        info.first = { lost: !!lost, text: text.replace(/\n+/g, ' / '), oneTap: !!again };
+      }
       let s, wronged = false, tries = 1; const t0 = Date.now(); const skip = new Map();
       while (Date.now() - t0 < 180000 && !errs.length) {
         s = await read();
@@ -107,7 +137,7 @@ const stop = setTimeout(async () => { console.log('FAIL timeout', mode, W); awai
         await p.waitForTimeout(70);
       }
       const m = await frames(); const rang = await until((q) => q.mode === 'call', 5000); await p.waitForTimeout(300); await shot('call-end'); const talked2 = await answer(); await p.waitForTimeout(900); await shot('clear');
-      const e = await read(); info = { talked, tries, time: +s.time.toFixed(1), kicks: s.kicks, wrong: s.wrong, rang: !!rang, talked2, end: e.mode, ...m }; pass = rang && e.mode === 'clear' && !errs.length;
+      const e = await read(); info = { ...info, talked, tries, time: +s.time.toFixed(1), kicks: s.kicks, wrong: s.wrong, rang: !!rang, talked2, end: e.mode, ...m }; pass = rang && e.mode === 'clear' && !errs.length && (mode !== 'full' || (lost && again));
     }
   }
   console.log(pass ? 'PASS' : 'FAIL', mode, `${W}x${H}`, JSON.stringify(info), 'errors', errs.length, errs.slice(0, 3).join(' | '));

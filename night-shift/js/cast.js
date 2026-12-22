@@ -28,7 +28,7 @@ function hide(base, spot, count, size) {
 }
 
 function eyes(head, y, z, gap, r, lid) {
-  const white = mat('#efe9dc', { roughness: 0.25 });
+  const white = mat('#efe9dc', { roughness: 0.25, emissive: '#cfeedd', emissiveIntensity: 0.4 });
   const black = mat('#0c0a0e', { roughness: 0.08 });
   const shine = mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 1.3 });
   return [-1, 1].map((s) => {

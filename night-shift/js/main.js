@@ -201,13 +201,15 @@ function hop(root, m, t) {
 
 function placeBoot(i) {
   const set = setAt(i);
-  if (!impact || impact.cam !== i) { boot.visible = false; return; }
+  if (!impact || impact.cam !== i) { boot.visible = false; set.punch(0); return; }
   const k = (clock - impact.at) / 0.62;
-  if (k > 1.15) { boot.visible = false; return; }
-  boot.visible = true;
   if (boot.parent !== set.camera) set.camera.add(boot);
   const m = impact.who && cast[impact.who].root;
-  if (impact.spot === undefined) { P.set(0, 0, 0); if (m && m.parent === set.scene) P.copy(m.position); else if (i) set.place(0.5, P); else P.set(0.3, 0, 0); P.y += set.crawl ? 0.35 : 0.6; impact.spot = set.camera.worldToLocal(P.clone()).multiplyScalar(0.9); }
+  if (impact.world === undefined) { P.set(0, 0, 0); if (m && m.parent === set.scene) P.copy(m.position); else if (i) set.place(0.5, P); else P.set(0.3, 0, 0); P.y += set.crawl ? 0.35 : 0.6; impact.world = P.clone(); }
+  set.punch(ease((clock - impact.at) / 0.17) * (1 - ease((clock - impact.at - 0.55) / 0.35)), impact.world);
+  if (k > 1.15) { boot.visible = false; return; }
+  boot.visible = true;
+  impact.spot = set.camera.worldToLocal(impact.world.clone()).multiplyScalar(0.9);
   const reach = k < 0.27 ? ease(k / 0.27) : 1 - ease((k - 0.42) / 0.6);
   boot.position.lerpVectors(HIP, impact.spot, 0.12 + 0.88 * clamp(reach));
   Y.subVectors(HIP, impact.spot).normalize(); Z.set(0, 1, -0.4); X.crossVectors(Y, Z).normalize(); Z.crossVectors(X, Y);
