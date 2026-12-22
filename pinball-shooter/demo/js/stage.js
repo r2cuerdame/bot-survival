@@ -3,7 +3,7 @@ import { LAYOUTS } from './table.js';
 import { createTurntable, startTurntable, tickTurntable } from './turntable.js';
 import { createHand, startHand, tickHand, handOff } from './clock-hand.js';
 import { createTransition, startTransition, tickTransition } from './transition.js';
-import { createBoss, startBoss, tickBoss, bossTargetsOff } from './boss.js';
+import { createBoss, startBoss, tickBoss, bossTargetsOff, KINDS } from './boss.js';
 
 export const PISTON_HW = 25;
 const FIRE_EVERY = 2.5;
@@ -22,6 +22,7 @@ export function applySet(sim, n) {
   const st = sim.stage, layout = LAYOUTS[n];
   st.set = n;
   st.table = st.tables[n];
+  st.boss = st.bosses[n];
   sim.bumpers = layout.bumpers;
   for (const [list, spots] of [[st.shutters, layout.shutters], [st.pistons, layout.pistons]]) {
     list.forEach((o, i) => {
@@ -80,7 +81,7 @@ export function attachStage(sim, set = 0) {
     sim.targets.push(tg);
   }
   st.tables = [createTurntable(sim, st), createHand(sim, st)];
-  st.boss = createBoss(sim, st);
+  st.bosses = KINDS.map((kind) => createBoss(sim, st, kind));
   st.trans = createTransition();
   sim.listeners.push((e) => {
     if (e.ev === 'rollover.01.pass' && st.state === 'S0') startWave1(sim);
@@ -138,8 +139,10 @@ export function jumpTo(sim, state, phase = 1) {
     o.target.solid = false;
   }
   handOff(st.tables[1]);
-  bossTargetsOff(st.boss);
-  st.boss.mode = 'off';
+  for (const bo of st.bosses) {
+    bossTargetsOff(bo);
+    bo.mode = 'off';
+  }
   st.shots = [];
   st.trans.mode = 'off';
   st.trans.wall = 0;
