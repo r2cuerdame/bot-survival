@@ -52,7 +52,7 @@ try {
     window.__calls = [];
     A.play = (id, d) => {
       const ok = orig(id, d);
-      window.__calls.push([id, ok]);
+      window.__calls.push([id === 'S6' && d && d.sk === 1 ? 'S6K' : id, ok]);
       return ok;
     };
     return { state: A.state, early: orig('S1', {}) };
@@ -67,6 +67,7 @@ try {
     for (let i = 0; i < G.LEVELS.length; i++) {
       G.loadLevel(i);
       await wait(80);
+      G.skipIntro();
       const path = solveBFS(G.level).path;
       const from = window.__calls.length;
       for (const c of path) {
@@ -77,13 +78,51 @@ try {
       const calls = window.__calls.slice(from);
       out.push({ id: G.level.id, moves: path.length, cleared: calls.some(([id]) => id === 'S7'), calls: calls.length, silent: calls.filter(([, ok]) => !ok).length });
     }
+    const { stepEx, stateKey } = await import('/dungeon-hero/js/core.js');
+    let revive = null;
+    for (let i = 0; i < G.LEVELS.length && !revive; i++) {
+      G.loadLevel(i);
+      const L = G.level;
+      if (!L.mons.some((m) => m.sk)) continue;
+      const seen = new Set([stateKey(L.start)]);
+      let q = [{ s: L.start, path: [], ev: [] }];
+      for (let depth = 0; depth < Math.min(10, L.par) && !revive; depth++) {
+        const nq = [];
+        for (const n of q) {
+          for (const d of ['U', 'D', 'L', 'R']) {
+            const r = stepEx(L, n.s, d);
+            if (!r.ok) continue;
+            const ev = n.ev.concat(r.events.map((e) => e.t));
+            const path = n.path.concat(d);
+            if (ev.includes('revive') && ev.includes('rattle')) { revive = { i, id: L.id, path }; break; }
+            const k = stateKey(r.state);
+            if (!seen.has(k)) { seen.add(k); nq.push({ s: r.state, path, ev }); }
+          }
+          if (revive) break;
+        }
+        q = nq;
+      }
+    }
+    if (revive) {
+      G.loadLevel(revive.i);
+      await wait(80);
+      G.skipIntro();
+      const from = window.__calls.length;
+      for (const c of revive.path) {
+        G.move(c);
+        await wait(170);
+      }
+      await wait(300);
+      const calls = window.__calls.slice(from);
+      out.push({ id: `${revive.id} revive path ${revive.path.join('')}`, moves: revive.path.length, cleared: true, calls: calls.length, silent: calls.filter(([, ok]) => !ok).length, seq: calls.map(([id]) => id).join(' ') });
+    }
     const ids = [...new Set(window.__calls.map(([id]) => id))].sort();
     return { out, ids, state: window.DungeonHeroAudio.state };
   });
-  replay.out.forEach((l) => console.log(`${l.id} moves ${l.moves} cleared ${l.cleared} sound calls ${l.calls} silent ${l.silent}`));
+  replay.out.forEach((l) => console.log(`${l.id} moves ${l.moves} cleared ${l.cleared} sound calls ${l.calls} silent ${l.silent}${l.seq ? ` : ${l.seq}` : ''}`));
   console.log(`\nbefore first tap: state ${before.state}, play() -> ${before.early}; after: state ${replay.state}; ids heard ${replay.ids.join(',')}; errors ${gameErrors.length}`);
   gameErrors.forEach((e) => console.log('  game error: ' + e));
-  const all = ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7'].every((id) => replay.ids.includes(id));
+  const all = ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S6K', 'S7', 'S8', 'S9', 'S10', 'S11'].every((id) => replay.ids.includes(id));
   const gameOk = gameErrors.length === 0 && all && replay.out.every((l) => l.cleared && l.silent === 0);
   pass = r.pass && errors.length === 0 && gameOk;
 } finally {

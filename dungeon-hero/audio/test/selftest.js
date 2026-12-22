@@ -89,7 +89,12 @@ const DETAIL = {
   S5: ['F', 'W', 'L'].flatMap((e) => [false, true].map((hero) => ({ e, hero }))),
   S6: ['F', 'W', 'L'].flatMap((e) => [[1, 1], [2, 4]].map(([lv, pow]) => ({ e, lv, pow }))),
   S7: [{ level: 'h01', moves: 6 }],
+  S8: [{ from: 3, to: 4 }],
+  S9: [1, 2, 3].map((lv) => ({ at: 4, e: 'K', lv })),
+  S10: [2, 1].map((left) => ({ at: 4, left })),
+  S11: [1, 3].map((lv) => ({ at: 4, e: 'K', lv })),
 };
+DETAIL.S6.push(...[1, 2, 3].map((lv) => ({ at: 4, e: 'K', lv, pow: lv + 1, sk: 1, mi: 0 })));
 
 for (const id of SOUND_KEYS) {
   for (const d of DETAIL[id]) {
@@ -114,6 +119,16 @@ for (const id of SOUND_KEYS) {
   check(diff, 'S3 F/W/L render differently');
   const l2 = await render(0.8, (dh) => dh.play('S3', { e: 'F', lv: 3 }, AT));
   check(firstNonZero(a.x, l2.x) >= 0, 'S3 lv 2 vs 3 render differently');
+  const fd = await render(0.8, (dh) => dh.play('S6', { e: 'F', lv: 1, pow: 1 }, AT));
+  const kd = await render(0.8, (dh) => dh.play('S6', { e: 'K', lv: 1, pow: 1, sk: 1, mi: 0 }, AT));
+  check(firstNonZero(fd.x, kd.x) >= 0, 'S6 skeleton (sk 1) renders differently from fire defeat');
+  const r2 = await render(0.8, (dh) => dh.play('S10', { left: 2 }, AT));
+  const r1 = await render(0.8, (dh) => dh.play('S10', { left: 1 }, AT));
+  check(firstNonZero(r2.x, r1.x) >= 0, 'S10 left 2 vs 1 render differently');
+  const sv = await render(0.8, (dh) => [dh.play('S8', { from: 3, to: 4 }, AT), dh.play('S9', { at: 4, e: 'K', lv: 1 }, AT)]);
+  const s8 = await render(0.8, (dh) => dh.play('S8', { from: 3, to: 4 }, AT));
+  const dc = firstNonZero(s8.x, sv.x) / SR - AT;
+  check(sv.res.every(Boolean) && dc >= 0.03 && dc < 0.06, `same-step S8 then S9: crush starts +${(dc * 1000).toFixed(1)} ms (30-60)`);
 }
 
 {
@@ -132,7 +147,7 @@ for (const id of SOUND_KEYS) {
   let res = [];
   try {
     await render(0.3, (dh) => {
-      res = [dh.play('S9', {}, AT), dh.play('S3', null, AT), dh.play('S6', { e: 'X', lv: NaN, pow: 'a' }, AT), dh.play(undefined, undefined, AT)];
+      res = [dh.play('S12', {}, AT), dh.play('S3', null, AT), dh.play('S6', { e: 'X', lv: NaN, pow: 'a' }, AT), dh.play(undefined, undefined, AT)];
     });
   } catch (e) {
     threw = true;
