@@ -16,8 +16,8 @@ TARGET = {
     'candlestick_run': -30.0,
     'glasses_walk': -37.0,
     'glasses_run': -26.0,
-    'clock': -29.0,
-    'musicbox_wind': -21.6,
+    'clock': -32.0,
+    'musicbox_wind': -23.0,
     'musicbox_ring': -20.0,
     'parrot_squawk': -20.0,
 }

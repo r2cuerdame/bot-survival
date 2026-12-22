@@ -86,7 +86,7 @@
    "item": "clock",
    "action": "tick",
    "seconds": 0.2,
-   "gain": 0.296,
+   "gain": 0.21,
    "vibrate": null,
    "intervalSeconds": 1,
    "beats": 2
@@ -95,7 +95,7 @@
    "item": "clock",
    "action": "tock",
    "seconds": 0.2,
-   "gain": 0.306,
+   "gain": 0.217,
    "vibrate": null,
    "intervalSeconds": 1,
    "beats": 2
@@ -104,7 +104,7 @@
    "item": "musicbox",
    "action": "wind",
    "seconds": 1.5,
-   "gain": 0.768,
+   "gain": 0.654,
    "vibrate": [
     34,
     166,
