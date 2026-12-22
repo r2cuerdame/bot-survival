@@ -39,9 +39,8 @@ export function createGame() {
 
   function refill(list) {
     const free = list.filter((s) => !g.spikes.has(s));
-    if (free.length) return free;
-    for (const s of [4, 2, 6, 3, 5, 1]) if (!g.spikes.has(s)) return [s];
-    return [];
+    for (const s of [4, 2, 6, 3, 5, 1]) if (free.length < list.length && !g.spikes.has(s) && !free.includes(s)) free.push(s);
+    return free;
   }
 
   function begin(set, t0) {
