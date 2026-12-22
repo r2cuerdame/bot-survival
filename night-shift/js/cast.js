@@ -260,6 +260,15 @@ export function makeGuard() {
   for (let i = 0; i < 5; i++) { const a = i / 5 * PI * 2; box(root, 0.09, 0.07, 0.78, steel, sin(a) * 0.36, -2.8, cos(a) * 0.36 - 0.1, 0, a, 0); ball(root, 0.08, seam, sin(a) * 0.74, -2.88, cos(a) * 0.74 - 0.1); }
 
   const man = group(spin);
+  const trouser = mat('#1b2436', { roughness: 0.95 }), shoe = mat('#120e10', { roughness: 0.4 });
+  const legs = [-1, 1].map((s) => {
+    const leg = group(spin, s * 0.21, 0, 0);
+    pill(leg, 0.185, 0.62, trouser, 0, -1.6, -0.52, PI / 2, 0, 0);
+    ball(leg, 0.18, trouser, 0, -1.62, -0.92);
+    pill(leg, 0.135, 0.72, trouser, 0, -2.08, -0.96, 0.05, 0, 0);
+    ball(leg, 0.13, shoe, 0, -2.58, -1.06, 0.95, 0.62, 1.75);
+    return leg;
+  });
   const shoulders = ball(man, 0.5, cloth, 0, -0.52, -0.08, 1.42, 0.56, 0.62);
   ball(man, 0.52, cloth, 0, -1.0, -0.12, 1.0, 1.1, 0.62);
   rod(man, 0.13, 0.16, 0.26, skin, 0, -0.2, -0.06);
@@ -318,13 +327,16 @@ export function makeGuard() {
   const palms = [makeHand(wrist, -1, glove), makeHand(fore, 1, glove)];
   const shade = (k) => glove.color.setRGB(...['r', 'g', 'b'].map((c) => skin.color[c] * (DUSK[c] / skin.color[c]) ** k));
 
-  return { root, shade, spin, man, head, arm, fore, phone, left, wrist, palms, whiskers, shoulders };
+  return { root, shade, spin, man, legs, head, arm, fore, phone, left, wrist, palms, whiskers, shoulders };
 }
 
 const LIFT = 2.18;
 const DUSK = new THREE.Color().setRGB(0.108, 0.0836, 0.0675);
 const REST = { arm: [-0.137, 0.419], fore: [0.992, -0.512], hand: [0.626, -3.281, -0.417] };
 const mix = (a, b, k) => a + (b - a) * k;
+
+export const TURN = 4.4;
+export const spinAt = (t) => { const u = clamp(t / TURN); return u * u * (3 - 2 * u); };
 
 export function poseGuard(g, { t, lean = 0, call = 0, raise = 0, turn = 0, fear = 0 }) {
   const down = clamp(turn / 0.36), rest = down * down * (3 - 2 * down);

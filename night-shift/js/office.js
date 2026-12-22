@@ -94,6 +94,15 @@ export function makeOffice() {
   const guard = makeGuard();
   scene.add(guard.root);
 
+  scene.add(camera);
+  const veil = put(camera, new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    transparent: true, depthTest: false, depthWrite: false, uniforms: { at: { value: new THREE.Vector2() }, k: { value: 0 }, ratio: { value: 2 }, time: { value: 0 } },
+    vertexShader: 'varying vec2 v; void main(){ v=position.xy; gl_Position=vec4(position.xy,0.,1.); }',
+    fragmentShader: 'precision mediump float; varying vec2 v; uniform vec2 at; uniform float k,ratio,time; void main(){ vec2 d=(v-at)*vec2(1.,ratio); float r=length(d)+sin(time*1.35)*.015; gl_FragColor=vec4(.012,.008,.016,k*.965*smoothstep(.34,.92,r)); }'
+  }));
+  veil.frustumCulled = false; veil.renderOrder = 99; veil.castShadow = false; veil.visible = false;
+  function narrow(k, x, y, t) { const u = veil.material.uniforms; veil.visible = k > 0.005; u.k.value = k; u.at.value.set(x, y); u.ratio.value = 1 / camera.aspect; u.time.value = t; }
+
   const frames = [];
   const casing = mat('#4b4853', { roughness: 0.5, metalness: 0.25 }), inner = mat('#121015', { roughness: 0.5 });
   let layout;
@@ -153,12 +162,11 @@ export function makeOffice() {
 
   const power = { wash: wash.intensity, top: top.intensity, rim: rim.intensity, ceiling: ceiling.intensity, hemi: hemi.intensity };
   const spot = new THREE.Vector3();
-  function turn(kind, k) {
+  function turn(k) {
     if (k <= 0) { camera.rotation.set(0, 0, 0); return; }
-    if (kind === 'power') spot.set(-4.36, 0.02, 2.75); else spot.set(1.36, desk.position.y + 1.05, 3.0);
-    const way = kind === 'power' ? 1 : -1;
+    spot.set(-4.36, 0.02, 2.75);
     camera.position.lerp(spot, k);
-    camera.rotation.set(kind === 'power' ? 0 : -0.36 * k, Math.sin(k * PI) * 0.5 * way, 0);
+    camera.rotation.set(0, Math.sin(k * PI) * 0.5, 0);
   }
   function dark(k, t) {
     const live = 1 - k, buzz = 1 + sin(t * 9) * 0.04 - (sin(t * 0.7) * sin(t * 2.3 + 1) > 0.9 ? 0.25 : 0);
@@ -185,7 +193,7 @@ export function makeOffice() {
     reach.root.position.set(camera.position.x + 0.3 - hit * 0.07, camera.position.y - 0.1 - (1 - up) * 0.9 + hit * 0.15, 0.5 - hit * 0.27);
     reach.root.rotation.set(-0.12 - hit * 0.42, 0, 0.36); reach.curl(0.55);
   }
-  const expose = (on) => { reach.root.visible = on; };
+  const expose = (on) => { reach.root.visible = on; veil.visible = on; };
 
-  return { scene, camera, frames, guard, build, aim, turn, dark, pull, rap, expose, size, seat, ringing, wash, top, phone };
+  return { scene, camera, frames, guard, build, aim, turn, narrow, dark, pull, rap, expose, size, seat, ringing, wash, top, phone };
 }

@@ -24,7 +24,7 @@ const stop = setTimeout(async () => { console.log('FAIL timeout', mode, W); awai
   const tap = async (kind, i = 0) => at(...await spot(kind, i));
   const took = new Set();
   const shot = async (n) => { if (out && !took.has(n)) { took.add(n); await p.screenshot({ path: path.join(out, `${n}-${W}.png`) }); } };
-  const read = () => p.evaluate(() => { const { mode, shift: s, ending, call, since, zoomK, impact } = window.__p.state(); return { mode, view: s.view, want: s.want, zoom: s.zoomLeft, lock: s.lock, time: s.time, kicks: s.kicks, wrong: s.wrong, done: s.done, since, zoomK, u: impact?.u ?? -1, call: call?.step, end: ending?.step, et: ending?.t, job: s.job && { ...s.job }, away: s.away(), cams: s.cams.map((x) => x.dark), crew: s.crew.map((a) => [a.who, a.state, a.at, a.p, a.pause, a.last]) }; });
+  const read = () => p.evaluate(() => { const { mode, shift: s, ending, call, since, zoomK, impact, side, lift } = window.__p.state(); return { side, lift, mode, view: s.view, want: s.want, zoom: s.zoomLeft, lock: s.lock, time: s.time, kicks: s.kicks, wrong: s.wrong, done: s.done, since, zoomK, u: impact?.u ?? -1, call: call?.step, end: ending?.step, et: ending?.t, job: s.job && { ...s.job }, away: s.away(), cams: s.cams.map((x) => x.dark), crew: s.crew.map((a) => [a.who, a.state, a.at, a.p, a.stage, a.last]) }; });
   const until = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < ms) { const s = await read(); if (fn(s)) return s; await p.waitForTimeout(25); } return null; };
   const chip = async (n) => { const b = await p.locator(`#qa span[data-n="${n}"]`).boundingBox(); await at(b.x + b.width / 2, b.y + b.height / 2); };
   const answer = async () => { await until((s) => s.mode === 'call', 4000); await p.waitForTimeout(250); let talked = 0; for (let i = 0; i < 40; i++) { const s = await read(); if (s.mode !== 'call') break; if (s.call === 'talk') talked++; await tap('low'); await p.waitForTimeout(220); } return talked; };
@@ -48,8 +48,8 @@ const stop = setTimeout(async () => { console.log('FAIL timeout', mode, W); awai
     async phone() {
       await until((q) => q.job?.kind === 'phone', 8000); await p.waitForTimeout(600); await shot('phone-1-ring');
       let s = await read(); if (s.view !== null) { await tap('low'); await until((q) => q.view === null && q.lock <= 0, 3000); }
-      await tap('phone'); await until((q) => q.job?.step === 'talk', 3000); await p.waitForTimeout(500); await shot('phone-2-talk'); const text = await p.locator('#say').innerText();
-      const q = await until((x) => !x.job, 6000); await p.waitForTimeout(300); await shot('phone-3-back'); return !!q && text.length > 3;
+      await tap('phone'); await until((q) => q.job?.step === 'talk', 3000); await p.waitForTimeout(900); await shot('phone-2-talk'); const text = await p.locator('#say').innerText(); await tap('mon', 5); await p.waitForTimeout(2300); await shot('phone-3-clue'); const clue = await p.locator('#say').innerText(), held = (await read()).view === null; info.clue = clue;
+      const q = await until((x) => !x.job, 6000); await p.waitForTimeout(300); await shot('phone-4-back'); return !!q && held && text.length > 3 && clue.length > 3 && clue !== text;
     }
   };
   await p.waitForTimeout(500);
@@ -57,7 +57,7 @@ const stop = setTimeout(async () => { console.log('FAIL timeout', mode, W); awai
   if (mode === 'jobs') {
     await shot('title');
     for (const k of ['screen', 'power', 'phone']) {
-      await chip(k); await until((s) => s.mode === 'play', 3000); await p.evaluate(() => { const s = window.__p.state().shift; s.next = 1e9; s.chore = 1e9; });
+      await chip(k); await until((s) => s.mode === 'play', 3000); await p.evaluate(() => { const s = window.__p.state().shift; s.plan = []; s.noise = 1e9; s.chore = 1e9; });
       if (k === 'screen') { await meter(); await p.waitForTimeout(600); await shot('play'); }
       info[k] = await works[k]();
       if (k !== 'phone') { await p.reload(); await p.waitForFunction(() => window.__p, null, { timeout: 30000 }); await p.waitForTimeout(500); }
@@ -65,14 +65,16 @@ const stop = setTimeout(async () => { console.log('FAIL timeout', mode, W); awai
     pass = info.screen && info.power && info.phone && !errs.length;
   } else if (mode === 'look') {
     await chip('go'); await until((s) => s.mode === 'play', 3000);
-    for (const [cam, who] of [[1, 0], [2, 1], [3, 2], [4, 1], [5, 0]]) {
-      await p.evaluate(([cam, who]) => { const s = window.__p.state().shift; s.next = s.chore = 1e9; s.jobs = []; s.crew.forEach((a) => Object.assign(a, { state: 'idle', at: 0, p: 0, route: null, rest: 0 })); Object.assign(s.crew[who], { state: 'cross', at: cam, p: 0.1, t: 0, dur: 9, route: [cam], leg: 0, last: false, turnAt: 0, stops: [], pause: 0, seen: 0, trail: [] }); }, [cam, who]);
-      await tap('mon', cam); await until((s) => s.view === cam && s.zoom <= 0, 5000); await shot(`cam-${cam}`); await p.waitForTimeout(1500); await shot(`cam-${cam}b`);
+    const put = (cam, who, stage) => p.evaluate(([cam, who, stage]) => { const s = window.__p.state().shift; s.plan = []; s.noise = s.chore = 1e9; s.jobs = []; s.crew.forEach((a) => Object.assign(a, { state: 'idle', at: 0, p: 0, route: null, rest: 0, kind: null, move: null })); const ids = ['room', 'hall', 'vent', 'door', 'kitchen', 'laundry'], here = window.__plan[ids[cam]], stops = here.stops.map(([p]) => ({ p, hold: 1e9 })); const last = !!here.open; if (last) stops.push({ p: here.open, hold: 1e9 }); Object.assign(s.crew[who], { state: 'cross', at: cam, stage, stops, p: stops[stage].p, t: 0, route: [cam], leg: 0, last, kind: 'real', leaving: false, turn: -1, stare: 0, seen: 0, halt: 0, held: 0, mercy: 3, trail: [] }); }, [cam, who, stage]);
+    await p.evaluate(async () => { window.__plan = (await import(new URL('js/plan.js', location.href))).PLAN; });
+    for (const [cam, who, hid] of [[1, 0, 0], [2, 1, 0], [3, 2, 1], [4, 1, 1], [5, 0, 1]]) {
+      await put(cam, who, hid); await p.waitForTimeout(1500); await shot(`hid-${cam}`);
+      await tap('mon', cam); await until((s) => s.view === cam && s.zoom <= 0, 5000); await shot(`near-${cam}-hid`); await put(cam, who, 2); await p.waitForTimeout(500); await shot(`near-${cam}-mid`); await put(cam, who, 3); await p.waitForTimeout(3300); await shot(`near-${cam}-last`);
       await tap('low'); await until((s) => s.view === null && s.lock <= 0, 4000);
     }
     await tap('mon', 0); await until((s) => s.view === 0 && s.zoom <= 0, 5000); await shot('cam-0'); pass = !errs.length;
   } else if (mode === 'lose') {
-    await chip('go'); await until((s) => s.mode === 'play', 3000); await p.evaluate(() => { const s = window.__p.state().shift; s.jobs = []; s.chore = 1e9; s.next = 0.5; }); await meter();
+    await chip('go'); await until((s) => s.mode === 'play', 3000); await p.evaluate(() => { const s = window.__p.state().shift; s.jobs = []; s.chore = 1e9; s.plan = s.plan.filter((e) => e.kind === 'real'); s.plan[0].at = 0.5; }); await meter();
     const t0 = Date.now(), lost = await until((s) => s.mode === 'out', 80000), after = Math.round((Date.now() - t0) / 1000); await p.waitForTimeout(2600); await shot('out'); const text = (await p.locator('#card').innerText()).replace(/\n+/g, ' / ');
     await tap('big'); const again = await until((s) => s.mode === 'play' && s.time < 1, 2000); info = { lost: !!lost, after, text, again: !!again, ...await frames() }; pass = lost && again && !errs.length;
   } else if (mode === 'ending') {
@@ -90,7 +92,7 @@ const stop = setTimeout(async () => { console.log('FAIL timeout', mode, W); awai
       if (s.mode === 'out') { tries++; await p.waitForTimeout(1500); lost ||= (await p.locator('#card').innerText()).replace(/\n+/g, ' / '); await shot('out'); await tap('big'); await p.waitForTimeout(300); continue; }
       if (s.mode !== 'play') break;
       if (s.job && !(s.job.kind === 'phone' && s.crew.some((a) => a[1] === 'cross' && a[5]))) { const k = s.job.kind; if (k === 'screen' && s.view !== null) { await tap('low'); await until((q) => q.view === null && q.lock <= 0, 3000); continue; } const ok = s.lock > 0 ? undefined : await works[k](); if (ok !== undefined) seen[k] = (seen[k] || 0) + (ok ? 1 : 0); continue; }
-      if (s.view === null && s.want === null && s.lock <= 0) { const hot = s.crew.filter((a) => ['cross', 'mop'].includes(a[1]) && a[4] <= 0 && !s.cams[a[2]] && (skip.get(a[2]) || 0) < Date.now()).sort((a, b) => (b[1] === 'cross') - (a[1] === 'cross') || b[3] - a[3])[0]; if (hot) await tap('mon', hot[2]); }
+      if (s.view === null && s.want === null && s.lock <= 0) { const hot = s.crew.filter((a) => ['cross', 'mop'].includes(a[1]) && !s.cams[a[2]] && (skip.get(a[2]) || 0) < Date.now()).sort((a, b) => (b[1] === 'cross') - (a[1] === 'cross') || b[3] - a[3])[0]; if (hot) await tap('mon', hot[2]); }
       else if (s.view !== null && s.zoom <= 0 && s.lock <= 0) { const run = s.crew.find((a) => a[2] === s.view && a[1] === 'cross'); if (run) { await shot(`near-${run[0]}`); await tap('big'); if (await until((q) => q.u > 0.05, 700)) await shot('kick'); } else { skip.set(s.view, Date.now() + 8000); await tap('low'); } }
       await p.waitForTimeout(60);
     }
