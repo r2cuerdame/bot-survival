@@ -354,5 +354,5 @@ export function poseGuard(g, { t, lean = 0, call = 0, raise = 0, turn = 0, fear 
   const grown = clamp((turn - 0.42) / 0.16);
   g.whiskers.forEach((w) => { w.visible = grown > 0; w.scale.x = max(0.02, grown); });
   g.phone.visible = call > 0.25;
-  g.phone.rotation.z = -0.35;
+  g.phone.rotation.z = -0.85;
 }
