@@ -7,3 +7,4 @@
 - [WebP·WebAudio 연결 설정](handoff.mjs)
 - [Step 0 리서치](../concept-gate/doc/liar-sweep-research.md)
 - [Step 2 A안과 투표](https://github.com/r2cuerdame/bot-survival/pull/17)
+- [용의자 소거 시범 사건](doc/deduction-pilot.md)
