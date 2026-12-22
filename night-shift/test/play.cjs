@@ -1,6 +1,6 @@
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
-const [W = '390', H = '844', mode = 'clear', out = '', url = '', seed = '7'] = process.argv.slice(2);
+const [W = '390', H = '844', mode = 'clear', out = '', url = '', seed = '7', nights = '123456'] = process.argv.slice(2);
 const root = path.resolve(__dirname, '../..');
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 let browser;
@@ -33,7 +33,7 @@ const stop = setTimeout(async () => { console.log('FAIL timeout', mode, W); awai
   let pass = false, info = {};
   if (mode === 'chair') {
     const rows = [];
-    for (const n of [1, 2, 3, 4, 5, 6]) {
+    for (const n of [...nights].map(Number)) {
       await chip(n);
       await answer();
       await until((s) => s.mode === 'play', 5000);
