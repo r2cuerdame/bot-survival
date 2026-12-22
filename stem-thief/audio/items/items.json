@@ -140,6 +140,42 @@
    "vibrate": [
     900
    ]
+  },
+  "parrot_squawk_1.wav": {
+   "item": "parrot",
+   "action": "squawk",
+   "seconds": 0.48,
+   "gain": 0.291,
+   "vibrate": [
+    440
+   ],
+   "reserve": true
+  },
+  "parrot_squawk_2.wav": {
+   "item": "parrot",
+   "action": "squawk",
+   "seconds": 0.57,
+   "gain": 0.289,
+   "vibrate": [
+    120,
+    70,
+    340
+   ],
+   "reserve": true
+  },
+  "parrot_squawk_3.wav": {
+   "item": "parrot",
+   "action": "squawk",
+   "seconds": 0.64,
+   "gain": 0.293,
+   "vibrate": [
+    90,
+    60,
+    90,
+    60,
+    300
+   ],
+   "reserve": true
   }
  }
 }

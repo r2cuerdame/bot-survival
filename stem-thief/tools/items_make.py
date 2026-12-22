@@ -19,6 +19,7 @@ TARGET = {
     'clock': -29.0,
     'musicbox_wind': -23.0,
     'musicbox_ring': -20.0,
+    'parrot_squawk': -20.0,
 }
 
 CLOCK_EVERY = {'intervalSeconds': 1, 'beats': 2}
@@ -39,6 +40,21 @@ RING_NOTES = [
     (1.45, 1567.98, 0.92),
     (1.45, 783.99, 0.50),
 ]
+
+SQUAWKS = {
+    'parrot_squawk_1': [
+        (0.00, 0.44, [560, 1020, 900, 960, 780, 480], [0.2, 0.3, 0.8, 0.6, 0.9, 1.0], 2300, 1.0),
+    ],
+    'parrot_squawk_2': [
+        (0.00, 0.12, [520, 760, 560], [0.8, 1.0, 0.7], 1900, 0.75),
+        (0.19, 0.34, [640, 1040, 1300, 1220, 700], [0.7, 0.2, 0.05, 0.2, 0.9], 2700, 1.0),
+    ],
+    'parrot_squawk_3': [
+        (0.00, 0.09, [700, 1050, 640], [0.2, 0.4, 0.7], 2400, 0.8),
+        (0.15, 0.09, [720, 1100, 660], [0.2, 0.4, 0.7], 2500, 0.85),
+        (0.30, 0.30, [620, 1080, 860, 500], [0.2, 0.5, 0.9, 1.0], 2200, 1.0),
+    ],
+}
 
 
 def rng_for(name):
@@ -159,6 +175,46 @@ def musicbox_ring(name):
     return finish(out, 0.5)
 
 
+def squawk_syllable(rng, sec, pitch, rough, formant):
+    n = round(sec * RATE)
+    u = np.linspace(0, 1, n)
+    f0 = np.interp(u, np.linspace(0, 1, len(pitch)), pitch)
+    harsh = np.interp(u, np.linspace(0, 1, len(rough)), rough)
+    wobble = sosfilt(butter(2, [25, 260], 'bandpass', fs=RATE, output='sos'), rng.uniform(-1, 1, n + 4000))[4000:]
+    f0 = f0 * (1 + 0.035 * harsh * wobble / np.std(wobble))
+    phase = 2 * np.pi * np.cumsum(f0) / RATE
+    voice = np.zeros(n)
+    for k in range(1, 13):
+        f = k * f0
+        env = np.exp(-0.5 * (np.log2(f / formant) / 0.55) ** 2) + 0.4 * np.exp(-0.5 * ((f - 4300) / 700) ** 2)
+        voice += env * np.sin(k * phase + rng.uniform(0, 2 * np.pi)) * (f < 9000)
+    rasp = 1 - 0.55 * harsh * (0.5 + 0.5 * np.sin(phase / 9))
+    breath = sosfilt(butter(2, [1300, 4600], 'bandpass', fs=RATE, output='sos'), rng.uniform(-1, 1, n + 1000))[1000:]
+    x = voice / np.std(voice) * rasp + breath / np.std(breath) * harsh ** 2 * 0.45
+    up = np.minimum(1, np.arange(1, n + 1) / (0.006 * RATE))
+    down = np.minimum(1, np.arange(n, 0, -1) / (0.045 * RATE))
+    return x * up * np.sin(down * np.pi / 2) ** 2
+
+
+def parrot(name):
+    rng = rng_for(name)
+    last = SQUAWKS[name][-1]
+    out = np.zeros(round((last[0] + last[1] + 0.04) * RATE))
+    for at, sec, pitch, rough, formant, level in SQUAWKS[name]:
+        put(out, squawk_syllable(rng, sec, pitch, rough, formant), at, level)
+    return finish(np.tanh(out * 0.5), 0.03)
+
+
+def parrot_vibrate(name):
+    out, end = [], 0
+    for at, sec, *_ in SQUAWKS[name]:
+        if out:
+            out.append(round((at - end) * 1000))
+        out.append(round(sec * 1000))
+        end = at + sec
+    return out
+
+
 def a_weight(x):
     n = len(x) + 8192
     f2 = np.fft.rfftfreq(n, 1 / RATE) ** 2
@@ -191,6 +247,8 @@ def plan():
     rows.append(('clock_tock', 'clock', 'tock', 'clock', clock, None))
     rows.append(('musicbox_wind', 'musicbox', 'wind', 'musicbox_wind', musicbox_wind, wind_vibrate()))
     rows.append(('musicbox_ring', 'musicbox', 'ring', 'musicbox_ring', musicbox_ring, RING_VIBRATE))
+    for name in SQUAWKS:
+        rows.append((name, 'parrot', 'squawk', 'parrot_squawk', parrot, parrot_vibrate(name)))
     return rows
 
 
@@ -212,6 +270,8 @@ def build(folder):
         }
         if item == 'clock':
             files[f'{name}.wav'].update(CLOCK_EVERY)
+        if item == 'parrot':
+            files[f'{name}.wav']['reserve'] = True
     data = {'bus': 'sfx', 'files': files}
     text = json.dumps(data, indent=1, ensure_ascii=False)
     (folder / 'items.json').write_text(text + '\n', encoding='utf-8', newline='\n')

@@ -70,6 +70,8 @@ def order(data, pcm):
     walk, candle, run = (group[k] for k in (('glasses', 'walk'), ('candlestick', 'run'), ('glasses', 'run')))
     if not (max(walk) + 3 < min(candle) and max(candle) + 3 < min(run)):
         bad.append('order')
+    if any(abs(v - np.mean(run)) > 1 for v in group[('parrot', 'squawk')]):
+        bad.append('parrot level')
     return lines, bad
 
 
@@ -93,14 +95,57 @@ def vibration(data, pcm):
         bad.append('wind click and vibration apart')
     if len(f['musicbox_ring.wav']['vibrate']) != 1:
         bad.append('ring pattern')
+    lines = [f'wind {wind} sum {sum(wind)} click offset up to {worst} ms']
+    for name, calls in mk.SQUAWKS.items():
+        beat = f[f'{name}.wav']['vibrate']
+        x = np.abs(pcm[f'{name}.wav'].astype(float))
+        env = np.array([x[i * 44:i * 44 + 220].max() for i in range(len(x) // 44)])
+        on = np.flatnonzero(np.diff(np.concatenate([[0], env > env.max() * 0.1, [0]])))
+        heard = on * 44 / 44.1
+        felt = np.concatenate([[0], np.cumsum(beat)])
+        far = np.abs(heard - felt).max() if len(heard) == len(felt) else np.inf
+        lines.append(f'{name} {beat} edges off up to {far:.0f} ms')
+        if len(beat) != 2 * len(calls) - 1 or far > 30:
+            bad.append(f'vibrate sync {name}')
+    if any((row.get('reserve') is True) != (row['item'] == 'parrot') for row in f.values()):
+        bad.append('reserve')
     for name in ('clock_tick.wav', 'clock_tock.wav'):
         if (f[name].get('intervalSeconds'), f[name].get('beats')) != (1, 2):
             bad.append(f'interval {name}')
     for name, row in f.items():
-        want = row['action'] in ('run', 'wind', 'ring')
+        want = row['action'] in ('run', 'wind', 'ring', 'squawk')
         if (row['vibrate'] is not None) != want:
             bad.append(f'vibrate {name}')
-    return [f'wind {wind} sum {sum(wind)} click offset up to {worst} ms'], bad
+    return lines, bad
+
+
+def bend(x):
+    x = x[:round(0.48 * RATE)] / 32768
+    frames = np.array([x[i:i + 1024] * np.hanning(1024) for i in range(0, len(x) - 1024, 256)])
+    p = np.abs(np.fft.rfft(frames, 4096)) ** 2
+    f = np.fft.rfftfreq(4096, 1 / RATE)
+    grid = np.geomspace(1000, 5000, 400)
+    loud = p[:, (f >= 1000) & (f < 5000)].sum(axis=1)
+    p = np.log([np.interp(grid, f, row) for row in p[loud > loud.max() * 0.1]])
+    p = (p - p.mean(axis=1, keepdims=True)) / p.std(axis=1, keepdims=True)
+    span = min(12, len(p) - 1)
+    return 1 - np.mean(np.sum(p[span:] * p[:-span], axis=1) / 400)
+
+
+def held(x):
+    x = x.astype(float)
+    level = np.array([np.sqrt(np.mean(x[i:i + 441] ** 2)) for i in range(0, len(x) - 440, 441)])
+    return np.mean(level > level.max() * 0.25)
+
+
+def distinct(data, pcm):
+    score = {n: (bend(x), held(x)) for n, x in pcm.items()}
+    lines = [f'{n:24s} spectrum change over 70 ms {b:.2f} held {h:.2f}' for n, (b, h) in score.items()]
+    parrot = [v for n, v in score.items() if data['files'][n]['item'] == 'parrot']
+    bends, holds = min(v[0] for v in parrot), min(v[1] for v in parrot)
+    same = [n for n, (b, h) in score.items()
+            if data['files'][n]['item'] != 'parrot' and b * 1.25 > bends and h * 1.25 > holds]
+    return lines, [f'too close to parrot {n}' for n in same]
 
 
 def bands(x):
@@ -141,6 +186,8 @@ def masking(data, pcm):
         ('clock_tock.wav', beats, [0]),
         ('musicbox_wind.wav', halves, [round(t * RATE) for t in mk.wind_times()]),
         ('musicbox_ring.wav', beats, [round(t * RATE) for t in sorted({n[0] for n in mk.RING_NOTES})]),
+        *((f'{name}.wav', halves, [round(t * RATE) for at, sec, *_ in calls for t in np.arange(at, at + sec - 0.05, 0.05)])
+          for name, calls in mk.SQUAWKS.items()),
     ):
         x = pcm[name] / 32768 * mk.BUS
         x = x * data['files'][name]['gain']
@@ -169,7 +216,7 @@ def repeat(data, pcm):
 if __name__ == '__main__':
     loaded = load(mk.OUT)
     with ThreadPoolExecutor() as pool:
-        jobs = [(c.__name__, pool.submit(c, *loaded)) for c in (shape, order, vibration, masking, repeat)]
+        jobs = [(c.__name__, pool.submit(c, *loaded)) for c in (shape, order, vibration, distinct, masking, repeat)]
         failed = []
         for title, job in jobs:
             lines, bad = job.result()
