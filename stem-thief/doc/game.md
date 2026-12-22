@@ -77,6 +77,7 @@
 - `node test/orders.mjs`: 물건 네 개를 훔치는 순서 24가지의 성공률과 오르골 예고에 대한 반응. `STAGE`, `STYLES`, `RUNS`, `CREW`로 나눠 돌리고 `WIND`, `DELAY`로 예고 길이와 반응 시간을 바꾼다.
 - `node test/rank.mjs check`: 시드 확인. `first|second|report <결과 폴더> [묶음 판 수] [동시 개수]`: 순서 24가지의 1차, 상위·하위 3개의 2차, 결과표. 끝난 묶음은 파일로 남아 이어서 돌릴 수 있다. 12개 동시에 1차 약 8분, 2차 약 5분. `NOISE=최소지연,최대지연,각도,앞보기지연`으로 난수 크기를 바꾼다(기본 `0.1,0.4,10,0.25`).
 - `node test/sync.mjs [주소]`: 시계와 음악의 박자, 예고 길이, 고리와 음량, 진동이 있는 기기와 없는 기기.
+- `node test/leftover.mjs [주소]`: 물건별 진동 호출(오르골 한 번, 걷기 없음, `null` 없음), 일시정지·다시 시작·들킴·탈출 뒤에 남은 물건 소리와 진동.
 - `node test/audio.mjs <주소>`: 연주와 정적의 음량 차, 물건 수에 따른 음량, 물건별 소리 이름.
 
 봇 탈출률 (칸마다 100판. 1개 = 물건 네 가지를 하나씩, 전부 = 훔치는 순서 네 가지):
@@ -177,9 +178,9 @@
 - 봇은 2초 앞을 내다보므로 사람의 체감 난이도와 다르다. 판마다 출발 시각만 다르므로 완전히 독립된 표본도 아니다.
 
 ## 배포
-`index.html style.css js vendor audio fonts`만 새 폴더에 복사해 Cloudflare Worker `stem-thief-items-preview`의 정적 자산으로 올린다. 1차판, 2차판, 비교판과 이 판의 첫 커밋(`a39c06e`, `stem-thief-stages-preview`) 주소는 건드리지 않는다.
+`index.html style.css js vendor audio fonts`만 새 폴더에 복사해 Cloudflare Worker `stem-thief-levels-preview`의 정적 자산으로 올린다. 1차판, 2차판, 비교판과 이 판의 이전 커밋(`a39c06e` = `stem-thief-stages-preview`, `4e0fca1` = `stem-thief-items-preview`) 주소는 건드리지 않는다.
 
 ## 재료
 - 음악: 우리 작곡을 ACE-Step 1.5(MIT)로 만든 134 BPM 스템 3개. ORBIT s03과 같은 음원이다.
-- 물건 소리: `tools/items_make.py`가 합성한 파일(PR #34의 `d5674ba`).
+- 물건 소리: `tools/items_make.py`가 합성한 파일(PR #34의 `d5674ba`). 음량은 같은 PR의 `35eccfb`이고, 예비인 앵무새는 넣지 않았다.
 - 글꼴: Limelight, Hahmlet (OFL). three.js r180 (MIT). 라이선스 파일은 각 폴더에 있다.

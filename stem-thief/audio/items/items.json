@@ -5,7 +5,7 @@
    "item": "candlestick",
    "action": "run",
    "seconds": 0.2,
-   "gain": 0.159,
+   "gain": 0.224,
    "vibrate": [
     12
    ]
@@ -14,7 +14,7 @@
    "item": "candlestick",
    "action": "run",
    "seconds": 0.2,
-   "gain": 0.163,
+   "gain": 0.23,
    "vibrate": [
     12
    ]
@@ -23,7 +23,7 @@
    "item": "candlestick",
    "action": "run",
    "seconds": 0.2,
-   "gain": 0.159,
+   "gain": 0.224,
    "vibrate": [
     12
    ]
@@ -32,28 +32,28 @@
    "item": "glasses",
    "action": "walk",
    "seconds": 0.16,
-   "gain": 0.057,
+   "gain": 0.091,
    "vibrate": null
   },
   "glasses_walk_2.wav": {
    "item": "glasses",
    "action": "walk",
    "seconds": 0.16,
-   "gain": 0.06,
+   "gain": 0.096,
    "vibrate": null
   },
   "glasses_walk_3.wav": {
    "item": "glasses",
    "action": "walk",
    "seconds": 0.16,
-   "gain": 0.057,
+   "gain": 0.09,
    "vibrate": null
   },
   "glasses_run_1.wav": {
    "item": "glasses",
    "action": "run",
    "seconds": 0.6,
-   "gain": 0.527,
+   "gain": 0.264,
    "vibrate": [
     28,
     30,
@@ -64,7 +64,7 @@
    "item": "glasses",
    "action": "run",
    "seconds": 0.6,
-   "gain": 0.566,
+   "gain": 0.284,
    "vibrate": [
     28,
     30,
@@ -75,7 +75,7 @@
    "item": "glasses",
    "action": "run",
    "seconds": 0.6,
-   "gain": 0.574,
+   "gain": 0.288,
    "vibrate": [
     28,
     30,
@@ -86,7 +86,7 @@
    "item": "clock",
    "action": "tick",
    "seconds": 0.2,
-   "gain": 0.296,
+   "gain": 0.21,
    "vibrate": null,
    "intervalSeconds": 1,
    "beats": 2
@@ -95,7 +95,7 @@
    "item": "clock",
    "action": "tock",
    "seconds": 0.2,
-   "gain": 0.306,
+   "gain": 0.217,
    "vibrate": null,
    "intervalSeconds": 1,
    "beats": 2
