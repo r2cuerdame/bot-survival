@@ -195,6 +195,16 @@ export function poseAnimal(a, { mode, t, phase = 0, act = 0, look = 0 }) {
     arms.forEach((x, i) => { x.g.rotation.x = -2.4 + sin(t * 26 + i * 2) * 0.6; x.g.rotation.z = (i ? 1 : -1) * 0.9; });
     legs.forEach((x, i) => { x.g.rotation.x = sin(t * 24 + i * 2.4) * 0.9; });
     head.rotation.x = -0.4;
+  } else if (mode === 'dash') {
+    const w = t * 13;
+    legs.forEach((x, i) => { x.g.rotation.x = sin(w + i * PI) * 1.05; x.g.position.y = 0.36 + max(0, cos(w + i * PI)) * 0.09; });
+    lean.rotation.x = 0.3; lean.position.y = 0.35 + abs(sin(w)) * 0.03;
+    arms.forEach((x, i) => { x.g.rotation.x = -1.3 + sin(w + i * PI) * 0.25; });
+    neck.rotation.x = giraffe ? 0.5 : -0.05; head.rotation.x = giraffe ? -0.7 : -0.2;
+  } else if (mode === 'flail') {
+    arms.forEach((x, i) => { x.g.rotation.x = -1.5 + sin(t * 22 + i * PI) * 0.7; x.g.rotation.z = (i ? 1 : -1) * 0.5; });
+    legs.forEach((x, i) => { x.g.rotation.x = sin(t * 26 + i * PI) * 0.95; });
+    lean.rotation.x = 0.12; head.rotation.x = -0.25; head.rotation.y = 0.5; if (giraffe) neck.rotation.x = 0.2;
   } else if (mode === 'dazed') {
     lean.rotation.z = sin(t * 4) * 0.13; lean.position.y = 0.2; head.rotation.z = sin(t * 4 + 1) * 0.25;
     legs.forEach((x) => { x.g.rotation.x = -1.45; x.g.position.y = 0.16; });
@@ -202,9 +212,9 @@ export function poseAnimal(a, { mode, t, phase = 0, act = 0, look = 0 }) {
   }
   if (a.mop) a.mop.visible = mode !== 'fly';
   a.ears.forEach((e, i) => { const side = i ? 1 : -1; e.rotation.x = mode === 'sneak' ? 0.35 + sin(t * 2.6 + i) * 0.08 : sin(t * 2 + i) * 0.07; if (a.who === 'rabbit') e.rotation.z = -side * (0.14 + (i ? 0.22 : 0)); });
-  if (a.tail) a.tail.rotation.y = sin(t * 3) * 0.35;
+  if (a.tail) a.tail.rotation.set(mode === 'dash' || mode === 'flail' ? -1.12 : 0, mode === 'dash' || mode === 'flail' ? 0 : sin(t * 3) * 0.35, 0);
   const shut = (t + a.blink * 3) % (a.blink + 2.2) < 0.13 || mode === 'dazed';
-  const wide = mode === 'fly' || mode === 'sneak' || mode === 'crawl';
+  const wide = mode === 'fly' || mode === 'dash' || mode === 'flail' || mode === 'sneak' || mode === 'crawl';
   a.eyes.forEach((e) => { e.cap.rotation.x = shut ? 1.1 : wide ? -0.7 : 0.12; e.pupil.rotation.y = mode === 'sneak' ? sin(t * 1.4) * 0.5 : mode === 'stare' || mode === 'plea' ? 0 : s * 0.2; });
 }
 
@@ -227,6 +237,8 @@ function makeHand(parent, side, skin) {
   soft(hand, 0.2, 0.21, 0.09, 0.04, skin, 0, -0.12, 0);
   [[-0.098, 0.1, 0], [-0.034, 0.14, 0.02], [0.034, 0.15, 0.025], [0.098, 0.12, 0.01]].forEach(([x, len, drop]) => pill(hand, 0.027, len, skin, -x * side, -0.29 - drop, 0, 0, 0, -x * side * 1.75));
   pill(hand, 0.031, 0.1, skin, side * 0.135, -0.14, 0, 0, 0, side * 0.75);
+  const fingers = hand.children.slice(1, 5), rest = fingers.map((f) => f.position.clone());
+  hand.userData.curl = (k) => fingers.forEach((f, i) => { const a = k * 2.35, d = rest[i].y + 0.215; f.rotation.x = -a; f.position.y = -0.215 + d * cos(a); f.position.z = -d * sin(a) + 0.05 * k; });
   return hand;
 }
 
@@ -353,6 +365,7 @@ export function poseGuard(g, { t, lean = 0, call = 0, raise = 0, turn = 0, fear 
   g.palms[1].rotation.set(hand[0] * rest, mix((call - 1) * PI, hand[1], rest), hand[2] * rest);
   const grown = clamp((turn - 0.42) / 0.16);
   g.whiskers.forEach((w) => { w.visible = grown > 0; w.scale.x = max(0.02, grown); });
+  g.palms[1].userData.curl(clamp((call - 0.5) * 2) * (1 - rest));
   g.phone.visible = call > 0.25;
   g.phone.rotation.z = -0.85;
 }

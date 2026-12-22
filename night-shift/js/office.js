@@ -182,6 +182,8 @@ export function makeOffice() {
     wash.intensity = power.wash * live * buzz; top.intensity = power.top * (0.1 + 0.9 * live); rim.intensity = power.rim * live; ceiling.intensity = power.ceiling * live; hemi.intensity = power.hemi * (0.35 + 0.65 * live);
     alarm.intensity = k * (21 + sin(t * 2.2) * 3.5); torch.intensity = k * 26; pilot.material.emissiveIntensity = k > 0.1 && t % 1.1 < 0.55 ? 4 : 0.2;
   }
+  function spill(k) { if (k <= 0) return; top.intensity *= 1 + 2.4 * k; wash.intensity *= 1 - 0.45 * k; rim.intensity *= 1 - 0.3 * k; }
+  const deskY = () => desk.position.y;
   const grab = new THREE.Vector3();
   let hand = 0;
   function pull(v, on, t) {
@@ -204,5 +206,5 @@ export function makeOffice() {
   }
   const expose = (on) => { reach.root.visible = on; veil.visible = on; };
 
-  return { scene, camera, frames, guard, build, aim, turn, narrow, dark, pull, rap, expose, size, seat, ringing, wash, top, phone };
+  return { scene, camera, frames, guard, build, aim, turn, narrow, dark, spill, deskY, pull, rap, expose, size, seat, ringing, wash, top, phone };
 }

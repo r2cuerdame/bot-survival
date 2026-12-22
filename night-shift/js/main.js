@@ -7,6 +7,7 @@ import { makeAnimal, poseAnimal, makeBoot, spinAt } from './cast.js';
 import { createSound } from './sound.js';
 import { makeCostume } from './costume.js';
 import { DISGUISE, spotAt } from './disguise.js';
+import { makeChase, BEAT } from './chase.js';
 import { picture } from './stuff.js';
 import { dress, mudBoot, LINES, PLEA_FROM, MUD_FROM } from './clues.js';
 
@@ -20,7 +21,7 @@ const ui = Object.fromEntries(['clock', 'tip', 'pow', 'say', 'card', 'again', 't
 const sound = createSound();
 const KEY = 'nightShiftSlow.save';
 const NIGHT = 3;
-const save = { kicks: 0, tries: 0, clears: 0, night: NIGHT };
+const save = { caught: 0, kicks: 0, tries: 0, clears: 0, night: NIGHT };
 try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { save.kicks = 0; }
 save.night = NIGHT;
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { return; } };
@@ -28,7 +29,7 @@ const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } c
 const WHO = { rabbit: '토끼가', raccoon: '너구리가', giraffe: '기린이', sheep: '양이' };
 const WAY = { hall: '복도로', kitchen: '주방으로', stairs: '계단으로', storage: '창고로', vent: '환풍구로', door: '뒷문으로', laundry: '세탁물 통로로', fence: '담장을 넘어' };
 const CALLS = {
-  first: ['오늘부터 나오는 분이죠?', '애들이 방에서 나오면 발로 차 넣으세요.', '너구리는 물건인 척해요. 꼬리를 보세요.', '불이 나가면 왼쪽 두꺼비집이에요.', '한 마리도 나가면 안 됩니다.'],
+  first: ['오늘부터 나오는 분이죠?', '애들이 방에서 나오면 발로 차 넣으세요.', '너구리는 물건인 척해요. 꼬리를 보세요.', '불이 나가면 왼쪽 두꺼비집이에요.', '놓친 애는 등 뒤로 지나가요. 그때 톡 잡으세요.', '한 마리도 나가면 안 됩니다.'],
   mid: ['지금 화면 보고 있죠?', '방금 문소리 안 났어요?', '여보세요? 여보세요?'],
   again: ['어제 일은 못 본 걸로 할게요.', '한 마리도 나가면 안 됩니다.'],
   done: ['고생했어요. 다들 방에 있네요.', '내일도 그 자리로 오세요.'],
@@ -76,6 +77,7 @@ const labelAt = ({ place, eye }) => { const k = `${place}${eye}`; if (!named.has
 const tenth = tag('감시실', 9);
 const cast = { rabbit: makeAnimal('rabbit'), raccoon: makeAnimal('raccoon'), giraffe: makeAnimal('giraffe'), sheep: makeAnimal('sheep') };
 const boot = makeBoot();
+const chase = makeChase(office);
 const costumes = {};
 const costumeAt = (id) => {
   if (!DISGUISE[id]) return null;
@@ -123,6 +125,10 @@ let knockEnd = -9;
 let lever = 0;
 let litAt = [];
 let hush = 0;
+let pace = 0;
+let cues = 0;
+let spill = 0;
+let turnOf = 0;
 let rung = -1;
 
 function layout() {
@@ -214,6 +220,10 @@ function handle(e) {
   else if (e.type === 'sway') sound.slide();
   else if (e.type === 'knock') { knockAt = clock; if (e.fixed) knockEnd = clock + 0.12; sound.knock(e.fixed); }
   else if (e.type === 'job') { sound.job(e.kind, e.screen === undefined ? 0 : panAt(e.screen)); if (e.kind === 'power') { zoomOn = null; impact = null; litAt = []; } }
+  else if (e.type === 'loose') { impact = null; wrongWhy = ''; pace = 0; cues = 0; sound.hush(0.2); sound.spill(e.from * 0.8); }
+  else if (e.type === 'caught') sound.caught(e.who === 'raccoon');
+  else if (e.type === 'missed') sound.whiff();
+  else if (e.type === 'returned') { save.caught++; store(); zoomOn = null; zoomK = 0; sound.hush(1); }
   else if (e.type === 'turnaway') { sound.chair(); sound.slide(); }
   else if (e.type === 'pick') { sound.slide(); sound.pick(); const m = L.mon[4]; peep.x = peep.tx = 0; peep.y = peep.ty = 1 - (m.y + m.h / 2) / L.H * 2; }
   else if (e.type === 'grip') sound.grip();
@@ -236,7 +246,7 @@ function handle(e) {
 const muffled = () => (shift.job?.kind === 'phone' && shift.job.step === 'ring' ? 0.35 : 1);
 const P = new THREE.Vector3(), Q = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), X = new THREE.Vector3(), M = new THREE.Matrix4();
 const HIP = new THREE.Vector3(0.55, -2.2, -0.35);
-const DOORWAY = new THREE.Vector3(1.8, 0, -1.95), DUCT = new THREE.Vector3(-0.35, 0, -1.95);
+const DOORWAY = new THREE.Vector3(1.8, 0, -1.95), DUCT = new THREE.Vector3(-0.35, 0, -1.95), ASIDE = { raccoon: new THREE.Vector3(-0.6, 0, -0.3), giraffe: new THREE.Vector3(0.35, 0, -1.7), rabbit: new THREE.Vector3(2.6, 0, -1.0) };
 
 function seatAnimal(i, a, t) {
   const set = setAt(i), m = cast[a.who], root = m.root;
@@ -267,6 +277,8 @@ function seatAnimal(i, a, t) {
   if (i === 0) {
     const s = set.slots[a.slot];
     root.position.copy(s);
+    const c = mode === 'play' && shift.chance?.step === 'scene' ? shift.chance : null;
+    if (c && ASIDE[a.who]) root.position.lerp(ASIDE[a.who], ease((c.t - 0.2) / 0.7) * (1 - ease((c.t - BEAT.far[1]) / 0.4)));
     let face = Math.atan2(set.camera.position.x - s.x, set.camera.position.z - s.z) + Math.sin(t * 0.35 + phase) * 0.7;
     let pose = 'idle';
     if (a.state === 'hint') {
@@ -329,6 +341,7 @@ function renderFeed(screen, rt) {
   Object.values(cast).forEach((m) => { if (m.root.parent === set.scene) m.root.visible = false; });
   if (costumes[set.id]) costumes[set.id].root.visible = false;
   let open = 0;
+  const c = mode === 'play' ? shift.chance : null;
   if (mode === 'out' && screen === zoomOn) {
     const t = Math.max(0, since - 0.9) % 3.6, p = 0.4 + clamp(t / 2.7) * 0.6;
     seatAnimal(i, { who: shift.out.who, slot: 0, state: p >= 1 ? 'gone' : 'cross', leaving: true, p, t: 1, dur: 5 }, clock * 1.3);
@@ -340,10 +353,12 @@ function renderFeed(screen, rt) {
       if (a.state === 'cross' && a.last) open = Math.max(open, a.leaving ? 0.12 + clamp((a.p - set.open) / 0.1) * 0.88 : a.stage === a.stops.length - 1 ? 0.12 : 0);
       if (i === 0 && a.state === 'hint' && CAMS[a.route[0]] !== 'vent') open = Math.max(open, clamp(a.t / a.dur * 2.4 - 1.2));
     }
-    if (i === 0) open = Math.max(open, shift.crew.some((a) => a.state === 'gap' && a.from === 0 && CAMS[a.route[a.leg]] !== 'vent') ? 0.7 : 0);
+    if (i === 0 && c?.step === 'scene' && c.t > BEAT.door[0]) open = chase.shove(set, cast[c.who], c.who, c.t, clock);
+    else if (i === 0) open = Math.max(open, shift.crew.some((a) => a.state === 'gap' && a.from === 0 && CAMS[a.route[a.leg]] !== 'vent') ? 0.7 : 0);
   }
   set.glass?.show(mode === 'play' && !shift.cams[i].dark ? shift.echo(i)?.who : null, clock, Math.min(0.2, clock - (shown[i] || 0))); shown[i] = clock;
   placeBoot(screen);
+  if (i === 0 && c?.step === 'scene' && zoomOn === 0) { set.punch(1.25, P.set(1.72, 0.88, -1.9)); set.camera.fov = 25; set.camera.updateProjectionMatrix(); }
   if (i === 0 && tallyFor !== save.kicks) paintTally(set);
   set.tick(clock + i * 1.7, open);
   renderer.setRenderTarget(rt); renderer.render(set.scene, set.camera); renderer.setRenderTarget(null);
@@ -394,9 +409,11 @@ function renderMirror(rehearse) {
 
 function drivePlay(dt) {
   if (hold > 0) { hold -= dt; return; }
+  const c = shift.chance;
   shift.update(dt);
   shift.take().forEach(handle);
   chair = shift.chair; chairGoal = shift.side;
+  if (c && shift.chance) { driveChance(c); return; }
   const j = shift.job;
   if (j?.kind === 'phone' && j.step === 'ring' && Math.floor(j.t / 2.2) !== rung) { rung = Math.floor(j.t / 2.2); sound.ring(); }
   if (j?.kind !== 'phone') rung = -1;
@@ -416,6 +433,20 @@ function drivePlay(dt) {
   if (j?.kind === 'phone' && j.step === 'talk' && call && !call.told && j.t > 2.3) { call.told = true; sound.murmur(call.clue.length); }
   if (!j && call) call = null;
   if (shift.over) finish();
+}
+
+const MARKS = [[BEAT.held, (c) => sound.drag(c.from * 0.7)], [BEAT.door[0], () => sound.hinge(0, true, 0.5)], [BEAT.shove[0] + 0.05, () => sound.whiff()], [BEAT.shut, () => sound.shut()], [BEAT.back[0], (c) => sound.drag(c.from * 0.7)], [BEAT.back[1] - 0.12, () => sound.creak()]];
+function driveChance(c) {
+  const { warn, pass } = shift.R.chance;
+  if (c.step === 'scene') {
+    while (cues < MARKS.length && c.t >= MARKS[cues][0]) MARKS[cues++][1](c);
+    const [a, b] = BEAT.near, [d, e] = BEAT.far; zoomOn = c.t >= a ? 0 : zoomOn; if (c.t >= a) zoomK = c.t < d ? clamp((c.t - a) / (b - a)) : 1 - clamp((c.t - d) / (e - d));
+    return;
+  }
+  const u = c.step === 'warn' ? -1 + c.t / warn : c.t / pass;
+  if (c.wall < pace || u > 1) return;
+  pace = c.wall + (u < 0 ? 0.23 : 0.14);
+  sound.near(c.who, u < 0 ? (1 + u) * 0.7 : 1 - Math.abs(u - 0.5), clamp(c.from * (u < 0 ? 0.95 : 1 - 2 * u), -0.95, 0.95));
 }
 
 const panOf = (p) => panAt(Math.max(0, screens.findIndex((s) => s.place === p)));
@@ -449,13 +480,14 @@ function hud() {
   const m = Math.floor(shift.time / shift.R.length * 360);
   const running = ['play', 'out', 'clear', 'wait'].includes(mode) || (mode === 'call' && since >= 0);
   show(ui.clock, running && mode !== 'ending', `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
-  ui.clock.classList.toggle('held', mode === 'play' && shift.cams.some((c) => c.dark > 0) && clock % 0.5 < 0.25);
+  ui.clock.classList.toggle('held', mode === 'play' && (shift.chance || shift.cams.some((c) => c.dark > 0)) && clock % 0.5 < 0.25);
   show(ui.title, mode === 'title');
   show(ui.qa, QA && mode === 'title');
   let tip = '';
   if (mode === 'play') {
     const j = shift.job;
-    if (j?.kind === 'power') tip = j.step === 'off' ? '정전이다. 톡 하면 두꺼비집으로' : j.step === 'at' ? '레버를 꾹 누르고 있기' : '';
+    if (shift.chance) tip = '';
+    else if (j?.kind === 'power') tip = j.step === 'off' ? '정전이다. 톡 하면 두꺼비집으로' : j.step === 'at' ? '레버를 꾹 누르고 있기' : '';
     else if (j?.kind === 'phone' && j.step !== 'ring') tip = '';
     else if (shift.view === null) { if (j?.kind === 'phone') tip = '전화기를 톡'; else if (j?.kind === 'screen' && shift.want === null) tip = '지직거리는 화면을 톡'; else if (save.clears === 0 && shift.kicks === 0 && since > 0.8 && shift.crew.some((a) => a.state === 'cross')) tip = '길목에 나온 애를 톡'; }
     else if (shift.broken(shift.view)) tip = shift.zoomLeft ? '' : `화면을 톡톡 ${Math.max(0, shift.R.knocks - j.knocks)}번`;
@@ -471,7 +503,7 @@ function hud() {
   } else show(ui.say, mode === 'play' && shift.job?.kind === 'phone' && shift.job.step === 'talk', call?.told ? call.clue : call?.line);
   if (mode === 'out') {
     const a = shift.out;
-    show(ui.card, since > 0.5, `<h2>${WHO[a.who]} 나갔다</h2><p>${[...a.trail.slice(0, -1).map((x) => `${NAMES[CAMS[x.cam]]} 지나`), WAY[CAMS[a.at]]].join(' ')} 탈출</p><p>${Math.ceil(shift.R.length - shift.time)}초만 더 버티면 퇴근이었다</p>`);
+    show(ui.card, since > 0.5, `<h2>${WHO[a.who]} 나갔다</h2><p>${[...a.trail.slice(0, -1).map((x) => `${NAMES[CAMS[x.cam]]} 지나`), WAY[CAMS[a.at]]].join(' ')} 탈출</p><p>${a.tried && !save.caught ? '의자 뒤를 지날 때 톡 하면 잡는다' : `${Math.ceil(shift.R.length - shift.time)}초만 더 버티면 퇴근이었다`}</p>`);
     ui.card.style.top = `calc(var(--u)*${L.big.y + L.big.h + 34})`;
     show(ui.again, since > 0.8, '다시 근무'); ui.again.style.top = `calc(var(--u)*${L.big.y + L.big.h + 190})`;
   } else if (mode === 'clear') {
@@ -488,7 +520,8 @@ function press(p) {
   if (mode === 'call') { const c = call; if (c.t < 0.18 && c.step !== 'ring') return; sound.touch(); if (c.step === 'ring') { c.step = 'pick'; c.t = 0; chairGoal = 0.5; sound.slide(); sound.pick(); } else if (c.step === 'talk') nextLine(); return; }
   if (mode === 'play') {
     const j = shift.job;
-    if (j?.kind === 'power' && j.step === 'off') shift.act();
+    if (shift.chance) { if (shift.chance.step !== 'scene') shift.grab(); else if (save.caught) shift.skip(); }
+    else if (j?.kind === 'power' && j.step === 'off') shift.act();
     else if (j?.kind === 'power' && j.step === 'at') shift.grip(true);
     else if (shift.away()) { if (j.kind === 'phone') { peep.tx = clamp(p.x / W * 2 - 1, -0.7, 0.7); peep.ty = 1 - p.y / L.H * 2; } return; }
     else if (shift.view === null) {
@@ -516,7 +549,7 @@ box.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   if (!e.isPrimary) return;
   const chip = e.target.closest?.('#qa span');
-  if (chip) { sound.touch(); if (chip.dataset.n === 'end') { fresh(LAST); prepare(LAST); ending = {}; fall(); } else { fresh(NIGHT); chairGoal = chair < 0 ? -1 : 1; play(); if (chip.dataset.n === 'raccoon') { shift.jobs = []; shift.chore = 1e9; const e = shift.plan.find((x) => x.kind === 'real' && x.route.length > 1); Object.assign(e, { who: 'raccoon', at: 0.5 }); shift.plan = [e, ...shift.plan.filter((x) => x !== e && x.at > 30)]; } else if (chip.dataset.n !== 'go') { shift.jobs = [{ kind: chip.dataset.n, at: 2 }]; } } return; }
+  if (chip) { sound.touch(); if (chip.dataset.n === 'end') { fresh(LAST); prepare(LAST); ending = {}; fall(); } else { fresh(NIGHT); chairGoal = chair < 0 ? -1 : 1; play(); if (chip.dataset.n === 'raccoon') { shift.jobs = []; shift.chore = 1e9; const e = shift.plan.find((x) => x.kind === 'real' && x.route.length > 1); Object.assign(e, { who: 'raccoon', at: 0.5 }); shift.plan = [e, ...shift.plan.filter((x) => x !== e && x.at > 30)]; } else if (chip.dataset.n === 'chance') { shift.jobs = []; shift.chore = 1e9; setTimeout(() => { if (mode === 'play') { shift.flee(['raccoon', 'rabbit', 'giraffe'][turnOf++ % 3]); shift.take().forEach(handle); } }, 700); } else if (chip.dataset.n !== 'go') { shift.jobs = [{ kind: chip.dataset.n, at: 2 }]; } } return; }
   const b = box.getBoundingClientRect();
   press({ x: (e.clientX - b.left) / b.width * W, y: (e.clientY - b.top) / b.height * L.H });
 });
@@ -535,7 +568,7 @@ function drive(dt) {
   if (mode === 'title') shift.crew.forEach((a) => { a.t += dt; });
   if (mode !== 'play' && Math.abs(chair - chairGoal) > 0.001) { const d = chairGoal - chair, s = dt * 2 / 0.75; chair = Math.abs(d) <= s ? chairGoal : chair + Math.sign(d) * s; }
   const inView = mode === 'play' ? shift.view !== null : mode === 'out';
-  zoomK = clamp(zoomK + (inView ? dt / shift.R.zoom : -dt / shift.R.leave));
+  if (!(mode === 'play' && shift.chance?.step === 'scene')) zoomK = clamp(zoomK + (inView ? dt / shift.R.zoom : -dt / shift.R.leave));
   const j = mode === 'play' ? shift.job : null;
   const turned = j?.kind === 'power' && !['off', 'back', 'light'].includes(j.step);
   side = clamp(side + (turned ? dt : -dt) / shift.R.turnAway);
@@ -565,6 +598,7 @@ function draw(dt) {
     let snow = 0, dim = 0;
     const c = shift.cams[placeOf(i)];
     if (mode === 'play' || mode === 'wait') { if (c.dark > 0 && !(impact && impact.screen === i && clock - impact.at < 0.95)) snow = 1; const f = fuzz(); if (f > 0) snow = Math.max(snow, f); if (shift.lit <= i) { snow = 0; dim = 1; } else if (clock - (litAt[i] ?? -9) < 0.5) snow = Math.max(snow, 1 - (clock - litAt[i]) / 0.5); if (c.crackle > 0) snow = Math.max(snow, Math.min(1, Math.sin(Math.PI * c.crackle / shift.R.blip) * 1.6)); if (c.blip > 0 && !(close && i === zoomOn)) snow = Math.max(snow, Math.min(1, Math.sin(Math.PI * c.blip / shift.R.blip) * 1.3) * 0.9); }
+    if (mode === 'play' && !(i === 0 && zoomOn === 0 && shift.chance?.step === 'scene')) dim = Math.max(dim, spill * 0.6);
     if (mode === 'out') { const t = Math.max(0, since - 0.9) % 3.6; if (i === zoomOn) snow = since < 0.9 ? 0.12 : t < 0.2 ? 0.8 : 0.03; else dim = 0.55; }
     if (mode === 'clear') dim = 0.35;
     if (mode === 'ending') { const E = ending; const at = 0.4 + ((i * 5) % 9) * 0.25; if (E.step === 'fall') { snow = clamp((E.t - at) / 0.12); dim = i === 4 ? 0 : clamp((E.t - at - 0.6) / 0.4) * 0.93; } else { snow = i === 4 ? clamp(1 - E.t / 0.7) * (E.step === 'live' ? 1 : 0) : 1; dim = i === 4 ? 0 : 0.93; if (i !== 4 && woken(i) > 0) { snow = 1 - woken(i); dim = 0; } } }
@@ -589,8 +623,9 @@ function draw(dt) {
   leaning += (leanTo - leaning) * Math.min(1, dt * 7);
   const drift = clamp(chairGoal - chair, -1, 1);
   office.seat(chair + leaning * 0.05, L, zoomK, { t: clock, lean: leaning + drift * 0.8, call: call?.k || ease(lift), raise, turn: turn || spinAt(side * shift.R.turnAway), fear: turn || Math.min(1, side * 4) });
-  office.ringing(clock, (mode === 'call' && call.step === 'ring') || (mode === 'play' && shift.job?.kind === 'phone' && shift.job.step === 'ring'), (!!call && call.k > 0.25) || lift > 0.25);
+  office.ringing(clock, (mode === 'call' && call.step === 'ring') || (mode === 'play' && shift.job?.kind === 'phone' && shift.job.step === 'ring' && !shift.chance), (!!call && call.k > 0.25) || lift > 0.25);
 
+  spill = chase.draw(renderer, L, mode === 'play' ? shift.chance : null, shift.R.chance, clock); office.spill(spill);
   if (live) { renderMirror(); if (woken(WAKE[0]) > 0 || (ending.step === 'stare' && ending.t > 0.4)) for (let j = 0; j < 2; j++) renderWatcher(WAKE[(tick * 2 + j) % 8]); }
   office.guard.shade(dusk());
   office.guard.face.visible = mode !== 'play';
@@ -613,15 +648,16 @@ function warm() {
   L.mon.forEach((_, i) => { const set = viewAt(i); if (set.glass) set.glass.shades.rabbit.visible = true; const c = costumeAt(set.id); if (c) c.root.visible = true; if (i) set.camera.add(boot); boot.visible = true; renderer.setRenderTarget(smallAt(i)); renderer.render(set.scene, set.camera); });
   renderer.setRenderTarget(large); renderer.render(setAt(0).scene, setAt(0).camera); renderer.setRenderTarget(null);
   sets.forEach((set) => set?.glass && Object.values(set.glass.shades).forEach((m) => renderer.initTexture(m.material.map)));
-  office.guard.phone.visible = true; office.expose(true); renderer.compile(office.scene, office.camera); renderer.render(office.scene, office.camera); office.expose(false);
+  chase.warm(setAt(0)); renderer.setRenderTarget(smallAt(0)); renderer.render(setAt(0).scene, viewAt(0).camera); renderer.setRenderTarget(null); chase.warm(); chase.prime(renderer);
+  office.guard.phone.visible = true; office.expose(true); renderer.compile(office.scene, office.camera); renderer.render(office.scene, office.camera); office.expose(false); chase.hide();
   warmed = true;
 }
 
-if (QA) ui.qa.innerHTML = [['go', '바로'], ['screen', '고장'], ['power', '정전'], ['phone', '전화'], ['raccoon', '너구리'], ['end', '엔딩']].map(([n, t]) => `<span data-n="${n}">${t}</span>`).join('');
+if (QA) ui.qa.innerHTML = [['go', '바로'], ['screen', '고장'], ['power', '정전'], ['phone', '전화'], ['raccoon', '너구리'], ['chance', '기회'], ['end', '엔딩']].map(([n, t]) => `<span data-n="${n}">${t}</span>`).join('');
 document.fonts.load('20px Jua', '야간').finally(() => {
   home();
   chair = chairGoal;
   warm();
   requestAnimationFrame(frame);
-  window.__nightShiftProbe?.({ sets, sound, renderer, office, layout: () => L, state: () => ({ mode, night, shift, ending, since, impact, call, zoomK, chair, warmed, side, lift, turn }) });
+  window.__nightShiftProbe?.({ sets, sound, renderer, office, chase, layout: () => L, state: () => ({ mode, night, shift, ending, since, impact, call, zoomK, chair, warmed, side, lift, turn }) });
 });
