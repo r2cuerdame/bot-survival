@@ -70,7 +70,7 @@ export function makeOffice() {
   const spareFuse = group(board, 0.3, -0.645, 0.12); spareFuse.rotation.z = -0.07;
   soft(spareFuse, 0.16, 0.13, 0.05, 0.01, mat('#a79f8b', { roughness: 0.7 })); soft(spareFuse, 0.06, 0.06, 0.04, 0.01, mat('#191719'), 0, -0.01, 0.035, 0.7);
   [0.32, -0.26].forEach((r, i) => { const t = soft(spareFuse, 0.3, 0.045, 0.006, 0.002, mat('#b9a98a', { roughness: 0.85 }), 0, 0, 0.062 + i * 0.004); t.rotation.z = r; });
-  nameplate(spareFuse, '10', 0.11, 0.065, -0.155, 0.005, 0.01);
+  nameplate(spareFuse, '10', 0.12, 0.075, -0.235, -0.022, 0.07);
   for (let i = 0; i < 6; i++) put(board, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-0.4 + i * 0.16, 0.7, 0.12), new THREE.Vector3(-0.34 + i * 0.13, 0.48, 0.17), new THREE.Vector3(-0.42 + i * 0.17, 0.3, 0.12)]), 10, 0.013, 5), mat(['#8e2a2a', '#26344f', '#c9a53a'][i % 3], { roughness: 0.6 }));
   [-0.4, 0.05, 0.3].forEach((x, i) => rod(board, 0.045, 0.045, 3, mat('#4c4f55', { roughness: 0.5, metalness: 0.5 }), x, 2.25 + i * 0.02, 0));
   soft(board, 0.5, 0.5, 0.08, 0.02, mat('#2b2f30', { roughness: 0.6 }), 0, 0.2, 0.12);
