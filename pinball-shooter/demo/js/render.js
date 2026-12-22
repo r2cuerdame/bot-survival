@@ -79,6 +79,7 @@ export function createRenderer(canvas) {
   const shade = shadeStrip();
   const bases = {};
   const warmed = new Set();
+  const rehearsed = new Set();
 
   function base(set, view) {
     const w = Math.round(W * view.scale), h = Math.round(H * view.scale);
@@ -107,6 +108,26 @@ export function createRenderer(canvas) {
     if (cold) g.drawImage(base(cold, view), 0, 0, 8, 8);
   }
 
+  function rehearseTable(set, st, view, t) {
+    if (rehearsed.has(set.n)) return;
+    rehearsed.add(set.n);
+    g.setTransform(view.scale, 0, 0, view.scale, view.ox, view.oy);
+    g.globalAlpha = 0.5;
+    parts.table(st.table, st.boss, t);
+    g.globalAlpha = 1;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  function clipToPixels(x, y, w, h) {
+    const m = g.getTransform();
+    const x0 = Math.round(x * m.a + m.e), y0 = Math.round(y * m.d + m.f);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.beginPath();
+    g.rect(x0, y0, Math.round((x + w) * m.a + m.e) - x0, Math.round((y + h) * m.d + m.f) - y0);
+    g.clip();
+    g.setTransform(m);
+  }
+
   function loading(view) {
     g.setTransform(view.scale, 0, 0, view.scale, view.ox, view.oy);
     g.fillStyle = '#C89B3C';
@@ -131,9 +152,7 @@ export function createRenderer(canvas) {
       });
     };
     g.save();
-    g.beginPath();
-    g.rect(DRUM.x, DRUM.y + 1, DRUM.w, DRUM.h - 1);
-    g.clip();
+    clipToPixels(DRUM.x, DRUM.y + 1, DRUM.w, DRUM.h - 1);
     pane(i, DRUM.y + dy);
     if (f > 0 && i < 3) pane(i + 1, DRUM.y + dy - DRUM.h);
     g.drawImage(shade, DRUM.x, DRUM.y, DRUM.w, DRUM.h);
@@ -191,6 +210,7 @@ export function createRenderer(canvas) {
     if (st.state === 'S2' || want === 2) art.loadSet(3 - want);
     parts.use(set);
     warm(view);
+    rehearseTable(set, st, view, t);
     g.drawImage(base(set, view), view.ox, view.oy);
     g.setTransform(view.scale, 0, 0, view.scale, view.ox, view.oy);
     const p = st.state.includes('>') ? Math.min(1, (t - st.drumAt) / DRUM.turn) : 0;
