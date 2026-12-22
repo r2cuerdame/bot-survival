@@ -14,7 +14,7 @@ OUT = Path(__file__).resolve().parent.parent / 'audio' / 'items'
 
 TARGET = {
     'candlestick_run': -30.0,
-    'glasses_walk': -41.0,
+    'glasses_walk': -37.0,
     'glasses_run': -26.0,
     'clock': -29.0,
     'musicbox_wind': -21.6,

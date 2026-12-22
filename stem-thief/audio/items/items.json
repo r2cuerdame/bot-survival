@@ -32,21 +32,21 @@
    "item": "glasses",
    "action": "walk",
    "seconds": 0.16,
-   "gain": 0.057,
+   "gain": 0.091,
    "vibrate": null
   },
   "glasses_walk_2.wav": {
    "item": "glasses",
    "action": "walk",
    "seconds": 0.16,
-   "gain": 0.06,
+   "gain": 0.096,
    "vibrate": null
   },
   "glasses_walk_3.wav": {
    "item": "glasses",
    "action": "walk",
    "seconds": 0.16,
-   "gain": 0.057,
+   "gain": 0.09,
    "vibrate": null
   },
   "glasses_run_1.wav": {
