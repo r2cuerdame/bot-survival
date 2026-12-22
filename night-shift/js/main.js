@@ -1,512 +1,508 @@
-import { createShift } from './core.js';
+import * as THREE from 'three';
+import { createShift, monitorsFor, CAMS, LAST } from './core.js';
+import { arrange, W } from './layout.js';
+import { makeOffice, FAR } from './office.js';
+import { makeSet, NAMES } from './world.js';
+import { makeAnimal, poseAnimal, makeBoot } from './cast.js';
 import { createSound } from './sound.js';
-import { loadArt, drawAnimal, drawCell, drawBars, drawFoot, drawWatcher } from './art.js';
+import { picture } from './stuff.js';
+import { dress, mudBoot, LINES, PLEA_FROM, MUD_FROM } from './clues.js';
 
 const query = new URLSearchParams(location.search);
 const QA = query.get('qa') === '1';
 const SEED = query.get('seed');
-const canvas = document.getElementById('stage');
-const g = canvas.getContext('2d', { alpha: false });
+const $ = (id) => document.getElementById(id);
+const box = $('frame');
+const canvas = $('stage');
+const ui = Object.fromEntries(['clock', 'tip', 'pow', 'say', 'card', 'again', 'title', 'qa', 'shade', 'last', 'lead', 'go'].map((k) => [k, $(k)]));
 const sound = createSound();
-const KEY = 'nightShift.save';
-const save = { kicks: 0, tries: 0, clears: 0 };
+const KEY = 'nightShift3d.save';
+const save = { kicks: 0, tries: 0, clears: 0, night: 1 };
 try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { save.kicks = 0; }
+save.night = Math.max(1, Math.min(LAST, Math.floor(Number(save.night)) || 1));
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { return; } };
 
-const TINTS = [['#7fc4b2', '#5f9f95', '#8b7a8c'], ['#e0a98f', '#bd8478', '#7d7490'], ['#93a8dc', '#7284bd', '#8a7f86'], ['#c7b57a', '#a39164', '#7a6f8a']];
-const WHO = { rabbit: '토끼', raccoon: '너구리', giraffe: '기린', innocent: '양' };
-const CLUE = {
-  rabbit: ['바닥에 귀를 대고 숟가락질했다', '땅굴로 나갔다'],
-  raccoon: ['자기를 닮은 인형을 만졌다', '인형만 눕혀 두고 나갔다'],
-  giraffe: ['환풍구를 올려다봤다', '환풍구로 나갔다']
+const WHO = { rabbit: '토끼가', raccoon: '너구리가', giraffe: '기린이', sheep: '양이' };
+const WAY = { hall: '복도로', kitchen: '주방으로', stairs: '계단으로', storage: '창고로', vent: '환풍구로', door: '뒷문으로', laundry: '세탁물 통로로', fence: '담장을 넘어' };
+const CALLS = {
+  first: ['오늘부터 나오는 분이죠?', '애들이 방에서 나오면 발로 차 넣으세요.', '한 마리도 나가면 안 됩니다.'],
+  again: ['어제 일은 못 본 걸로 할게요.', '한 마리도 나가면 안 됩니다.'],
+  done: ['고생했어요. 다들 방에 있네요.', '내일은 모니터를 한 대 더 달아 둘게요.'],
+  full: ['고생했어요. 다들 방에 있네요.', '내일은 더 달 모니터가 없어요.'],
+  ...LINES,
+  final: ['오늘은 전화할 일이 없을 거예요.']
 };
-const W = 390;
-let H = 844;
-let scale = 1;
-let L;
+const WRONG = { mop: '청소하던 양이었다', back: '돌아가는 중이었다', room: '방에 잘 있었다', empty: '허공을 찼다', hint: '아직 안 나갔다' };
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+
+const target = (w, h) => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 0, depthBuffer: true });
+const office = makeOffice();
+const sets = CAMS.map(() => null);
+const setAt = (i) => (sets[i] ||= makeSet(CAMS[i]));
+const small = CAMS.map(() => null);
+const smallAt = (i) => (small[i] ||= target(300, 225));
+const large = target(756, 567);
+large.samples = 4;
+const mirror = [target(560, 420), target(560, 420)];
+const spare = target(300, 225);
+const mirrorCam = new THREE.PerspectiveCamera(33, 4 / 3, 0.1, 40);
+const tag = (id, i) => picture(320, 240, (g) => {
+  g.font = '23px Jua'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(0,0,0,.55)';
+  const s = `${i + 1} ${NAMES[id] || id}`; const w = g.measureText(s).width;
+  g.beginPath(); g.roundRect(12, 12, w + 18, 32, 6); g.fill(); g.fillStyle = '#eafff2'; g.fillText(s, 21, 29);
+  g.beginPath(); g.arc(296, 28, 6, 0, 7); g.fillStyle = '#ff5147'; g.fill();
+}, null, false);
+const labels = CAMS.map(tag);
+const tenth = tag('감시실', 9);
+const cast = { rabbit: makeAnimal('rabbit'), raccoon: makeAnimal('raccoon'), giraffe: makeAnimal('giraffe'), sheep: makeAnimal('sheep') };
+const boot = makeBoot();
+
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ease = (x) => { const u = clamp(x); return u * u * (3 - 2 * u); };
+let L = arrange(4);
 let shift = null;
+let night = 1;
 let mode = 'title';
 let clock = 0;
 let since = 0;
+let chair = -1;
+let chairGoal = -1;
+let zoomK = 0;
+let zoomOn = null;
 let shake = 0;
 let impact = null;
-let film = null;
+let call = null;
 let ending = null;
-let foleyAt = [0, 0, 0, 0];
-let cells = [];
-let bigCells = [];
-const cache = [];
-let desk = null;
-let bars = null;
-
-const sheet = (w, h) => { const c = document.createElement('canvas'); c.width = Math.round(w); c.height = Math.round(h); return c; };
-const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
-const ease = (x) => 1 - (1 - clamp(x)) ** 3;
-const inside = (p, r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
-const mixRect = (a, b, k) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, w: a.w + (b.w - a.w) * k, h: a.h + (b.h - a.h) * k });
-
-const statics = Array.from({ length: 4 }, () => {
-  const c = sheet(120, 90);
-  const x = c.getContext('2d');
-  const d = x.createImageData(120, 90);
-  for (let i = 0; i < d.data.length; i += 4) { const v = 40 + Math.random() * 150; d.data[i] = v; d.data[i + 1] = v; d.data[i + 2] = v * 1.08; d.data[i + 3] = 255; }
-  x.putImageData(d, 0, 0);
-  return c;
-});
+let turn = 0;
+let raise = 0;
+let hold = 0;
+let foley = {};
+let tick = 0;
+let wrongWhy = '';
+let tallyFor = -1;
+let warmed = false;
+let added = null;
+let mirrored = false;
 
 function layout() {
-  const vw = innerWidth;
-  const vh = innerHeight;
+  const vw = innerWidth, vh = innerHeight;
   const ratio = clamp(vh / vw, 1.72, 2.3);
   const cw = Math.min(vw, vh / ratio);
-  H = Math.round(W * ratio);
-  const dpr = Math.min(2, devicePixelRatio || 1);
-  canvas.style.width = `${cw}px`;
-  canvas.style.height = `${cw * ratio}px`;
-  canvas.width = Math.round(cw * dpr);
-  canvas.height = Math.round(cw * ratio * dpr);
-  scale = canvas.width / W;
-  const spare = H - 671;
-  const top = 72 + spare * 0.3;
-  const gap = 146 + Math.min(16, spare * 0.09);
-  const mon = [0, 1, 2, 3].map((i) => ({ x: i % 2 ? 206 : 16, y: top + (i >> 1) * gap, w: 168, h: 126 }));
-  const low = top + gap * 2 + 2;
-  L = {
-    top, mon,
-    dead: { x: 26, y: low, w: 116, h: 87 },
-    note: { x: 166, y: low + 4, w: 200, h: 82 },
-    desk: low + 104,
-    big: { x: 16, y: top + 6, w: 358, h: 268.5 },
-    thumbs: [0, 1, 2].map((i) => ({ x: 24 + i * 119, y: top + 306, w: 104, h: 78 }))
-  };
-  desk = null;
-  cells = [];
-  bigCells = [];
-  cache.length = 0;
+  L = arrange(monitorsFor(night), Math.round(W * ratio));
+  box.style.width = `${cw}px`; box.style.height = `${cw * ratio}px`;
+  box.style.setProperty('--u', `${cw / W}px`);
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+  renderer.setSize(cw, cw * ratio, false);
+  office.size(L);
+  office.build(L, L.mon.map((_, i) => smallAt(i).texture), labels);
+  L.mon.forEach((_, i) => dress(setAt(i), night));
+  mudBoot(boot, night);
+  const y = (L.H / 2 - L.base) / 100;
+  mirrorCam.position.set(0.0, y * 0.5 + 1.5, 9.2); mirrorCam.lookAt(0, y * 0.5 + 0.1, 2);
+  ui.tip.style.top = `calc(var(--u)*${L.big.y + L.big.h + 26})`;
+  ui.clock.style.top = `calc(var(--u)*${Math.min(L.mon[0].y, L.big.y) - 62})`;
+  ui.pow.style.top = `calc(var(--u)*${L.big.y + 8})`;
 }
 
-function text(s, x, y, size, color, align = 'center', rot = 0) {
-  g.save(); g.translate(x, y); g.rotate(rot);
-  g.font = `${size}px Jua, sans-serif`; g.textAlign = align; g.textBaseline = 'middle'; g.fillStyle = color; g.fillText(s, 0, 0);
-  g.restore();
+const show = (el, on, html) => { el.hidden = !on; if (on && html !== undefined && el.dataset.v !== html) { el.dataset.v = html; el.innerHTML = html; } };
+
+function fresh(n) {
+  night = n;
+  const rules = n >= LAST ? { length: 13 } : {};
+  shift = createShift({ seed: SEED ? Number(SEED) + save.tries : (Math.random() * 1e9) | 0, shift: n, rules, cover: arrange(monitorsFor(n)).cover });
+  chairGoal = shift.side;
+  impact = null; foley = {}; zoomK = 0; zoomOn = null; turn = 0; raise = 0; ending = null; wrongWhy = ''; added = null;
+  layout();
 }
 
-function cellPicture(i, w) {
-  const list = w > 300 ? bigCells : cells;
-  const tally = save.kicks;
-  if (list[i]?.tally !== tally) {
-    const c = sheet(w * scale, w * 0.75 * scale);
-    const x = c.getContext('2d');
-    x.scale(c.width / 1080, c.width / 1080);
-    drawCell(x, TINTS[i], i === 1 ? tally : 0);
-    list[i] = { c, tally };
-  }
-  return list[i].c;
+function home(n = save.night) {
+  fresh(n); mode = 'title'; since = 0;
+  ui.lead.textContent = n > 1 ? `${n}번째 근무, 모니터 ${monitorsFor(n)}대` : '한 마리도 내보내지 말 것';
+  ui.go.textContent = n > 1 ? '이어서 근무' : '근무 시작';
 }
 
-function flight(x, u) {
-  const fly = clamp(u / 0.26);
-  const fall = clamp((u - 0.26) / 0.3);
-  const drop = fall < 1 ? fall * fall : 1 - Math.sin(clamp((u - 0.56) / 0.2) * Math.PI) * 0.12;
-  const s = 1 - 0.3 * Math.sin(fly * Math.PI / 2) + 0.3 * clamp((u - 0.75) / 0.25);
-  x.translate(540, 480);
-  x.translate(0, -190 * Math.sin(fly * Math.PI / 2) + 190 * drop);
-  x.rotate((1 - fly) * -0.5 + Math.sin(u * 16) * 0.12 * (1 - clamp(u)));
-  const squash = u > 0.2 && u < 0.36 ? 0.24 : 0;
-  x.scale(s * (1 + squash), s * (1 - squash));
-  x.translate(-540, -480);
-}
-
-function paintFeed(x, w, i, room, opt = {}) {
-  const k = w / 1080;
-  x.drawImage(cellPicture(i, w), 0, 0, w, w * 0.75);
-  x.save(); x.scale(k, k);
-  if (impact && impact.room === i && impact.u >= 0) {
-    x.save(); flight(x, impact.u); drawAnimal(x, room.who, 'kicked', 0, clock); x.restore();
-    if (impact.u < 0.3) burst(x, impact.u);
-  } else if (!(impact && impact.room === i && impact.gone)) drawAnimal(x, room.who, opt.state || room.state, opt.act ?? room.act, (opt.t ?? clock) + i * 1.7);
-  if (room.state === 'kicked' && !(impact && impact.room === i)) for (let n = 0; n < 3; n++) { const a = clock * 5 + n * 2.1; star(x, 540 + Math.cos(a) * 120, 330 + Math.sin(a) * 30, 20); }
-  drawBars(x);
-  if (impact && impact.room === i) drawFoot(x, impact.foot);
-  x.restore();
-}
-
-function star(x, a, b, r) { x.beginPath(); for (let i = 0; i < 10; i++) { const q = i / 10 * Math.PI * 2 - Math.PI / 2; const d = i % 2 ? r * 0.45 : r; x.lineTo(a + Math.cos(q) * d, b + Math.sin(q) * d); } x.closePath(); x.fillStyle = '#ffe066'; x.fill(); x.strokeStyle = '#2a1c2b'; x.lineWidth = 6; x.stroke(); }
-
-function burst(x, u) {
-  const r = 150 + u * 700;
-  x.save(); x.globalAlpha = clamp(1 - u / 0.3); x.translate(540, 500);
-  x.beginPath();
-  for (let i = 0; i < 22; i++) { const q = i / 22 * Math.PI * 2; const d = i % 2 ? r * 0.62 : r; x.lineTo(Math.cos(q) * d, Math.sin(q) * d); }
-  x.closePath(); x.fillStyle = '#fff3b0'; x.fill(); x.strokeStyle = '#ff8a3c'; x.lineWidth = 22; x.stroke();
-  x.restore();
-}
-
-function glass(r, dim = 0) {
-  g.save();
-  g.fillStyle = 'rgba(8,4,16,.13)';
-  const step = r.w > 200 ? 4 : 3;
-  for (let y = r.y; y < r.y + r.h; y += step) g.fillRect(r.x, y, r.w, 1.1);
-  const roll = r.y + ((clock * 42) % (r.h + 60)) - 60;
-  g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(r.x, Math.max(r.y, roll), r.w, 34);
-  const v = g.createRadialGradient(r.x + r.w / 2, r.y + r.h / 2, r.h * 0.42, r.x + r.w / 2, r.y + r.h / 2, r.w * 0.68);
-  v.addColorStop(0, 'rgba(8,4,16,0)'); v.addColorStop(1, 'rgba(8,4,16,.62)');
-  g.fillStyle = v; g.fillRect(r.x, r.y, r.w, r.h);
-  g.fillStyle = 'rgba(255,255,255,.1)'; g.beginPath(); g.ellipse(r.x + r.w * 0.28, r.y + r.h * 0.05, r.w * 0.3, r.h * 0.09, -0.12, 0, 7); g.fill();
-  if (dim) { g.fillStyle = `rgba(10,6,18,${dim})`; g.fillRect(r.x, r.y, r.w, r.h); }
-  g.restore();
-}
-
-function casing(r, tone = '#6a6078') {
-  const b = r.w > 200 ? 13 : 9;
-  g.fillStyle = 'rgba(6,3,12,.5)'; g.beginPath(); g.roundRect(r.x - b + 3, r.y - b + 7, r.w + b * 2, r.h + b * 2 + 9, 16); g.fill();
-  const m = g.createLinearGradient(0, r.y - b, 0, r.y + r.h + b + 9);
-  m.addColorStop(0, tone); m.addColorStop(1, '#3a3246');
-  g.fillStyle = m; g.beginPath(); g.roundRect(r.x - b, r.y - b, r.w + b * 2, r.h + b * 2 + 9, 16); g.fill();
-  g.strokeStyle = 'rgba(255,255,255,.16)'; g.lineWidth = 1.5; g.beginPath(); g.roundRect(r.x - b + 2, r.y - b + 2, r.w + b * 2 - 4, r.h + b * 2 + 5, 14); g.stroke();
-  g.fillStyle = '#120c18'; g.beginPath(); g.roundRect(r.x - 3, r.y - 3, r.w + 6, r.h + 6, 12); g.fill();
-}
-
-function screen(r, paint) { g.save(); g.beginPath(); g.roundRect(r.x, r.y, r.w, r.h, r.w > 200 ? 18 : 11); g.clip(); paint(); g.restore(); }
-
-function noise(r, alpha = 1) { g.save(); g.globalAlpha = alpha; g.imageSmoothingEnabled = false; g.drawImage(statics[Math.floor(clock * 18) % 4], r.x, r.y, r.w, r.h); g.restore(); }
-
-function label(r, i) {
-  const s = r.w > 200 ? 15 : 10;
-  const m = Math.floor(clockMinutes());
-  g.save(); g.shadowColor = '#000'; g.shadowBlur = 3;
-  text(`${i + 1}호실`, r.x + s * 0.8, r.y + s, s, '#f4ffe9', 'left');
-  text(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`, r.x + r.w - s * 0.8, r.y + r.h - s, s, '#f4ffe9', 'right');
-  g.restore();
-}
-
-const clockMinutes = () => (shift ? shift.time / shift.R.length * 360 : 0);
-
-function monitor(i, r, room, opt = {}) {
-  if (!opt.bare) casing(r);
-  screen(r, () => {
-    if (room.dark > 0 && !(impact && impact.room === i)) {
-      noise(r);
-      g.fillStyle = 'rgba(10,6,18,.55)'; g.fillRect(r.x, r.y, r.w, r.h);
-      text('신호 없음', r.x + r.w / 2, r.y + r.h / 2, r.w > 200 ? 26 : 17, '#fff');
-    } else if (r.w > 200) { g.save(); g.translate(r.x, r.y); paintFeed(g, r.w, i, room, opt); g.restore(); }
-    else {
-      const f = (cache[i] ||= { c: sheet(168 * scale, 126 * scale), at: -1 });
-      if (clock - f.at > 1 / 15 || clock < f.at) {
-        const x = f.c.getContext('2d');
-        x.setTransform(scale, 0, 0, scale, 0, 0);
-        paintFeed(x, 168, i, room, opt);
-        f.at = clock + i * 0.004;
-      }
-      if (opt.blur) { g.imageSmoothingEnabled = true; const s = (cache[i].s ||= sheet(22, 17)); const x = s.getContext('2d'); x.drawImage(f.c, 0, 0, 22, 17); g.drawImage(s, r.x, r.y, r.w, r.h); }
-      else g.drawImage(f.c, r.x, r.y, r.w, r.h);
-    }
-    glass(r, opt.dim);
-    if (!opt.blur) label(r, i);
+const jobs = [];
+function prepare(n) {
+  if (n > LAST) return;
+  for (let i = 0; i < monitorsFor(n); i++) jobs.push(() => {
+    const set = setAt(i); dress(set, n); dress(set, night);
+    ready(smallAt(i), set.scene, set.camera);
   });
+  jobs.push(() => { mudBoot(boot, n); mudBoot(boot, night); if (n >= MUD_FROM) ready(smallAt(1), setAt(1).scene, setAt(1).camera); });
+  if (n < LAST || mirrored) return;
+  mirrored = true;
+  jobs.push(() => ready(mirror[0], office.scene, mirrorCam), () => { if (mode !== 'ending') renderMirror(true); });
+  WAKE.forEach((i) => jobs.push(() => { if (mode !== 'play') renderWatcher(i, true); }));
+}
+function ready(rt, scene, camera) {
+  scene.traverse((o) => { if (o.material?.map) renderer.initTexture(o.material.map); });
+  renderer.setRenderTarget(rt); renderer.compileAsync(scene, camera); renderer.setRenderTarget(null);
 }
 
-function deskPicture() {
-  if (desk) return desk;
-  desk = sheet(canvas.width, canvas.height);
-  const main = desk.getContext('2d');
-  const x = main;
-  x.scale(scale, scale);
-  const w = x.createLinearGradient(0, 0, 0, L.desk);
-  w.addColorStop(0, '#2c2436'); w.addColorStop(1, '#463a50');
-  x.fillStyle = w; x.fillRect(0, 0, W, H);
-  x.strokeStyle = 'rgba(0,0,0,.2)'; x.lineWidth = 2;
-  for (let y = 0; y < L.desk; y += 34) for (let k = (y / 34) % 2 ? -34 : 0; k < W; k += 68) x.strokeRect(k, y, 68, 34);
-  const glow = x.createRadialGradient(195, L.top + 150, 40, 195, L.top + 150, 330);
-  glow.addColorStop(0, 'rgba(150,220,200,.24)'); glow.addColorStop(1, 'rgba(10,5,20,.45)');
-  x.fillStyle = glow; x.fillRect(0, 0, W, L.desk);
-  const d = x.createLinearGradient(0, L.desk, 0, H);
-  d.addColorStop(0, '#9a6a4c'); d.addColorStop(0.12, '#7c5340'); d.addColorStop(1, '#3f2a2b');
-  x.fillStyle = d; x.fillRect(0, L.desk, W, H - L.desk);
-  x.fillStyle = '#b98461'; x.fillRect(0, L.desk, W, 5);
-  x.strokeStyle = 'rgba(40,20,20,.25)'; for (let i = 0; i < 5; i++) { x.beginPath(); x.moveTo(0, L.desk + 24 + i * 30); x.bezierCurveTo(120, L.desk + 14 + i * 34, 260, L.desk + 40 + i * 26, W, L.desk + 22 + i * 32); x.stroke(); }
-  const y = L.desk + 30;
-  const ink = (f) => { x.fillStyle = f; x.fill(); x.strokeStyle = '#22151f'; x.lineWidth = 3.5; x.lineJoin = 'round'; x.stroke(); };
-  x.beginPath(); x.ellipse(58, y + 52, 46, 10, 0, 0, 7); x.fillStyle = 'rgba(20,8,14,.35)'; x.fill();
-  x.beginPath(); x.ellipse(92, y + 18, 15, 17, 0, 0, 7); x.strokeStyle = '#22151f'; x.lineWidth = 13; x.stroke(); x.strokeStyle = '#e9ddcb'; x.lineWidth = 7; x.stroke();
-  x.beginPath(); x.roundRect(24, y - 10, 64, 62, 12); ink('#e9ddcb');
-  x.beginPath(); x.ellipse(56, y - 8, 30, 8, 0, 0, 7); ink('#4a2c22');
-  x.fillStyle = '#d9727b'; x.beginPath(); x.moveTo(56, y + 38); x.bezierCurveTo(30, y + 18, 46, y + 4, 56, y + 18); x.bezierCurveTo(66, y + 4, 82, y + 18, 56, y + 38); x.fill();
-  if (H > 780) {
-    const q = H - 92;
-    x.beginPath(); x.ellipse(84, q + 34, 62, 13, 0, 0, 7); x.fillStyle = 'rgba(20,8,14,.35)'; x.fill();
-    x.beginPath(); x.ellipse(82, q, 50, 38, 0, 0, 7); ink('#e6a25c');
-    x.beginPath(); x.ellipse(82, q - 5, 44, 31, 0, 0, 7); x.fillStyle = '#f08aa0'; x.fill();
-    x.beginPath(); x.ellipse(82, q - 3, 15, 10, 0, 0, 7); ink('#5a3a30');
-    [[54, -14, '#fff'], [70, -26, '#ffe066'], [98, -25, '#8fd0b5'], [113, -8, '#fff'], [104, 14, '#ffe066'], [60, 11, '#8fd0b5']].forEach(([a, b, c]) => { x.save(); x.translate(a, q + b); x.rotate(a); x.fillStyle = c; x.fillRect(-6, -2, 12, 4); x.restore(); });
-  }
-  for (let i = 0; i < 2; i++) {
-    x.save(); x.translate(226 + i * 78, H + 26); x.rotate(i ? 0.13 : -0.1);
-    x.beginPath(); x.roundRect(-34, -124, 68, 190, 30); ink('#3b2430');
-    x.beginPath(); x.roundRect(-27, -116, 54, 84, 22); x.fillStyle = '#6a4150'; x.fill();
-    for (let n = 0; n < 4; n++) { x.beginPath(); x.roundRect(-23, -106 + n * 17, 46, 8, 4); x.fillStyle = '#2a1720'; x.fill(); }
-    x.restore();
-  }
-  return desk;
-}
+function connect() { if (added && added.at < 0) { added.at = clock; sound.signal(added.cam); } }
 
-function room() {
-  g.drawImage(deskPicture(), 0, 0, W, H);
-  const y = L.top - 41;
-  g.fillStyle = '#17101c'; g.beginPath(); g.roundRect(126, y - 17, 138, 38, 9); g.fill();
-  g.strokeStyle = '#6a6078'; g.lineWidth = 3; g.stroke();
-  const m = Math.floor(clockMinutes());
-  const held = shift && mode === 'play' && shift.rooms.some((r) => r.dark > 0);
-  const lit = !held || clock % 0.5 < 0.25;
-  text(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`, 195, y + 3, 28, lit ? '#ff9f6b' : '#54302c');
-  if (held) text('멈춤', 292, y + 3, 15, '#ff9f6b');
-}
+function phoneCall(lines, then) { mode = 'call'; since = 0; call = { lines, i: -1, t: 0, k: 0, step: 'ring', then, rung: -1 }; }
 
-function deadMonitor(on = 0) {
-  const r = L.dead;
-  casing(r, '#565063');
-  screen(r, () => {
-    g.fillStyle = '#0d0912'; g.fillRect(r.x, r.y, r.w, r.h);
-    if (on > 0) { if (on < 1) noise(r, 1 - on * 0.5); else { g.save(); g.translate(r.x, r.y); watchFeed(r.w, 0, 0); g.restore(); } }
-    glass(r);
-  });
-  if (!on) {
-    g.save(); g.translate(r.x + r.w / 2, r.y + r.h / 2); g.rotate(-0.09);
-    g.fillStyle = '#f0e3b6'; g.fillRect(-32, -16, 64, 34); g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(-12, -23, 24, 12);
-    text('고장', 0, 2, 20, '#7a2f3f'); g.restore();
-  }
-}
-
-function watchFeed(w, turn, hand) {
-  const k = w / 1080;
-  g.save(); g.scale(k, k);
-  const b = g.createLinearGradient(0, 0, 0, 810); b.addColorStop(0, '#2b2438'); b.addColorStop(1, '#15101c');
-  g.fillStyle = b; g.fillRect(0, 0, 1080, 810);
-  for (let i = 0; i < 6; i++) { const x = 90 + (i % 3) * 320; const y = 60 + (i / 3 | 0) * 210; g.fillStyle = '#4a4158'; g.beginPath(); g.roundRect(x, y, 260, 180, 22); g.fill(); g.fillStyle = i === 5 ? '#0c0810' : TINTS[i % 4][0]; g.globalAlpha = 0.75; g.beginPath(); g.roundRect(x + 18, y + 18, 224, 140, 14); g.fill(); g.globalAlpha = 1; }
-  g.fillStyle = '#4b332f'; g.fillRect(0, 560, 1080, 250);
-  drawWatcher(g, turn, hand, clock);
-  g.restore();
-}
-
-function note(lines, big = false) {
-  const r = L.note;
-  g.save(); g.translate(r.x + r.w / 2, r.y + r.h / 2); g.rotate(0.022);
-  g.fillStyle = 'rgba(8,4,12,.35)'; g.fillRect(-r.w / 2 + 3, -r.h / 2 + 5, r.w, r.h);
-  g.fillStyle = '#f6ecc9'; g.fillRect(-r.w / 2, -r.h / 2, r.w, r.h);
-  g.fillStyle = 'rgba(217,114,123,.75)'; g.fillRect(-26, -r.h / 2 - 8, 52, 15);
-  lines.forEach((s, i) => text(s, 0, (i - (lines.length - 1) / 2) * 25 + 4, big && i === 0 ? 24 : 18, i === 0 ? '#3a2430' : '#7a4a50'));
-  g.restore();
-}
-
-function plate(y, h) {
-  g.save(); g.fillStyle = 'rgba(8,4,12,.4)'; g.beginPath(); g.roundRect(25, y + 6, 346, h, 8); g.fill();
-  g.fillStyle = '#f6ecc9'; g.beginPath(); g.roundRect(22, y, 346, h, 8); g.fill();
-  g.strokeStyle = '#c9b88a'; g.lineWidth = 2; g.stroke(); g.restore();
-}
-
-function stamp(s, y, x = 195) {
-  const p = 1 + Math.sin(clock * 5) * 0.025;
-  g.save(); g.translate(x, y); g.rotate(-0.03); g.scale(p, p);
-  g.fillStyle = '#c8434f'; g.beginPath(); g.roundRect(-96, -27, 192, 54, 13); g.fill(); g.strokeStyle = '#7a2230'; g.lineWidth = 4; g.stroke();
-  text(s, 0, 2, 27, '#fff6e0'); g.restore();
-}
-
-const fresh = () => createShift({ seed: SEED ? Number(SEED) + save.tries : (Math.random() * 1e9) | 0 });
-
-function begin() {
+function begin(n) {
   save.tries++; store();
-  shift = fresh(); mode = 'play'; since = 0; impact = null; film = null; ending = null; foleyAt = [0, 0, 0, 0];
-  cache.length = 0;
-  sound.start(); sound.back();
+  fresh(n); prepare(n);
+  sound.stop();
+  if (monitorsFor(n) > monitorsFor(n - 1) && n > 1) added = { cam: monitorsFor(n) - 1, at: -1 };
+  phoneCall(n >= LAST ? CALLS.final : n > 1 ? CALLS[n] : save.tries > 1 ? CALLS.again : CALLS.first, play);
 }
+function play() { connect(); mode = 'play'; since = 0; call = null; shift.chair = chair; shift.side = chairGoal = chair < 0 ? -1 : 1; sound.start(); }
+function retry() { save.tries++; store(); fresh(night); chairGoal = chair < 0 ? -1 : 1; play(); sound.back(); }
+
+function fall() { mode = 'ending'; Object.assign(ending, { step: 'fall', t: 0 }); sound.drone(14); if (chair < 1) { chairGoal = 1; sound.slide(); } }
 
 function finish() {
-  since = 0; impact = null; cache.length = 0;
-  if (shift.over === 'clear') { mode = 'clear'; save.clears++; sound.stop(); sound.clear(); }
-  else { mode = 'out'; film = { room: shift.out, who: shift.rooms[shift.out].who }; sound.stop(); sound.gone(); }
-  store();
+  since = 0; impact = null; sound.stop();
+  if (shift.over === 'clear') {
+    save.clears++;
+    const current = night === save.night;
+    if (current && night < LAST) save.night++;
+    store();
+    if (night >= LAST) { ending = { current }; fall(); return; }
+    sound.clear(); zoomOn = null; mode = 'wait';
+  } else { mode = 'out'; zoomOn = shift.out.at; zoomK = Math.max(zoomK, 0.01); sound.gone(); store(); }
 }
 
 function handle(e) {
-  const r = shift.rooms[e.room];
-  if (e.type === 'look') sound.look(e.room);
-  else if (e.type === 'back') { sound.back(); impact = null; }
-  else if (e.type === 'signal') sound.signal(e.room);
-  else if (e.type === 'kick' || e.type === 'wrong') { impact = { room: e.room, hit: e.type === 'kick', at: clock, foot: 0, u: -1, was: r.state }; sound.swing(); }
+  if (e.type === 'look') { sound.touch(); if (e.slid) sound.slide(); else sound.creak(); }
+  else if (e.type === 'zoom') { sound.look(e.cam); zoomOn = e.cam; }
+  else if (e.type === 'back') { sound.back(); impact = null; wrongWhy = ''; }
+  else if (e.type === 'signal') sound.signal(e.cam);
+  else if (e.type === 'sway') sound.slide();
+  else if (e.type === 'kick' || e.type === 'wrong') {
+    impact = { cam: e.cam, hit: e.type === 'kick', who: e.who, at: clock, u: -1, done: false };
+    if (e.type === 'wrong') wrongWhy = WRONG[e.why] || '';
+    sound.swing();
+  }
+}
+
+const P = new THREE.Vector3(), Q = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), X = new THREE.Vector3(), M = new THREE.Matrix4();
+const HIP = new THREE.Vector3(0.55, -2.2, -0.35);
+const DOORWAY = new THREE.Vector3(1.8, 0, -1.95), DUCT = new THREE.Vector3(-0.35, 0, -1.95);
+
+function seatAnimal(i, a, t) {
+  const set = setAt(i), m = cast[a.who], root = m.root;
+  if (root.parent !== set.scene) set.scene.add(root);
+  root.visible = true; root.scale.setScalar(set.crawl ? 0.98 : i ? 1.32 : 1.2); root.rotation.set(0, 0, 0);
+  const phase = a.slot * 1.9;
+  const flying = impact && impact.cam === i && impact.who === a.who && impact.u >= 0;
+  if (flying && impact.hit) {
+    const u = clamp(impact.u / 0.85), from = a.hitAt ?? a.p;
+    set.place(from, P); set.place(Math.max(0, from - 0.7), Q);
+    root.position.lerpVectors(P, Q, ease(u) * 0.9 + u * 0.1); root.position.y += Math.sin(u * Math.PI) * (set.crawl ? 0.25 : 1.05);
+    root.rotation.set(-u * 9, set.heading(from) + u * 5, u * 3);
+    const q = u < 0.13 ? 1 - Math.sin(u / 0.13 * Math.PI) * 0.35 : 1; root.scale.y *= q;
+    root.visible = u < 1;
+    poseAnimal(m, { mode: 'fly', t }); return;
+  }
+  if (a.state === 'kicked') { root.visible = false; return; }
+  if (i === 0) {
+    const s = set.slots[a.slot];
+    root.position.copy(s);
+    let face = Math.atan2(set.camera.position.x - s.x, set.camera.position.z - s.z) + Math.sin(t * 0.35 + phase) * 0.7;
+    let pose = 'idle';
+    if (a.state === 'hint') {
+      const to = shift.crew.includes(a) && CAMS[a.route[0]] === 'vent' ? DUCT : DOORWAY;
+      const k = ease(a.t / a.dur * 1.25);
+      root.position.lerpVectors(s, to, k); face = Math.atan2(to.x - s.x, to.z - s.z) * 1; pose = k < 0.95 ? 'sneak' : 'hint';
+    } else if (a.state === 'idle' && a.rest > 2) pose = 'dazed';
+    if (pose === 'idle' && a.act && night >= PLEA_FROM && a.who !== 'sheep') { pose = 'plea'; face = Math.atan2(set.camera.position.x - s.x, set.camera.position.z - s.z); }
+    root.rotation.y = face;
+    if (flying) hop(root, m, t); else poseAnimal(m, { mode: pose, t: t + phase, act: a.act });
+    return;
+  }
+  set.place(a.p, root.position);
+  let head = set.heading(a.p), pose = set.crawl ? 'crawl' : 'sneak';
+  if (a.state === 'back') { head += Math.PI; if (!set.crawl) pose = 'back'; }
+  if (a.state === 'mop') {
+    const leaving = a.t > a.dur - 2.4;
+    if (a.t > 2.4 && !leaving) { pose = set.crawl ? 'idle' : 'mop'; head = Math.atan2(set.camera.position.x - root.position.x, set.camera.position.z - root.position.z) + 0.5; } else { pose = 'back'; if (leaving) head += Math.PI; }
+    if (set.crawl) root.scale.multiplyScalar(0.95);
+  }
+  if (a.state === 'gone') root.visible = a.p < 1;
+  root.rotation.y = head;
+  if (flying) hop(root, m, t); else poseAnimal(m, { mode: pose, t: t + phase, act: a.act });
+}
+
+function hop(root, m, t) {
+  const u = clamp(impact.u / 0.4);
+  root.position.y += Math.sin(u * Math.PI) * 0.45; root.rotation.z = Math.sin(u * Math.PI) * 0.5;
+  poseAnimal(m, { mode: u < 1 ? 'fly' : 'dazed', t });
+}
+
+function placeBoot(i) {
+  const set = setAt(i);
+  if (!impact || impact.cam !== i) { boot.visible = false; set.punch(0); return; }
+  const k = (clock - impact.at) / 0.62;
+  if (boot.parent !== set.camera) set.camera.add(boot);
+  const m = impact.who && cast[impact.who].root;
+  if (impact.world === undefined) { P.set(0, 0, 0); if (m && m.parent === set.scene) P.copy(m.position); else if (i) set.place(0.5, P); else P.set(0.3, 0, 0); P.y += set.crawl ? 0.35 : 0.6; impact.world = P.clone(); }
+  set.punch(ease((clock - impact.at) / 0.17) * (1 - ease((clock - impact.at - 0.55) / 0.35)), impact.world);
+  if (k > 1.15) { boot.visible = false; return; }
+  boot.visible = true;
+  impact.spot = set.camera.worldToLocal(impact.world.clone()).multiplyScalar(0.9);
+  const reach = k < 0.27 ? ease(k / 0.27) : 1 - ease((k - 0.42) / 0.6);
+  boot.position.lerpVectors(HIP, impact.spot, 0.12 + 0.88 * clamp(reach));
+  Y.subVectors(HIP, impact.spot).normalize(); Z.set(0, 1, -0.4); X.crossVectors(Y, Z).normalize(); Z.crossVectors(X, Y);
+  boot.quaternion.setFromRotationMatrix(M.makeBasis(X, Y, Z));
+}
+
+function renderFeed(i, rt) {
+  const set = setAt(i);
+  Object.values(cast).forEach((m) => { if (m.root.parent === set.scene) m.root.visible = false; });
+  let open = 0;
+  if (mode === 'out' && i === zoomOn) {
+    const t = Math.max(0, since - 0.9) % 3.6, p = 0.4 + clamp(t / 2.7) * 0.6;
+    seatAnimal(i, { who: shift.out.who, slot: 0, state: p >= 1 ? 'gone' : 'cross', p, t: 1, dur: 5 }, clock * 1.3);
+    open = clamp((p - 0.72) / 0.16);
+  } else {
+    for (const a of shift.crew) {
+      if (a.at !== i || a.state === 'gap' || a.state === 'home') continue;
+      seatAnimal(i, a, clock);
+      if (a.state === 'cross' && a.last) open = Math.max(open, clamp((a.p - 0.72) / 0.16));
+      if (i === 0 && a.state === 'hint' && CAMS[a.route[0]] !== 'vent') open = Math.max(open, clamp(a.t / a.dur * 2.4 - 1.2));
+    }
+    if (i === 0) open = Math.max(open, shift.crew.some((a) => a.state === 'gap' && a.from === 0 && CAMS[a.route[a.leg]] !== 'vent') ? 0.7 : 0);
+  }
+  placeBoot(i);
+  if (i === 0 && tallyFor !== save.kicks) paintTally(set);
+  set.tick(clock + i * 1.7, open);
+  renderer.setRenderTarget(rt); renderer.render(set.scene, set.camera); renderer.setRenderTarget(null);
+}
+
+const BEFORE = 17;
+function paintTally(set) {
+  tallyFor = save.kicks;
+  const n = Math.min(60, BEFORE + save.kicks);
+  const map = picture(400, 224, (g) => {
+    g.strokeStyle = 'rgba(248,243,226,.95)'; g.lineWidth = 8; g.lineCap = 'round';
+    for (let k = 0; k < n; k++) { const f = (k / 5) | 0, c = k % 5, x = 16 + (f % 4) * 98, y = 10 + ((f / 4) | 0) * 74; g.beginPath(); if (c < 4) { g.moveTo(x + c * 19, y); g.lineTo(x + c * 19 + 3, y + 54); } else { g.moveTo(x - 9, y + 43); g.lineTo(x + 70, y + 10); } g.stroke(); }
+  });
+  set.tally.material.map?.dispose(); set.tally.material.map = map; set.tally.material.needsUpdate = true;
+}
+
+const WATCHERS = ['rabbit', 'giraffe', 'raccoon', 'sheep'];
+const WAKE = [5, 1, 7, 3, 0, 8, 2, 6];
+const woken = (i) => ending && ending.step === 'stare' ? clamp((ending.t - 0.9 - WAKE.indexOf(i) * 0.17) / 0.22) : ending?.step === 'black' ? 1 : 0;
+function renderWatcher(i, rehearse) {
+  const set = setAt(i), who = WATCHERS[i % 4], m = cast[who];
+  Object.values(cast).forEach((x) => { if (x.root.parent === set.scene || x.root.parent === set.camera) x.root.visible = false; });
+  boot.visible = false;
+  set.camera.add(m.root);
+  m.root.visible = true; m.root.scale.setScalar(1); m.root.rotation.set(0, 0, 0);
+  m.root.position.set(0, who === 'giraffe' ? -1.82 : who === 'rabbit' ? -1.28 : -1.1, -1.12);
+  poseAnimal(m, { mode: 'stare', t: clock });
+  set.punch(0); set.tick(clock + i * 1.7, 0);
+  renderer.setRenderTarget(rehearse ? spare : smallAt(i)); renderer.render(set.scene, set.camera); renderer.setRenderTarget(null);
+  m.root.visible = false;
+}
+
+const dusk = () => ending?.step === 'raise' ? 1 : ending?.step === 'turn' ? 1 - ease((turn - 0.3) / 0.3) : 0;
+function renderMirror(rehearse) {
+  mirror.reverse();
+  const f = office.frames[4], shown = [f.u.feed.value, f.u.label.value];
+  f.u.feed.value = mirror[1].texture;
+  office.frames.forEach((x) => { x.u.linear.value = 1; });
+  const seen = office.guard.root.visible; office.guard.root.visible = true; office.guard.shade(0);
+  renderer.setRenderTarget(mirror[0]); renderer.render(office.scene, mirrorCam); renderer.setRenderTarget(null);
+  office.guard.root.visible = seen; office.guard.shade(dusk());
+  office.frames.forEach((x) => { x.u.linear.value = 0; });
+  f.u.feed.value = mirror[0].texture;
+  f.u.label.value = tenth;
+  if (rehearse) [f.u.feed.value, f.u.label.value] = shown;
 }
 
 function drivePlay(dt) {
+  if (hold > 0) { hold -= dt; return; }
   shift.update(dt);
   shift.take().forEach(handle);
+  chair = shift.chair; chairGoal = shift.side;
   if (impact) {
-    const p = clock - impact.at;
-    impact.foot = p / 0.62;
-    const before = impact.u;
+    const p = clock - impact.at, before = impact.u;
     impact.u = p - 0.17;
-    if (before < 0 && impact.u >= 0) { shake = 1; save.kicks++; store(); sound.boot(impact.hit); }
-    if (!impact.hit && p > 1 && !impact.cut) { impact.cut = true; sound.cut(impact.room); }
+    if (before < 0 && impact.u >= 0) { shake = 1; if (impact.hit) { save.kicks++; hold = 0.05; } store(); sound.boot(impact.hit); }
+    if (!impact.hit && p > 0.95 && !impact.done) { impact.done = true; sound.cut(impact.cam); }
   }
-  shift.rooms.forEach((r, i) => {
-    if (r.dark > 0 || (impact && impact.room === i) || (r.state !== 'suspicious' && r.state !== 'escape')) return;
-    if (clock < foleyAt[i]) return;
-    foleyAt[i] = clock + (r.state === 'escape' ? 0.36 : 0.7);
-    sound.foley(r.who, i, shift.view === i, r.state === 'escape');
-  });
-  sound.music.eerie = shift.rooms.some((r) => r.state === 'escape') ? 1 : 0;
+  for (const a of shift.crew) {
+    if (!['cross', 'back', 'mop'].includes(a.state) || shift.cams[a.at].dark > 0 || clock < (foley[a.who] || 0)) continue;
+    foley[a.who] = clock + (a.who === 'sheep' ? 0.62 : a.state === 'cross' ? 0.42 : 0.56);
+    sound.foley(a.who, panOf(a.at), shift.view === a.at, CAMS[a.at] === 'vent');
+  }
+  sound.music.eerie = shift.crew.some((a) => a.state === 'cross' && a.last) ? 1 : 0;
   if (shift.over) finish();
 }
 
-function drawPlay() {
-  room();
-  const v = shift.view;
-  if (v === null) {
-    shift.rooms.forEach((r, i) => monitor(i, L.mon[i], r));
-    deadMonitor();
-    if (save.clears === 0 && shift.kicks === 0) note(['수상한 방을 톡']);
-    return;
-  }
-  const k = ease(1 - shift.zoomLeft / shift.R.zoom);
-  g.fillStyle = `rgba(10,6,18,${0.62 * k})`; g.fillRect(0, 0, W, H);
-  const others = shift.rooms.map((r, i) => i).filter((i) => i !== v);
-  others.forEach((i, n) => monitor(i, mixRect(L.mon[i], L.thumbs[n], k), shift.rooms[i], { blur: true, dim: 0.35 }));
-  const r = mixRect(L.mon[v], L.big, k);
-  if (shake > 0) { r.x += Math.sin(clock * 90) * 9 * shake; r.y += Math.cos(clock * 77) * 7 * shake; }
-  casing(r);
-  monitor(v, r, shift.rooms[v], { bare: true });
-  if (impact && !impact.hit && clock - impact.at > 1) screen(r, () => noise(r, clamp((clock - impact.at - 1) / 0.2)));
-  if (impact && impact.u > 0 && impact.u < 0.5) { const s = 1 + ease(impact.u / 0.12) * 0.3; g.save(); g.translate(292, r.y + 62); g.rotate(0.16); g.scale(s, s); g.lineWidth = 10; g.strokeStyle = '#2a1c2b'; g.lineJoin = 'round'; g.font = '46px Jua'; g.textAlign = 'center'; g.strokeText('뻥!', 0, 0); g.fillStyle = '#ffe066'; g.fillText('뻥!', 0, 0); g.restore(); }
-  if (impact) { if (!impact.hit && impact.u > 0.15) say('아직 안 나갔는데…'); }
-  else if (k > 0.9) say(shift.kicks === 0 && shift.rooms[v].who !== 'innocent' && save.clears === 0 ? '빠져나가는 순간에 톡' : '바깥을 누르면 뒤로');
-}
+const panOf = (i) => clamp((L.mon[i].x + L.mon[i].w / 2 - W / 2) / 190, -0.7, 0.7);
 
-function say(s) { const y = L.desk + 106; g.save(); g.shadowColor = '#000'; g.shadowBlur = 6; text(s, 195, y, 23, '#f6ecc9'); g.restore(); }
-
-function drawTitle() {
-  room();
-  shift.rooms.forEach((r, i) => monitor(i, L.mon[i], r));
-  deadMonitor();
-  if (QA) { g.save(); g.fillStyle = '#8fd0b5'; g.fillRect(L.dead.x + 8, L.dead.y + L.dead.h - 16, 100, 25); text('엔딩 보기', L.dead.x + 58, L.dead.y + L.dead.h - 2, 17, '#1d2f2a'); g.restore(); }
-  note(['야간 근무', '아무도 내보내지 말 것'], true);
-  stamp('근무 시작', L.desk + 62, 246);
+function driveCall(dt) {
+  const c = call; c.t += dt;
+  if (c.step === 'ring') {
+    if (Math.floor(c.t / 1.6) !== c.rung && (c.rung >= 0 || sound.audio.state === 'running' || c.t > 0.5)) { c.rung = Math.floor(c.t / 1.6); sound.ring(); }
+    if (c.t > 6.4) { c.step = 'hang'; c.t = 0; }
+  } else if (c.step === 'pick') { c.k = ease(c.t / 0.85); if (c.t > 0.85) nextLine(); }
+  else if (c.step === 'talk') { c.k = 1; if (c.t > 1.0 + c.lines[c.i].length * 0.085) nextLine(); }
+  else if (c.step === 'hang') { c.k = Math.min(c.k, 1 - ease(c.t / 0.6)); if (c.t > 0.65) c.then(); }
 }
-
-function drawOut() {
-  room();
-  g.fillStyle = 'rgba(10,6,18,.66)'; g.fillRect(0, 0, W, H);
-  const lead = since - 1.1;
-  const loop = lead < 0 ? 5 : lead % 5.2;
-  const state = loop < 1.9 ? 'suspicious' : loop < 3.7 ? 'escape' : 'gone';
-  const r = L.big;
-  casing(r);
-  const actor = { who: film.who, state, act: 0, dark: 0 };
-  monitor(film.room, r, actor, { bare: true });
-  screen(r, () => {
-    if (since < 0.22) noise(r);
-    if (lead > 0 && loop < 0.24) noise(r, 0.75);
-    if (lead > 0) { g.fillStyle = 'rgba(10,6,18,.72)'; g.fillRect(r.x, r.y + r.h - 44, r.w, 44); text(state === 'suspicious' ? CLUE[film.who][0] : CLUE[film.who][1], 195, r.y + r.h - 21, 21, state === 'suspicious' ? '#ffe066' : '#fff'); text('녹화 다시 보기', r.x + r.w - 13, r.y + 16, 14, '#ff9f6b', 'right'); }
-  });
-  const y = r.y + r.h + 40;
-  plate(y, 92);
-  text(`${film.room + 1}호실 ${WHO[film.who]}${film.who === 'giraffe' ? '이' : '가'} 나갔다`, 195, y + 32, 27, '#7a2230');
-  text(`${Math.ceil(shift.R.length - shift.time)}초만 더 버티면 퇴근이었다`, 195, y + 66, 18, '#6a4a50');
-  if (since > 0.7) stamp('다시 근무', y + 144);
-}
-
-function drawClear() {
-  room();
-  shift.rooms.forEach((r, i) => monitor(i, L.mon[i], { ...r, dark: 0 }, { state: 'idle', act: r.act }));
-  deadMonitor();
-  g.fillStyle = 'rgba(10,6,18,.5)'; g.fillRect(0, 0, W, H);
-  const y = L.top + 60 + (1 - ease(since / 0.45)) * -420;
-  plate(y, 214);
-  text('첫 근무 끝', 195, y + 40, 32, '#3a2430');
-  text('퇴근 06:00', 195, y + 78, 21, '#6a4a50');
-  g.fillStyle = '#c9b88a'; g.fillRect(50, y + 100, 290, 2);
-  text('제자리로 찬 횟수', 60, y + 130, 20, '#3a2430', 'left'); text(`${shift.kicks}번`, 330, y + 130, 24, '#c8434f', 'right');
-  text('괜히 찬 횟수', 60, y + 166, 20, '#3a2430', 'left'); text(`${shift.wrong}번`, 330, y + 166, 24, '#3a2430', 'right');
-  if (since > 0.8) stamp('한 번 더', y + 270);
-}
+function nextLine() { const c = call; c.i++; c.t = 0; if (c.i >= c.lines.length) { c.step = 'hang'; sound.hang(); } else { c.step = 'talk'; connect(); sound.murmur(c.lines[c.i].length); } }
 
 function driveEnding(dt) {
-  const E = ending;
-  E.t += dt;
-  if (E.step === 'dark' && E.t > 2.2) { E.step = 'on'; E.t = 0; sound.signal(0); sound.drone(9); }
-  if (E.step === 'near') E.hand = clamp(E.t / 0.55);
-  if (E.step === 'turn') { E.turn = clamp(ease((E.t - 0.5) / 3.6)); E.hand = clamp(1 - E.t / 0.8); if (E.t > 8.6) { E.step = 'black'; E.t = 0; } }
+  const E = ending; E.t += dt;
+  if (E.step === 'fall' && E.t > 3.1) { E.step = 'live'; E.t = 0; sound.signal(4); }
+  if (E.step === 'raise') { raise = ease(E.t / 1.1); if (E.t > 1.9) { E.step = 'turn'; E.t = 0; sound.chair(); sound.drone(9); } }
+  if (E.step === 'turn') { raise = 1 - ease(E.t / 1.4); turn = ease((E.t - 0.4) / 4.4); if (E.t > 5) { E.step = 'stare'; E.t = 0; } }
+  if (E.step === 'stare' && E.t > 7.2) { E.step = 'black'; E.t = 0; if (E.current) { save.night = 1; store(); } }
 }
 
-function drawEnding() {
-  const E = ending;
-  room();
-  const still = { state: 'idle', act: 0, t: 2.1 };
-  if (E.step === 'dark' || E.step === 'on') {
-    shift.rooms.forEach((r, i) => monitor(i, L.mon[i], r, E.step === 'on' ? still : {}));
-    deadMonitor(E.step === 'on' ? clamp(E.t / 0.9) : 0);
-    return;
+function report() {
+  mode = 'clear'; since = 0; prepare(night + 1);
+  show(ui.card, true, `<h2 style="color:#3a2430">${night === 1 ? '첫' : `${night}번째`} 근무 끝</h2><p>제자리로 찬 횟수 <b>${shift.kicks}번</b></p><p>괜히 찬 횟수 ${shift.wrong}번</p>${monitorsFor(night + 1) > monitorsFor(night) ? `<p>내일 모니터 <b>${monitorsFor(night + 1)}대</b></p>` : ''}`);
+}
+
+function hud() {
+  const m = Math.floor(shift.time / shift.R.length * 360);
+  const running = ['play', 'out', 'clear', 'wait'].includes(mode) || (mode === 'call' && since >= 0);
+  show(ui.clock, running && mode !== 'ending', `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
+  ui.clock.classList.toggle('held', mode === 'play' && shift.cams.some((c) => c.dark > 0) && clock % 0.5 < 0.25);
+  show(ui.title, mode === 'title');
+  show(ui.qa, QA && mode === 'title');
+  let tip = '';
+  if (mode === 'play') {
+    if (shift.view === null) { if (save.clears === 0 && shift.kicks === 0 && since > 0.8) tip = '길목에 나온 애를 톡'; }
+    else if (impact) tip = !impact.hit && impact.u > 0.15 ? wrongWhy : '';
+    else if (!shift.zoomLeft) tip = save.clears === 0 && shift.kicks === 0 && shift.crew.some((a) => a.at === shift.view && a.state === 'cross') ? '지금 톡!' : '바깥을 누르면 뒤로';
   }
-  const k = E.step === 'near' ? ease(E.t / 0.5) : 1;
-  g.fillStyle = `rgba(10,6,18,${0.7 * k})`; g.fillRect(0, 0, W, H);
-  [0, 1, 2].forEach((i) => monitor(i, mixRect(L.mon[i], L.thumbs[i], k), shift.rooms[i], { ...still }));
-  const r = mixRect(L.dead, L.big, k);
-  casing(r);
-  screen(r, () => { g.save(); g.translate(r.x, r.y); watchFeed(r.w, E.turn, E.hand); g.restore(); glass(r); if (E.t < 0.18 && E.step === 'near') noise(r, 0.5); });
-  if (E.step === 'turn' || E.step === 'black') { g.fillStyle = `rgba(4,2,8,${E.step === 'black' ? 1 : clamp((E.t - 6.2) / 2.2)})`; g.fillRect(0, 0, W, H); }
-  if (E.step === 'black' && E.t > 0.6) { g.globalAlpha = clamp((E.t - 0.6) / 1.2); text('내일도 출근하세요', 195, H * 0.46, 27, '#f6ecc9'); g.globalAlpha = 1; }
+  show(ui.tip, !!tip, tip);
+  ui.tip.style.top = `calc(var(--u)*${mode === 'play' && shift.view === null ? L.H - 84 : L.big.y + L.big.h + 22})`;
+  show(ui.pow, !!impact && impact.hit && impact.u > 0 && impact.u < 0.5);
+  if (mode === 'call') {
+    const c = call;
+    show(ui.say, c.step !== 'hang' && c.step !== 'pick', c.step === 'ring' ? '전화가 온다<small>톡 하면 받기</small>' : `${c.lines[c.i] ?? ''}<small>톡 하면 넘기기</small>`);
+  } else show(ui.say, false);
+  if (mode === 'out') {
+    const a = shift.out;
+    show(ui.card, since > 0.5, `<h2>${WHO[a.who]} 나갔다</h2><p>${[...a.trail.slice(0, -1).map((x) => `${NAMES[CAMS[x.cam]]} 지나`), WAY[CAMS[a.at]]].join(' ')} 탈출</p><p>${Math.ceil(shift.R.length - shift.time)}초만 더 버티면 퇴근이었다</p>`);
+    ui.card.style.top = `calc(var(--u)*${L.big.y + L.big.h + 34})`;
+    show(ui.again, since > 0.8, '다시 근무'); ui.again.style.top = `calc(var(--u)*${L.big.y + L.big.h + 190})`;
+  } else if (mode === 'clear') {
+    ui.card.style.top = `calc(var(--u)*${L.H * 0.3})`;
+    show(ui.again, since > 0.7, '다음 근무'); ui.again.style.top = `calc(var(--u)*${L.H * 0.3 + 206})`;
+  } else { show(ui.card, false); show(ui.again, false); }
+  const E = ending;
+  ui.shade.style.opacity = E ? (E.step === 'black' ? 1 : E.step === 'stare' ? ease((E.t - 4.8) / 2.4) : 0) : 0;
+  ui.last.style.opacity = E?.step === 'black' ? ease((E.t - 0.7) / 1.4) : 0;
 }
 
 function press(p) {
-  if (mode === 'title') {
-    if (QA && inside(p, { x: L.dead.x - 12, y: L.dead.y - 12, w: L.dead.w + 24, h: L.dead.h + 34 })) { mode = 'ending'; ending = { step: 'dark', t: 0, turn: 0, hand: 0 }; sound.stop(); sound.back(); return; }
-    begin(); return;
-  }
+  if (mode === 'title') { sound.touch(); begin(night); return; }
+  if (mode === 'call') { const c = call; if (c.t < 0.18 && c.step !== 'ring') return; sound.touch(); if (c.step === 'ring') { c.step = 'pick'; c.t = 0; chairGoal = 1; sound.slide(); sound.pick(); } else if (c.step === 'talk') nextLine(); return; }
   if (mode === 'play') {
     if (shift.view === null) {
-      const i = L.mon.findIndex((r) => inside(p, { x: r.x - 9, y: r.y - 9, w: r.w + 18, h: r.h + 24 }));
+      const i = L.mon.findIndex((r) => p.x >= r.x - 7 && p.x <= r.x + r.w + 7 && p.y >= r.y - 9 && p.y <= r.y + r.h + 14);
       if (i >= 0) shift.look(i);
-    } else if (inside(p, { x: L.big.x - 10, y: L.big.y - 10, w: L.big.w + 20, h: L.big.h + 26 })) {
-      const x = (p.x - L.big.x) / L.big.w * 1080;
-      const y = (p.y - L.big.y) / L.big.h * 810;
-      if (x > 270 && x < 810 && y > 180 && y < 780) shift.kick();
-    } else shift.back();
+    } else if (p.x >= L.big.x - 8 && p.x <= L.big.x + L.big.w + 8 && p.y >= L.big.y - 8 && p.y <= L.big.y + L.big.h + 8) shift.kick();
+    else shift.back();
     shift.take().forEach(handle);
     return;
   }
-  if ((mode === 'out' && since > 0.7) || (mode === 'clear' && since > 0.8)) { begin(); return; }
+  if (mode === 'out' && since > 0.8) { retry(); return; }
+  if (mode === 'clear' && since > 0.7) { sound.touch(); begin(night + 1); return; }
   if (mode === 'ending') {
-    const E = ending;
-    if (E.step === 'on' && E.t > 0.9 && inside(p, { x: L.dead.x - 12, y: L.dead.y - 12, w: L.dead.w + 24, h: L.dead.h + 34 })) { E.step = 'near'; E.t = 0; sound.look(0); }
-    else if (E.step === 'near' && E.t > 1.1 && inside(p, L.big)) { E.step = 'turn'; E.t = 0; sound.chair(); sound.drone(8); sound.buzz.pulse('tap'); }
-    else if (E.step === 'black' && E.t > 1.6) { mode = 'title'; ending = null; shift = fresh(); since = 0; cache.length = 0; }
+    const E = ending, r = L.mon[4];
+    if (E.step === 'live' && E.t > 0.8 && p.x > r.x - 20 && p.x < r.x + r.w + 20 && p.y > r.y - 20 && p.y < r.y + r.h + 20) { E.step = 'raise'; E.t = 0; sound.touch(); sound.creak(); }
+    else if (E.step === 'black' && E.t > 1.8) home();
   }
 }
 
-canvas.addEventListener('pointerdown', (e) => {
+box.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   if (!e.isPrimary) return;
-  const b = canvas.getBoundingClientRect();
-  press({ x: (e.clientX - b.left) / b.width * W, y: (e.clientY - b.top) / b.height * H });
+  const chip = e.target.closest?.('#qa span');
+  if (chip) { sound.touch(); if (chip.dataset.n === 'end') { fresh(LAST); prepare(LAST); ending = {}; fall(); } else begin(Number(chip.dataset.n)); return; }
+  const b = box.getBoundingClientRect();
+  press({ x: (e.clientX - b.left) / b.width * W, y: (e.clientY - b.top) / b.height * L.H });
 });
-canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('resize', layout);
-sound.audio.attachUnlock(document, () => {});
+const wake = () => { if (sound.audio.state !== 'running') sound.audio.unlock(); };
+['pointerup', 'touchend', 'mousedown', 'keydown'].forEach((n) => document.addEventListener(n, wake, true));
 
-const DRAWS = { title: drawTitle, play: drawPlay, out: drawOut, clear: drawClear, ending: drawEnding };
+function drive(dt) {
+  if (mode === 'play') drivePlay(dt);
+  else if (mode === 'call') driveCall(dt);
+  else if (mode === 'ending') driveEnding(dt);
+  else if (mode === 'wait' && since > 1.3) phoneCall(CALLS.done, report);
+  if (mode === 'title') shift.crew.forEach((a) => { a.t += dt; });
+  if (mode !== 'play' && Math.abs(chair - chairGoal) > 0.001) { const d = chairGoal - chair, s = dt * 2 / 0.75; chair = Math.abs(d) <= s ? chairGoal : chair + Math.sign(d) * s; }
+  const inView = mode === 'play' ? shift.view !== null : mode === 'out';
+  zoomK = clamp(zoomK + (inView ? dt / 0.34 : -dt / 0.32));
+}
+
+function draw(dt) {
+  tick++;
+  const n = office.frames.length, k = ease(zoomK);
+  const close = zoomOn !== null && zoomK > 0;
+  const live = mode === 'ending' && ending.step !== 'fall';
+  office.frames.forEach((f, i) => { f.u.feed.value = close && i === zoomOn ? large.texture : smallAt(i).texture; f.u.lines.value = close && i === zoomOn ? 110 + 70 * k : 110; f.u.time.value = clock + i * 3.1; });
+  if (close) { renderFeed(zoomOn, large); if (tick % 2 === 0) { const i = (tick >> 1) % n; if (i !== zoomOn) renderFeed(i, smallAt(i)); } }
+  else if (!live) { const each = n > 6 ? 3 : 2; for (let j = 0; j < each; j++) { const i = (tick * each + j) % n; renderFeed(i, smallAt(i)); } }
+  office.frames.forEach((f, i) => {
+    let snow = 0, dim = 0;
+    const c = shift.cams[i];
+    if (mode === 'play' || mode === 'wait') { if (c.dark > 0 && !(impact && impact.cam === i && clock - impact.at < 0.95)) snow = 1; if (zoomOn === i && zoomK > 0 && zoomK < 0.5) snow = Math.max(snow, 0.25 * (1 - zoomK * 2)); }
+    if (mode === 'out') { const t = Math.max(0, since - 0.9) % 3.6; if (i === zoomOn) snow = since < 0.9 ? 0.12 : t < 0.2 ? 0.8 : 0.03; else dim = 0.55; }
+    if (mode === 'clear') dim = 0.35;
+    if (mode === 'ending') { const E = ending; const at = 0.4 + ((i * 5) % 9) * 0.25; if (E.step === 'fall') { snow = clamp((E.t - at) / 0.12); dim = i === 4 ? 0 : clamp((E.t - at - 0.6) / 0.4) * 0.93; } else { snow = i === 4 ? clamp(1 - E.t / 0.7) * (E.step === 'live' ? 1 : 0) : 1; dim = i === 4 ? 0 : 0.93; if (i !== 4 && woken(i) > 0) { snow = 1 - woken(i); dim = 0; } } }
+    if (added && added.cam === i) snow = added.at < 0 ? 1 : Math.max(snow, clamp(1 - (clock - added.at) / 0.4));
+    f.u.snow.value = snow; f.u.dim.value = dim;
+    f.led.material.emissiveIntensity = snow > 0.5 ? 0 : 2;
+  });
+  const jolt = shake > 0 ? [Math.sin(clock * 90) * 0.05 * shake * zoomK, Math.cos(clock * 77) * 0.04 * shake * zoomK] : [0, 0];
+  office.aim(zoomOn, k, jolt);
+  if (mode === 'ending' && (ending.step === 'turn' || ending.step === 'stare')) { const q = ease(ending.step === 'stare' ? 1 : ending.t / 5); const g = office.guard.root.position; office.camera.position.x += (g.x - office.camera.position.x) * q * 0.62; office.camera.position.y += (g.y + 0.15 - office.camera.position.y) * q * 0.5; office.camera.position.z = FAR - q * 1.3; }
+  const moving = shift.want !== null && mode === 'play';
+  const leanTo = moving ? (L.mon[shift.want].x + L.mon[shift.want].w / 2 < W / 2 ? 1 : -1) : 0;
+  leaning += (leanTo - leaning) * Math.min(1, dt * 7);
+  const drift = clamp(chairGoal - chair, -1, 1);
+  office.seat(chair + leaning * 0.05, L, zoomK, { t: clock, lean: leaning + drift * 0.8, call: call?.k || 0, raise, turn, fear: turn });
+  office.ringing(clock, mode === 'call' && call.step === 'ring', !!call && call.k > 0.25);
+  office.wash.intensity = 15 + Math.sin(clock * 9) * 0.6;
+  if (live) { renderMirror(); if (woken(WAKE[0]) > 0 || (ending.step === 'stare' && ending.t > 0.4)) for (let j = 0; j < 2; j++) renderWatcher(WAKE[(tick * 2 + j) % 8]); }
+  office.guard.shade(dusk());
+  renderer.render(office.scene, office.camera);
+}
+let leaning = 0;
+
 let last = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000 || 0);
-  last = now;
-  clock += dt;
-  since += dt;
+  last = now; clock += dt; since += dt;
   shake = Math.max(0, shake - dt * 4.5);
-  if (mode === 'play') drivePlay(dt);
-  if (mode === 'ending') driveEnding(dt);
-  sound.pump();
-  g.setTransform(scale, 0, 0, scale, 0, 0);
-  DRAWS[mode]();
+  drive(dt); if (mode !== 'play') jobs.shift()?.(); sound.pump(); draw(dt); hud();
   requestAnimationFrame(frame);
 }
 
-layout();
-shift = fresh();
-Promise.all([loadArt(), document.fonts.load('20px Jua', '야간')]).then(() => { cells = []; bigCells = []; requestAnimationFrame(frame); });
-window.__nightShiftProbe?.({ sound, layout: () => ({ ...L, W, H }), state: () => ({ mode, shift, ending, since, impact }) });
+function warm() {
+  Object.values(cast).forEach((m, k) => { m.stars.visible = true; setAt(k % L.mon.length).scene.add(m.root); });
+  L.mon.forEach((_, i) => { if (i) setAt(i).camera.add(boot); boot.visible = true; renderer.setRenderTarget(smallAt(i)); renderer.render(setAt(i).scene, setAt(i).camera); });
+  renderer.setRenderTarget(large); renderer.render(setAt(0).scene, setAt(0).camera); renderer.setRenderTarget(null);
+  office.guard.phone.visible = true; renderer.compile(office.scene, office.camera);
+  warmed = true;
+}
+
+if (QA) ui.qa.innerHTML = [1, 2, 3, 4, 5, 6, 7].map((n) => `<span data-n="${n}">${monitorsFor(n)}대${n === 7 ? '+' : ''}</span>`).join('') + '<span data-n="end">엔딩</span>';
+document.fonts.load('20px Jua', '야간').finally(() => {
+  home(QA && query.get('shift') ? clamp(Math.floor(Number(query.get('shift'))) || 1, 1, LAST) : save.night);
+  chair = chairGoal;
+  warm();
+  requestAnimationFrame(frame);
+  window.__nightShiftProbe?.({ sets, sound, renderer, office, layout: () => L, state: () => ({ mode, night, shift, ending, since, impact, call, zoomK, chair, warmed }) });
+});
