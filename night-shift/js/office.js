@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mat, glow, box, soft, rod, ball, pill, ring, put, group, picture, speckle, grime, rand } from './stuff.js';
-import { makeGuard, poseGuard } from './cast.js';
+import { makeGuard, poseGuard, makeReach } from './cast.js';
 import { W } from './layout.js';
 
 export const FAR = 7;
@@ -12,7 +12,7 @@ const SCREEN = {
   fragmentShader: `
     precision highp float;
     varying vec2 vUv;
-    uniform sampler2D feed, label; uniform float time, snow, dim, lines, gain, linear, id;
+    uniform sampler2D feed, label; uniform float time, snow, dim, lines, gain, linear, id, glitch;
     float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
     vec3 tone(vec3 c){ c=1.-exp(-c*gain); return pow(c,vec3(.4545)); }
     void main(){
@@ -22,14 +22,17 @@ const SCREEN = {
       float row=floor(uv.y*120.); float tick=floor(time*14.);
       float tear=step(.985,hash(vec2(floor(uv.y*14.),tick+id)))*.012;
       uv.x+=(hash(vec2(row,tick))-.5)*(.0016+snow*.09)+tear;
-      vec3 a; a.r=texture2D(feed,uv+vec2(.0022,0.)).r; a.g=texture2D(feed,uv).g; a.b=texture2D(feed,uv-vec2(.0022,0.)).b;
+      float jump=glitch*(hash(vec2(floor(uv.y*9.),floor(time*5.)+id))-.5)*.16; uv.x+=jump*step(.55,hash(vec2(floor(uv.y*9.),floor(time*3.)))); uv.y=fract(uv.y+glitch*step(.8,hash(vec2(floor(time*1.7),id)))*.23);
+      float sp=.0022+glitch*.02;
+      vec3 a; a.r=texture2D(feed,uv+vec2(sp,0.)).r; a.g=texture2D(feed,uv).g; a.b=texture2D(feed,uv-vec2(sp,0.)).b;
+      a=mix(a,(texture2D(feed,uv+vec2(.03,.02)).rgb+texture2D(feed,uv+vec2(-.03,.02)).rgb+texture2D(feed,uv+vec2(.03,-.02)).rgb+texture2D(feed,uv+vec2(-.03,-.02)).rgb)*.25,glitch*.8);
       a=tone(a); float l=dot(a,vec3(.3,.59,.11));
       a=mix(vec3(l)*vec3(.80,1.06,.95),a*vec3(.95,1.03,.97),.66);
-      float n=hash(uv*vec2(311.,217.)+fract(time)*17.); a+=(n-.5)*.085;
+      float n=hash(uv*vec2(311.,217.)+fract(time)*17.); a+=(n-.5)*(.12+glitch*.3); a=mix(a,vec3(.55,.6,.58)*n+.08,glitch*.75*step(.6,sin(uv.y*31.+time*5.+sin(time*2.3)*3.)*.5+.5)); float spot=smoothstep(.30,.02,length((vUv-vec2(fract(id*.37+.13),fract(id*.61+.2)))*vec2(1.,.8))); a*=1.-.34*spot; a=mix(a,vec3(dot(a,vec3(.33))),.25*spot);
       a=mix(a,vec3(n*.62+.06)*(.75+.25*sin(uv.y*9.+time*7.)),snow);
       a*=.90+.10*sin(uv.y*lines*3.14159);
       float roll=fract(uv.y*.5+time*.09); a+=smoothstep(.97,1.,roll)*.05;
-      a*=1.-.62*pow(clamp(length(q*vec2(.74,.80)),0.,1.),3.2);
+      a*=1.-.86*pow(clamp(length(q*vec2(.76,.82)),0.,1.),2.4);
       vec4 t=texture2D(label,uv); a=mix(a,t.rgb,t.a*(1.-snow*.7));
       a+=vec3(.10,.13,.13)*smoothstep(.75,.0,length((vUv-vec2(.26,.95))*vec2(1.1,3.2)))*.55;
       a*=1.-dim; a=clamp(a,0.,1.);
@@ -42,12 +45,12 @@ export function makeOffice() {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#07060a');
   const camera = new THREE.PerspectiveCamera(50, 0.46, 0.05, 40);
-  scene.add(new THREE.HemisphereLight('#8a9ac0', '#3a2620', 0.95));
-  const wash = new THREE.PointLight('#9fe0d0', 16, 9, 1.8); wash.position.set(0, 1.0, 1.7); scene.add(wash);
-  const top = new THREE.SpotLight('#ffc98f', 105, 0, 0.7, 0.9, 2); top.position.set(1.4, 3.4, 7.6); top.target.position.set(0, -1.6, 2.6); scene.add(top, top.target);
+  scene.add(new THREE.HemisphereLight('#8a9ac0', '#3a2620', 0.42));
+  const wash = new THREE.PointLight('#8fc8bd', 9, 9, 1.8); wash.position.set(0, 1.0, 1.7); scene.add(wash);
+  const top = new THREE.SpotLight('#ffc08a', 62, 0, 0.7, 0.9, 2); top.position.set(1.4, 3.4, 7.6); top.target.position.set(0, -1.6, 2.6); scene.add(top, top.target);
   const rim = new THREE.PointLight('#7fd6ff', 9, 6, 2); rim.position.set(0, -0.4, 1.9); scene.add(rim);
 
-  const ceiling = new THREE.PointLight('#8fb0c8', 14, 7, 1.7); ceiling.position.set(0, 3.6, 1.6); scene.add(ceiling);
+  const ceiling = new THREE.PointLight('#7f9fb8', 5, 7, 1.7); ceiling.position.set(0, 3.6, 1.6); scene.add(ceiling);
   const wallMap = picture(1024, 1024, (g, w, h) => {
     g.fillStyle = '#5f6066'; g.fillRect(0, 0, w, h);
     for (let y = 0; y < 6; y++) for (let x = 0; x < 4; x++) { const v = 84 + rand() * 18; g.fillStyle = `rgb(${v},${v + 1},${v + 8})`; g.fillRect(x * 256 + 3, y * 171 + 3, 250, 165); for (const [a, b] of [[18, 18], [238, 18], [18, 153], [238, 153]]) { g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.arc(x * 256 + a, y * 171 + b, 4, 0, 7); g.fill(); } }
@@ -55,6 +58,23 @@ export function makeOffice() {
   });
   const wall = put(scene, new THREE.PlaneGeometry(11, 11), new THREE.MeshStandardMaterial({ map: wallMap, roughness: 0.9 }), 0, 0, -0.5); wall.castShadow = false;
   const floor = put(scene, new THREE.PlaneGeometry(14, 10), mat('#2a2529', { roughness: 0.6 }), 0, -4.9, 3, -PI / 2); floor.castShadow = false;
+
+  const hemi = scene.children[0];
+  const board = group(scene, -4.4, 0, -0.46);
+  const tin = mat('#59645f', { roughness: 0.55, metalness: 0.45 }), hollow = mat('#1a1d1c', { roughness: 0.8 });
+  soft(board, 1.12, 1.56, 0.2, 0.03, tin); soft(board, 0.98, 1.42, 0.05, 0.02, hollow, 0, 0, 0.09);
+  const door = group(board, -0.56, 0, 0.1); door.rotation.y = -1.9; soft(door, 1.08, 1.5, 0.04, 0.02, tin, 0.54, 0, 0);
+  for (let i = 0; i < 8; i++) { const x = -0.33 + (i % 4) * 0.22, y = -0.28 - (i / 4 | 0) * 0.24; soft(board, 0.16, 0.19, 0.06, 0.01, mat('#d2ccba', { roughness: 0.6 }), x, y, 0.13); soft(board, 0.07, 0.08, 0.05, 0.01, mat('#191719'), x, y - 0.02, 0.17, 0.4); }
+  for (let i = 0; i < 6; i++) put(board, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-0.4 + i * 0.16, 0.7, 0.12), new THREE.Vector3(-0.34 + i * 0.13, 0.48, 0.17), new THREE.Vector3(-0.42 + i * 0.17, 0.3, 0.12)]), 10, 0.013, 5), mat(['#8e2a2a', '#26344f', '#c9a53a'][i % 3], { roughness: 0.6 }));
+  [-0.4, 0.05, 0.3].forEach((x, i) => rod(board, 0.045, 0.045, 3, mat('#4c4f55', { roughness: 0.5, metalness: 0.5 }), x, 2.25 + i * 0.02, 0));
+  soft(board, 0.5, 0.5, 0.08, 0.02, mat('#2b2f30', { roughness: 0.6 }), 0, 0.2, 0.12);
+  const arm = group(board, 0, 0.2, 0.17);
+  soft(arm, 0.07, 0.36, 0.06, 0.02, mat('#8b9299', { metalness: 0.7, roughness: 0.3 }), 0, 0.18, 0.02);
+  pill(arm, 0.055, 0.2, mat('#b3262e', { roughness: 0.35 }), 0, 0.37, 0.03, 0, 0, PI / 2);
+  const pilot = ball(board, 0.035, new THREE.MeshStandardMaterial({ color: '#ff3a24', emissive: '#ff2a14', emissiveIntensity: 0 }), 0.36, 0.52, 0.13);
+  const torch = new THREE.SpotLight('#dbe6ff', 0, 0, 0.3, 0.9, 2); torch.position.set(-3.9, 0.7, 3.4); torch.target.position.set(-4.4, 0.0, -0.4); scene.add(torch, torch.target);
+  const alarm = new THREE.PointLight('#ff3a22', 0, 9, 1.6); alarm.position.set(-2.6, 2.6, 1.2); scene.add(alarm);
+  const reach = makeReach(); reach.root.visible = false; scene.add(reach.root);
 
   const bank = group(scene);
   const desk = group(scene);
@@ -87,7 +107,7 @@ export function makeOffice() {
       put(node, new THREE.BoxGeometry(w + 0.17, h + 0.19, 0.3), casing, 0, -0.012, -0.2);
       put(node, new THREE.BoxGeometry(w + 0.05, h + 0.05, 0.04), inner, 0, 0, -0.04);
       const led = ball(node, 0.018, new THREE.MeshStandardMaterial({ color: '#69ff9a', emissive: '#3dff7f', emissiveIntensity: 2 }), w / 2 - 0.02, -h / 2 - 0.052, -0.04);
-      const screen = put(node, new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({ ...SCREEN, uniforms: { feed: { value: feeds[i] }, label: { value: labels[i] }, time: { value: i * 3.1 }, snow: { value: 0 }, dim: { value: 0 }, lines: { value: 110 }, gain: { value: 2.1 }, linear: { value: 0 }, id: { value: i } } }), 0, 0, 0);
+      const screen = put(node, new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({ ...SCREEN, uniforms: { feed: { value: feeds[i] }, label: { value: labels[i] }, time: { value: i * 3.1 }, snow: { value: 0 }, dim: { value: 0 }, lines: { value: 110 }, gain: { value: 2.1 }, linear: { value: 0 }, glitch: { value: 0 }, id: { value: i } } }), 0, 0, 0);
       screen.castShadow = false;
       frames.push({ node, screen, led, u: screen.material.uniforms });
     });
@@ -131,5 +151,41 @@ export function makeOffice() {
     handset.visible = !taken;
   }
 
-  return { scene, camera, frames, guard, build, aim, size, seat, ringing, wash, top, phone };
+  const power = { wash: wash.intensity, top: top.intensity, rim: rim.intensity, ceiling: ceiling.intensity, hemi: hemi.intensity };
+  const spot = new THREE.Vector3();
+  function turn(kind, k) {
+    if (k <= 0) { camera.rotation.set(0, 0, 0); return; }
+    if (kind === 'power') spot.set(-4.36, 0.02, 2.75); else spot.set(1.36, desk.position.y + 1.05, 3.0);
+    const way = kind === 'power' ? 1 : -1;
+    camera.position.lerp(spot, k);
+    camera.rotation.set(kind === 'power' ? 0 : -0.36 * k, Math.sin(k * PI) * 0.5 * way, 0);
+  }
+  function dark(k, t) {
+    const live = 1 - k, buzz = 1 + sin(t * 9) * 0.04 - (sin(t * 0.7) * sin(t * 2.3 + 1) > 0.9 ? 0.25 : 0);
+    wash.intensity = power.wash * live * buzz; top.intensity = power.top * (0.1 + 0.9 * live); rim.intensity = power.rim * live; ceiling.intensity = power.ceiling * live; hemi.intensity = power.hemi * (0.35 + 0.65 * live);
+    alarm.intensity = k * (7 + sin(t * 2.2) * 2.5); torch.intensity = k * 26; pilot.material.emissiveIntensity = k > 0.1 && t % 1.1 < 0.55 ? 4 : 0.2;
+  }
+  const grab = new THREE.Vector3();
+  let hand = 0;
+  function pull(v, on, t) {
+    arm.rotation.x = 1.95 * (1 - v) + 0.12;
+    hand += ((on ? 1 : 0) - hand) * 0.25;
+    if (hand < 0.02) return;
+    grab.set(0, 0.37, 0.06).applyEuler(arm.rotation).add(arm.position).add(board.position);
+    reach.root.visible = true; reach.root.scale.setScalar(0.86);
+    reach.root.position.set(grab.x + 0.1 + (1 - hand) * 0.5, grab.y - 0.3 - (1 - hand) * 0.7 + (on ? sin(t * 31) * 0.004 : 0), grab.z + 0.2 + (1 - hand) * 0.4);
+    reach.root.rotation.set(-0.42, 0, 0.22); reach.curl(1);
+  }
+  let up = 0;
+  function rap(u, k, want, dt) {
+    up += (want * (k > 0.85 ? 1 : 0) - up) * Math.min(1, dt * 7);
+    if (up < 0.02 || hand > 0.02) { if (hand < 0.02) reach.root.visible = false; return; }
+    const hit = u >= 0 && u < 1 ? Math.sin(Math.min(1, u * 1.7) * PI) : 0;
+    reach.root.visible = true; reach.root.scale.setScalar(0.62);
+    reach.root.position.set(camera.position.x + 0.3 - hit * 0.07, camera.position.y - 0.54 - (1 - up) * 0.7 + hit * 0.13, 0.5 - hit * 0.27);
+    reach.root.rotation.set(-0.12 - hit * 0.42, 0, 0.36); reach.curl(0.55);
+  }
+  const expose = (on) => { reach.root.visible = on; };
+
+  return { scene, camera, frames, guard, build, aim, turn, dark, pull, rap, expose, size, seat, ringing, wash, top, phone };
 }

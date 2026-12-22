@@ -6,12 +6,13 @@ const ROWS = { 4: [2, 2], 5: [1, 2, 2], 6: [2, 2, 2], 7: [1, 3, 3], 8: [2, 3, 3]
 export function arrange(count, H = 844) {
   const rows = ROWS[count];
   const cols = Math.max(...rows);
-  const w = cols === 3 ? 114 : rows.length === 3 ? 148 : 170;
+  const slow = count === 6;
+  const w = cols === 3 ? 114 : slow ? 118 : 170;
   const h = w * 0.75;
-  const gapX = cols === 3 ? 124 : w + 22;
-  const gapY = h + (cols === 3 ? 26 : 23);
+  const gapX = cols === 3 ? 124 : w + (slow ? 34 : 22);
+  const gapY = h + (cols === 3 ? 26 : slow ? 30 : 23);
   const tall = gapY * rows.length;
-  const bottom = Math.max(H * 0.585, 74 + tall);
+  const bottom = Math.max(H * (slow ? 0.56 : 0.585), 74 + tall);
   const mon = [];
   rows.forEach((n, r) => {
     for (let c = 0; c < n; c++) mon.push({ x: W / 2 + (c - (n - 1) / 2) * gapX - w / 2, y: bottom - tall + r * gapY, w, h });
@@ -27,5 +28,6 @@ export function arrange(count, H = 844) {
   });
   const cover = { '-1': [], 1: [] };
   [-1, 1].forEach((s) => hidden(s).forEach((v, i) => v > 0.05 && cover[s].push(i)));
-  return { W, H, mon, base, reach, head, hidden, cover, big: { x: 16, y: H * 0.37 - 134, w: 358, h: 268.5 } };
+  const phone = { x: W / 2 + 78, y: base + 2, w: 110, h: 92 };
+  return { W, H, phone, mon, base, reach, head, hidden, cover, big: { x: 16, y: H * 0.37 - 134, w: 358, h: 268.5 } };
 }

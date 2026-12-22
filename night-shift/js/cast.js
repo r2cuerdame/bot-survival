@@ -159,27 +159,32 @@ export function poseAnimal(a, { mode, t, phase = 0, act = 0, look = 0 }) {
   } else if (mode === 'stare') {
     head.rotation.x = 0.04;
   } else if (mode === 'hint') {
-    lean.rotation.x = 0.22; lean.rotation.z = sin(t * 9) * 0.03;
-    head.rotation.y = sin(t * 3.4) * 1.0;
+    lean.rotation.x = 0.22; lean.rotation.z = sin(t * 2.4) * 0.03;
+    head.rotation.y = sin(t * 1.2) * 1.0;
     arms.forEach((x, i) => { x.g.rotation.x = -1.1; x.g.rotation.z = (i ? -1 : 1) * 0.25; });
     if (giraffe) { neck.rotation.x = 0.5 + sin(t * 2) * 0.1; }
   } else if (mode === 'sneak' || mode === 'back') {
-    const w = t * (mode === 'sneak' ? 7.4 : 5.6) + phase;
+    const w = t * (mode === 'sneak' ? 3.6 : 3.1) + phase;
     legs.forEach((x, i) => { const k = sin(w + i * PI); x.g.rotation.x = k * 0.75; x.g.position.y = 0.36 + max(0, cos(w + i * PI)) * 0.07; });
     lean.position.y = 0.33 + abs(sin(w)) * 0.045;
     if (mode === 'sneak') {
       lean.rotation.x = 0.34;
       arms.forEach((x, i) => { x.g.rotation.x = -1.35 + sin(w + i * PI) * 0.18; x.g.rotation.z = (i ? 1 : -1) * 0.12; });
       neck.rotation.x = giraffe ? 0.62 : -0.1; head.rotation.x = giraffe ? -0.8 : -0.2;
-      head.rotation.y = sin(t * 2.3) * 0.65;
+      head.rotation.y = sin(t * 0.9) * 0.65;
     } else {
       lean.rotation.x = 0.12; head.rotation.x = 0.42; neck.rotation.x = giraffe ? 0.55 : 0.12;
       arms.forEach((x, i) => { x.g.rotation.x = sin(w + i * PI) * 0.3; });
     }
+  } else if (mode === 'hide') {
+    lean.rotation.x = 0.2; lean.position.y = 0.27; head.rotation.y = sin(t * 0.5) * 0.35; head.rotation.x = -0.12;
+    if (giraffe) { neck.rotation.x = 0.3; head.rotation.x = -0.3; }
+    arms.forEach((x, i) => { x.g.rotation.x = -1.2; x.g.rotation.z = (i ? -1 : 1) * 0.2; });
+    legs.forEach((x) => { x.g.rotation.x = 0.2; });
   } else if (mode === 'crawl') {
-    const w = t * 6.4 + phase;
+    const w = t * 3.0 + phase;
     lean.rotation.x = 1.25; lean.position.y = 0.27; lean.position.z = -0.1;
-    neck.rotation.x = giraffe ? -0.15 : -0.5; head.rotation.x = -0.65; head.rotation.y = sin(t * 2.6) * 0.45;
+    neck.rotation.x = giraffe ? -0.15 : -0.5; head.rotation.x = -0.65; head.rotation.y = sin(t * 1.0) * 0.45;
     arms.forEach((x, i) => { x.g.rotation.x = -1.35 + sin(w + i * PI) * 0.55; });
     legs.forEach((x, i) => { x.g.rotation.x = 1.15 + sin(w + i * PI) * 0.35; x.g.position.y = 0.2; });
   } else if (mode === 'mop') {
@@ -196,11 +201,11 @@ export function poseAnimal(a, { mode, t, phase = 0, act = 0, look = 0 }) {
     a.stars.rotation.y = t * 4; a.stars.position.y = giraffe ? 1.7 : 1.15;
   }
   if (a.mop) a.mop.visible = mode !== 'fly';
-  a.ears.forEach((e, i) => { const side = i ? 1 : -1; e.rotation.x = mode === 'sneak' ? 0.35 + sin(t * 9 + i) * 0.08 : sin(t * 2 + i) * 0.07; if (a.who === 'rabbit') e.rotation.z = -side * (0.14 + (i ? 0.22 : 0)); });
+  a.ears.forEach((e, i) => { const side = i ? 1 : -1; e.rotation.x = mode === 'sneak' ? 0.35 + sin(t * 2.6 + i) * 0.08 : sin(t * 2 + i) * 0.07; if (a.who === 'rabbit') e.rotation.z = -side * (0.14 + (i ? 0.22 : 0)); });
   if (a.tail) a.tail.rotation.y = sin(t * 3) * 0.35;
   const shut = (t + a.blink * 3) % (a.blink + 2.2) < 0.13 || mode === 'dazed';
   const wide = mode === 'fly' || mode === 'sneak' || mode === 'crawl';
-  a.eyes.forEach((e) => { e.cap.rotation.x = shut ? 1.1 : wide ? -0.7 : 0.12; e.pupil.rotation.y = mode === 'sneak' ? sin(t * 4.6) * 0.5 : mode === 'stare' || mode === 'plea' ? 0 : s * 0.2; });
+  a.eyes.forEach((e) => { e.cap.rotation.x = shut ? 1.1 : wide ? -0.7 : 0.12; e.pupil.rotation.y = mode === 'sneak' ? sin(t * 1.4) * 0.5 : mode === 'stare' || mode === 'plea' ? 0 : s * 0.2; });
 }
 
 export function makeBoot() {
@@ -223,6 +228,18 @@ function makeHand(parent, side, skin) {
   [[-0.098, 0.1, 0], [-0.034, 0.14, 0.02], [0.034, 0.15, 0.025], [0.098, 0.12, 0.01]].forEach(([x, len, drop]) => pill(hand, 0.027, len, skin, -x * side, -0.29 - drop, 0, 0, 0, -x * side * 1.75));
   pill(hand, 0.031, 0.1, skin, side * 0.135, -0.14, 0, 0, 0, side * 0.75);
   return hand;
+}
+
+export function makeReach() {
+  const root = new THREE.Group();
+  const cloth = mat('#26344f', { roughness: 0.95 }), skin = new THREE.MeshStandardMaterial({ color: '#8f6a55', roughness: 0.85 });
+  const turned = group(root); turned.rotation.x = PI;
+  const wrist = group(turned, 0, 0.4, 0);
+  const palm = makeHand(wrist, 1, skin);
+  pill(turned, 0.085, 0.16, skin, 0, 0.02, 0); pill(turned, 0.135, 1.5, cloth, 0, 0.95, 0.0); ring(turned, 0.125, 0.03, mat('#1a2438'), 0, 0.14, 0, PI / 2);
+  root.traverse((o) => { o.castShadow = false; });
+  const fingers = palm.children.slice(1, 5), rest = fingers.map((f) => f.position.clone());
+  return { root, curl(k) { fingers.forEach((f, i) => { f.rotation.x = k * 1.25; f.position.z = rest[i].z - k * 0.06; f.position.y = rest[i].y + k * 0.05; }); } };
 }
 
 export const BACK = { w: 1.12, top: 0.0 };
