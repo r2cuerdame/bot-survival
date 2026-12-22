@@ -3,6 +3,9 @@ import { LAYOUTS, FLIPPER } from './table.js';
 const X = { T2: 270, 'B2.bell1': 190, 'B2.bell2': 350, PL: 507, GT: 507, RO1: 430, FL: FLIPPER.L.x, FR: FLIPPER.R.x, SL: 118, SR: 422, G1: 60, KS: 60, DR: 270, LED: 270 };
 const SPOTS = LAYOUTS.map((l) => Object.fromEntries([...l.bumpers, ...l.shutters, ...l.pistons].map((p) => [p.id, p.x])));
 
+const CHIME = [1, 1.1892, 1.4983, 2];
+const BELLS = { 'B2.bell1': 'bell.1', 'B2.bell2': 'bell.2' };
+
 const s01 = (jn, lo, hi) => Math.max(0, Math.min(1, (jn - lo) / (hi - lo)));
 
 export const SILENT = new Set([
@@ -48,26 +51,30 @@ export function soundsFor(e, ctx = {}) {
   if (ev === 'shot.graze') return one(ev, { hap: 4 });
   if (ev === 'turntable.turn') return one(ev, { jitter: 0 });
   if (ev === 'turntable.lock') return one(ev);
-  if (ev === 'hand.rise') return one('shutter.rise', { rate: 0.72 });
+  if (ev === 'hand.rise') return one(ev);
   if (ev === 'hand.push') return [
-    { name: 'shutter.hit.low', x, s: 0.4 + 0.6 * s01(e.jn, 60, 1200), hap: 10 },
-    ...Array.from({ length: e.step }, (_, i) => ({ name: 'turntable.lock', x, s: 0.7, at: 0.07 + i * 0.09, rate: 1 + 0.12 * (e.level - e.step + i), jitter: 0 })),
+    { name: 'hand.hit', x, s: 0.4 + 0.6 * s01(e.jn, 60, 1200), hap: 10 },
+    ...Array.from({ length: e.step }, (_, i) => ({ name: 'hand.chime', x, s: 0.8, at: 0.06 + i * 0.1, rate: CHIME[e.level - e.step + i], jitter: 0, twin: true })),
   ];
-  if (ev === 'hand.load') return one('piston.hit', { s: 0.4, rate: 0.8, hap: 5 });
+  if (ev === 'hand.load') return one('hand.slip', { s: 0.75, hap: 5 });
   if (ev === 'hand.twelve') return [
     { name: 'turntable.lock', x, s: 1, rate: 0.7, hap: 35, jitter: 0 },
-    { name: 'rollover.01.pass', x, s: 1, rate: 0.5, at: 0.05, jitter: 0 },
-    { name: 'rollover.01.pass', x, s: 0.9, rate: 0.5, at: 0.5, jitter: 0 },
+    { name: 'tower.strike', x, s: 1, at: 0.05, jitter: 0, twin: true },
+    { name: 'tower.strike', x, s: 0.9, at: 0.65, jitter: 0, twin: true },
   ];
   if (ev === 'steam.vent') return one(ev, { hap: 40 });
   if (ev === 'boss.lift.up') return one(ev, { jitter: 0, hap: [10, 190, 10, 190, 10, 190, 10, 190, 10] });
-  if (ev === 'boss.hit') return one(ev, { s: 0.4 + 0.6 * s01(e.jn, 30, 1200), hap: 18 });
-  if (ev === 'boss.swat') return one('piston.hit', { x: 270, s: 0.8, rate: 0.7, hap: 10 });
+  if (ev === 'boss.hit') {
+    const s = 0.4 + 0.6 * s01(e.jn, 30, 1200);
+    const bell = BELLS[e.part];
+    return bell ? [{ name: bell, x, s, hap: 18, jitter: 0 }, { name: ev, x, s: s * 0.7 }] : one(ev, { s, hap: 18 });
+  }
+  if (ev === 'boss.swat') return one('chime.swat', { x: 270, s: 0.9, hap: 10 });
   if (ev === 'boss.open') return [
-    { name: 'rollover.01.pass', x: 270, s: 1, rate: 0.6, jitter: 0, hap: 20 },
-    { name: 'shutter.drop.low', x: 270, s: 0.8, at: 0.12 },
+    { name: 'bell.1', x: X['B2.bell1'], s: 0.9, jitter: 0, hap: 20 },
+    { name: 'chime.open', x: 270, s: 1, at: 0.1 },
   ];
-  if (ev === 'boss.shut') return one('shutter.drop.low', { x: 270, s: 0.7, rate: 1.2 });
+  if (ev === 'boss.shut') return one('chime.shut', { x: 270, s: 0.9 });
   if (ev === 'boss.block') return one('piston.hit', { s: 0.45, rate: 1.35, hap: 6 });
   if (ev === 'boss.fire') return one('piston.fire', { skip: 0.3 });
   if (ev === 'led.hp.tick') return one(ev, { x: 172 + (e.hp ?? 5) * 20, at: 0.04 });

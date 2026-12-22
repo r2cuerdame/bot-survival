@@ -6,26 +6,31 @@ const BGM = 0.36;
 const BED = { C: { f: 73, rum: 160, db: -3 }, B: { f: 41, rum: 120, db: 2 } };
 
 export function createAudio(sim) {
-  const au = { ctx: null, bank: null, offset: 0, muted: false, played: 0, missing: [], ready: false, haptics: 0 };
+  const au = { ctx: null, bank: null, muted: false, played: 0, missing: [], ready: false, haptics: 0 };
   const holds = {};
   const lastAt = {};
   let hapAt = -1, hapLen = 0;
   let bed = null, knockAt = 0, dieselAt = 0;
 
-  async function load() {
+  async function loadBank(name) {
     const [meta, raw] = await Promise.all([
-      fetch('audio/bank.json').then((r) => r.json()),
-      fetch('audio/bank.mp3').then((r) => r.arrayBuffer()),
+      fetch(`audio/${name}.json`).then((r) => r.json()),
+      fetch(`audio/${name}.mp3`).then((r) => r.arrayBuffer()),
     ]);
     const buf = await au.ctx.decodeAudioData(raw);
     const d = buf.getChannelData(0);
     const lim = Math.min(d.length, Math.round(buf.sampleRate * 0.4));
     let i = 0;
     while (i < lim && Math.abs(d[i]) < 0.3) i++;
-    au.markFound = i < lim;
-    au.offset = i < lim ? i / buf.sampleRate - meta.mark : 0;
-    au.bank = meta.sounds;
-    au.buf = buf;
+    const offset = i < lim ? i / buf.sampleRate - meta.mark : 0;
+    for (const it of Object.values(meta.sounds)) Object.assign(it, { buf, t: it.t + offset });
+    return { sounds: meta.sounds, marked: i < lim };
+  }
+
+  async function load() {
+    const banks = await Promise.all(['bank', 'clock'].map(loadBank));
+    au.markFound = banks.every((b) => b.marked);
+    au.bank = Object.assign({}, ...banks.map((b) => b.sounds));
     au.ready = true;
   }
 
@@ -130,7 +135,7 @@ export function createAudio(sim) {
     lastAt[o.name] = now;
     const it = au.bank[key];
     const src = c.createBufferSource();
-    src.buffer = au.buf;
+    src.buffer = it.buf;
     const j = o.jitter ?? 0.03;
     const rate = (o.rate || 1) * (1 + (Math.random() * 2 - 1) * j);
     src.playbackRate.value = rate;
@@ -147,7 +152,7 @@ export function createAudio(sim) {
     p.connect(au.dry);
     p.connect(au.send[key.endsWith('@B') ? 'B' : 'C']);
     const skip = o.skip || 0;
-    src.start(at, au.offset + it.t + skip, it.d - skip);
+    src.start(at, it.t + skip, it.d - skip);
     au.played++;
     if (o.hold) holds[o.hold] = { src, g };
   }

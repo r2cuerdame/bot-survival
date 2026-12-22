@@ -95,7 +95,7 @@ expect(st.set === 0 && st.boss === st.bosses[0] && st.table === st.tables[0], 'b
 expect(st.shots.length === 0 && !sim.events.some((e) => e.ev === 'boss.fire'), 'clock boss fires no shots');
 const evs = new Set(sim.events.map((e) => e.ev));
 for (const ev of ['hand.rise', 'hand.push', 'hand.load', 'hand.twelve', 'boss.open', 'boss.shut', 'boss.swat', 'boss.block', 'boss.down']) expect(evs.has(ev), `event ${ev}`);
-const bank = JSON.parse(readFileSync(new URL('../audio/bank.json', import.meta.url))).sounds;
+const bank = Object.assign({}, ...['bank', 'clock'].map((n) => JSON.parse(readFileSync(new URL(`../audio/${n}.json`, import.meta.url))).sounds));
 for (const e of sim.events) {
   const list = soundsFor(e, { set: 1 });
   expect(list, `no sound rule for ${e.ev}`);
