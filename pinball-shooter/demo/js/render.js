@@ -114,16 +114,17 @@ export function createRenderer(canvas) {
     g.setTransform(view.scale, 0, 0, view.scale, view.ox, view.oy);
     g.globalAlpha = 0.5;
     parts.table(st.table, st.boss, t);
+    lamp(g, W / 2, H / 2, 4, 1);
     g.globalAlpha = 1;
     g.setTransform(1, 0, 0, 1, 0, 0);
   }
 
   function clipToPixels(x, y, w, h) {
     const m = g.getTransform();
-    const x0 = Math.round(x * m.a + m.e), y0 = Math.round(y * m.d + m.f);
+    const x0 = Math.ceil(x * m.a + m.e), y0 = Math.ceil(y * m.d + m.f);
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.beginPath();
-    g.rect(x0, y0, Math.round((x + w) * m.a + m.e) - x0, Math.round((y + h) * m.d + m.f) - y0);
+    g.rect(x0, y0, Math.floor((x + w) * m.a + m.e) - x0, Math.floor((y + h) * m.d + m.f) - y0);
     g.clip();
     g.setTransform(m);
   }
