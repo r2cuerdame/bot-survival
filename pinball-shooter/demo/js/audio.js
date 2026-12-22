@@ -1,6 +1,8 @@
 import { soundsFor, matFor } from './sound-map.js';
+import { createBgm } from './bgm.js';
 
 const MASTER = 0.95;
+const BGM = 0.36;
 const BED = { C: { f: 73, rum: 160, db: -3 }, B: { f: 41, rum: 120, db: 2 } };
 
 export function createAudio(sim) {
@@ -111,6 +113,7 @@ export function createAudio(sim) {
     bed.roll = loop('bandpass', 900, 0.9);
     bed.rollPan = c.createStereoPanner();
     bed.roll.g.connect(bed.rollPan).connect(au.dry);
+    au.bgm = createBgm(c, au.master, BGM);
   }
 
   const panOf = (x) => Math.max(-0.6, Math.min(0.6, -0.6 + (1.2 * (x - 20)) / 500));
@@ -204,7 +207,9 @@ export function createAudio(sim) {
   });
 
   au.frame = () => {
-    if (!au.ready || au.ctx.state !== 'running') return;
+    if (!au.ctx || au.ctx.state !== 'running') return;
+    au.bgm.frame(sim.stage);
+    if (!au.ready) return;
     const c = au.ctx, t = c.currentTime, st = sim.stage, bo = st.boss;
     const mat = matFor(sim);
     const fighting = bo.mode === 'fight' || bo.mode === 'morph';
