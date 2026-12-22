@@ -4,11 +4,11 @@ export const FACE = { x: 270, y: 222, r: 58 };
 export const BELL = { dx: 80, y: 226, r: 20 };
 export const BOB = { orbit: 80, r: 20 };
 export const ROOF = [[270, 130], [364, 190], [364, 202], [176, 202], [176, 190]];
-export const OPEN_TIME = 18;
+export const OPEN_TIME = 25;
 const CATCH = 0.6;
 const CATCH_SPEED = 1.6;
 const SWING = { 1: 0.5, 2: 0.6, 3: 0.6 };
-const PERIOD = { 1: 2.8, 2: 2.4, 3: 1.9 };
+const PERIOD = { 1: 2.8, 2: 2.4, 3: 2 };
 const SWAT = 380;
 const SWAT_GAP = 0.15;
 const BELL_HP = 3;
@@ -20,7 +20,7 @@ function place(bo, w) {
 }
 
 export const CHIME = {
-  phaseHp: [0, 4, 2, 4],
+  phaseHp: [0, 5, 2, 3],
   lift: { hw: 106, y0: 130, y1: 324 },
   build(bo, weak) {
     Object.assign(bo, { swing: 0, beat: 0, openUntil: -9, coverOpen: false, swatAt: -9, bellHp: [BELL_HP, BELL_HP], bellAt: [-9, -9] });
