@@ -79,7 +79,7 @@ export function createSound() {
       buzz.pulse(hit ? [22, 26, 48] : [40]);
       if (!ready()) return;
       const t = at();
-      tone({ t, f: 175, to: 48, d: 0.24, g: 0.5 }); air({ t, f: 1300, to: 420, d: 0.09, g: 1.3, q: 0.7 });
+      tone({ t, f: 175, to: 48, d: 0.24, g: 0.4 }); air({ t, f: 1300, to: 420, d: 0.09, g: 0.8, q: 0.7 });
       tone({ t, f: 460, to: 190, d: 0.12, g: 0.26, type: 'triangle' });
       if (hit) { tone({ t: t + 0.04, f: 520, to: 1280, d: 0.24, g: 0.17, type: 'triangle' }); tone({ t: t + 0.36, f: 240, to: 90, d: 0.16, g: 0.3 }); air({ t: t + 0.36, f: 900, d: 0.08, g: 0.7 }); [0, 0.1, 0.2].forEach((d, k) => tone({ t: t + 0.5 + d, f: 1500 + k * 210, d: 0.11, g: 0.07, type: 'triangle' })); }
       else { tone({ t: t + 0.08, f: 620, to: 330, d: 0.34, g: 0.17, type: 'triangle' }); tone({ t: t + 0.09, f: 655, to: 345, d: 0.34, g: 0.09, type: 'triangle' }); }

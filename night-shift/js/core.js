@@ -264,7 +264,10 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover } = {}) {
     } else if (kind === 'power') {
       S.job = { kind, step: 'off', t: 0, grip: false, held: 0 };
       S.lit = 0; S.view = null; S.want = null; S.zoomLeft = 0; S.lock = 0;
-    } else S.job = { kind, step: 'ring', t: 0 };
+    } else {
+      S.job = { kind, step: 'ring', t: 0 };
+      if (S.view === null && S.side > 0) { S.side = -1; emit('sway', {}); }
+    }
     emit('job', { kind, cam: S.job.cam });
     return true;
   };
