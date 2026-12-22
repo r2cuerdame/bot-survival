@@ -1,5 +1,5 @@
 import { TABLE } from './turntable.js';
-import { BOSS, VENT, VANE_HALF, COVER_HW } from './boss.js';
+import { BOSS, VENT, VANE_HALF, COVER_HW, CORE_R } from './boss.js';
 import { C, brassGrad, rivet, lamp, gear } from './render.js';
 
 const TAU = Math.PI * 2;
@@ -412,21 +412,21 @@ function drawCore(g, bo, t) {
   const pulse = 0.8 + Math.sin(t * 9) * 0.2;
   g.fillStyle = '#0B0C0E';
   g.beginPath();
-  g.arc(x, y, 28, 0, TAU);
+  g.arc(x, y, CORE_R, 0, TAU);
   g.fill();
   g.strokeStyle = C.brass;
   g.lineWidth = 3;
   g.beginPath();
-  g.arc(x, y, 26, 0, TAU);
+  g.arc(x, y, CORE_R - 2, 0, TAU);
   g.stroke();
-  const core = g.createRadialGradient(x, y, 1, x, y, 22);
+  const core = g.createRadialGradient(x, y, 1, x, y, CORE_R - 6);
   core.addColorStop(0, off > 0.6 ? '#5A2A1A' : '#FFE0A0');
   core.addColorStop(0.35, off > 0.6 ? '#3A170E' : '#FF4210');
   core.addColorStop(1, '#2A120C');
   g.globalAlpha = 1 - (1 - pulse) * (1 - off);
   g.fillStyle = core;
   g.beginPath();
-  g.arc(x, y, 22, 0, TAU);
+  g.arc(x, y, CORE_R - 6, 0, TAU);
   g.fill();
   g.globalAlpha = 1;
   g.save();
@@ -437,7 +437,7 @@ function drawCore(g, bo, t) {
   for (let i = 0; i < 3; i++) {
     g.beginPath();
     g.moveTo(Math.cos((i * TAU) / 3) * 6, Math.sin((i * TAU) / 3) * 6);
-    g.lineTo(Math.cos((i * TAU) / 3) * 20, Math.sin((i * TAU) / 3) * 20);
+    g.lineTo(Math.cos((i * TAU) / 3) * (CORE_R - 8), Math.sin((i * TAU) / 3) * (CORE_R - 8));
     g.stroke();
   }
   g.restore();
@@ -447,7 +447,7 @@ function drawCore(g, bo, t) {
     g.lineWidth = 11;
     g.lineCap = 'butt';
     g.beginPath();
-    g.arc(x, y, 24, mid - VANE_HALF, mid + VANE_HALF);
+    g.arc(x, y, CORE_R - 4, mid - VANE_HALF, mid + VANE_HALF);
     g.stroke();
     g.strokeStyle = t - bo.blockAt < 0.08 ? C.brassHi : C.brass;
     g.lineWidth = 8;
