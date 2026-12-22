@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mat, box, soft, rod, ball, pill, ring, put, group, picture, speckle, grime, rand } from './stuff.js';
+import { PLAN } from './plan.js';
 
 const { PI, sin, cos, max } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -67,48 +68,25 @@ function drum(p, x, z, h = 0.9, c = '#4a5b4a') { const g = group(p, x, 0, z), m 
 function column(p, x, z, h, r = 0.13) { const m = mat('#5a5650', { roughness: 0.8 }); rod(p, r, r, h, m, x, h / 2, z); [0.35, 1.3, 2.2].forEach((y) => y < h && ring(p, r, 0.03, mat('#3d3a37', { roughness: 0.6, metalness: 0.4 }), x, y, z, PI / 2)); rod(p, 0.045, 0.045, h, mat('#6b4a38', { roughness: 0.6 }), x + r + 0.07, h / 2, z + 0.04); }
 function loops(p, a, b, n, sag) { for (let i = 0; i < n; i++) { const o = i * 0.09; put(p, new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(V(a[0], a[1], a[2] + o), V((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - sag - o * 1.6, (a[2] + b[2]) / 2 + o), V(b[0], b[1], b[2] + o)), 14, 0.018, 5), mat(i % 2 ? '#14110f' : '#2b211c', { roughness: 0.7 })); } }
 
-const LAYOUT = {
-  room(p) {
-    coats(p, -1.1, -2.35, 0.2); pile(p, -1.75, 1.35, 0.6, 0.95, 0.4); rack(p, 2.75, -1.75, 0.8, 1.7, -PI / 2);
-    loops(p, [-3.1, 3.0, -1.2], [2.6, 3.0, -0.4], 3, 0.55); carton(p, 1.3, 0, 1.35, 0.5, 0.36, 0.4, 0.5); ball(p, 0.13, mat('#6a5a7a'), 0.2, 0.13, 1.5);
-  },
-  hall(p) {
-    strips(p, 0.45, -2.05, 1.5, 2.6, 0.25); locker(p, -0.98, 0.35, 0.6, 1.36, PI / 2 - 0.2); pile(p, 1.12, -0.35, 0.5, 1.25, 0.2);
-    pile(p, -1.1, -2.7, 0.48, 1.35, 0.1); coats(p, 1.12, -3.3, -0.5); loops(p, [-1.4, 2.75, 0.4], [1.4, 2.8, -0.6], 4, 0.6); column(p, 0.15, -4.4, 2.9, 0.11);
-    pile(p, -0.52, 1.12, 0.58, 1.62, 0.25);
-  },
-  vent(p) {
-    const tin = mat('#6f787d', { roughness: 0.55, metalness: 0.5 }), lint = mat('#5c564c', { roughness: 1 });
-    box(p, 0.66, 0.86, 0.05, tin, -0.54, 0.43, -1.85, 0, 0.08, 0.02); box(p, 0.76, 0.9, 0.05, tin, 0.48, 0.44, -0.5, 0, -0.1, -0.03);
-    box(p, 0.7, 0.5, 0.04, tin, 0.5, 1.12, -1.5, 0.5, 0, 0.2);
-    loops(p, [-0.8, 1.28, -0.9], [0.8, 1.28, -0.2], 4, 0.28); loops(p, [-0.8, 1.28, -2.6], [0.8, 1.25, -2.3], 3, 0.42);
-    for (let i = 0; i < 9; i++) ball(p, 0.08 + rand() * 0.08, lint, -0.75 + rand() * 1.5, 0.05, -3.2 + rand() * 3.6, 1.5, 0.5, 1.2);
-    rod(p, 0.09, 0.09, 1.3, tin, -0.62, 0.65, 0.35); carton(p, -0.42, 0.03, 0.75, 0.34, 0.3, 0.26, 0.4);
-  },
-  door(p) {
-    rack(p, -1.93, 0.72, 0.95, 1.95, 0.32); pile(p, -0.78, 0.72, 0.62, 1.5, 0.3); drum(p, -0.12, 0.86, 0.92); drum(p, 0.42, 1.2, 0.8, '#6e3b30');
-    sheet(p, 0.0, 0.62, 0.55, 2.62, 1.12, -0.75, '#5d6256'); column(p, 0.05, -1.7, 3.1); coats(p, 2.75, -1.1, -0.7); pile(p, -0.75, -1.85, 0.6, 1.6, 0); locker(p, 0.55, -1.92, 0.42, 1.9);
-    loops(p, [-3.1, 2.9, -0.6], [3.0, 2.7, -1.2], 4, 0.55); carton(p, 2.6, 0, 0.3, 0.6, 0.45, 0.5, 0.3);
-  },
-  kitchen(p) {
-    rack(p, -1.86, 0.55, 0.95, 1.9, 0.36); const steel = mat('#7b8489', { metalness: 0.65, roughness: 0.4 });
-    const g = group(p, -0.25, 0, 0.72); g.rotation.y = 0.12; box(g, 1.5, 0.05, 0.6, steel, 0, 0.92, 0); box(g, 1.42, 0.7, 0.03, mat('#3f4a4c', { roughness: 0.7 }), 0, 0.5, 0.2); [[-0.7, -0.25], [0.7, -0.25], [-0.7, 0.25], [0.7, 0.25]].forEach(([x, z]) => rod(g, 0.025, 0.025, 0.92, steel, x, 0.46, z));
-    rod(g, 0.2, 0.18, 0.34, steel, -0.45, 1.12, 0); rod(g, 0.26, 0.24, 0.46, mat('#59606a', { metalness: 0.6, roughness: 0.45 }), 0.1, 1.18, -0.02); carton(g, 0.52, 0.94, 0, 0.34, 0.4, 0.3, 0.2);
-    sheet(p, 0.3, 0.62, 0.52, 2.6, 0.95, -0.85, '#6f6750'); column(p, 0.85, -1.55, 3.1, 0.1); pile(p, 2.65, -1.7, 0.6, 1.5, 0); drum(p, 2.55, 0.5, 0.8, '#5a5f52');
-    loops(p, [-3.1, 2.8, 0.3], [2.4, 2.9, -0.5], 3, 0.5); [-1.5, -1.0, -0.5].forEach((x, i) => { rod(p, 0.012, 0.012, 0.5, steel, x + 0.1, 2.72, 0.4); ball(p, 0.16, mat(i % 2 ? '#6a4634' : '#77604a', { roughness: 1 }), x + 0.1, 2.38, 0.4, 0.8, 1.35, 0.8); });
-  },
-  laundry(p) {
-    rod(p, 0.012, 0.012, 6.2, mat('#2a2522'), 0, 2.35, 0.42, 0, 0, PI / 2);
-    sheet(p, 1.3, 0.42, 0.78, 2.34, 0.62, 0.3, '#7f8884'); sheet(p, 2.25, 0.42, 0.36, 2.34, 0.9, 0.3, '#7d6a63'); sheet(p, -0.55, 0.42, 0.62, 2.34, 0.85, 0.35, '#8d8a76');
-    rod(p, 0.012, 0.012, 6.2, mat('#2a2522'), 0, 2.45, -1.18, 0, 0, PI / 2); sheet(p, 0.9, -1.2, 0.6, 2.44, 1.3, 0, '#6d7680'); sheet(p, -0.5, -1.2, 0.5, 2.44, 1.35, 0, '#85756b');
-    pile(p, 2.85, -1.3, 0.5, 0.9, 0.2); const cart = group(p, 0.95, 0, 0.98); soft(cart, 0.85, 0.5, 0.5, 0.05, mat('#6f6552', { roughness: 1 }), 0, 0.42, 0); for (let i = 0; i < 6; i++) ball(cart, 0.17, mat(['#77736a', '#4a4650', '#6d5a55'][i % 3], { roughness: 1 }), -0.32 + i * 0.13, 0.7 + (i % 2) * 0.06, (i % 3) * 0.08 - 0.08);
-    coats(p, -3.0, -0.6, 0.9); drum(p, -1.35, 1.0, 0.7, '#55656a'); loops(p, [-3, 2.9, 0.9], [3, 2.8, 0.2], 3, 0.3);
-  }
-};
+function tin(p, size, at, turn) { box(p, ...size, mat('#6f787d', { roughness: 0.55, metalness: 0.5 }), ...at, ...turn); }
+function lint(p, n) { const m = mat('#5c564c', { roughness: 1 }); for (let i = 0; i < n; i++) ball(p, 0.08 + rand() * 0.08, m, -0.75 + rand() * 1.5, 0.05, -3.2 + rand() * 3.6, 1.5, 0.5, 1.2); }
+function duct(p, x, z, h, r) { rod(p, r, r, h, mat('#6f787d', { roughness: 0.55, metalness: 0.5 }), x, h / 2, z); }
+function toy(p, x, z, r, c) { ball(p, r, mat(c), x, r, z); }
+function line(p, y, z) { rod(p, 0.012, 0.012, 6.2, mat('#2a2522'), 0, y, z, 0, 0, PI / 2); }
+function counter(p, x, z, ry) {
+  const steel = mat('#7b8489', { metalness: 0.65, roughness: 0.4 }), g = group(p, x, 0, z); g.rotation.y = ry;
+  box(g, 1.5, 0.05, 0.6, steel, 0, 0.92, 0); box(g, 1.42, 0.7, 0.03, mat('#3f4a4c', { roughness: 0.7 }), 0, 0.5, 0.2); [[-0.7, -0.25], [0.7, -0.25], [-0.7, 0.25], [0.7, 0.25]].forEach(([a, b]) => rod(g, 0.025, 0.025, 0.92, steel, a, 0.46, b));
+  rod(g, 0.2, 0.18, 0.34, steel, -0.45, 1.12, 0); rod(g, 0.26, 0.24, 0.46, mat('#59606a', { metalness: 0.6, roughness: 0.45 }), 0.1, 1.18, -0.02); carton(g, 0.52, 0.94, 0, 0.34, 0.4, 0.3, 0.2);
+}
+function sacks(p, x, z, n) { const steel = mat('#7b8489', { metalness: 0.65, roughness: 0.4 }); for (let i = 0; i < n; i++) { rod(p, 0.012, 0.012, 0.5, steel, x + i * 0.5, 2.72, z); ball(p, 0.16, mat(i % 2 ? '#6a4634' : '#77604a', { roughness: 1 }), x + i * 0.5, 2.38, z, 0.8, 1.35, 0.8); } }
+function basket(p, x, z) { const g = group(p, x, 0, z); soft(g, 0.85, 0.5, 0.5, 0.05, mat('#6f6552', { roughness: 1 }), 0, 0.42, 0); for (let i = 0; i < 6; i++) ball(g, 0.17, mat(['#77736a', '#4a4650', '#6d5a55'][i % 3], { roughness: 1 }), -0.32 + i * 0.13, 0.7 + (i % 2) * 0.06, (i % 3) * 0.08 - 0.08); }
+
+const KIND = { carton, pile, rack, strips, sheet, coats, locker, drum, column, loops, tin, lint, duct, toy, line, counter, sacks, basket };
 
 export function clutter(scene, id) {
-  if (!LAYOUT[id]) return null;
+  const rows = PLAN[id]?.props;
+  if (!rows) return null;
   const g = group(scene); g.name = 'clutter';
-  LAYOUT[id](g);
+  for (const [tag, , , kind, ...at] of rows) { const q = group(g); q.name = tag; KIND[kind](q, ...at); }
   return g;
 }
