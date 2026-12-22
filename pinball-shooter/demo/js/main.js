@@ -3,7 +3,7 @@ import { createSim, step, setInput } from './physics.js';
 import { createRenderer } from './render.js';
 import { attachStage, jumpTo } from './stage.js';
 import { createAudio } from './audio.js';
-import { hintFor, keyHelp } from './hint.js';
+import { hintFor, introFor, keyHelp } from './hint.js';
 
 const LANG = (navigator.language || 'en').startsWith('ko') ? 'ko' : 'en';
 const FONT = '"Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
@@ -147,6 +147,35 @@ function drawSidePanel(g) {
   keyHelp(LANG).forEach((line, i) => g.fillText(line, x + w / 2, y + 112 + i * 21));
 }
 
+function ring(g, x, y, r) {
+  g.strokeStyle = `rgba(255,148,40,${0.45 + 0.45 * Math.sin(sim.t * 6)})`;
+  g.lineWidth = 4;
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.stroke();
+}
+
+function drawIntro(g) {
+  if (sim.stats.launches || sim.ball.mode !== 'lane') return;
+  const dpr = view.scale / view.css;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const k = Math.max(0.8, Math.min(1.25, view.css / 0.72));
+  const w = Math.min(268 * k, W * view.css * 0.84), h = 104 * k;
+  const cx = view.ox / dpr + 262 * view.css, y = 555 * view.css - h / 2;
+  g.fillStyle = '#14171B';
+  g.fillRect(cx - w / 2, y, w, h);
+  g.strokeStyle = '#C89B3C';
+  g.lineWidth = 2;
+  g.strokeRect(cx - w / 2, y, w, h);
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  introFor(LANG, view.ch - view.boardBottom >= 56).forEach((line, i) => {
+    g.fillStyle = i ? '#E9CF94' : '#FF9428';
+    g.font = `${i ? 600 : 700} ${Math.round((i ? 14 : 17) * k)}px ${FONT}`;
+    g.fillText(line, cx, y + [24, 56, 81][i] * k, w - 16);
+  });
+}
+
 function drawControls(g) {
   const dpr = view.scale / view.css;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -184,14 +213,12 @@ function drawControls(g) {
   };
   btn(view.cw * 0.17, '◀', sim.flippers.L.held);
   btn(view.cw * 0.83, '▶', sim.flippers.R.held);
+  if (sim.flippers.L.held || sim.flippers.R.held) view.flipped = true;
+  if (!view.flipped && sim.ball.mode === 'field') for (const x of [0.17, 0.83]) ring(g, view.cw * x, cy, br + 5);
   const pull = sim.plunger.held ? Math.min(1, sim.plunger.pull) : 0;
   btn(view.cw * 0.5, '▼', sim.plunger.held);
   if (sim.ball.mode === 'lane' && !sim.plunger.held) {
-    g.strokeStyle = `rgba(255,148,40,${0.45 + 0.45 * Math.sin(sim.t * 6)})`;
-    g.lineWidth = 4;
-    g.beginPath();
-    g.arc(view.cw * 0.5, cy, br + 5, 0, Math.PI * 2);
-    g.stroke();
+    ring(g, view.cw * 0.5, cy, br + 5);
   }
   g.fillStyle = '#E9CF94';
   g.font = `600 13px ${FONT}`;
@@ -231,6 +258,7 @@ function frame(now) {
   render(sim, view);
   drawMute(g);
   drawControls(g);
+  drawIntro(g);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
