@@ -4,6 +4,7 @@ const [W, H, mode = 'exact', out = '', url = ''] = process.argv.slice(2);
 const root = path.resolve(__dirname, '../..');
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 const shift = mode === 'late' ? 0.1 : mode === 'early' ? -0.1 : 0;
+let browser;
 (async () => {
   const srv = http.createServer((q, r) => {
     let f = path.join(root, path.normalize(decodeURIComponent(q.url.split('?')[0])));
@@ -11,7 +12,7 @@ const shift = mode === 'late' ? 0.1 : mode === 'early' ? -0.1 : 0;
     fs.readFile(f, (e, b) => { r.writeHead(e ? 404 : 200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); r.end(b); });
   });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
-  const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', '--use-angle=d3d11', '--enable-gpu'] });
+  const b = browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', '--use-angle=d3d11', '--enable-gpu'] });
   const c = await b.newContext({ viewport: { width: +W, height: +H }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, locale: 'ko-KR' });
   const p = await c.newPage(), errs = [];
   p.on('pageerror', (e) => errs.push(e.message));
@@ -86,4 +87,4 @@ const shift = mode === 'late' ? 0.1 : mode === 'early' ? -0.1 : 0;
   if (r.mode === 'result') { await p.touchscreen.tap(W / 2, H * 0.6); await p.waitForTimeout(400); again = (await st()).mode; }
   console.log(`${W}x${H} ${mode}`, JSON.stringify(r), 'replay', again, 'errors', errs.length, errs.slice(0, 3).join(' | '));
   await b.close(); srv.close();
-})().catch((e) => { console.log('FAIL', String(e).slice(0, 400)); process.exit(1); });
+})().catch(async (e) => { await browser?.close(); console.log('FAIL', String(e).slice(0, 400)); process.exit(1); });

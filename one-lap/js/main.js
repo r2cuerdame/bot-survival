@@ -334,12 +334,12 @@ function frame() {
 
   if (mode === 'load' || mode === 'title') {
     const big = Math.min(W * 0.24, H * 0.13);
-    const y = H * 0.16;
+    const y = Math.max(H * 0.16, 62 + big * 0.6);
     [...'한바퀴'].forEach((ch, i) => {
       const x = cx + [-1.18, 0.12, 1.12][i] * big;
       stage.word(ch, x, y + Math.sin(now * 2.6 + i) * big * 0.05, big, [PAPER, SUN, CORAL][i], { rot: [-0.09, 0.05, 0.1][i] });
     });
-    stage.word('뛴 자리마다 가시가 노래해요', cx, H * 0.255, Math.min(W * 0.052, 21), PAPER);
+    stage.word('뛴 자리마다 가시가 노래해요', cx, Math.max(H * 0.255, y + big * 0.86), Math.min(W * 0.052, 21), PAPER);
     if (mode === 'title') {
       stage.word('탭해서 한 바퀴', cx, H * 0.865, Math.min(W * 0.08, 32), PAPER, { scale: 1 + view.kick * 0.05 });
       if (record >= 0) stage.word(`가장 적게 넘어진 기록 ${record}번`, cx, H * 0.925, Math.min(W * 0.045, 17), SUN);
