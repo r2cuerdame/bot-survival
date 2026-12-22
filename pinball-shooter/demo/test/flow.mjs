@@ -98,7 +98,7 @@ expect(st.set === 0 && sim.bumpers === LAYOUTS[0].bumpers, 'stage 1 layout again
 expect(!sim.events.some((e) => e.ev === 'transitionLoss' || e.ev === 'waitTimeout'), 'no transition loss');
 const evs = sim.events.map((e) => e.ev);
 for (const ev of ['shutter.E1a.drop', 'piston.01.break', 'piston.02.break', 'drum.advance', 'gauge.needle', 'turntable.turn', 'turret.E3a.drop', 'steam.vent', 'boss.lift.up', 'boss.hit', 'boss.phase.2', 'boss.phase.3', 'boss.fire', 'led.hp.tick', 'boss.down', 'scoop.catch', 'wall.shutter.close', 'wall.shutter.latch', 'wall.shutter.open']) expect(evs.includes(ev), `event ${ev}`);
-const bank = JSON.parse(readFileSync(new URL('../audio/bank.json', import.meta.url))).sounds;
+const bank = Object.assign({}, ...['bank', 'clock'].map((n) => JSON.parse(readFileSync(new URL(`../audio/${n}.json`, import.meta.url))).sounds));
 for (const e of sim.events) {
   const list = soundsFor(e);
   expect(list, `no sound rule for ${e.ev}`);
