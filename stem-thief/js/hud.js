@@ -1,8 +1,12 @@
-import { CYCLE, STEMS, STRIKES, TUNE, WINDOWS, windowsFor } from './core.js';
+import { CYCLE, STRIKES, TUNE, safeBeats, trim } from './core.js';
+import { TREASURE } from './stages.js';
 
 const INK = '#140c26';
 const PAPER = '#f3dfb4';
-const TINT = { drums: '#ffa63d', bass: '#ff4d86', lead: '#35cfc9', train: '#8fb0ff' };
+const AMBER = '#ffa63d';
+const CYAN = '#35cfc9';
+const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
+const tint = (kind) => hex(TREASURE[kind].tint);
 const SERIF = 'Hahmlet, serif';
 
 function glyph(g, kind, x, y, s, color) {
@@ -29,7 +33,7 @@ function glyph(g, kind, x, y, s, color) {
     g.moveTo(0.75, -0.85);
     g.lineTo(0.15, -0.4);
     g.stroke();
-  } else if (kind === 'bass') {
+  } else if (kind === 'horn') {
     g.moveTo(-0.7, 0.6);
     g.quadraticCurveTo(0.05, 0.4, 0.2, -0.75);
     g.lineTo(0.85, 0.1);
@@ -38,17 +42,45 @@ function glyph(g, kind, x, y, s, color) {
     g.beginPath();
     g.ellipse(0.55, -0.35, 0.16, 0.56, -0.65, 0, 6.3);
     g.fill();
-  } else if (kind === 'lead') {
-    [0.5, 0.85, 1.2, 0.95, 0.6].forEach((h, i) => g.fillRect(-0.72 + i * 0.3, 0.6 - h, 0.2, h));
-    g.fillRect(-0.8, 0.66, 1.6, 0.18);
-  } else {
-    g.roundRect(-0.6, -0.7, 1.2, 1.15, 0.25);
+  } else if (kind === 'ruby') {
+    for (const [x, y] of [[-0.5, -0.65], [0.5, -0.65], [0.9, -0.15], [0, 0.85], [-0.9, -0.15]]) g.lineTo(x, y);
     g.fill();
-    g.fillStyle = INK;
-    g.fillRect(-0.42, -0.48, 0.36, 0.42);
-    g.fillRect(0.06, -0.48, 0.36, 0.42);
-    g.fillStyle = color;
-    g.fillRect(-0.75, 0.6, 1.5, 0.14);
+  } else if (kind === 'painting') {
+    g.rect(-0.75, -0.8, 1.5, 1.6);
+    g.rect(-0.5, -0.55, 1, 1.1);
+    g.fill('evenodd');
+    g.beginPath();
+    g.arc(0, -0.05, 0.27, 0, 6.3);
+    g.fill();
+  } else if (kind === 'vase') {
+    g.moveTo(-0.35, -0.85);
+    g.lineTo(0.35, -0.85);
+    g.quadraticCurveTo(0.15, -0.45, 0.6, -0.1);
+    g.quadraticCurveTo(0.7, 0.5, 0.28, 0.85);
+    g.lineTo(-0.28, 0.85);
+    g.quadraticCurveTo(-0.7, 0.5, -0.6, -0.1);
+    g.quadraticCurveTo(-0.15, -0.45, -0.35, -0.85);
+    g.fill();
+  } else if (kind === 'statue') {
+    g.ellipse(0, 0.42, 0.6, 0.48, 0, 0, 6.3);
+    g.fill();
+    g.beginPath();
+    g.arc(0, -0.28, 0.42, 0, 6.3);
+    g.fill();
+    g.beginPath();
+    for (const [x, y] of [[-0.42, -0.3], [-0.38, -0.95], [0, -0.6], [0.38, -0.95], [0.42, -0.3]]) g.lineTo(x, y);
+    g.fill();
+  } else if (kind === 'crown') {
+    for (const [x, y] of [[-0.75, 0.6], [-0.9, -0.55], [-0.4, 0], [0, -0.8], [0.4, 0], [0.9, -0.55], [0.75, 0.6]]) g.lineTo(x, y);
+    g.fill();
+  } else {
+    g.ellipse(-0.25, 0.55, 0.36, 0.27, -0.35, 0, 6.3);
+    g.fill();
+    g.fillRect(0, -0.85, 0.16, 1.4);
+    g.beginPath();
+    g.moveTo(0.08, -0.85);
+    g.quadraticCurveTo(0.2, -0.35, 0.65, -0.2);
+    g.stroke();
   }
   g.restore();
 }
@@ -87,7 +119,7 @@ export class Hud {
     const inner = w - 40;
     const px = inner / CYCLE;
     const head = left + px * 1.2;
-    const loud = sim.cover ? sim.cover.loud : true;
+    const loud = sim.cover.loud;
     g.save();
     g.shadowColor = 'rgba(0,0,0,.6)';
     g.shadowBlur = 14;
@@ -109,31 +141,53 @@ export class Hud {
     g.beginPath();
     g.rect(left, y + 5, inner, h - 10);
     g.clip();
-    const merged = windowsFor(sim.present);
-    const rows = STEMS.some((s) => sim.present[s]) ? STEMS : ['train'];
-    const rh = (h - 14) / rows.length;
+    const bands = trim(sim.def.windows, sim.weight);
+    const rh = (h - 14) / 2;
+    const block = (from, to, row, color) => {
+      g.fillStyle = color;
+      g.beginPath();
+      g.roundRect(from + 1.5, y + 7 + row * rh + 1.5, Math.max(1, to - from - 3), rh - 3, 4);
+      g.fill();
+    };
     for (let k = -1; k <= 1; k += 1) {
       const off = head + (k * CYCLE - beat) * px;
-      g.fillStyle = PAPER;
-      for (const [a, b] of merged) g.fillRect(off + a * px, y + 5, (b - a) * px + 0.6, h - 10);
-      rows.forEach((s, i) => {
-        if (s !== 'train' && !sim.present[s]) return;
-        g.fillStyle = TINT[s];
-        for (const [a, b] of WINDOWS[s]) {
-          g.beginPath();
-          g.roundRect(off + a * px + 1.5, y + 7 + i * rh + 1.5, (b - a) * px - 3, rh - 3, 4);
-          g.fill();
+      bands.forEach(([a, b], i) => {
+        const full = sim.def.windows[i][1];
+        g.fillStyle = PAPER;
+        g.fillRect(off + a * px, y + 5, (b - a) * px + 0.6, h - 10);
+        block(off + a * px, off + b * px, 0, AMBER);
+        if (full - b < 0.01) return;
+        g.save();
+        g.beginPath();
+        g.rect(off + b * px + 1, y + 8, (full - b) * px - 1, h - 16);
+        g.clip();
+        g.strokeStyle = 'rgba(255,90,70,.75)';
+        g.lineWidth = 2.5;
+        g.beginPath();
+        for (let q = -h; q < (full - b) * px + h; q += 8) {
+          g.moveTo(off + b * px + q, y + h);
+          g.lineTo(off + b * px + q + h, y);
         }
+        g.stroke();
+        g.restore();
       });
     }
+    if (sim.until > 0) {
+      const [from, to] = [head + (sim.from - sim.beat) * px, head + (sim.until - sim.beat) * px];
+      g.fillStyle = PAPER;
+      g.fillRect(from, y + 5, to - from, h - 10);
+      for (let k = -1; k <= 1; k += 1) {
+        const off = head + (k * CYCLE - beat) * px;
+        for (const [a, b] of bands) block(off + a * px, off + b * px, 0, AMBER);
+      }
+      block(from, to, 1, CYAN);
+    }
     g.restore();
-    rows.forEach((s, i) => {
-      const cy = y + 7 + i * rh + rh / 2;
-      const on = s === 'train' || sim.present[s];
-      g.globalAlpha = on ? 1 : 0.22;
-      glyph(g, s, x + 18, cy, rows.length === 1 ? 11 : 6.6, on ? TINT[s] : '#ffffff');
-      g.globalAlpha = 1;
-    });
+    const playing = sim.until > 0;
+    glyph(g, 'drums', x + 18, y + 7 + rh / 2, 8, AMBER);
+    g.globalAlpha = playing || sim.horns.some((q) => q.state === 'ready') ? 1 : 0.22;
+    glyph(g, 'horn', x + 18, y + 7 + rh * 1.5, 8, playing ? CYAN : '#8f86b8');
+    g.globalAlpha = 1;
     g.fillStyle = loud ? '#ffffff' : '#ff3a2e';
     g.fillRect(head - 1.5, y - 1, 3, h + 2);
     g.beginPath();
@@ -176,6 +230,50 @@ export class Hud {
     }
   }
 
+  loot(sim, now) {
+    const g = this.g;
+    const y = this.top + 95;
+    sim.items.forEach((i, n) => {
+      const x = 120 + n * 29;
+      g.strokeStyle = i.main ? '#f4c873' : 'rgba(201,143,66,.45)';
+      g.lineWidth = i.main ? 2.5 : 1.5;
+      g.fillStyle = 'rgba(20,10,34,.8)';
+      g.beginPath();
+      g.arc(x, y, i.main ? 13 : 11, 0, 6.3);
+      g.fill();
+      g.stroke();
+      g.globalAlpha = i.taken ? 1 : i.main ? 0.55 + 0.2 * Math.sin(now * 4) : 0.4;
+      glyph(g, i.kind, x, y, i.main ? 7.5 : 6.5, i.taken ? tint(i.kind) : '#e9dcff');
+      g.globalAlpha = 1;
+    });
+    const safe = safeBeats(sim.def.windows, sim.weight);
+    const text = sim.tempo > 1 ? `빠르기 ${sim.tempo.toFixed(2)}` : `안전 ${safe}박`;
+    g.font = `700 13px ${SERIF}`;
+    g.textAlign = 'right';
+    g.fillStyle = sim.tempo > 1 || sim.weight >= 3 ? '#ff8a6a' : '#f1dcae';
+    g.fillText(text, Math.min(this.w - 14, 330), y + 5);
+  }
+
+  horns(sim, world, now) {
+    const g = this.g;
+    for (const h of sim.horns) {
+      if (h.state === 'dead') continue;
+      const at = world.project(h.x, 1.95, h.z);
+      const on = h.state === 'on';
+      const y = at.y - 8 + Math.sin(now * 3 + h.x) * 2.5;
+      g.fillStyle = 'rgba(20,10,34,.88)';
+      g.beginPath();
+      g.arc(at.x, y, 14, 0, 6.3);
+      g.fill();
+      g.lineWidth = 3.5;
+      g.strokeStyle = on ? (h.shut && Math.sin(now * 16) > 0 ? '#ff5a46' : CYAN) : 'rgba(79,227,220,.4)';
+      g.beginPath();
+      g.arc(at.x, y, 13, -1.57, -1.57 + 6.283 * (on ? Math.max(0, (sim.until - sim.beat) / TUNE.hornBeats) : 1));
+      g.stroke();
+      glyph(g, 'note', at.x, y, 7.5, on ? '#ffffff' : CYAN);
+    }
+  }
+
   marks(sim, world, now) {
     const g = this.g;
     for (const q of sim.guards) {
@@ -189,6 +287,14 @@ export class Hud {
         continue;
       }
       const eye = Math.min(1, q.eye);
+      if (q.mode === 'shut' && eye <= 0.04) {
+        g.fillStyle = 'rgba(20,10,34,.9)';
+        g.beginPath();
+        g.arc(at.x, at.y - 10, 12, 0, 6.3);
+        g.fill();
+        glyph(g, 'note', at.x, at.y - 10, 7, CYAN);
+        continue;
+      }
       const show = eye > 0.04 ? '!' : q.mode === 'search' || q.ear > 0.3 ? '?' : null;
       if (!show) continue;
       const r = 13 + (show === '!' ? eye * 5 : 0);
@@ -211,21 +317,22 @@ export class Hud {
   }
 
   pull(sim, world) {
-    if (!sim.pull.stem) return;
+    if (!sim.pull.id) return;
+    const item = sim.items.find((i) => i.id === sim.pull.id);
     const g = this.g;
     const p = world.project(sim.player.x, 1.5, sim.player.z);
-    const k = sim.pull.t / TUNE.stealTime;
+    const k = sim.pull.t / sim.pull.need;
     g.lineWidth = 6;
     g.strokeStyle = 'rgba(20,10,34,.85)';
     g.beginPath();
     g.arc(p.x, p.y - 14, 17, 0, 6.3);
     g.stroke();
-    g.strokeStyle = TINT[sim.pull.stem];
+    g.strokeStyle = item ? tint(item.kind) : CYAN;
     g.lineWidth = 4;
     g.beginPath();
     g.arc(p.x, p.y - 14, 17, -1.57, -1.57 + 6.283 * k);
     g.stroke();
-    glyph(g, sim.pull.stem, p.x, p.y - 14, 9, '#fff4dc');
+    glyph(g, item ? item.kind : 'note', p.x, p.y - 14, 9, '#fff4dc');
   }
 
   stick(s) {
@@ -290,16 +397,24 @@ export class Hud {
     this.g.clearRect(0, 0, this.w, this.h);
     this.edge(sim, mode);
     if (mode !== 'play') return;
+    this.horns(sim, world, now);
     this.marks(sim, world, now);
     this.pull(sim, world);
+    const shade = this.g.createLinearGradient(0, 0, 0, this.top + 128);
+    shade.addColorStop(0, 'rgba(7,4,20,.92)');
+    shade.addColorStop(0.82, 'rgba(7,4,20,.8)');
+    shade.addColorStop(1, 'rgba(7,4,20,0)');
+    this.g.fillStyle = shade;
+    this.g.fillRect(0, 0, this.w, this.top + 128);
     this.tape(sim);
     this.lamps(sim, now);
+    this.loot(sim, now);
     this.stick(stick);
     this.line(dt);
   }
 }
 
-export function record(canvas, stolen, beat) {
+export function trophy(canvas, items, now) {
   const g = canvas.getContext('2d');
   const s = canvas.width;
   g.clearRect(0, 0, s, s);
@@ -309,38 +424,29 @@ export function record(canvas, stolen, beat) {
   g.beginPath();
   g.arc(0, 0, s * 0.49, 0, 6.3);
   g.fill();
-  g.rotate(beat * 0.5);
-  STEMS.forEach((k, i) => {
-    const r = s * (0.43 - i * 0.085);
-    const on = stolen.includes(k);
-    g.lineWidth = s * 0.062;
-    g.strokeStyle = on ? TINT[k] : '#231a38';
-    if (!on) g.setLineDash([s * 0.02, s * 0.03]);
-    g.beginPath();
-    g.arc(0, 0, r, 0, 6.3);
-    g.stroke();
-    g.setLineDash([]);
-    if (on) {
-      g.strokeStyle = 'rgba(255,255,255,.55)';
-      g.lineWidth = s * 0.012;
-      const f = 1 - (beat % 1);
-      g.beginPath();
-      g.arc(0, 0, r, 0, 1.1 + f * 0.9);
-      g.stroke();
-    }
-  });
+  g.rotate(now * 0.25);
+  g.strokeStyle = '#c98f42';
+  g.lineWidth = s * 0.018;
+  g.setLineDash([s * 0.03, s * 0.022]);
+  g.beginPath();
+  g.arc(0, 0, s * 0.455, 0, 6.3);
+  g.stroke();
+  g.setLineDash([]);
+  g.rotate(-now * 0.25);
   g.fillStyle = '#f3dfb4';
   g.beginPath();
-  g.arc(0, 0, s * 0.2, 0, 6.3);
+  g.arc(0, 0, s * 0.42, 0, 6.3);
   g.fill();
-  g.fillStyle = '#7a1f3c';
-  g.font = `${s * 0.085}px Limelight`;
-  g.textAlign = 'center';
-  g.fillText('STEM', 0, -s * 0.045);
-  g.fillText('THIEF', 0, s * 0.105);
-  g.fillStyle = '#0d0818';
-  g.beginPath();
-  g.arc(0, 0, s * 0.018, 0, 6.3);
-  g.fill();
+  const main = items.find((i) => i.main);
+  const rest = items.filter((i) => !i.main);
+  const put = (i, x, y, r) => {
+    g.fillStyle = i.taken ? '#1a0f2c' : 'rgba(26,15,44,.12)';
+    g.beginPath();
+    g.arc(x, y, r * 1.55, 0, 6.3);
+    g.fill();
+    glyph(g, i.kind, x, y, r, i.taken ? tint(i.kind) : 'rgba(26,15,44,.32)');
+  };
+  put(main, 0, -s * 0.08, s * 0.125);
+  rest.forEach((i, n) => put(i, (n - (rest.length - 1) / 2) * s * 0.27, s * 0.225, s * 0.07));
   g.restore();
 }

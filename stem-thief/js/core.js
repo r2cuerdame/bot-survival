@@ -1,160 +1,149 @@
+import { STAGES, TREASURE } from './stages.js';
+
 export const BPM = 134;
 export const SPB = 60 / BPM;
 export const CYCLE = 8;
-export const STEMS = ['drums', 'bass', 'lead'];
-export const WINDOWS = {
-  drums: [[0, 2.5], [4, 5.5]],
-  bass: [[2, 4]],
-  lead: [[5, 6.5]],
-  train: [[1, 3]],
-};
-export const MAP = [
-  '###########',
-  '#....L....#',
-  '#.........#',
-  '#..o...o..#',
-  '#.........#',
-  '###..#..###',
-  '#.........#',
-  '#B..o.o..D#',
-  '#.........#',
-  '#..o...o..#',
-  '#.........#',
-  '####...####',
-  '#.........#',
-  '#..o...o..#',
-  '#.........#',
-  '#.........#',
-  '#####E#####',
-];
-export const W = MAP[0].length;
-export const H = MAP.length;
-export const START = { x: 5.5, z: 14.7 };
-export const MACHINES = {
-  lead: { x: 5.5, z: 1.5, fx: 5.5, fz: 2.6 },
-  bass: { x: 1.5, z: 7.5, fx: 2.6, fz: 7.5 },
-  drums: { x: 9.5, z: 7.5, fx: 8.4, fz: 7.5 },
-};
-const GUARDS = [
-  { route: [[2, 6], [8, 6], [8, 10], [2, 10]], at: 3 },
-  { route: [[8, 4], [8, 2], [2, 2], [2, 4]], at: 1 },
-  { route: [[8, 12], [8, 14], [2, 14], [2, 12]], at: 0, asleep: true },
-];
 export const STRIKES = 3;
 export const TUNE = {
   speed: 3.05,
   radius: 0.27,
-  noiseRadius: 5.6,
+  noiseRadius: 6.6,
   noiseWall: 0.8,
   earStep: 0.7,
   earDecay: 0.32,
   stepEvery: 0.26,
   grace: 0.26,
-  stealTime: SPB * 3,
-  stealRange: 1.45,
+  liftTime: SPB * 2,
+  liftWeight: SPB * 0.5,
+  reach: 1.45,
+  windTime: SPB * 1.5,
+  windReach: 1.3,
+  hornBeats: 24,
+  shutBeats: 3,
+  cut: 0.25,
+  minWindow: 0.5,
+  rushStart: 1.16,
+  rushStep: 0.03,
+  rushMax: 1.4,
   viewRange: 4.3,
-  viewLoss: 0.35,
+  viewLured: 1.4,
   viewHalf: 0.47,
   patrol: 1.15,
   chase: 2.05,
+  lured: 2.45,
 };
 
-export function solid(cx, cz) {
-  if (cx < 0 || cz < 0 || cx >= W || cz >= H) return true;
-  return MAP[cz][cx] !== '.';
+export function trim(windows, weight) {
+  return windows.map(([a, b]) => [a, Math.max(a + TUNE.minWindow, b - weight * TUNE.cut)]);
 }
 
-export function windowsFor(present) {
-  const names = STEMS.filter((s) => present[s]);
-  if (!names.length) names.push('train');
-  const all = names.flatMap((n) => WINDOWS[n]).slice().sort((a, b) => a[0] - b[0]);
-  const out = [];
-  for (const [a, b] of all) {
-    const last = out[out.length - 1];
-    if (last && a <= last[1] + 1e-6) last[1] = Math.max(last[1], b);
-    else out.push([a, b]);
-  }
-  return out;
-}
+export const safeBeats = (windows, weight = 0) => trim(windows, weight).reduce((n, [a, b]) => n + b - a, 0);
 
-export function coverAt(present, beat) {
+function band(windows, beat) {
   const b = ((beat % CYCLE) + CYCLE) % CYCLE;
-  const w = windowsFor(present);
-  for (const [a, e] of w) {
-    if (b >= a && b < e) {
-      let left = e - b;
-      if (e >= CYCLE && w[0][0] === 0) left += w[0][1];
-      return { loud: true, left, span: e - a };
-    }
-  }
+  for (const [a, e] of windows) if (b >= a && b < e) return { loud: true, left: e - b, span: e - a };
   let next = Infinity;
   let prev = 0;
-  for (const [a, e] of w) {
-    const d = a > b ? a - b : a + CYCLE - b;
-    if (d < next) next = d;
+  for (const [a, e] of windows) {
+    next = Math.min(next, a > b ? a - b : a + CYCLE - b);
     if (e <= b) prev = Math.max(prev, e);
   }
-  return { loud: false, left: next, span: next + (b - prev) };
+  return { loud: false, left: next, span: next + b - prev };
 }
 
-export function sees(ax, az, bx, bz) {
-  const d = Math.hypot(bx - ax, bz - az);
-  const n = Math.ceil(d / 0.09);
-  for (let i = 1; i < n; i += 1) {
-    const t = i / n;
-    if (solid(Math.floor(ax + (bx - ax) * t), Math.floor(az + (bz - az) * t))) return false;
+export function coverAt({ windows, weight, until }, beat) {
+  const w = trim(windows, weight);
+  if (until <= beat) return band(w, beat);
+  const after = band(w, until);
+  const left = until - beat + (after.loud ? after.left : 0);
+  return { loud: true, left, span: Math.max(4, left), horn: true };
+}
+
+export class Grid {
+  constructor(map) {
+    this.map = map;
+    this.w = map[0].length;
+    this.h = map.length;
   }
-  return true;
-}
 
-export function rayLength(x, z, angle, max) {
-  const dx = Math.sin(angle);
-  const dz = Math.cos(angle);
-  for (let d = 0.1; d < max; d += 0.08) {
-    if (solid(Math.floor(x + dx * d), Math.floor(z + dz * d))) return d;
+  solid(cx, cz) {
+    if (cx < 0 || cz < 0 || cx >= this.w || cz >= this.h) return true;
+    return this.map[cz][cx] !== '.';
   }
-  return max;
-}
 
-export function findPath(sx, sz, tx, tz) {
-  const key = (x, z) => z * W + x;
-  const from = new Map([[key(sx, sz), -1]]);
-  const queue = [[sx, sz]];
-  while (queue.length) {
-    const [x, z] = queue.shift();
-    if (x === tx && z === tz) {
-      const path = [];
-      let k = key(x, z);
-      while (k !== -1) {
-        path.push([(k % W) + 0.5, Math.floor(k / W) + 0.5]);
-        k = from.get(k);
+  sees(ax, az, bx, bz) {
+    const d = Math.hypot(bx - ax, bz - az);
+    const n = Math.ceil(d / 0.09);
+    for (let i = 1; i < n; i += 1) {
+      const t = i / n;
+      if (this.solid(Math.floor(ax + (bx - ax) * t), Math.floor(az + (bz - az) * t))) return false;
+    }
+    return true;
+  }
+
+  ray(x, z, angle, max) {
+    const dx = Math.sin(angle);
+    const dz = Math.cos(angle);
+    for (let d = 0.1; d < max; d += 0.08) {
+      if (this.solid(Math.floor(x + dx * d), Math.floor(z + dz * d))) return d;
+    }
+    return max;
+  }
+
+  path(sx, sz, tx, tz) {
+    const key = (x, z) => z * this.w + x;
+    const from = new Map([[key(sx, sz), -1]]);
+    const queue = [[sx, sz]];
+    while (queue.length) {
+      const [x, z] = queue.shift();
+      if (x === tx && z === tz) {
+        const path = [];
+        let k = key(x, z);
+        while (k !== -1) {
+          path.push([(k % this.w) + 0.5, Math.floor(k / this.w) + 0.5]);
+          k = from.get(k);
+        }
+        return path.reverse();
       }
-      return path.reverse();
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx;
+        const nz = z + dz;
+        if (this.solid(nx, nz) || from.has(key(nx, nz))) continue;
+        from.set(key(nx, nz), key(x, z));
+        queue.push([nx, nz]);
+      }
     }
-    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = x + dx;
-      const nz = z + dz;
-      if (solid(nx, nz) || from.has(key(nx, nz))) continue;
-      from.set(key(nx, nz), key(x, z));
-      queue.push([nx, nz]);
-    }
+    return [];
   }
-  return [];
-}
 
-export function openCellNear(x, z) {
-  const cx = Math.floor(x);
-  const cz = Math.floor(z);
-  if (!solid(cx, cz)) return [cx, cz];
-  let best = null;
-  for (let dz = -2; dz <= 2; dz += 1) {
-    for (let dx = -2; dx <= 2; dx += 1) {
-      if (solid(cx + dx, cz + dz)) continue;
-      const d = Math.hypot(cx + dx + 0.5 - x, cz + dz + 0.5 - z);
-      if (!best || d < best.d) best = { d, c: [cx + dx, cz + dz] };
+  near(x, z) {
+    const cx = Math.floor(x);
+    const cz = Math.floor(z);
+    if (!this.solid(cx, cz)) return [cx, cz];
+    let best = null;
+    for (let dz = -2; dz <= 2; dz += 1) {
+      for (let dx = -2; dx <= 2; dx += 1) {
+        if (this.solid(cx + dx, cz + dz)) continue;
+        const d = Math.hypot(cx + dx + 0.5 - x, cz + dz + 0.5 - z);
+        if (!best || d < best.d) best = { d, c: [cx + dx, cz + dz] };
+      }
     }
+    return best.c;
   }
-  return best.c;
+
+  front(cx, cz) {
+    const mid = this.w / 2 > cx ? 1 : -1;
+    for (const [dx, dz] of [[0, 1], [mid, 0], [-mid, 0], [0, -1]]) {
+      if (!this.solid(cx + dx, cz + dz)) return { fx: cx + dx + 0.5, fz: cz + dz + 0.5 };
+    }
+    return { fx: cx + 0.5, fz: cz + 0.5 };
+  }
+
+  find(mark) {
+    const out = [];
+    this.map.forEach((row, z) => [...row].forEach((k, x) => k === mark && out.push({ x: x + 0.5, z: z + 0.5, ...this.front(x, z) })));
+    return out;
+  }
 }
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -164,34 +153,46 @@ const turn = (a, b, max) => {
 };
 
 export class Sim {
-  constructor() {
-    this.reset();
+  constructor(stage = 0) {
+    this.reset(stage);
   }
 
-  reset() {
+  reset(stage = this.stage) {
+    const def = STAGES[stage];
+    this.stage = stage;
+    this.def = def;
+    this.grid = new Grid(def.map);
     this.time = 0;
     this.beat = 0;
+    this.tempo = 1;
+    this.rushBeat = -1;
     this.state = 'play';
-    this.present = { drums: true, bass: true, lead: true };
-    this.stolen = [];
-    this.pull = { stem: null, t: 0 };
-    this.player = { x: START.x, z: START.z, angle: Math.PI, moving: false, walk: 0, noise: 0, noiseMax: 0 };
+    this.weight = 0;
+    this.until = -1;
+    this.from = -1;
+    this.items = Object.entries(def.items).map(([mark, kind]) => ({ id: mark, kind, main: mark === 'T', taken: false, weight: TREASURE[kind].weight, ...this.grid.find(mark)[0] }));
+    this.horns = this.grid.find('G').map((h, i) => ({ id: `G${i}`, state: 'ready', guard: -1, shut: 0, ...h }));
+    this.pull = { id: null, t: 0, need: 1 };
+    this.player = { x: 5.5, z: this.grid.h - 2.3, angle: Math.PI, moving: false, walk: 0, noise: 0 };
     this.quietMove = 0;
     this.stepClock = 0;
     this.heardCount = 0;
     this.lastStrike = -9;
     this.alarmed = false;
-    this.spottedPeak = 0;
     this.caughtBy = -1;
-    this.guards = GUARDS.map((g, i) => {
-      const [x, z] = g.route[g.at];
+    this.guards = def.guards.map((g, i) => {
+      const [x, z] = g.route[g.at || 0];
+      const [nx, nz] = g.route[((g.at || 0) + 1) % g.route.length];
       return {
         id: i,
         route: g.route,
-        leg: g.at,
+        looks: g.looks,
+        hold: g.hold,
+        post: 0,
+        leg: g.at || 0,
         x: x + 0.5,
         z: z + 0.5,
-        angle: i === 2 ? 0 : i === 0 ? Math.PI : -Math.PI / 2,
+        angle: g.looks ? g.looks[0] : g.asleep ? 0 : Math.atan2(nx - x, nz - z),
         mode: g.asleep ? 'asleep' : 'patrol',
         path: [],
         wait: 0,
@@ -201,7 +202,20 @@ export class Sim {
         look: 0,
       };
     });
+    this.cover = coverAt(this.track(), 0);
     this.events = [];
+  }
+
+  track() {
+    return { windows: this.def.windows, weight: this.weight, until: this.until };
+  }
+
+  main() {
+    return this.items.find((i) => i.main);
+  }
+
+  open() {
+    return this.main().taken;
   }
 
   emit(type, data = {}) {
@@ -214,33 +228,78 @@ export class Sim {
     return e;
   }
 
-  viewRange() {
-    return TUNE.viewRange - this.stolen.length * TUNE.viewLoss;
-  }
-
   step(dt, input) {
     if (this.state !== 'play') return;
     this.time += dt;
-    this.beat += dt / SPB;
-    this.cover = coverAt(this.present, this.beat);
+    this.beat += (dt * this.tempo) / SPB;
+    if (this.rushBeat >= 0) {
+      const bars = Math.floor((this.beat - this.rushBeat) / 4);
+      this.tempo = Math.min(TUNE.rushMax, TUNE.rushStart + bars * TUNE.rushStep);
+    }
+    this.gramophone();
+    this.cover = coverAt(this.track(), this.beat);
     this.movePlayer(dt, input);
-    this.steal(dt);
+    this.hands(dt);
     for (const g of this.guards) this.guard(g, dt);
     const p = this.player;
-    if (this.stolen.length && p.z > 15.75 && Math.abs(p.x - 5.5) < 0.5) {
+    if (this.open() && p.z > this.grid.h - 1.25 && Math.abs(p.x - 5.5) < 0.5) {
       this.state = 'escaped';
       this.emit('escaped');
     }
   }
 
+  viewRange(g) {
+    return g.mode === 'shut' ? TUNE.viewLured : TUNE.viewRange;
+  }
+
+  gramophone() {
+    const h = this.horns.find((q) => q.state === 'on');
+    if (!h) return;
+    if (this.beat >= this.until) {
+      h.state = 'dead';
+      this.until = -1;
+      for (const g of this.guards) {
+        if (g.mode !== 'shut') continue;
+        g.mode = 'search';
+        g.path = [];
+        g.look = 1.4;
+      }
+      this.emit('silent', { horn: h.id, by: h.guard });
+      return;
+    }
+    if (h.shut || this.until - this.beat <= TUNE.shutBeats) return;
+    const now = this.guards.find((g) => g.id === h.guard);
+    if (now && now.mode === 'shut') {
+      if (!now.path.length && now.wait <= 0) {
+        h.shut = 1;
+        this.until = this.beat + TUNE.shutBeats;
+        now.wait = (TUNE.shutBeats * SPB) / this.tempo;
+        now.lookAt = Math.atan2(h.x - now.x, h.z - now.z);
+        this.emit('shut', { horn: h.id, guard: now.id });
+      }
+      return;
+    }
+    let best = null;
+    for (const g of this.guards) {
+      if (g.mode === 'asleep' || g.mode === 'search' || g.eye > 0.3) continue;
+      const d = this.grid.path(Math.floor(g.x), Math.floor(g.z), Math.floor(h.fx), Math.floor(h.fz)).length;
+      if (!best || d < best.d) best = { d, g };
+    }
+    if (!best) return;
+    h.guard = best.g.id;
+    this.sendTo(best.g, h.fx, h.fz, 'shut');
+    best.g.wait = 0.8;
+    this.emit('lured', { guard: best.g.id });
+  }
+
   blocked(x, z) {
     const r = TUNE.radius;
-    const gate = this.stolen.length > 0;
+    const gate = this.open();
     for (const [ox, oz] of [[-r, -r], [r, -r], [-r, r], [r, r]]) {
       const cx = Math.floor(x + ox);
       const cz = Math.floor(z + oz);
-      if (gate && cx === 5 && cz === 16) continue;
-      if (solid(cx, cz)) return true;
+      if (gate && cx === 5 && cz === this.grid.h - 1) continue;
+      if (this.grid.solid(cx, cz)) return true;
     }
     return false;
   }
@@ -301,7 +360,7 @@ export class Sim {
     for (const g of this.guards) {
       if (g.mode === 'asleep') continue;
       const d = Math.hypot(g.x - x, g.z - z);
-      const reach = sees(g.x, g.z, x, z) ? TUNE.noiseRadius : TUNE.noiseRadius * TUNE.noiseWall;
+      const reach = this.grid.sees(g.x, g.z, x, z) ? TUNE.noiseRadius : TUNE.noiseRadius * TUNE.noiseWall;
       if (d > reach) continue;
       g.ear = Math.min(1.2, g.ear + TUNE.earStep);
       if (g.ear >= 1) {
@@ -327,43 +386,62 @@ export class Sim {
   }
 
   sendTo(g, x, z, mode) {
-    const [tx, tz] = openCellNear(x, z);
+    const [tx, tz] = this.grid.near(x, z);
     g.mode = mode;
     g.goal = { x, z };
-    g.path = findPath(Math.floor(g.x), Math.floor(g.z), tx, tz).slice(1);
+    g.path = this.grid.path(Math.floor(g.x), Math.floor(g.z), tx, tz).slice(1);
     g.wait = 0.45;
     g.look = 0;
     g.lookAt = Math.atan2(x - g.x, z - g.z);
   }
 
-  steal(dt) {
+  hands(dt) {
     const p = this.player;
     let near = null;
-    for (const s of STEMS) {
-      if (!this.present[s]) continue;
-      const m = MACHINES[s];
-      if (Math.hypot(m.x - p.x, m.z - p.z) < TUNE.stealRange) near = s;
-    }
-    if (near !== this.pull.stem) {
+    const offer = (o, reach, need) => {
+      const d = Math.hypot(o.x - p.x, o.z - p.z);
+      if (d < reach && (!near || d < near.d)) near = { d, o, need };
+    };
+    for (const i of this.items) if (!i.taken) offer(i, TUNE.reach, TUNE.liftTime + i.weight * TUNE.liftWeight);
+    if (!p.moving && this.until < 0) for (const h of this.horns) if (h.state === 'ready') offer(h, TUNE.windReach, TUNE.windTime);
+    const id = near ? near.o.id : null;
+    if (id !== this.pull.id) {
       if (near) {
-        this.pull = { stem: near, t: 0 };
-        this.emit('pull', { stem: near });
+        this.pull = { id, t: 0, need: near.need };
+        this.emit('pull', { id });
       } else {
         this.pull.t -= dt * 2;
-        if (this.pull.t <= 0) this.pull = { stem: null, t: 0 };
+        if (this.pull.t <= 0) this.pull = { id: null, t: 0, need: 1 };
         return;
       }
     }
     if (!near) return;
     this.pull.t += dt;
-    if (this.pull.t < TUNE.stealTime) return;
-    this.pull = { stem: null, t: 0 };
-    this.present[near] = false;
-    this.stolen.push(near);
-    this.cover = coverAt(this.present, this.beat);
+    if (this.pull.t < this.pull.need) return;
+    this.pull = { id: null, t: 0, need: 1 };
+    if (near.o.state) this.play(near.o);
+    else this.lift(near.o);
+  }
+
+  play(h) {
+    h.state = 'on';
+    this.from = this.beat;
+    this.until = this.beat + TUNE.hornBeats;
+    this.cover = coverAt(this.track(), this.beat);
+    this.emit('horn', { horn: h.id });
+  }
+
+  lift(item) {
+    item.taken = true;
+    this.weight += item.weight;
     this.quietMove = -0.35;
-    this.emit('stolen', { stem: near, count: this.stolen.length });
-    const m = MACHINES[near];
+    if (item.main && this.def.rush) {
+      this.rushBeat = this.beat;
+      this.tempo = TUNE.rushStart;
+    }
+    this.cover = coverAt(this.track(), this.beat);
+    this.emit('stolen', { id: item.id, kind: item.kind, main: item.main, safe: safeBeats(this.def.windows, this.weight) });
+    if (!item.main) return;
     let best = null;
     for (const g of this.guards) {
       if (g.mode === 'asleep') {
@@ -372,11 +450,12 @@ export class Sim {
         this.emit('wake', { guard: g.id });
         continue;
       }
-      const d = Math.hypot(g.x - m.x, g.z - m.z);
+      if (g.mode === 'shut') continue;
+      const d = Math.hypot(g.x - item.x, g.z - item.z);
       if (!best || d < best.d) best = { d, g };
     }
-    if (best) {
-      this.sendTo(best.g, m.fx, m.fz, 'check');
+    if (best && this.def.rush) {
+      this.sendTo(best.g, item.fx, item.fz, 'check');
       best.g.wait = 1.5;
     }
   }
@@ -388,15 +467,14 @@ export class Sim {
     const dx = p.x - g.x;
     const dz = p.z - g.z;
     const d = Math.hypot(dx, dz);
-    const range = this.viewRange();
+    const range = this.viewRange(g);
     const off = Math.abs(wrap(Math.atan2(dx, dz) - g.angle));
-    const visible = d < range && off < TUNE.viewHalf && sees(g.x, g.z, p.x, p.z);
+    const visible = d < range && off < TUNE.viewHalf && this.grid.sees(g.x, g.z, p.x, p.z);
     g.visible = visible;
     if (visible) {
       const before = g.eye;
-      g.eye += dt / (0.3 + 0.62 * (d / range));
+      g.eye += dt / ((0.3 + 0.62 * (d / range)) * this.def.calm);
       if (before < 0.3 && g.eye >= 0.3) this.emit('glimpse', { guard: g.id });
-      this.spottedPeak = Math.max(this.spottedPeak, g.eye);
       if (g.eye > 0.3) {
         g.angle = turn(g.angle, Math.atan2(dx, dz), dt * 2.2);
         g.wait = Math.max(g.wait, 0.3);
@@ -437,15 +515,24 @@ export class Sim {
           });
           g.leg = best;
           const [x, z] = g.route[best];
-          g.path = findPath(Math.floor(g.x), Math.floor(g.z), x, z).slice(1);
+          g.path = this.grid.path(Math.floor(g.x), Math.floor(g.z), x, z).slice(1);
           if (!g.path.length) g.leg = (g.leg + 1) % g.route.length;
           this.emit('calm', { guard: g.id });
         }
         return;
       }
+      if (g.mode === 'shut') return;
+      if (g.looks) {
+        const [px, pz] = g.route[0];
+        if (Math.floor(g.x) === px && Math.floor(g.z) === pz) {
+          g.post += dt * this.tempo;
+          g.angle = turn(g.angle, g.looks[Math.floor(g.post / g.hold) % g.looks.length], dt * 2.4);
+          return;
+        }
+      }
       g.leg = (g.leg + 1) % g.route.length;
       const [x, z] = g.route[g.leg];
-      g.path = findPath(Math.floor(g.x), Math.floor(g.z), x, z).slice(1);
+      g.path = this.grid.path(Math.floor(g.x), Math.floor(g.z), x, z).slice(1);
       return;
     }
     const [tx, tz] = g.path[0];
@@ -455,7 +542,8 @@ export class Sim {
     const want = Math.atan2(ex, ez);
     if (e > 0.02) g.angle = turn(g.angle, want, dt * 4.6);
     const facing = Math.abs(wrap(want - g.angle));
-    const v = (g.mode === 'search' ? TUNE.chase : g.mode === 'check' ? TUNE.chase * 0.85 : TUNE.patrol) * (facing > 0.8 ? 0.15 : 1);
+    const pace = g.mode === 'patrol' ? TUNE.patrol : g.mode === 'check' ? TUNE.chase * 0.85 : g.mode === 'shut' ? TUNE.lured : TUNE.chase;
+    const v = (g.mode === 'patrol' ? pace / this.def.calm : pace) * this.tempo * (facing > 0.8 ? 0.15 : 1);
     if (e <= v * dt) {
       g.x = tx;
       g.z = tz;
