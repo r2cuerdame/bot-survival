@@ -318,9 +318,9 @@ function renderWatcher(i, rehearse) {
   m.root.visible = true; m.root.scale.setScalar(1); m.root.rotation.set(0, 0, 0);
   m.root.position.set(0, who === 'giraffe' ? -1.82 : who === 'rabbit' ? -1.28 : -1.1, -1.12);
   poseAnimal(m, { mode: 'stare', t: clock });
-  set.punch(0); set.tick(clock + i * 1.7, 0);
+  set.punch(0); set.tick(clock + i * 1.7, 0); if (set.props) set.props.visible = false;
   renderer.setRenderTarget(rehearse ? spare : smallAt(i)); renderer.render(set.scene, set.camera); renderer.setRenderTarget(null);
-  m.root.visible = false;
+  m.root.visible = false; if (set.props) set.props.visible = true;
 }
 
 const dusk = () => ending?.step === 'raise' ? 1 : ending?.step === 'turn' ? 1 - ease((turn - 0.3) / 0.3) : 0;

@@ -52,7 +52,7 @@ const PATHS = {
   8: [[1, 3], [7, 2], [4, 3], [1, 5], [6, 2], [4, 7, 5]],
   9: [[1, 3, 8], [7, 2], [4, 3, 8], [1, 5], [6, 2], [4, 7, 5], [6, 8]]
 };
-export const SPOTS = { hall: [0.3, 0.6], vent: [0.35], door: [0.3, 0.58], kitchen: [0.32, 0.62], laundry: [0.3, 0.6], stairs: [0.4], storage: [0.35, 0.6], fence: [0.35] };
+export const SPOTS = { hall: [0.22, 0.6], vent: [0.44], door: [0.3, 0.48], kitchen: [0.32, 0.72], laundry: [0.17, 0.34], stairs: [0.4], storage: [0.35, 0.6], fence: [0.35] };
 export const LAST = 7;
 export const monitorsFor = (shift) => Math.min(9, shift + 3);
 

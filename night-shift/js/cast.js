@@ -232,7 +232,7 @@ function makeHand(parent, side, skin) {
 
 export function makeReach() {
   const root = new THREE.Group();
-  const cloth = mat('#26344f', { roughness: 0.95 }), skin = new THREE.MeshStandardMaterial({ color: '#8f6a55', roughness: 0.85 });
+  const cloth = mat('#141c2c', { roughness: 1 }), skin = new THREE.MeshStandardMaterial({ color: '#5a4236', roughness: 0.9 });
   const turned = group(root); turned.rotation.x = PI;
   const wrist = group(turned, 0, 0.4, 0);
   const palm = makeHand(wrist, 1, skin);

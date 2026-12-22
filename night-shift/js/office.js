@@ -163,7 +163,7 @@ export function makeOffice() {
   function dark(k, t) {
     const live = 1 - k, buzz = 1 + sin(t * 9) * 0.04 - (sin(t * 0.7) * sin(t * 2.3 + 1) > 0.9 ? 0.25 : 0);
     wash.intensity = power.wash * live * buzz; top.intensity = power.top * (0.1 + 0.9 * live); rim.intensity = power.rim * live; ceiling.intensity = power.ceiling * live; hemi.intensity = power.hemi * (0.35 + 0.65 * live);
-    alarm.intensity = k * (7 + sin(t * 2.2) * 2.5); torch.intensity = k * 26; pilot.material.emissiveIntensity = k > 0.1 && t % 1.1 < 0.55 ? 4 : 0.2;
+    alarm.intensity = k * (15 + sin(t * 2.2) * 2.5); torch.intensity = k * 26; pilot.material.emissiveIntensity = k > 0.1 && t % 1.1 < 0.55 ? 4 : 0.2;
   }
   const grab = new THREE.Vector3();
   let hand = 0;
@@ -182,7 +182,7 @@ export function makeOffice() {
     if (up < 0.02 || hand > 0.02) { if (hand < 0.02) reach.root.visible = false; return; }
     const hit = u >= 0 && u < 1 ? Math.sin(Math.min(1, u * 1.7) * PI) : 0;
     reach.root.visible = true; reach.root.scale.setScalar(0.62);
-    reach.root.position.set(camera.position.x + 0.3 - hit * 0.07, camera.position.y - 0.54 - (1 - up) * 0.7 + hit * 0.13, 0.5 - hit * 0.27);
+    reach.root.position.set(camera.position.x + 0.3 - hit * 0.07, camera.position.y - 0.1 - (1 - up) * 0.9 + hit * 0.15, 0.5 - hit * 0.27);
     reach.root.rotation.set(-0.12 - hit * 0.42, 0, 0.36); reach.curl(0.55);
   }
   const expose = (on) => { reach.root.visible = on; };
