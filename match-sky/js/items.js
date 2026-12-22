@@ -93,7 +93,18 @@ export function makeItems(size) {
   });
 }
 
-export async function loadArt(base, names) {
+let ready = null;
+
+export function useArt() {
+  if (!ready) return false;
+  Object.assign(ART, ready);
+  ready = null;
+  return true;
+}
+
+export function loadArt(base, names, wait = 3000) {
   const one = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
-  await Promise.all(names.map(async (n) => { ART[n] = { body: await one(`${base}/${n}.png`), edge: await one(`${base}/${n}_edge.png`) }; }));
+  const pair = async (n) => { const [body, edge] = await Promise.all([one(`${base}/${n}.png`), one(`${base}/${n}_edge.png`)]); return [n, { body, edge }]; };
+  const all = Promise.all(names.map(pair)).then((list) => { ready = Object.fromEntries(list); }, () => {});
+  return Promise.race([all, new Promise((ok) => setTimeout(ok, wait))]).then(useArt);
 }

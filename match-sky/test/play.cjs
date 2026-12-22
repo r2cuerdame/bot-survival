@@ -2,7 +2,7 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 const [W, H, out = '', url = '', mode = 'full', seed = '7'] = process.argv.slice(2);
 const root = path.resolve(__dirname, '../..');
-const T = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png' };
 let browser;
 (async () => {
   const srv = http.createServer((q, r) => {

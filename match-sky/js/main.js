@@ -1,7 +1,8 @@
 import { createAudio, createHaptics } from '../../shared-audio/js/index.js';
-import { Match, TOTAL, DEFAULTS } from './core.js';
+import { Match, TOTAL, DEFAULTS, KINDS } from './core.js';
 import { Rival, LEVELS, plan } from './ai.js';
 import { createStage } from './draw.js';
+import { ART, loadArt, useArt } from './items.js';
 import { createSound } from './sound.js';
 import { SIDES } from './world.js';
 
@@ -21,6 +22,7 @@ const save = { level: 0, wins: 0, taught: false, thrown: {} };
 try { Object.assign(save, JSON.parse(localStorage.getItem('matchSky.save') || '{}')); } catch (e) {}
 const store = () => { try { localStorage.setItem('matchSky.save', JSON.stringify(save)); } catch (e) {} };
 
+let open = false;
 let mode = 'title';
 let match;
 let bots;
@@ -58,6 +60,7 @@ function setup(kind) {
 }
 
 function play() {
+  if (useArt()) stage.resize();
   mode = 'play';
   tip = null;
   setup('play');
@@ -179,6 +182,7 @@ function drag() {
 
 function press(e) {
   e.preventDefault();
+  if (!open) return;
   finger = stage.toStage(e);
   if (mode === 'title') { play(); return; }
   if (mode === 'over') { if (clock() - endAt > 0.9) play(); return; }
@@ -193,7 +197,8 @@ function press(e) {
   if (canvas.setPointerCapture) try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
 }
 
-audio.attachUnlock(document, () => {});
+const wake = () => { if (audio.state !== 'running') audio.unlock(); };
+['pointerup', 'touchend', 'mousedown', 'keydown'].forEach((n) => document.addEventListener(n, wake, true));
 canvas.addEventListener('pointerdown', press);
 canvas.addEventListener('pointermove', (e) => {
   if (!held) return;
@@ -274,9 +279,11 @@ function frame(t) {
 }
 
 setInterval(() => { if (mode === 'play') sound.pump(); }, 60);
-stage.resize();
-setup('title');
-document.fonts.load('30px Jua').finally(() => {
-  if (window.__matchSkyProbe) window.__matchSkyProbe({ get match() { return match; }, get mode() { return mode; }, stage, audio, sound, plan, save, TOTAL, SIDES });
+Promise.all([loadArt('assets/items', KINDS), document.fonts.load('30px Jua').catch(() => {})]).then(() => {
+  stage.resize();
+  setup('title');
+  canvas.style.visibility = 'visible';
+  open = true;
+  if (window.__matchSkyProbe) window.__matchSkyProbe({ get match() { return match; }, get mode() { return mode; }, stage, audio, sound, plan, save, TOTAL, SIDES, ART });
   requestAnimationFrame((t) => { last = t; frame(t); });
 });
