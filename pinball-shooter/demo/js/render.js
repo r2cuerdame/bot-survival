@@ -559,7 +559,7 @@ export function createRenderer(canvas) {
     }
     if (st) {
       drawVentSlats(g, st.boss, t);
-      drawBoss(g, st.boss, t);
+      drawBoss(g, st.boss, t, sim.ball);
     }
     if (st) for (const s of st.shots) drawShot(g, s);
     if (st) drawScoop(g, st.trans, t);

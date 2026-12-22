@@ -275,7 +275,66 @@ function drawFork(g, f, lift, hot) {
   lamp(g, x, 298, 4, hot ? 1 : 0.7);
 }
 
-export function drawBoss(g, bo, t) {
+function drawFace(g, bo, front, lift, t, ball) {
+  const { x } = BOSS;
+  const y = 186 - lift;
+  path(g, [[x - 34, y - 9], [x + 34, y - 9], [x + 29, y + 10], [x - 29, y + 10]]);
+  g.fillStyle = '#07080A';
+  g.fill();
+  g.strokeStyle = C.brass;
+  g.lineWidth = 2.5;
+  g.stroke();
+  const hurt = t - bo.hitAt < 0.16;
+  const dx = ball.x - x, dy = ball.y - y;
+  const d = Math.hypot(dx, dy) || 1;
+  const angry = bo.hp <= 5;
+  for (const s of [-1, 1]) {
+    const ex = x + s * 15 + (dx / d) * 5, ey = y + 1 + (dy / d) * 2.5;
+    g.fillStyle = angry ? '#5A0E06' : '#4A2408';
+    g.beginPath();
+    g.ellipse(x + s * 15, y + 1, 11, 7, 0, 0, TAU);
+    g.fill();
+    g.fillStyle = angry ? C.led : C.lamp;
+    g.beginPath();
+    g.ellipse(ex, ey, 5, hurt ? 1.4 : 5, 0, 0, TAU);
+    g.fill();
+    g.fillStyle = '#FFF1C9';
+    g.beginPath();
+    g.ellipse(ex, ey, 2.2, hurt ? 0.7 : 2.2, 0, 0, TAU);
+    g.fill();
+    path(g, [[x + s * 31, y - 10], [x + s * 3, y - 10], [x + s * 3, y - 1], [x + s * 31, y - 7]]);
+    g.fillStyle = '#2A2F37';
+    g.fill();
+  }
+  if (front < 250) return;
+  g.fillStyle = '#07080A';
+  g.fillRect(x - 32, y + 24, 64, 20);
+  for (let i = 0; i < 7; i++) {
+    const k = 0.55 + 0.45 * Math.sin(t * 7 + i * 1.9);
+    g.fillStyle = `rgba(255,${Math.round(90 + k * 70)},30,${0.5 + k * 0.4})`;
+    g.fillRect(x - 29 + i * 8.6, y + 27, 5.4, 14);
+  }
+}
+
+function drawHazardBar(g, x, y, w, h) {
+  g.save();
+  g.beginPath();
+  g.rect(x - w / 2, y, w, h);
+  g.clip();
+  g.fillStyle = '#17191C';
+  g.fillRect(x - w / 2, y, w, h);
+  g.fillStyle = '#D89B1C';
+  for (let k = -h; k < w + h; k += 18) {
+    path(g, [[x - w / 2 + k, y + h], [x - w / 2 + k + h, y], [x - w / 2 + k + h + 9, y], [x - w / 2 + k + 9, y + h]]);
+    g.fill();
+  }
+  g.restore();
+  g.strokeStyle = '#0B0C0E';
+  g.lineWidth = 1.5;
+  g.strokeRect(x - w / 2, y, w, h);
+}
+
+export function drawBoss(g, bo, t, ball) {
   if (bo.mode === 'off' || bo.mode === 'vent') return;
   const { x, y } = BOSS;
   if (bo.z <= 0) return;
@@ -302,12 +361,11 @@ export function drawBoss(g, bo, t) {
   }
   drawChassis(g, bo, front, lift);
   for (const s of [-1, 1]) lamp(g, x + s * 54, front - lift * 0.5, 5, t - bo.hitAt < 0.083 ? 1 : 0.55);
-  gear(g, x - 30, 196 - lift, 14, t * (1 + (10 - bo.hp) * 0.4), 16);
-  gear(g, x + 30, 196 - lift, 14, -t * (1 + (10 - bo.hp) * 0.4), 16);
+  gear(g, x - 50, 212 - lift, 12, t * (1 + (10 - bo.hp) * 0.4), 16);
+  gear(g, x + 50, 212 - lift, 12, -t * (1 + (10 - bo.hp) * 0.4), 16);
+  drawFace(g, bo, front, lift, t, ball);
   if (bo.phase === 1) {
-    g.fillStyle = brassGrad(g, x - 60, 214, x + 60, 232);
-    g.fillRect(x - 60, 236 - lift, 120, 10);
-    for (let i = -3; i <= 3; i++) rivet(g, x + i * 18, 241 - lift, 2);
+    drawHazardBar(g, x, 236 - lift, 124, 11);
     for (const f of bo.forks) {
       g.save();
       if (morph > 0) {
