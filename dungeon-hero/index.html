@@ -3,25 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#14101c">
+<meta name="theme-color" content="#0d0605">
 <title>DUNGEON HERO</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <main id="app">
+  <div class="valance"></div>
   <header>
     <button id="prev" class="nav" aria-label="이전 판">‹</button>
     <div class="plate">
-      <div class="lvrow"><b id="lvnum">01</b><span id="lvname"></span></div>
-      <div class="turns"><span id="moves">0</span><small>TURNS</small></div>
+      <div class="act"><small>ACT</small><b id="lvnum">01</b></div>
+      <span id="lvname"></span>
     </div>
+    <div class="candle" id="candle"><i class="wick"></i><div class="wax"><span id="moves">0</span></div><small>TURNS</small></div>
     <button id="next" class="nav" aria-label="다음 판">›</button>
   </header>
   <div class="status">
     <div class="box" id="monsBox"><i class="ico skull"></i><b id="mons"></b><small>남은 적</small></div>
     <div class="box handbox"><small>손에 든 검</small><div id="held" class="slot empty"></div></div>
   </div>
-  <section id="stage"><div class="frame"><div id="board"></div><div id="fx"></div></div></section>
+  <section id="stage"><div class="curtain l"></div><div class="curtain r"></div><div class="frame"><div id="board"></div><div id="fx"></div></div></section>
   <footer>
     <button id="undo"><i>↶</i>되돌리기</button>
     <button id="reset"><i>⟲</i>다시</button>
@@ -60,11 +62,12 @@
   </div>
 
   <div id="title">
-    <div class="rays"></div>
+    <div class="screen"></div>
+    <div class="curtain l"></div><div class="curtain r"></div><div class="valance"></div>
     <div class="logo"><small>검 하나, 방 하나</small><h1>DUNGEON<br>HERO</h1></div>
-    <div class="titlehero" data-key="hero"></div>
+    <div class="titlehero" data-key="hero_f"></div>
     <div class="titlemobs"><i data-key="mon_F2"></i><i data-key="mon_K2"></i><i data-key="mon_W3"></i></div>
-    <div class="tap">탭해서 입장</div>
+    <div class="tap">막을 올리려면 탭</div>
   </div>
 </main>
 <script type="module" src="audio/dh_audio.js"></script>

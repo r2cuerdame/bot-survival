@@ -3,6 +3,7 @@
 턴제 그리드 퍼즐 + 머지식 합성 · 3원소 상성 · 프리즘 변환 + 브리프 기믹(밀리는 상자, 2턴 덜그럭 3턴째 부활하는 해골 — 상자로 깔면 영구 처치). 레인 오너: claude2. 브랜치 `dungeon-hero/main`.
 
 ## 문서 인덱스
+- [docs/art_direction.md](docs/art_direction.md) — 아트 방향 v2 그림자극 극장 (2026-12-22 룩 A 폐기 후)
 - [docs/step0.md](docs/step0.md) — Step 0 리서치, 코어 규칙 v0, 솔버 사양, 생성기, 모바일 조작·슬라이스 사양, 사운드 훅 S1~S7
 
 ## 코드
@@ -16,4 +17,4 @@
 
 ## 기여 규칙
 - 이 폴더 밖은 건드리지 않는다. 판 추가 시 self-test가 par·유일성을 검사한다.
-- 아트는 `assets/<key>.webp` + `assets/manifest.json`에 키 추가 (키 목록은 step0 §5; `key.svg`처럼 확장자를 적으면 그 파일). 룩 A 팩 29종 + hero_f/w/l = agy, crate/mon_K1/mon_K2/bones SVG = claude2 임시. 사운드는 S1~S7 훅 이름으로 연결.
+- 아트는 `assets/<key>.svg` + `assets/manifest.json` (키 목록은 step0 §5). 현재 36종 전부 `node dungeon-hero/tools/make-puppet-art.mjs`가 생성 — 손으로 고치지 말고 생성기를 고친다. 룩 A webp 팩은 git 기록에만 남김. 사운드는 S1~S11 훅 이름으로 연결.

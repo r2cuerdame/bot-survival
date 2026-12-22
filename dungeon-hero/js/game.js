@@ -38,6 +38,7 @@ let cell = 48;
 let ents = new Map();
 let heroEl;
 let heroFace = 1;
+let lastHeld = 'F';
 
 function probeAsset(key) {
   const file = assetFile.get(key);
@@ -94,8 +95,8 @@ function monEl(m) {
 
 function layout() {
   const app = $('app');
-  const maxW = Math.min(app.clientWidth, 480) - 36;
-  const maxH = $('stage').clientHeight - 36;
+  const maxW = Math.min(app.clientWidth, 480) - 48;
+  const maxH = $('stage').clientHeight - 28;
   cell = Math.max(28, Math.floor(Math.min(maxW / lv.w, maxH / lv.h)));
   boardEl.style.width = `${cell * lv.w}px`;
   boardEl.style.height = `${cell * lv.h}px`;
@@ -151,7 +152,7 @@ function syncHero() {
   if (assetFile.has(key)) heroEl.dataset.key = key;
   else heroEl.dataset.key = 'hero';
   applySkin(heroEl);
-  if (state.he) heroEl.classList.add(`e${state.he}`);
+  if (state.he) { heroEl.classList.add(`e${state.he}`); lastHeld = state.he; }
   const w = heroEl.querySelector('.held-w');
   const span = heroEl.querySelector('span');
   span.textContent = state.hl || '';
@@ -166,12 +167,16 @@ function syncHero() {
   heroEl.style.setProperty('--face', String(heroFace));
   place(heroEl, state.hp);
   heroEl.style.zIndex = String(11 + xy(state.hp)[1]);
+  const [cx, cy] = cellCenter(state.hp);
+  boardEl.style.setProperty('--lx', `${cx}px`);
+  boardEl.style.setProperty('--ly', `${cy - cell * 0.3}px`);
 }
 
 function hud() {
   const left = lv.par - movesUsed;
   $('moves').textContent = left;
   $('moves').classList.toggle('low', left <= 3);
+  $('candle').style.setProperty('--life', String(Math.max(0, left) / lv.par));
   $('lvnum').textContent = lv.id.startsWith('g') ? '∞' : String(index + 1).padStart(2, '0');
   $('lvname').textContent = lv.name;
   const held = $('held');
@@ -416,7 +421,7 @@ function endCheck() {
 
 function showCutin() {
   const c = $('cutin');
-  const k = state.he ? `hero_${state.he.toLowerCase()}` : 'hero';
+  const k = `hero_${(state.he || lastHeld).toLowerCase()}`;
   const art = $('cutArt');
   art.dataset.key = assetFile.has(k) ? k : 'hero';
   applySkin(art);
