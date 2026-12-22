@@ -10,6 +10,7 @@ const TAKES = [...new Set([...Object.values(CARRY).flatMap((c) => c.takes), ...O
 
 const LOOP = 1263761 / 44100;
 const PRE = 0.25;
+const HUSH = 0.04;
 
 export class Sound {
   constructor() {
@@ -28,6 +29,7 @@ export class Sound {
     }
     this.takes = {};
     this.walked = 0;
+    this.carried = new Set();
     this.meta = {};
     const get = (f) => fetch(`audio/items/${f}`).then((r) => {
       if (!r.ok) throw new Error(`audio ${f} ${r.status}`);
@@ -153,6 +155,17 @@ export class Sound {
     this.playing = false;
     this.anchor = null;
     if (this.ctx) this.stopSources();
+    this.hushItems();
+  }
+
+  hushItems() {
+    for (const { src, g } of this.carried) {
+      const t = this.ctx.currentTime;
+      g.gain.setValueAtTime(g.gain.value, t);
+      g.gain.linearRampToValueAtTime(0, t + HUSH);
+      src.stop(t + HUSH);
+    }
+    this.carried.clear();
   }
 
   set(param, v, tc = 0.02) {
@@ -161,6 +174,9 @@ export class Sound {
 
   mix(loud, mode) {
     if (!this.ctx) return;
+    const quiet = !loud || mode === 'caught';
+    if (quiet && !this.quiet) this.hushItems();
+    this.quiet = quiet;
     this.set(this.hush.gain, mode === 'home' ? 1 : mode === 'title' ? 0.5 : mode === 'caught' ? 0 : loud ? 1 : 0.05, loud ? 0.008 : 0.03);
   }
 
@@ -204,6 +220,7 @@ export class Sound {
   }
 
   take(name, level = 1, delay = 0) {
+    this.voice = null;
     const buffer = this.takes[name];
     if (!this.ctx || !buffer) return;
     const src = this.ctx.createBufferSource();
@@ -212,6 +229,7 @@ export class Sound {
     g.gain.value = this.meta[`${name}.wav`].gain * level;
     src.connect(g).connect(this.sfx);
     src.start(this.ctx.currentTime + delay);
+    this.voice = { src, g };
   }
 
   grab(item) {
@@ -224,11 +242,16 @@ export class Sound {
     if (masked) {
       const n = stolen.length;
       this.burst(420 + n * 140, 1.2, 0.05, 0.16 + n * 0.12);
-      if (!n) return;
+      if (!n || this.quiet) return;
       if (this.walked % 4 === 0) {
         const turn = this.walked / 4;
         const { takes, level } = CARRY[stolen[turn % n]];
         this.take(takes[Math.floor(turn / n) % takes.length], level);
+        const { voice } = this;
+        if (voice) {
+          this.carried.add(voice);
+          voice.src.onended = () => this.carried.delete(voice);
+        }
       }
       this.walked += 1;
       return;
