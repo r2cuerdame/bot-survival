@@ -1,9 +1,9 @@
-import { MACHINES, findPath, openCellNear, Sim } from '../js/core.js';
+import { SPOTS, findPath, openCellNear } from '../js/core.js';
 
 const DT = 1 / 30;
 
 function clone(sim) {
-  const c = Object.create(Sim.prototype);
+  const c = Object.create(Object.getPrototypeOf(sim));
   Object.assign(c, structuredClone({ ...sim }));
   return c;
 }
@@ -51,8 +51,8 @@ export function makeBot(order, style = 'careful') {
   let choice = null;
   let hold = 0;
   return (sim) => {
-    const next = order.find((s) => sim.present[s]);
-    const m = next && MACHINES[next];
+    const next = order.find((s) => !sim.stolen.includes(s));
+    const m = next && SPOTS[next];
     const goal = m ? { cell: [Math.floor(m.fx), Math.floor(m.fz)] } : { cell: [5, 15], exit: true };
     const path = route(sim, goal);
     if (style === 'rush') return steer(sim, path);

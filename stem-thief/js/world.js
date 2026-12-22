@@ -1,16 +1,19 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { MACHINES, MAP, H, START, STEMS, TUNE, W, rayLength } from './core.js';
-import { makeGuard, makeMachine, makeThief } from './figures.js';
+import { BAND, H, LOOT, MAP, SPOTS, START, STEMS, TUNE, W, rayLength } from './core.js';
+import { makeGuard, makeMachine, makeStand, makeThief } from './figures.js';
 
 export const COLORS = {
   drums: 0xffa63d,
   bass: 0xff4d86,
   lead: 0x4fe3dc,
-  train: 0xdfe9ff,
+  clock: 0xffe2a8,
+  glasses: 0xa9c8ff,
+  parrot: 0x7fe05a,
   danger: 0xff3a2e,
 };
 
 const FAN = 26;
+const BAND_SCALE = { drums: 0.78, bass: 0.82, lead: 0.62 };
 
 function floorTexture() {
   const s = 96;
@@ -74,10 +77,8 @@ const glowFragment = `
 varying vec2 vP;
 uniform float uLoud;
 uniform float uBeat;
-uniform float uTrain;
 uniform vec3 uColor[3];
 uniform vec2 uPos[3];
-uniform float uOn[3];
 uniform vec2 uPlayer;
 void main() {
   vec2 t = fract(vP) - 0.5;
@@ -93,10 +94,8 @@ void main() {
     float d = distance(floor(vP) + 0.5, uPos[i]);
     float wave = 0.5 + 0.5 * cos((d - fract(uBeat * 0.5) * 9.0) * 0.8);
     float near = 1.0 / (1.0 + d * 0.16);
-    c += uColor[i] * uOn[i] * near * (0.42 + 0.85 * wave * wave + 0.35 * pulse);
+    c += uColor[i] * 1.25 * near * (0.42 + 0.85 * wave * wave + 0.35 * pulse);
   }
-  float strip = smoothstep(0.35, 0.0, abs(fract(vP.y * 0.2 + vP.x * 0.05 - uBeat * 0.9) - 0.5)) ;
-  c += vec3(0.72, 0.84, 1.0) * uTrain * (0.3 + strip * 1.2);
   float hushLine = (line * 0.12 + gem * 0.1);
   vec3 q = vec3(0.16, 0.2, 0.55) * hushLine;
   gl_FragColor = vec4(mix(q, c * shape, uLoud), 1.0);
@@ -138,6 +137,27 @@ void main() {
   float edge = smoothstep(0.95, 0.975, r) * smoothstep(1.0, 0.985, r);
   float fill = smoothstep(1.0, 0.0, r) * 0.12;
   gl_FragColor = vec4(vec3(1.0, 0.32, 0.18) * (ring * 1.2 + edge * 0.8 + fill) * uN, 1.0);
+}`;
+
+const leakFragment = `
+varying vec2 vUv;
+uniform float uR;
+uniform float uA;
+uniform float uStep;
+uniform float uHot;
+uniform float uTime;
+void main() {
+  vec2 p = (vUv * 2.0 - 1.0) * (uR + 0.12);
+  float r = length(p);
+  float a = atan(p.x, p.y) / 6.2831853;
+  float line = smoothstep(uR - 0.14, uR - 0.08, r) * smoothstep(uR + 0.03, uR - 0.02, r);
+  float dash = step(0.32, fract(a * floor(uR * 9.0) + uTime * 0.25));
+  float front = uR * (1.0 - uStep * 0.8);
+  float wave = smoothstep(front - 0.3, front, r) * smoothstep(front + 0.05, front, r) * step(0.01, uStep);
+  float fill = smoothstep(uR, uR * 0.2, r) * 0.05 + smoothstep(uR * 0.5, uR, r) * step(r, uR) * 0.1;
+  vec3 c = mix(vec3(1.0, 0.45, 0.02), vec3(1.0, 0.05, 0.04), uHot);
+  float k = line * mix(dash * 0.8, 1.0, uStep) + wave * uStep * 0.6 + fill * (1.0 + uStep + uHot * 2.0);
+  gl_FragColor = vec4(c, min(1.0, k) * uA);
 }`;
 
 const fanVertex = `
@@ -207,9 +227,17 @@ export class World {
     this.machines = {};
     for (const s of STEMS) {
       const m = makeMachine(s, COLORS[s], glowSprite);
-      m.group.position.set(MACHINES[s].x, 0, MACHINES[s].z);
+      m.group.position.set(BAND[s].x, 0, BAND[s].z);
+      m.group.scale.setScalar(BAND_SCALE[s]);
       this.scene.add(m.group);
       this.machines[s] = m;
+    }
+    this.stands = {};
+    for (const s of LOOT) {
+      const m = makeStand(s, COLORS[s], glowSprite);
+      m.group.position.set(SPOTS[s].x, 0, SPOTS[s].z);
+      this.scene.add(m.group);
+      this.stands[s] = m;
     }
     this.thief = makeThief(COLORS, glowSprite);
     this.scene.add(this.thief.group);
@@ -241,7 +269,7 @@ export class World {
     this.lamps = {};
     for (const s of STEMS) {
       const l = new THREE.PointLight(COLORS[s], 14, 7, 1.6);
-      l.position.set(MACHINES[s].x + (s === 'bass' ? 0.8 : s === 'drums' ? -0.8 : 0), 1.7, MACHINES[s].z + (s === 'lead' ? 0.8 : 0.3));
+      l.position.set(BAND[s].x, 1.7, BAND[s].z + 0.7);
       this.lamps[s] = l;
       this.scene.add(l);
     }
@@ -262,7 +290,7 @@ export class World {
       for (let x = 0; x < W; x += 1) {
         const k = MAP[z][x];
         if (k === '#') walls.push([x, z]);
-        if (k === 'o') pillars.push([x, z]);
+        if (k === 'o' && !STEMS.some((s) => Math.floor(BAND[s].x) === x && Math.floor(BAND[s].z) === z)) pillars.push([x, z]);
       }
     }
     const height = (x, z) => (z === 0 ? 2.1 : z === H - 1 ? 0.32 : x === 0 || x === W - 1 ? 1.15 : 0.85);
@@ -376,10 +404,8 @@ void main() {
       uniforms: {
         uLoud: { value: 1 },
         uBeat: { value: 0 },
-        uTrain: { value: 0 },
         uColor: { value: STEMS.map((s) => new THREE.Color(COLORS[s])) },
-        uPos: { value: STEMS.map((s) => new THREE.Vector2(MACHINES[s].x, MACHINES[s].z)) },
-        uOn: { value: [1, 1, 1] },
+        uPos: { value: STEMS.map((s) => new THREE.Vector2(BAND[s].x, BAND[s].z)) },
         uPlayer: { value: new THREE.Vector2() },
       },
       vertexShader: glowVertex,
@@ -399,7 +425,15 @@ void main() {
       fragmentShader: noiseFragment,
     }));
     this.wave.rotation.x = -Math.PI / 2;
-    this.scene.add(this.glow, this.foot, this.wave);
+    this.leak = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), additive({
+      uniforms: { uR: { value: 1 }, uA: { value: 0 }, uStep: { value: 0 }, uHot: { value: 0 }, uTime: { value: 0 } },
+      vertexShader: uvVertex,
+      fragmentShader: leakFragment,
+      blending: THREE.NormalBlending,
+    }));
+    this.leak.renderOrder = 3;
+    this.leak.rotation.x = -Math.PI / 2;
+    this.scene.add(this.glow, this.foot, this.wave, this.leak);
     const n = 90;
     const pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i += 1) {
@@ -499,21 +533,17 @@ void main() {
   frame(sim, dt, now, mode) {
     const p = sim.player;
     const cover = sim.cover || { loud: true, left: 1, span: 1 };
-    const none = !STEMS.some((s) => sim.present[s]);
     const loud = mode === 'caught' ? 0 : mode === 'title' ? 0.8 : cover.loud ? 1 : 0;
     this.loudness += (loud - this.loudness) * Math.min(1, dt * (loud > this.loudness ? 22 : 14));
     const u = this.glow.material.uniforms;
     u.uLoud.value = this.loudness;
     u.uBeat.value = sim.beat;
-    u.uTrain.value = none ? 1 : 0;
-    STEMS.forEach((s, i) => {
-      const on = sim.present[s] ? 1 : 0;
-      u.uOn.value[i] += (on * 1.25 - u.uOn.value[i]) * Math.min(1, dt * 6);
-      const m = this.machines[s];
-      m.update(sim.beat, sim.present[s], cover.loud || mode === 'title', dt, now, sim.pull.stem === s ? sim.pull.t / TUNE.stealTime : 0);
-      const want = sim.present[s] ? 9 + 9 * this.loudness * (1 - (sim.beat % 1) * 0.5) : 0;
+    for (const s of STEMS) {
+      this.machines[s].update(sim.beat, cover.loud || mode === 'title', dt);
+      const want = 9 + 9 * this.loudness * (1 - (sim.beat % 1) * 0.5);
       this.lamps[s].intensity += (want - this.lamps[s].intensity) * Math.min(1, dt * 12);
-    });
+    }
+    for (const s of LOOT) this.stands[s].update(!sim.stolen.includes(s), dt, now, sim.pull.item === s ? sim.pull.t / TUNE.stealTime : 0);
     this.thief.update(p, sim, dt, now, mode);
     this.foot.visible = mode === 'play';
     this.foot.position.set(p.x, 0.045, p.z);
@@ -523,6 +553,18 @@ void main() {
     this.wave.position.set(p.x, 0.05, p.z);
     this.wave.material.uniforms.uN.value = mode === 'play' ? p.noise : 0;
     this.wave.visible = p.noise > 0.01;
+    this.wave.scale.setScalar((p.noiseSize || TUNE.noiseRadius) / TUNE.noiseRadius);
+    const size = sim.leakRadius();
+    const k = this.leak.material.uniforms;
+    const near = size > 0 && sim.guards.some((g) => sim.hears(g, p.x, p.z, size));
+    k.uR.value += (size - k.uR.value) * Math.min(1, dt * 6);
+    k.uA.value += ((mode === 'play' && size > 0 && cover.loud ? (p.moving ? 1 : 0.6) : 0) - k.uA.value) * Math.min(1, dt * 16);
+    k.uStep.value = p.leak;
+    k.uHot.value += ((near ? 1 : 0) - k.uHot.value) * Math.min(1, dt * 14);
+    k.uTime.value = now;
+    this.leak.visible = k.uA.value > 0.01;
+    this.leak.position.set(p.x, 0.055, p.z);
+    this.leak.scale.setScalar(k.uR.value + 0.12);
     sim.guards.forEach((g, i) => {
       const v = this.guards[i];
       v.update(g, sim.beat, now, dt);

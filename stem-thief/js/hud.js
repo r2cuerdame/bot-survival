@@ -1,8 +1,9 @@
-import { CYCLE, STEMS, STRIKES, TUNE, WINDOWS, windowsFor } from './core.js';
+import { CYCLE, LOOT, SPOTS, STEMS, STRIKES, TUNE, WINDOWS, windowsFor } from './core.js';
 
 const INK = '#140c26';
 const PAPER = '#f3dfb4';
-const TINT = { drums: '#ffa63d', bass: '#ff4d86', lead: '#35cfc9', train: '#8fb0ff' };
+const TINT = { drums: '#ffa63d', bass: '#ff4d86', lead: '#35cfc9', clock: '#ffe2a8', glasses: '#a9c8ff', parrot: '#7fe05a' };
+export const NAME = { clock: '괘종시계', glasses: '유리잔', parrot: '앵무새' };
 const SERIF = 'Hahmlet, serif';
 
 function glyph(g, kind, x, y, s, color) {
@@ -41,14 +42,66 @@ function glyph(g, kind, x, y, s, color) {
   } else if (kind === 'lead') {
     [0.5, 0.85, 1.2, 0.95, 0.6].forEach((h, i) => g.fillRect(-0.72 + i * 0.3, 0.6 - h, 0.2, h));
     g.fillRect(-0.8, 0.66, 1.6, 0.18);
-  } else {
-    g.roundRect(-0.6, -0.7, 1.2, 1.15, 0.25);
+  } else if (kind === 'clock') {
+    g.moveTo(-0.5, -0.62);
+    g.lineTo(0, -1);
+    g.lineTo(0.5, -0.62);
     g.fill();
+    g.fillRect(-0.46, -0.62, 0.92, 0.72);
+    g.fillRect(-0.32, 0.1, 0.64, 0.68);
+    g.fillRect(-0.48, 0.72, 0.96, 0.18);
+    g.fillStyle = color === INK ? TINT.clock : INK;
+    g.beginPath();
+    g.arc(0, -0.26, 0.25, 0, 6.3);
+    g.fill();
+    g.fillRect(-0.05, 0.14, 0.1, 0.34);
+    g.beginPath();
+    g.arc(0, 0.5, 0.13, 0, 6.3);
+    g.fill();
+    g.lineWidth = 0.1;
+    g.beginPath();
+    g.moveTo(0, -0.42);
+    g.lineTo(0, -0.26);
+    g.lineTo(0.13, -0.2);
+    g.stroke();
+  } else if (kind === 'glasses') {
+    for (const x of [-0.42, 0.42]) {
+      g.beginPath();
+      g.moveTo(x - 0.34, -0.78);
+      g.lineTo(x + 0.34, -0.78);
+      g.quadraticCurveTo(x + 0.32, 0.08, x, 0.1);
+      g.quadraticCurveTo(x - 0.32, 0.08, x - 0.34, -0.78);
+      g.fill();
+      g.fillRect(x - 0.05, 0, 0.1, 0.7);
+      g.fillRect(x - 0.26, 0.66, 0.52, 0.13);
+    }
+  } else {
+    g.moveTo(0.1, 0.1);
+    g.lineTo(-0.5, 1);
+    g.lineTo(-0.12, 1);
+    g.lineTo(0.42, 0.4);
+    g.fill();
+    g.beginPath();
+    g.ellipse(0.06, 0.12, 0.36, 0.56, 0.35, 0, 6.3);
+    g.fill();
+    g.beginPath();
+    g.arc(0.24, -0.5, 0.36, 0, 6.3);
+    g.fill();
+    g.beginPath();
+    g.moveTo(0.5, -0.74);
+    g.quadraticCurveTo(1.02, -0.62, 0.72, -0.16);
+    g.lineTo(0.48, -0.32);
+    g.fill();
+    g.beginPath();
+    g.moveTo(0.1, -0.78);
+    g.lineTo(-0.28, -1);
+    g.lineTo(-0.1, -0.56);
+    g.fill();
+    g.fillRect(-0.8, 0.56, 1.6, 0.13);
     g.fillStyle = INK;
-    g.fillRect(-0.42, -0.48, 0.36, 0.42);
-    g.fillRect(0.06, -0.48, 0.36, 0.42);
-    g.fillStyle = color;
-    g.fillRect(-0.75, 0.6, 1.5, 0.14);
+    g.beginPath();
+    g.arc(0.32, -0.56, 0.09, 0, 6.3);
+    g.fill();
   }
   g.restore();
 }
@@ -109,15 +162,13 @@ export class Hud {
     g.beginPath();
     g.rect(left, y + 5, inner, h - 10);
     g.clip();
-    const merged = windowsFor(sim.present);
-    const rows = STEMS.some((s) => sim.present[s]) ? STEMS : ['train'];
-    const rh = (h - 14) / rows.length;
+    const merged = windowsFor(sim.music);
+    const rh = (h - 14) / STEMS.length;
     for (let k = -1; k <= 1; k += 1) {
       const off = head + (k * CYCLE - beat) * px;
       g.fillStyle = PAPER;
       for (const [a, b] of merged) g.fillRect(off + a * px, y + 5, (b - a) * px + 0.6, h - 10);
-      rows.forEach((s, i) => {
-        if (s !== 'train' && !sim.present[s]) return;
+      STEMS.forEach((s, i) => {
         g.fillStyle = TINT[s];
         for (const [a, b] of WINDOWS[s]) {
           g.beginPath();
@@ -127,13 +178,7 @@ export class Hud {
       });
     }
     g.restore();
-    rows.forEach((s, i) => {
-      const cy = y + 7 + i * rh + rh / 2;
-      const on = s === 'train' || sim.present[s];
-      g.globalAlpha = on ? 1 : 0.22;
-      glyph(g, s, x + 18, cy, rows.length === 1 ? 11 : 6.6, on ? TINT[s] : '#ffffff');
-      g.globalAlpha = 1;
-    });
+    STEMS.forEach((s, i) => glyph(g, s, x + 18, y + 7 + i * rh + rh / 2, 6.6, TINT[s]));
     g.fillStyle = loud ? '#ffffff' : '#ff3a2e';
     g.fillRect(head - 1.5, y - 1, 3, h + 2);
     g.beginPath();
@@ -210,8 +255,26 @@ export class Hud {
     }
   }
 
+  names(sim, world) {
+    const g = this.g;
+    g.font = `700 ${this.w < 350 ? 12 : 13}px ${SERIF}`;
+    g.textAlign = 'center';
+    g.lineJoin = 'round';
+    for (const s of LOOT) {
+      if (sim.stolen.includes(s) || sim.pull.item === s) continue;
+      const at = world.project(SPOTS[s].x, 0, SPOTS[s].z + 0.55);
+      const half = g.measureText(NAME[s]).width / 2 + 8;
+      const x = Math.max(half, Math.min(this.w - half, at.x));
+      g.lineWidth = 4;
+      g.strokeStyle = 'rgba(16,8,30,.9)';
+      g.strokeText(NAME[s], x, at.y + 12);
+      g.fillStyle = TINT[s];
+      g.fillText(NAME[s], x, at.y + 12);
+    }
+  }
+
   pull(sim, world) {
-    if (!sim.pull.stem) return;
+    if (!sim.pull.item) return;
     const g = this.g;
     const p = world.project(sim.player.x, 1.5, sim.player.z);
     const k = sim.pull.t / TUNE.stealTime;
@@ -220,12 +283,12 @@ export class Hud {
     g.beginPath();
     g.arc(p.x, p.y - 14, 17, 0, 6.3);
     g.stroke();
-    g.strokeStyle = TINT[sim.pull.stem];
+    g.strokeStyle = TINT[sim.pull.item];
     g.lineWidth = 4;
     g.beginPath();
     g.arc(p.x, p.y - 14, 17, -1.57, -1.57 + 6.283 * k);
     g.stroke();
-    glyph(g, sim.pull.stem, p.x, p.y - 14, 9, '#fff4dc');
+    glyph(g, sim.pull.item, p.x, p.y - 14, 9, '#fff4dc');
   }
 
   stick(s) {
@@ -290,6 +353,7 @@ export class Hud {
     this.g.clearRect(0, 0, this.w, this.h);
     this.edge(sim, mode);
     if (mode !== 'play') return;
+    this.names(sim, world);
     this.marks(sim, world, now);
     this.pull(sim, world);
     this.tape(sim);
@@ -309,25 +373,18 @@ export function record(canvas, stolen, beat) {
   g.beginPath();
   g.arc(0, 0, s * 0.49, 0, 6.3);
   g.fill();
-  g.rotate(beat * 0.5);
-  STEMS.forEach((k, i) => {
-    const r = s * (0.43 - i * 0.085);
-    const on = stolen.includes(k);
-    g.lineWidth = s * 0.062;
-    g.strokeStyle = on ? TINT[k] : '#231a38';
-    if (!on) g.setLineDash([s * 0.02, s * 0.03]);
+  for (let i = 0; i < 5; i += 1) {
+    g.lineWidth = s * 0.004;
+    g.strokeStyle = 'rgba(244,200,115,.2)';
     g.beginPath();
-    g.arc(0, 0, r, 0, 6.3);
+    g.arc(0, 0, s * (0.24 + i * 0.055), 0, 6.3);
     g.stroke();
-    g.setLineDash([]);
-    if (on) {
-      g.strokeStyle = 'rgba(255,255,255,.55)';
-      g.lineWidth = s * 0.012;
-      const f = 1 - (beat % 1);
-      g.beginPath();
-      g.arc(0, 0, r, 0, 1.1 + f * 0.9);
-      g.stroke();
-    }
+  }
+  LOOT.forEach((k, i) => {
+    const a = 2.36 + i * 1.57;
+    const on = stolen.includes(k);
+    const pop = on ? 1 + 0.12 * (1 - (beat % 1)) ** 2 : 1;
+    glyph(g, k, Math.cos(a) * s * 0.345, Math.sin(a) * s * 0.345, s * 0.095 * pop, on ? TINT[k] : '#2c2145');
   });
   g.fillStyle = '#f3dfb4';
   g.beginPath();

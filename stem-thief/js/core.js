@@ -2,21 +2,21 @@ export const BPM = 134;
 export const SPB = 60 / BPM;
 export const CYCLE = 8;
 export const STEMS = ['drums', 'bass', 'lead'];
+export const LOOT = ['clock', 'glasses', 'parrot'];
 export const WINDOWS = {
   drums: [[0, 2.5], [4, 5.5]],
   bass: [[2, 4]],
   lead: [[5, 6.5]],
-  train: [[1, 3]],
 };
 export const MAP = [
   '###########',
-  '#....L....#',
+  '#....C....#',
   '#.........#',
   '#..o...o..#',
   '#.........#',
   '###..#..###',
   '#.........#',
-  '#B..o.o..D#',
+  '#G..o.o..P#',
   '#.........#',
   '#..o...o..#',
   '#.........#',
@@ -30,10 +30,15 @@ export const MAP = [
 export const W = MAP[0].length;
 export const H = MAP.length;
 export const START = { x: 5.5, z: 14.7 };
-export const MACHINES = {
-  lead: { x: 5.5, z: 1.5, fx: 5.5, fz: 2.6 },
-  bass: { x: 1.5, z: 7.5, fx: 2.6, fz: 7.5 },
-  drums: { x: 9.5, z: 7.5, fx: 8.4, fz: 7.5 },
+export const SPOTS = {
+  clock: { x: 5.5, z: 1.5, fx: 5.5, fz: 2.6 },
+  glasses: { x: 1.5, z: 7.5, fx: 2.6, fz: 7.5 },
+  parrot: { x: 9.5, z: 7.5, fx: 8.4, fz: 7.5 },
+};
+export const BAND = {
+  lead: { x: 7.5, z: 3.5 },
+  bass: { x: 4.5, z: 7.5 },
+  drums: { x: 7.5, z: 9.5 },
 };
 const GUARDS = [
   { route: [[2, 6], [8, 6], [8, 10], [2, 10]], at: 3 },
@@ -46,6 +51,8 @@ export const TUNE = {
   radius: 0.27,
   noiseRadius: 5.6,
   noiseWall: 0.8,
+  noiseGrow: 0.25,
+  leak: 1.25,
   earStep: 0.7,
   earDecay: 0.32,
   stepEvery: 0.26,
@@ -64,10 +71,8 @@ export function solid(cx, cz) {
   return MAP[cz][cx] !== '.';
 }
 
-export function windowsFor(present) {
-  const names = STEMS.filter((s) => present[s]);
-  if (!names.length) names.push('train');
-  const all = names.flatMap((n) => WINDOWS[n]).slice().sort((a, b) => a[0] - b[0]);
+export function windowsFor(music) {
+  const all = STEMS.filter((s) => music[s]).flatMap((n) => WINDOWS[n]).slice().sort((a, b) => a[0] - b[0]);
   const out = [];
   for (const [a, b] of all) {
     const last = out[out.length - 1];
@@ -77,9 +82,9 @@ export function windowsFor(present) {
   return out;
 }
 
-export function coverAt(present, beat) {
+export function coverAt(music, beat) {
   const b = ((beat % CYCLE) + CYCLE) % CYCLE;
-  const w = windowsFor(present);
+  const w = windowsFor(music);
   for (const [a, e] of w) {
     if (b >= a && b < e) {
       let left = e - b;
@@ -172,14 +177,15 @@ export class Sim {
     this.time = 0;
     this.beat = 0;
     this.state = 'play';
-    this.present = { drums: true, bass: true, lead: true };
+    this.music = { drums: true, bass: true, lead: true };
     this.stolen = [];
-    this.pull = { stem: null, t: 0 };
-    this.player = { x: START.x, z: START.z, angle: Math.PI, moving: false, walk: 0, noise: 0, noiseMax: 0 };
+    this.pull = { item: null, t: 0 };
+    this.player = { x: START.x, z: START.z, angle: Math.PI, moving: false, walk: 0, noise: 0, noiseSize: 0, leak: 0 };
     this.quietMove = 0;
     this.stepClock = 0;
     this.heardCount = 0;
     this.lastStrike = -9;
+    this.lastLeak = false;
     this.alarmed = false;
     this.spottedPeak = 0;
     this.caughtBy = -1;
@@ -218,11 +224,25 @@ export class Sim {
     return TUNE.viewRange - this.stolen.length * TUNE.viewLoss;
   }
 
+  noiseRadius() {
+    return TUNE.noiseRadius * (1 + TUNE.noiseGrow * this.stolen.length);
+  }
+
+  leakRadius() {
+    return TUNE.leak * this.stolen.length;
+  }
+
+  hears(g, x, z, radius) {
+    if (g.mode === 'asleep') return false;
+    const reach = sees(g.x, g.z, x, z) ? radius : radius * TUNE.noiseWall;
+    return Math.hypot(g.x - x, g.z - z) <= reach;
+  }
+
   step(dt, input) {
     if (this.state !== 'play') return;
     this.time += dt;
     this.beat += dt / SPB;
-    this.cover = coverAt(this.present, this.beat);
+    this.cover = coverAt(this.music, this.beat);
     this.movePlayer(dt, input);
     this.steal(dt);
     for (const g of this.guards) this.guard(g, dt);
@@ -249,6 +269,7 @@ export class Sim {
     const p = this.player;
     const mag = Math.min(1, Math.hypot(input.x, input.y));
     p.noise = Math.max(0, p.noise - dt * 2.4);
+    p.leak = Math.max(0, p.leak - dt * 2.4);
     p.moving = mag > 0.25;
     if (!p.moving) {
       this.quietMove = 0;
@@ -271,13 +292,19 @@ export class Sim {
     else this.quietMove += dt;
     if (loud && this.stepClock >= TUNE.stepEvery) {
       this.stepClock = 0;
-      this.emit('step', { masked: true });
+      const leak = this.leakRadius();
+      this.emit('step', { masked: true, leak });
+      if (leak > 0) {
+        p.leak = 1;
+        this.noise(p.x, p.z, leak, true);
+      }
     }
     if (!loud && this.quietMove > TUNE.grace && this.stepClock >= TUNE.stepEvery) {
       this.stepClock = 0;
       p.noise = 1;
-      this.emit('step', { masked: false });
-      this.noise(p.x, p.z);
+      p.noiseSize = this.noiseRadius();
+      this.emit('step', { masked: false, leak: 0 });
+      this.noise(p.x, p.z, p.noiseSize, false);
     }
   }
 
@@ -296,13 +323,11 @@ export class Sim {
     }
   }
 
-  noise(x, z) {
+  noise(x, z, radius, leak) {
     let near = null;
     for (const g of this.guards) {
-      if (g.mode === 'asleep') continue;
+      if (!this.hears(g, x, z, radius)) continue;
       const d = Math.hypot(g.x - x, g.z - z);
-      const reach = sees(g.x, g.z, x, z) ? TUNE.noiseRadius : TUNE.noiseRadius * TUNE.noiseWall;
-      if (d > reach) continue;
       g.ear = Math.min(1.2, g.ear + TUNE.earStep);
       if (g.ear >= 1) {
         this.sendTo(g, x, z, 'search');
@@ -316,8 +341,9 @@ export class Sim {
     if (!near) return;
     if (this.time - this.lastStrike < 1) return;
     this.lastStrike = this.time;
+    this.lastLeak = leak;
     this.heardCount += 1;
-    this.emit('heard', { guard: near.id, count: this.heardCount });
+    this.emit('heard', { guard: near.id, count: this.heardCount, leak });
     if (this.heardCount >= STRIKES) {
       this.state = 'caught';
       this.alarmed = true;
@@ -339,31 +365,29 @@ export class Sim {
   steal(dt) {
     const p = this.player;
     let near = null;
-    for (const s of STEMS) {
-      if (!this.present[s]) continue;
-      const m = MACHINES[s];
+    for (const s of LOOT) {
+      if (this.stolen.includes(s)) continue;
+      const m = SPOTS[s];
       if (Math.hypot(m.x - p.x, m.z - p.z) < TUNE.stealRange) near = s;
     }
-    if (near !== this.pull.stem) {
+    if (near !== this.pull.item) {
       if (near) {
-        this.pull = { stem: near, t: 0 };
-        this.emit('pull', { stem: near });
+        this.pull = { item: near, t: 0 };
+        this.emit('pull', { item: near });
       } else {
         this.pull.t -= dt * 2;
-        if (this.pull.t <= 0) this.pull = { stem: null, t: 0 };
+        if (this.pull.t <= 0) this.pull = { item: null, t: 0 };
         return;
       }
     }
     if (!near) return;
     this.pull.t += dt;
     if (this.pull.t < TUNE.stealTime) return;
-    this.pull = { stem: null, t: 0 };
-    this.present[near] = false;
+    this.pull = { item: null, t: 0 };
     this.stolen.push(near);
-    this.cover = coverAt(this.present, this.beat);
     this.quietMove = -0.35;
-    this.emit('stolen', { stem: near, count: this.stolen.length });
-    const m = MACHINES[near];
+    this.emit('stolen', { item: near, count: this.stolen.length });
+    const m = SPOTS[near];
     let best = null;
     for (const g of this.guards) {
       if (g.mode === 'asleep') {

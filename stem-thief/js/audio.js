@@ -1,5 +1,13 @@
 import { SPB, STEMS } from './core.js';
 
+const CARRY = {
+  clock: { level: 1.1, takes: ['clock_tick', 'clock_tock'] },
+  glasses: { level: 1.6, takes: ['glasses_walk_1', 'glasses_walk_2', 'glasses_walk_3'] },
+  parrot: { level: 0.5, takes: ['parrot_squawk_1', 'parrot_squawk_2', 'parrot_squawk_3'] },
+};
+const GRAB = { clock: 'clock_tock', glasses: 'glasses_run_1', parrot: 'parrot_squawk_1' };
+const TAKES = [...new Set([...Object.values(CARRY).flatMap((c) => c.takes), ...Object.values(GRAB)])];
+
 const LOOP = 1263761 / 44100;
 const PRE = 0.25;
 
@@ -18,6 +26,17 @@ export class Sound {
       });
       this.bytes[s].catch(() => {});
     }
+    this.takes = {};
+    this.walked = 0;
+    this.meta = {};
+    const get = (f) => fetch(`audio/items/${f}`).then((r) => {
+      if (!r.ok) throw new Error(`audio ${f} ${r.status}`);
+      return r;
+    });
+    this.items = Promise.all([get('items.json').then((r) => r.json()), ...TAKES.map((n) => get(`${n}.wav`).then((r) => r.arrayBuffer()))]);
+    this.items.then(([meta]) => {
+      this.meta = meta.files;
+    }).catch(() => {});
   }
 
   unlock() {
@@ -53,22 +72,16 @@ export class Sound {
     this.noiseBuffer = this.noise(1);
     for (const s of STEMS) {
       const input = ctx.createGain();
-      const room = ctx.createGain();
-      const bag = ctx.createGain();
-      const low = ctx.createBiquadFilter();
-      low.type = 'lowpass';
-      low.frequency.value = 480;
-      low.Q.value = 0.6;
-      bag.gain.value = 0;
-      input.connect(room).connect(this.hush);
-      input.connect(low).connect(bag).connect(this.music);
-      this.stems[s] = { input, room, bag, source: null };
+      input.connect(this.hush);
+      this.stems[s] = { input, source: null };
       this.bytes[s].then((b) => ctx.decodeAudioData(b)).then((buf) => {
         this.buffers[s] = buf;
         if (this.playing) this.start(this.beat);
       }).catch(() => {});
     }
-    this.rumble = this.loopNoise(140, 0);
+    this.items.then(([, ...raw]) => raw.forEach((b, i) => ctx.decodeAudioData(b).then((buf) => {
+      this.takes[TAKES[i]] = buf;
+    }))).catch(() => {});
   }
 
   impulse(sec) {
@@ -87,20 +100,6 @@ export class Sound {
     const d = b.getChannelData(0);
     for (let i = 0; i < n; i += 1) d[i] = Math.random() * 2 - 1;
     return b;
-  }
-
-  loopNoise(freq, level) {
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.noiseBuffer;
-    src.loop = true;
-    const f = this.ctx.createBiquadFilter();
-    f.type = 'lowpass';
-    f.frequency.value = freq;
-    const g = this.ctx.createGain();
-    g.gain.value = level;
-    src.connect(f).connect(g).connect(this.master);
-    src.start();
-    return g;
   }
 
   lag() {
@@ -153,29 +152,16 @@ export class Sound {
   stop() {
     this.playing = false;
     this.anchor = null;
-    if (this.ctx) {
-      this.stopSources();
-      this.set(this.rumble.gain, 0, 0.05);
-    }
+    if (this.ctx) this.stopSources();
   }
 
   set(param, v, tc = 0.02) {
     param.setTargetAtTime(v, this.ctx.currentTime, tc);
   }
 
-  mix(present, stolen, loud, mode) {
+  mix(loud, mode) {
     if (!this.ctx) return;
-    const home = mode === 'home';
-    const far = mode === 'title';
-    this.set(this.hush.gain, home ? 1 : far ? 0.5 : mode === 'caught' ? 0 : loud ? 1 : 0.05, loud ? 0.008 : 0.03);
-    for (const s of STEMS) {
-      const taken = stolen.includes(s);
-      const st = this.stems[s];
-      this.set(st.room.gain, home ? (taken ? 1 : 0) : present[s] ? 1 : 0, 0.05);
-      this.set(st.bag.gain, !home && mode === 'play' && taken ? 0.3 : 0, 0.12);
-    }
-    const none = STEMS.every((s) => !present[s]);
-    this.set(this.rumble.gain, mode === 'play' && none && loud ? 0.9 : 0, 0.12);
+    this.set(this.hush.gain, mode === 'home' ? 1 : mode === 'title' ? 0.5 : mode === 'caught' ? 0 : loud ? 1 : 0.05, loud ? 0.008 : 0.03);
   }
 
   setMuted(m) {
@@ -217,9 +203,34 @@ export class Sound {
     s.start(t, Math.random() * 0.5, len + 0.05);
   }
 
-  step(masked) {
+  take(name, level = 1, delay = 0) {
+    const buffer = this.takes[name];
+    if (!this.ctx || !buffer) return;
+    const src = this.ctx.createBufferSource();
+    const g = this.ctx.createGain();
+    src.buffer = buffer;
+    g.gain.value = this.meta[`${name}.wav`].gain * level;
+    src.connect(g).connect(this.sfx);
+    src.start(this.ctx.currentTime + delay);
+  }
+
+  grab(item) {
+    this.walked = 0;
+    this.take(GRAB[item], 1, 0.3);
+    return this.meta[`${GRAB[item]}.wav`]?.vibrate || null;
+  }
+
+  step(masked, stolen) {
     if (masked) {
-      this.burst(420, 1.2, 0.05, 0.16);
+      const n = stolen.length;
+      this.burst(420 + n * 140, 1.2, 0.05, 0.16 + n * 0.12);
+      if (!n) return;
+      if (this.walked % 4 === 0) {
+        const turn = this.walked / 4;
+        const { takes, level } = CARRY[stolen[turn % n]];
+        this.take(takes[Math.floor(turn / n) % takes.length], level);
+      }
+      this.walked += 1;
       return;
     }
     this.burst(1700, 2.2, 0.07, 1.3, 0, 1);

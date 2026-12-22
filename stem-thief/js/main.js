@@ -1,12 +1,11 @@
-import { SPB, STEMS, STRIKES, Sim, coverAt } from './core.js';
-import { Hud, record } from './hud.js';
+import { LOOT, SPB, SPOTS, STRIKES, Sim, coverAt } from './core.js';
+import { Hud, NAME, record } from './hud.js';
 import { Sound } from './audio.js';
 import { COLORS, World } from './world.js';
 
 const $ = (id) => document.getElementById(id);
-const NAME = { drums: '드럼', bass: '베이스', lead: '멜로디' };
 const josa = (word, a, b) => word + ((word.charCodeAt(word.length - 1) - 0xac00) % 28 ? a : b);
-const STORE = 'stem-thief.v1';
+const STORE = 'stem-thief.loot3';
 const load = () => {
   try {
     return JSON.parse(localStorage.getItem(STORE)) || {};
@@ -83,7 +82,7 @@ function caught(id) {
   buzz([40, 40, 90]);
   const byEar = sim.heardCount > 0 && sim.guards[id].mode === 'search';
   $('why').textContent = sim.alarmed ? `발소리를 ${STRIKES}번 들켰다.` : byEar ? '발소리를 듣고 찾아왔다.' : '손전등 불빛에 잡혔다.';
-  $('tip').textContent = byEar || sim.alarmed ? '바닥 불이 꺼지면 그 자리에 멈춰라.' : '기둥 뒤에 서면 불빛이 닿지 않는다.';
+  $('tip').textContent = (byEar || sim.alarmed) && sim.lastLeak ? '주황 원이 경비에 닿지 않게 걸어라.' : byEar || sim.alarmed ? '바닥 불이 꺼지면 그 자리에 멈춰라.' : '기둥 뒤에 서면 불빛이 닿지 않는다.';
   $('lost').textContent = sim.stolen.length ? `가방 속 ${sim.stolen.map((s) => NAME[s]).join(', ')}도 빼앗겼다` : '가방은 아직 비어 있었다';
   setTimeout(() => mode === 'caught' && show('caught'), 650);
 }
@@ -106,8 +105,8 @@ function escaped() {
   $('heard').textContent = sim.heardCount ? `${sim.heardCount}번` : '없음';
   $('best').textContent = `${save.best}개, ${save.time.toFixed(1)}초`;
   $('fresh').hidden = !fresh;
-  const left = STEMS.filter((s) => !sim.stolen.includes(s)).map((s) => NAME[s]);
-  $('line').textContent = n === 3 ? '곡이 통째로 가방에 들어왔다.' : `${left.map((s, i) => (i < left.length - 1 ? josa(s, '과', '와') : josa(s, '이', '가'))).join(' ')} 아직 저택에서 울리고 있다.`;
+  const left = LOOT.filter((s) => !sim.stolen.includes(s)).map((s) => NAME[s]);
+  $('line').textContent = n === 3 ? '세 물건이 모두 가방에 들어왔다.' : `${left.map((s, i) => (i < left.length - 1 ? josa(s, '과', '와') : josa(s, '이', '가'))).join(' ')} 아직 저택에 남아 있다.`;
   setTimeout(() => mode === 'home' && show('home'), 700);
 }
 
@@ -133,7 +132,7 @@ function labels() {
 function events() {
   for (const e of sim.take()) {
     if (e.type === 'step') {
-      sound.step(e.masked);
+      sound.step(e.masked, sim.stolen);
       if (!e.masked) {
         buzz(14);
         if (!taught.freeze) {
@@ -144,14 +143,12 @@ function events() {
     } else if (e.type === 'pull') sound.pull();
     else if (e.type === 'stolen') {
       sound.stolen(e.count);
-      buzz(30);
+      buzz(sound.grab(e.item) || 30);
       slow = 0.42;
       world.shake = 0.6;
-      const m = world.machines[e.stem];
-      world.burst(m.group.position.x, m.top, m.group.position.z, COLORS[e.stem], 22, 3.4);
-      if (e.count === 3) hud.say('남은 건 지나가는 전철 소리뿐', 4);
-      else if (e.stem === 'drums') hud.say('드럼이 멈췄다. 조용한 틈이 길어진다', 4);
-      else hud.say(`${josa(NAME[e.stem], '을', '를')} 훔쳤다. ${e.count === 1 ? '들어온 문이 열렸다' : '바닥이 더 자주 꺼진다'}`, 4);
+      world.burst(SPOTS[e.item].x, 1.2, SPOTS[e.item].z, COLORS[e.item], 22, 3.4);
+      hud.say(`${josa(NAME[e.item], '을', '를')} 훔쳤다. ${e.count === 1 ? '들어온 문이 열렸다' : '발소리 원이 커졌다'}`, 3.2);
+      taught.stolenAt ??= sim.time;
     } else if (e.type === 'perk') sound.perk();
     else if (e.type === 'heard') {
       sound.heard();
@@ -170,7 +167,11 @@ function teach() {
   }
   if (sim.time > 9 && !taught.steal && !sim.stolen.length) {
     taught.steal = 1;
-    hud.say('빛나는 악기 옆에 서면 훔친다', 3.6);
+    hud.say('빛나는 물건 옆에 서면 훔친다', 3.6);
+  }
+  if (sim.time > taught.stolenAt + 3.2 && !taught.leak) {
+    taught.leak = 1;
+    hud.say('음악 속에서도 주황 원 안에는 들린다', 4);
   }
 }
 
@@ -211,8 +212,8 @@ function frame(t) {
       if (hold > 0) hold -= real;
       sound.sync(sim.beat);
     }
-    const loud = mode === 'play' ? coverAt(sim.present, sim.beat + sound.lag() / SPB).loud : true;
-    sound.mix(sim.present, sim.stolen, loud, mode);
+    const loud = mode === 'play' ? coverAt(sim.music, sim.beat + sound.lag() / SPB).loud : true;
+    sound.mix(loud, mode);
     world.frame(sim, dt, now, mode);
     hud.draw(sim, world, dt, now, mode, stick);
     if (mode === 'home') record($('disc'), sim.stolen, sim.beat);
@@ -297,6 +298,7 @@ window.stemThief = {
     return mode;
   },
   sound,
+  world,
 };
 
 resize();

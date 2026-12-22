@@ -1,40 +1,123 @@
 import assert from 'node:assert';
-import { CYCLE, STEMS, Sim, coverAt, windowsFor } from '../js/core.js';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { CYCLE, LOOT, Sim, TUNE, coverAt, windowsFor } from '../js/core.js';
 import { makeBot } from './bot.mjs';
 
-const loud = (present) => windowsFor(present).reduce((a, [s, e]) => a + e - s, 0);
-const all = { drums: true, bass: true, lead: true };
-const without = Object.fromEntries(STEMS.map((s) => [s, loud({ ...all, [s]: false })]));
-console.log('loud beats of', CYCLE, 'all', loud(all), 'without', without, 'none', loud({}));
-assert(without.drums < without.bass && without.drums < without.lead);
-assert(loud({}) > 0);
-assert(coverAt(all, 7.5).loud === false && coverAt(all, 0.1).loud === true);
+const STEP = 1 / 30;
+const CUTS = ['drums', 'bass'];
 
-function run(order, style, skip = 0) {
-  const sim = new Sim();
+class CutSim extends Sim {
+  steal(dt) {
+    const before = this.stolen.length;
+    super.steal(dt);
+    if (this.stolen.length > before && CUTS[before]) {
+      this.music[CUTS[before]] = false;
+      this.cover = coverAt(this.music, this.beat);
+    }
+  }
+}
+
+function run(order, style, wait, Kind) {
+  const sim = new Kind();
   const bot = makeBot(order, style);
-  let quiet = 0;
-  let masked = 0;
-  for (let i = 0; i < skip * 30; i += 1) sim.step(1 / 30, { x: 0, y: 0 });
+  for (let i = 0; i < wait; i += 1) sim.step(STEP, { x: 0, y: 0 });
   while (sim.state === 'play' && sim.time < 240) {
-    sim.step(1 / 30, bot(sim));
-    for (const e of sim.take()) if (e.type === 'step') e.masked ? (masked += 1) : (quiet += 1);
+    sim.step(STEP, bot(sim));
+    sim.take();
   }
-  return { state: sim.state, t: +sim.time.toFixed(1), stolen: sim.stolen.length, heard: sim.heardCount, quiet, masked };
+  return { won: sim.state === 'escaped' && sim.stolen.length >= order.length, heard: sim.heardCount };
 }
 
-const orders = [['lead', 'bass', 'drums'], ['bass', 'lead', 'drums'], ['drums', 'bass', 'lead'], ['drums'], ['bass'], ['lead']];
-const score = {};
-const strikes = {};
-for (const style of ['rush', 'music', 'deaf', 'careful']) {
-  for (const order of orders) {
-    const res = [0, 1.3, 2.6, 4.1, 5.7].map((s) => run(order, style, s));
-    score[style] = (score[style] || 0) + res.filter((r) => r.state === 'escaped').length;
-    strikes[style] = (strikes[style] || 0) + res.reduce((a, r) => a + r.heard, 0);
-    console.log(style.padEnd(8), order.join('>').padEnd(16), res.map((r) => `${r.state}/${r.stolen}/${r.t}s/h${r.heard}`).join('  '));
-    if (style === 'careful') assert(res.some((r) => r.state === 'escaped' && r.stolen === order.length), order.join());
+const ORDERS = {
+  1: LOOT.map((s) => [s]),
+  3: [['clock', 'glasses', 'parrot'], ['glasses', 'clock', 'parrot'], ['parrot', 'glasses', 'clock']],
+};
+
+function table(style, count, gap, Kind = Sim) {
+  const out = { won: 0, n: 0, heard: 0, by: {} };
+  for (const order of ORDERS[count]) {
+    let won = 0;
+    for (let i = 0; i < 40; i += 1) {
+      const r = run(order, style, i * gap, Kind);
+      won += r.won;
+      out.heard += r.heard;
+    }
+    out.n += 40;
+    out.won += won;
+    out.by[order.join('>')] = won;
   }
+  return out;
 }
-console.log('escapes of', orders.length * 5, score, 'strikes', strikes);
-assert(score.rush < score.careful / 2 && score.music < score.careful / 2 && score.deaf < score.careful && strikes.deaf > strikes.careful * 2);
-console.log('SIM_PASS');
+
+const text = (r) => `${r.won}/${r.n} heard ${(r.heard / r.n).toFixed(2)} ${JSON.stringify(r.by)}`;
+
+function spread(leak, gap, kind, styles) {
+  const jobs = styles.flatMap((style) => [1, 3].map((count) => ({ leak, gap, kind, style, count })));
+  return Promise.all(jobs.map((job) => new Promise((ok, no) => {
+    const w = new Worker(new URL(import.meta.url), { workerData: job });
+    w.once('message', (r) => ok({ ...job, r }));
+    w.once('error', no);
+  })));
+}
+
+async function main() {
+  const [what, gap = '5'] = process.argv.slice(2);
+  if (what) {
+    const leak = what === 'cut' ? 0 : Number(what);
+    assert(Number.isFinite(leak));
+    for (const { style, count, r } of await spread(leak, Number(gap), what === 'cut' ? 'cut' : '', ['careful', 'deaf'])) console.log(`leak ${what}`.padEnd(10), `gap ${gap}`, style.padEnd(8), count, text(r));
+    return;
+  }
+
+  const loud = (music) => windowsFor(music).reduce((a, [s, e]) => a + e - s, 0);
+  const all = new Sim().music;
+  console.log('loud beats', loud(all), 'of', CYCLE);
+  assert(coverAt(all, 7.5).loud === false && coverAt(all, 0.1).loud === true);
+
+  function probe(stolen, beat, distance) {
+    const sim = new Sim();
+    sim.stolen = LOOT.slice(0, stolen);
+    sim.beat = beat;
+    Object.assign(sim.player, { x: 5.5, z: 14.5 });
+    sim.guards = [{ ...sim.guards[0], x: 5.5 - distance, z: 14.5, angle: -Math.PI / 2, wait: 9, path: [] }];
+    let first = null;
+    for (let i = 0; i < 12 && first === null; i += 1) {
+      sim.step(STEP, { x: 0, y: -0.3 });
+      if (sim.guards[0].ear > 0) first = sim.cover.loud ? 'leak' : 'quiet';
+    }
+    return first;
+  }
+  assert.equal(probe(0, 0, 0.8), null);
+  for (const n of [1, 2, 3]) {
+    assert.equal(probe(n, 0, TUNE.leak * n - 0.2), 'leak');
+    assert.equal(probe(n, 0, TUNE.leak * n + 0.4), null);
+  }
+  {
+    const sim = new Sim();
+    const before = loud(sim.music);
+    sim.player.x = 5.5;
+    sim.player.z = 2.6;
+    sim.guards = [];
+    for (let i = 0; i < 90; i += 1) sim.step(STEP, { x: 0, y: 0 });
+    assert.deepEqual(sim.stolen, ['clock']);
+    assert.equal(loud(sim.music), before);
+    assert.equal(sim.noiseRadius(), TUNE.noiseRadius * 1.25);
+  }
+
+  const score = {};
+  for (const { style, count, r } of await spread(TUNE.leak, 5, '', ['rush', 'music', 'deaf', 'careful'])) {
+    score[style] = { ...score[style], [count]: r.won };
+    console.log(style.padEnd(8), count, text(r));
+  }
+  assert(score.careful[1] >= 108, 'one item must be easy');
+  assert(score.careful[3] >= 36 && score.careful[3] <= 84, 'three items must be close');
+  for (const style of ['rush', 'music', 'deaf']) for (const count of [1, 3]) assert(score[style][count] < score.careful[count] * 0.75, `${style} ${count}`);
+  console.log('SIM_PASS');
+}
+
+if (isMainThread) await main();
+else {
+  const { leak, gap, kind, style, count } = workerData;
+  TUNE.leak = leak;
+  parentPort.postMessage(table(style, count, gap, kind === 'cut' ? CutSim : Sim));
+}

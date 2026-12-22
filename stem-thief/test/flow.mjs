@@ -10,7 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.resolve(process.argv[2] || 'shots');
 const live = process.argv[3];
 fs.mkdirSync(out, { recursive: true });
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.json': 'application/json' };
 const server = http.createServer((req, res) => {
   const f = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/\/$/, '/index.html'));
   if (!f.startsWith(root) || !fs.existsSync(f)) {
@@ -66,7 +66,7 @@ async function session(w, h, tag) {
   const [ox, oy] = [w / 2, h * 0.75];
   const read = () => page.evaluate(() => {
     const s = window.stemThief;
-    return { mode: s.mode, dir: window.dir || { x: 0, y: 0 }, n: s.sim.stolen.length, t: s.sim.time, loud: s.sim.cover?.loud, pull: s.sim.pull.t, noise: s.sim.player.noise, ctx: s.sound.ctx?.state, src: Object.values(s.sound.stems).filter((x) => x.source).length, search: s.sim.guards.some((g) => g.mode === 'search'), heard: s.sim.heardCount };
+    return { mode: s.mode, dir: window.dir || { x: 0, y: 0 }, n: s.sim.stolen.length, t: s.sim.time, loud: s.sim.cover?.loud, pull: s.sim.pull.t, noise: s.sim.player.noise, ctx: s.sound.ctx?.state, src: Object.values(s.sound.stems).filter((x) => x.source).length, search: s.sim.guards.some((g) => g.mode === 'search'), leak: s.sim.player.leak, ring: s.world.leak.visible ? s.world.leak.scale.x - 0.12 : 0, reach: s.sim.leakRadius(), hot: s.world.leak.material.uniforms.uHot.value, takes: Object.keys(s.sound.takes).length, heard: s.sim.heardCount };
   });
   const run = async (order, style, name, limit = 45) => {
     await page.evaluate(([o, s]) => {
@@ -76,6 +76,7 @@ async function session(w, h, tag) {
     }, [order, style]);
     await touch('touchStart', ox, oy);
     const seen = {};
+    const rings = {};
     const once = async (k, ok) => {
       if (!ok || seen[k] || !name) return;
       seen[k] = 1;
@@ -92,6 +93,10 @@ async function session(w, h, tag) {
       await once('e_two', s.n === 2 && !s.loud);
       await once('f_three', s.n === 3 && s.loud);
       await once('g_noise', s.noise > 0.5);
+      await once('i_leak', s.leak > 0.5 && s.n === 1);
+      await once('j_leak3', s.leak > 0.5 && s.n === 3);
+      await once('k_near', s.hot > 0.7);
+      if (s.leak > 0.2 && s.loud) rings[s.n] = [+s.ring.toFixed(2), s.reach];
       await once('h_search', s.search);
       await page.waitForTimeout(12);
       s = await read();
@@ -99,12 +104,12 @@ async function session(w, h, tag) {
     await touch('touchEnd');
     const gaps = await page.evaluate(() => window.gaps);
     gaps.sort((a, b) => a - b);
-    console.log(tag, style, order.join('>'), JSON.stringify({ mode: s.mode, stolen: s.n, t: +s.t.toFixed(1), heard: s.heard, ctx: s.ctx, sources: s.src, frames: gaps.length, p50: +gaps[gaps.length >> 1]?.toFixed(1), over50: gaps.filter((g) => g > 50).length, max: +gaps.at(-1)?.toFixed(1) }));
+    console.log(tag, style, order.join('>'), JSON.stringify({ mode: s.mode, stolen: s.n, t: +s.t.toFixed(1), heard: s.heard, rings, takes: s.takes, ctx: s.ctx, sources: s.src, frames: gaps.length, p50: +gaps[gaps.length >> 1]?.toFixed(1), over50: gaps.filter((g) => g > 50).length, max: +gaps.at(-1)?.toFixed(1) }));
     return s;
   };
   await tapOn('#start');
   await page.waitForTimeout(300);
-  const first = await run(['lead', 'bass', 'drums'], 'rush', 'rush', 60);
+  const first = await run(['clock', 'glasses', 'parrot'], 'rush', 'rush', 60);
   await page.waitForTimeout(1500);
   await shot('3caught');
   if (first.mode !== 'caught') console.log('rush was not caught');
@@ -115,7 +120,7 @@ async function session(w, h, tag) {
     await tapOn(sel);
     await page.waitForFunction(() => window.stemThief.mode === 'play', null, { timeout: 3000 });
     if (!i) console.log(tag, 'retry ms', Date.now() - t);
-    end = await run(['lead', 'bass', 'drums'], 'careful', i ? '' : 'play');
+    end = await run(['clock', 'glasses', 'parrot'], 'careful', i ? '' : 'play');
     await page.waitForTimeout(1500);
   }
   await shot('4home');

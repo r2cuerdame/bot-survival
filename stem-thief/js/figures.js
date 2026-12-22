@@ -11,14 +11,6 @@ function mesh(geo, mat, x = 0, y = 0, z = 0, cast = true) {
   return m;
 }
 
-function core(color, glowSprite) {
-  const g = new THREE.Group();
-  const gem = mesh(new THREE.OctahedronGeometry(0.2, 0), std(color, { emissive: color, emissiveIntensity: 1.6, roughness: 0.2 }));
-  const halo = glowSprite(color, 1.7, 0.8);
-  g.add(gem, halo);
-  return { g, gem, halo };
-}
-
 function lightCone(color) {
   const m = new THREE.Mesh(
     new THREE.CylinderGeometry(0.25, 1.05, 3.2, 28, 1, true),
@@ -42,7 +34,6 @@ export function makeMachine(kind, color, glowSprite) {
   const wood = std(0x54263a, { roughness: 0.5 });
   const brass = BRASS();
   const moving = [];
-  let top = 1.55;
   if (kind === 'drums') {
     group.add(mesh(new THREE.CylinderGeometry(0.56, 0.44, 0.62, 28), std(0xa8432f, { roughness: 0.35, metalness: 0.4 }), 0, 0.42, 0));
     group.add(mesh(new THREE.TorusGeometry(0.56, 0.045, 10, 36).rotateX(Math.PI / 2), brass, 0, 0.73, 0));
@@ -60,7 +51,6 @@ export function makeMachine(kind, color, glowSprite) {
       group.add(arm, mesh(new THREE.CylinderGeometry(0.03, 0.05, 1.15, 8), brass, s * 0.52, 0.58, -0.3));
       moving.push({ arm, s });
     }
-    top = 1.75;
   } else if (kind === 'bass') {
     group.add(mesh(new THREE.BoxGeometry(0.86, 0.42, 0.86), wood, 0, 0.21, 0));
     group.add(mesh(new THREE.BoxGeometry(0.92, 0.06, 0.92), brass, 0, 0.43, 0));
@@ -78,7 +68,6 @@ export function makeMachine(kind, color, glowSprite) {
     mouth.position.set(0.4, 1.35, 0.35);
     group.add(horn, mouth, mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.4, 8), brass, -0.24, 0.62, -0.18));
     moving.push({ horn, mouth, disc });
-    top = 1.95;
   } else {
     group.add(mesh(new THREE.BoxGeometry(1.7, 0.34, 0.8), wood, 0, 0.17, 0));
     group.add(mesh(new THREE.BoxGeometry(1.76, 0.06, 0.86), brass, 0, 0.36, 0));
@@ -90,41 +79,145 @@ export function makeMachine(kind, color, glowSprite) {
       group.add(pipe, cap);
       moving.push({ cap, y: 0.42 + h, i });
     }
-    top = 1.95;
   }
-  const c = core(color, glowSprite);
-  c.g.position.y = top;
-  const cone = lightCone(color);
-  group.add(c.g, cone);
-  let alive = 1;
   return {
     group,
-    top,
-    core: c,
-    update(beat, on, loud, dt, now, pull) {
-      alive += ((on ? 1 : 0) - alive) * Math.min(1, dt * 5);
+    update(beat, loud, dt) {
       const f = beat % 1;
-      const hit = on && loud ? (1 - f) ** 3 : 0;
-      c.g.visible = on;
-      c.gem.rotation.y = now * 1.6;
-      c.g.position.y = top + Math.sin(now * 2) * 0.05 - pull * 0.35;
-      c.g.position.x = pull ? Math.sin(now * 55) * 0.03 * pull : 0;
-      c.g.scale.setScalar(1 + hit * 0.25 + pull * 0.3);
-      cone.material.uniforms.uA.value = alive * (0.13 + 0.12 * hit + pull * 0.35);
-      glowMat.emissiveIntensity = alive * (0.5 + 1.6 * hit);
+      const hit = loud ? (1 - f) ** 3 : 0;
+      glowMat.emissiveIntensity = loud ? 0.5 + 1.6 * hit : 0.08;
       for (const m of moving) {
         if (m.arm) {
           const phase = (beat * 0.5 + (m.s > 0 ? 0.5 : 0)) % 1;
-          m.arm.rotation.x = on && loud ? 0.5 - Math.min(1, Math.abs(phase - 0.0) * 3) * 0.95 : -0.35;
+          m.arm.rotation.x = loud ? 0.5 - Math.min(1, phase * 3) * 0.95 : -0.35;
         }
-        if (m.skin) m.skin.material.emissiveIntensity = alive * (0.2 + hit * 1.2);
+        if (m.skin) m.skin.material.emissiveIntensity = 0.2 + hit * 1.2;
         if (m.horn) {
           m.horn.scale.setScalar(1 + hit * 0.16);
-          m.mouth.material.opacity = alive * (0.25 + hit * 0.7);
-          if (on && loud) m.disc.rotation.y -= dt * 3;
+          m.mouth.material.opacity = 0.15 + hit * 0.7;
+          if (loud) m.disc.rotation.y -= dt * 3;
         }
-        if (m.cap) m.cap.position.y = m.y + (on && loud ? 0.16 * Math.max(0, Math.sin((beat * 2 - m.i * 0.45) * Math.PI)) : 0);
+        if (m.cap) m.cap.position.y = m.y + (loud ? 0.16 * Math.max(0, Math.sin((beat * 2 - m.i * 0.45) * Math.PI)) : 0);
       }
+    },
+  };
+}
+
+const ITEMS = {
+  clock(g, color) {
+    const wood = std(0x9a4a2a, { roughness: 0.4, emissive: 0x2a1006 });
+    const brass = BRASS();
+    const ink = std(0x1c1020);
+    g.add(mesh(new THREE.BoxGeometry(0.44, 0.12, 0.3), wood, 0, 0.06, 0), mesh(new THREE.BoxGeometry(0.34, 0.44, 0.22), wood, 0, 0.32, 0), mesh(new THREE.BoxGeometry(0.46, 0.34, 0.28), wood, 0, 0.68, 0));
+    g.add(mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.3, 4, 1).rotateY(Math.PI / 4).scale(1.1, 0.4, 0.7), wood, 0, 0.9, 0), mesh(new THREE.SphereGeometry(0.045, 10, 8), brass, 0, 0.99, 0));
+    g.add(mesh(new THREE.BoxGeometry(0.25, 0.36, 0.02), std(0x2a1424, { emissive: color, emissiveIntensity: 0.12 }), 0, 0.32, 0.112));
+    g.add(mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.03, 24).rotateX(Math.PI / 2), std(0xfff0cf, { emissive: color, emissiveIntensity: 0.35 }), 0, 0.68, 0.15));
+    const hands = [0.12, 0.08].map((l) => {
+      const h = mesh(new THREE.BoxGeometry(0.026, l, 0.015).translate(0, l / 2, 0), ink, 0, 0.68, 0.17);
+      g.add(h);
+      return h;
+    });
+    const swing = new THREE.Group();
+    swing.position.set(0, 0.49, 0.135);
+    swing.add(mesh(new THREE.BoxGeometry(0.018, 0.24, 0.012).translate(0, -0.12, 0), brass), mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.025, 18).rotateX(Math.PI / 2), std(0xffd27a, { emissive: 0xc07a20, emissiveIntensity: 0.9 }), 0, -0.25, 0));
+    g.add(swing);
+    return (now, shake) => {
+      hands[0].rotation.z = -Math.floor(now) * 0.52;
+      hands[1].rotation.z = -now * 0.05 - 1;
+      swing.rotation.z = Math.cos(now * Math.PI) * 0.36;
+      g.rotation.z = Math.sin(now * 17) * 0.05 * shake;
+    };
+  },
+  glasses(g, color) {
+    const brass = BRASS();
+    g.add(mesh(new THREE.CylinderGeometry(0.36, 0.3, 0.05, 28), brass, 0, 0.05, 0));
+    const pts = [[0.1, 0], [0.1, 0.02], [0.018, 0.04], [0.018, 0.2], [0.09, 0.27], [0.12, 0.36], [0.1, 0.46]].map(([x, y]) => new THREE.Vector2(x, y));
+    const geo = new THREE.LatheGeometry(pts, 18);
+    const glass = std(0xc8fbff, { roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.72, side: THREE.DoubleSide, emissive: color, emissiveIntensity: 0.45 });
+    const wine = std(0xff5a7a, { emissive: 0x9a1230, emissiveIntensity: 0.8 });
+    const cups = [[-0.17, 0.08], [0.17, 0.08], [0, -0.17]].map(([x, z], i) => {
+      const c = new THREE.Group();
+      c.position.set(x, 0.07, z);
+      c.add(mesh(geo, glass), mesh(new THREE.CylinderGeometry(0.105, 0.085, 0.07, 16), i === 1 ? std(0xffd56a, { emissive: 0x8a5a10 }) : wine, 0, 0.31, 0, false));
+      g.add(c);
+      return c;
+    });
+    return (now, shake) => cups.forEach((c, i) => {
+      c.rotation.z = Math.sin(now * 23 + i * 2) * 0.16 * shake;
+      c.rotation.x = Math.sin(now * 19 + i * 3) * 0.12 * shake;
+    });
+  },
+  parrot(g, color) {
+    const brass = BRASS();
+    const green = std(color, { emissive: color, emissiveIntensity: 0.4 });
+    const red = std(0xff4a3a, { emissive: 0xa01810, emissiveIntensity: 0.8 });
+    const blue = std(0x3f7dff, { emissive: 0x1438a0, emissiveIntensity: 0.8 });
+    const horn = std(0xffc04a, { emissive: 0x8a5208 });
+    g.add(mesh(new THREE.CylinderGeometry(0.24, 0.29, 0.06, 24), brass, 0, 0.03, 0));
+    g.add(mesh(new THREE.TorusGeometry(0.4, 0.024, 8, 40), brass, 0, 0.46, 0));
+    g.add(mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.68, 8).rotateZ(Math.PI / 2), brass, 0, 0.26, 0));
+    const bird = new THREE.Group();
+    const body = mesh(new THREE.SphereGeometry(0.15, 16, 12), green, 0, 0.17, 0);
+    body.scale.set(1, 1.35, 0.95);
+    const head = new THREE.Group();
+    head.position.set(0, 0.41, 0.03);
+    const beak = mesh(new THREE.ConeGeometry(0.062, 0.16, 10).rotateX(2.3), horn, 0, -0.02, 0.14);
+    const crest = mesh(new THREE.ConeGeometry(0.05, 0.16, 8).rotateX(-0.6), red, 0, 0.14, -0.04);
+    head.add(mesh(new THREE.SphereGeometry(0.13, 16, 12), red), beak, crest);
+    for (const s of [-1, 1]) {
+      head.add(mesh(new THREE.SphereGeometry(0.042, 10, 8), std(0xffffff, { emissive: 0x8a8a8a }), s * 0.075, 0.03, 0.09));
+      head.add(mesh(new THREE.SphereGeometry(0.021, 8, 6), std(0x140c26), s * 0.083, 0.03, 0.128));
+    }
+    const wings = [-1, 1].map((s) => {
+      const w = mesh(new THREE.SphereGeometry(0.1, 12, 10).translate(0, -0.1, 0), blue, s * 0.14, 0.29, -0.02);
+      w.scale.set(0.45, 1.5, 1.1);
+      return w;
+    });
+    const tail = mesh(new THREE.ConeGeometry(0.075, 0.42, 8).rotateX(Math.PI - 0.35), blue, 0, -0.1, -0.13);
+    bird.add(body, head, tail, ...wings);
+    bird.position.y = 0.26;
+    g.add(bird);
+    return (now, shake) => {
+      const flap = Math.max(0, Math.sin(now * 2.1)) ** 8 + shake * Math.abs(Math.sin(now * 19));
+      bird.rotation.z = Math.sin(now * 1.6) * 0.1;
+      head.rotation.y = Math.round(Math.sin(now * 1.1) * 1.6) * 0.4;
+      wings.forEach((w, i) => {
+        w.rotation.z = (i ? 1 : -1) * flap * 1.1;
+      });
+    };
+  },
+};
+
+export function makeItem(kind, color) {
+  const group = new THREE.Group();
+  return { group, update: ITEMS[kind](group, color) };
+}
+
+export function makeStand(kind, color, glowSprite) {
+  const group = new THREE.Group();
+  const brass = BRASS();
+  group.add(mesh(new THREE.BoxGeometry(0.86, 0.14, 0.86), std(0x2d1a45), 0, 0.07, 0));
+  group.add(mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.42, 20), std(0x7a2a50, { roughness: 0.5 }), 0, 0.34, 0));
+  group.add(mesh(new THREE.CylinderGeometry(0.43, 0.4, 0.07, 24), brass, 0, 0.58, 0));
+  const item = makeItem(kind, color);
+  item.group.scale.setScalar(1.25);
+  item.group.position.y = 0.61;
+  const cone = lightCone(color);
+  cone.position.y = 2;
+  const halo = glowSprite(color, 2.1, 0.5);
+  halo.position.y = 1;
+  group.add(item.group, cone, halo);
+  let alive = 1;
+  return {
+    group,
+    update(on, dt, now, pull) {
+      alive += ((on ? 1 : 0) - alive) * Math.min(1, dt * 5);
+      item.group.visible = on;
+      item.group.position.y = 0.61 + pull * 0.25;
+      item.group.position.x = Math.sin(now * 55) * 0.03 * pull;
+      item.update(now, pull, 'rest');
+      cone.material.uniforms.uA.value = alive * (0.24 + 0.05 * Math.sin(now * 2.4) + pull * 0.35);
+      halo.material.opacity = alive * (0.4 + 0.12 * Math.sin(now * 2.4) + pull * 0.3);
     },
   };
 }
@@ -188,12 +281,14 @@ export function makeThief(colors, glowSprite) {
   const knot = mesh(new THREE.ConeGeometry(0.07, 0.13, 10), std(0xb07a45), 0, 0.18, 0);
   bag.add(sack, knot);
   const loot = {};
-  for (const s of Object.keys(colors)) {
-    if (s === 'train' || s === 'danger') continue;
-    const o = glowSprite(colors[s], 0.62, 0.95);
-    o.visible = false;
-    bag.add(o);
-    loot[s] = o;
+  const seats = { clock: [-0.17, 0.26, -0.04], glasses: [0.18, 0.26, -0.02], parrot: [0, 0.3, -0.24] };
+  for (const s of Object.keys(seats)) {
+    const it = makeItem(s, colors[s]);
+    it.group.scale.setScalar(0.6);
+    it.group.position.set(...seats[s]);
+    it.group.visible = false;
+    bag.add(it.group);
+    loot[s] = it;
   }
   rig.add(body, head, tail, bag, ...feet, ...arms);
   const lamp = new THREE.PointLight(0xffe2b0, 1.1, 2.6, 1.6);
@@ -242,13 +337,12 @@ export function makeThief(colors, glowSprite) {
       const wide = caught ? 1.5 : 1;
       eyes.forEach((e, i) => e.scale.set(i % 2 ? 1 : wide, blink < 0 && !caught ? 0.1 : i % 2 ? 1 : wide, i % 2 ? 2.4 * (wide - 1) + 1 : wide));
       const n = sim.stolen.length;
-      sack.scale.setScalar(0.85 + n * 0.22);
+      sack.scale.setScalar(0.85 + n * 0.16);
       knot.position.y = 0.15 + n * 0.035;
-      sim.stolen.forEach((s, i) => {
-        const a = now * 1.8 + (i * 6.283) / Math.max(1, n);
-        loot[s].position.set(Math.cos(a) * 0.19, 0.12 + Math.sin(a * 1.3) * 0.08, Math.sin(a) * 0.12 - 0.04);
-      });
-      for (const s of Object.keys(loot)) loot[s].visible = sim.stolen.includes(s);
+      for (const s of Object.keys(loot)) {
+        loot[s].group.visible = sim.stolen.includes(s);
+        loot[s].update(now, go ? 0.5 : 0);
+      }
     },
   };
 }
