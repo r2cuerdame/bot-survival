@@ -6,6 +6,7 @@ import { makeSet, NAMES } from './world.js';
 import { makeAnimal, poseAnimal, makeBoot } from './cast.js';
 import { createSound } from './sound.js';
 import { picture } from './stuff.js';
+import { dress, mudBoot, LINES, PLEA_FROM } from './clues.js';
 
 const query = new URLSearchParams(location.search);
 const QA = query.get('qa') === '1';
@@ -94,7 +95,8 @@ function layout() {
   renderer.setSize(cw, cw * ratio, false);
   office.size(L);
   office.build(L, L.mon.map((_, i) => smallAt(i).texture), labels);
-  L.mon.forEach((_, i) => setAt(i));
+  L.mon.forEach((_, i) => dress(setAt(i), night));
+  mudBoot(boot, night);
   const y = (L.H / 2 - L.base) / 100;
   mirrorCam.position.set(0.0, y * 0.5 + 1.5, 9.2); mirrorCam.lookAt(0, y * 0.5 + 0.1, 2);
   ui.tip.style.top = `calc(var(--u)*${L.big.y + L.big.h + 26})`;
@@ -119,7 +121,7 @@ function begin(n) {
   save.tries++; store();
   fresh(n);
   sound.stop();
-  phoneCall(n >= 7 ? CALLS.final : n > 1 ? CALLS.more : save.tries > 1 ? CALLS.again : CALLS.first, play);
+  phoneCall(n >= 7 ? CALLS.final : n > 1 ? LINES[n] || CALLS.more : save.tries > 1 ? CALLS.again : CALLS.first, play);
 }
 function play() { mode = 'play'; since = 0; call = null; shift.chair = chair; shift.side = chairGoal = chair < 0 ? -1 : 1; sound.start(); }
 function retry() { save.tries++; store(); fresh(night); chairGoal = chair < 0 ? -1 : 1; play(); sound.back(); }
@@ -176,6 +178,7 @@ function seatAnimal(i, a, t) {
       const k = ease(a.t / a.dur * 1.25);
       root.position.lerpVectors(s, to, k); face = Math.atan2(to.x - s.x, to.z - s.z) * 1; pose = k < 0.95 ? 'sneak' : 'hint';
     } else if (a.state === 'idle' && a.rest > 2) pose = 'dazed';
+    if (pose === 'idle' && a.act && night >= PLEA_FROM && a.who !== 'sheep') { pose = 'plea'; face = Math.atan2(set.camera.position.x - s.x, set.camera.position.z - s.z); }
     root.rotation.y = face;
     if (flying) hop(root, m, t); else poseAnimal(m, { mode: pose, t: t + phase, act: a.act });
     return;
@@ -239,14 +242,31 @@ function renderFeed(i, rt) {
   renderer.setRenderTarget(rt); renderer.render(set.scene, set.camera); renderer.setRenderTarget(null);
 }
 
+const BEFORE = 17;
 function paintTally(set) {
   tallyFor = save.kicks;
-  const n = Math.min(60, save.kicks);
-  const map = picture(360, 200, (g) => {
-    g.strokeStyle = 'rgba(240,235,220,.85)'; g.lineWidth = 5; g.lineCap = 'round';
-    for (let k = 0; k < n; k++) { const f = (k / 5) | 0, c = k % 5, x = 16 + (f % 6) * 58, y = 14 + ((f / 6) | 0) * 92; g.beginPath(); if (c < 4) { g.moveTo(x + c * 11, y); g.lineTo(x + c * 11 + 2, y + 62); } else { g.moveTo(x - 7, y + 48); g.lineTo(x + 42, y + 12); } g.stroke(); }
+  const n = Math.min(60, BEFORE + save.kicks);
+  const map = picture(400, 224, (g) => {
+    g.strokeStyle = 'rgba(248,243,226,.95)'; g.lineWidth = 8; g.lineCap = 'round';
+    for (let k = 0; k < n; k++) { const f = (k / 5) | 0, c = k % 5, x = 16 + (f % 4) * 98, y = 10 + ((f / 4) | 0) * 74; g.beginPath(); if (c < 4) { g.moveTo(x + c * 19, y); g.lineTo(x + c * 19 + 3, y + 54); } else { g.moveTo(x - 9, y + 43); g.lineTo(x + 70, y + 10); } g.stroke(); }
   });
   set.tally.material.map?.dispose(); set.tally.material.map = map; set.tally.material.needsUpdate = true;
+}
+
+const WATCHERS = ['rabbit', 'giraffe', 'raccoon', 'sheep'];
+const WAKE = [5, 1, 7, 3, 0, 8, 2, 6];
+const woken = (i) => ending && ending.step === 'stare' ? clamp((ending.t - 0.9 - WAKE.indexOf(i) * 0.17) / 0.22) : ending?.step === 'black' ? 1 : 0;
+function renderWatcher(i) {
+  const set = setAt(i), who = WATCHERS[i % 4], m = cast[who];
+  Object.values(cast).forEach((x) => { if (x.root.parent === set.scene || x.root.parent === set.camera) x.root.visible = false; });
+  boot.visible = false;
+  set.camera.add(m.root);
+  m.root.visible = true; m.root.scale.setScalar(1); m.root.rotation.set(0, 0, 0);
+  m.root.position.set(0, who === 'giraffe' ? -1.82 : who === 'rabbit' ? -1.28 : -1.1, -1.12);
+  poseAnimal(m, { mode: 'stare', t: clock });
+  set.punch(0); set.tick(clock + i * 1.7, 0);
+  renderer.setRenderTarget(smallAt(i)); renderer.render(set.scene, set.camera); renderer.setRenderTarget(null);
+  m.root.visible = false;
 }
 
 function renderMirror() {
@@ -300,7 +320,7 @@ function driveEnding(dt) {
   if (E.step === 'fall' && E.t > 3.1) { E.step = 'live'; E.t = 0; sound.signal(4); }
   if (E.step === 'raise') { raise = ease(E.t / 1.1); if (E.t > 1.9) { E.step = 'turn'; E.t = 0; sound.chair(); sound.drone(9); } }
   if (E.step === 'turn') { raise = 1 - ease(E.t / 1.4); turn = ease((E.t - 0.4) / 4.4); if (E.t > 5) { E.step = 'stare'; E.t = 0; } }
-  if (E.step === 'stare' && E.t > 5.6) { E.step = 'black'; E.t = 0; }
+  if (E.step === 'stare' && E.t > 7.2) { E.step = 'black'; E.t = 0; }
 }
 
 function report() {
@@ -338,7 +358,7 @@ function hud() {
     show(ui.again, since > 0.7, '한 번 더'); ui.again.style.top = `calc(var(--u)*${L.H * 0.3 + 180})`;
   } else { show(ui.card, false); show(ui.again, false); }
   const E = ending;
-  ui.shade.style.opacity = E ? (E.step === 'black' ? 1 : E.step === 'stare' ? ease((E.t - 3.4) / 2.2) : 0) : 0;
+  ui.shade.style.opacity = E ? (E.step === 'black' ? 1 : E.step === 'stare' ? ease((E.t - 4.8) / 2.4) : 0) : 0;
   ui.last.style.opacity = E?.step === 'black' ? ease((E.t - 0.7) / 1.4) : 0;
 }
 
@@ -400,7 +420,7 @@ function draw(dt) {
     if (mode === 'play' || mode === 'wait') { if (c.dark > 0 && !(impact && impact.cam === i && clock - impact.at < 0.95)) snow = 1; if (zoomOn === i && zoomK > 0 && zoomK < 0.5) snow = Math.max(snow, 0.25 * (1 - zoomK * 2)); }
     if (mode === 'out') { const t = Math.max(0, since - 0.9) % 3.6; if (i === zoomOn) snow = since < 0.9 ? 0.12 : t < 0.2 ? 0.8 : 0.03; else dim = 0.55; }
     if (mode === 'clear') dim = 0.35;
-    if (mode === 'ending') { const E = ending; const at = 0.4 + ((i * 5) % 9) * 0.25; if (E.step === 'fall') { snow = clamp((E.t - at) / 0.12); dim = i === 4 ? 0 : clamp((E.t - at - 0.6) / 0.4) * 0.93; } else { snow = i === 4 ? clamp(1 - E.t / 0.7) * (E.step === 'live' ? 1 : 0) : 1; dim = i === 4 ? 0 : 0.93; } }
+    if (mode === 'ending') { const E = ending; const at = 0.4 + ((i * 5) % 9) * 0.25; if (E.step === 'fall') { snow = clamp((E.t - at) / 0.12); dim = i === 4 ? 0 : clamp((E.t - at - 0.6) / 0.4) * 0.93; } else { snow = i === 4 ? clamp(1 - E.t / 0.7) * (E.step === 'live' ? 1 : 0) : 1; dim = i === 4 ? 0 : 0.93; if (i !== 4 && woken(i) > 0) { snow = 1 - woken(i); dim = 0; } } }
     f.u.snow.value = snow; f.u.dim.value = dim;
     f.led.material.emissiveIntensity = snow > 0.5 ? 0 : 2;
   });
@@ -414,7 +434,7 @@ function draw(dt) {
   office.seat(chair + leaning * 0.05, L, zoomK, { t: clock, lean: leaning + drift * 0.8, call: call?.k || 0, raise, turn, fear: turn });
   office.ringing(clock, mode === 'call' && call.step === 'ring', !!call && call.k > 0.25);
   office.wash.intensity = 15 + Math.sin(clock * 9) * 0.6;
-  if (live) renderMirror();
+  if (live) { renderMirror(); if (woken(WAKE[0]) > 0 || (ending.step === 'stare' && ending.t > 0.4)) for (let j = 0; j < 2; j++) renderWatcher(WAKE[(tick * 2 + j) % 8]); }
   renderer.render(office.scene, office.camera);
 }
 let leaning = 0;
@@ -442,5 +462,5 @@ document.fonts.load('20px Jua', '야간').finally(() => {
   chair = chairGoal;
   warm();
   requestAnimationFrame(frame);
-  window.__nightShiftProbe?.({ sound, renderer, office, layout: () => L, state: () => ({ mode, night, shift, ending, since, impact, call, zoomK, chair, warmed }) });
+  window.__nightShiftProbe?.({ sets, sound, renderer, office, layout: () => L, state: () => ({ mode, night, shift, ending, since, impact, call, zoomK, chair, warmed }) });
 });

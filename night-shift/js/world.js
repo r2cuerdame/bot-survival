@@ -93,7 +93,7 @@ const SETS = {
     rod(s, 0.14, 0.1, 0.07, mat('#c9c2b2'), 2.25, 0.69, 0.25); ball(s, 0.17, mat('#b5483f', { roughness: 0.4 }), -0.9, 0.17, 1.2);
     [['#d9a94c', 0], ['#5f8f86', 1], ['#b5483f', 2]].forEach(([c, i]) => soft(s, 0.24, 0.24, 0.24, 0.02, mat(c), -1.5 + i * 0.27, 0.12, 0.75 + (i % 2) * 0.1, 0, i));
     pipe(s, 0, 2.85, -2.5, 6.4, 'x', 0.05); pipe(s, 3.1, 1.5, -2.3, 3, 'y', 0.05);
-    const tally = put(s, new THREE.PlaneGeometry(0.9, 0.5), new THREE.MeshStandardMaterial({ transparent: true, roughness: 1 }), 0.6, 1.25, -2.68); tally.castShadow = false;
+    const tally = put(s, new THREE.PlaneGeometry(1.9, 1.06), new THREE.MeshStandardMaterial({ transparent: true, roughness: 1 }), 3.17, 1.75, -0.75, 0, -PI / 2); tally.castShadow = false;
     return { L, hinge, tally, eye: [-2.3, 2.75, 2.85], aim: [0.35, 0.5, -0.65], fov: 60, slots: [V(-0.95, 0, -0.6), V(0.5, 0, 0.4), V(0.85, 0, -1.25), V(1.75, 0, -0.55)] };
   },
   hall(s) {

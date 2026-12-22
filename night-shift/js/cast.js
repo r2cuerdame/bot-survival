@@ -152,6 +152,12 @@ export function poseAnimal(a, { mode, t, phase = 0, act = 0, look = 0 }) {
     head.rotation.y = s * 0.35 + look; head.rotation.z = sin(t * 0.9 + phase) * 0.06;
     if (act) { arms[0].g.rotation.x = -1.5 + sin(t * 7) * 0.16; arms[1].g.rotation.x = -1.5 - sin(t * 7) * 0.16; head.rotation.x = 0.16 + sin(t * 7) * 0.05; }
     else { lean.rotation.z = s * 0.05; arms[0].g.rotation.x = s * 0.2; arms[1].g.rotation.x = -s * 0.2; }
+  } else if (mode === 'plea') {
+    const beg = max(0, sin(t * 2.1 + phase)) ** 2;
+    lean.rotation.x = 0.1 + beg * 0.16; head.rotation.x = -0.34 - beg * 0.1; if (giraffe) { neck.rotation.x = 0.22; head.rotation.x = -0.5; }
+    arms.forEach((x, i) => { x.g.rotation.x = -1.42 - beg * 0.12; x.g.rotation.z = (i ? -1 : 1) * 0.62; });
+  } else if (mode === 'stare') {
+    head.rotation.x = 0.04;
   } else if (mode === 'hint') {
     lean.rotation.x = 0.22; lean.rotation.z = sin(t * 9) * 0.03;
     head.rotation.y = sin(t * 3.4) * 1.0;
@@ -194,7 +200,7 @@ export function poseAnimal(a, { mode, t, phase = 0, act = 0, look = 0 }) {
   if (a.tail) a.tail.rotation.y = sin(t * 3) * 0.35;
   const shut = (t + a.blink * 3) % (a.blink + 2.2) < 0.13 || mode === 'dazed';
   const wide = mode === 'fly' || mode === 'sneak' || mode === 'crawl';
-  a.eyes.forEach((e) => { e.cap.rotation.x = shut ? 1.1 : wide ? -0.7 : 0.12; e.pupil.rotation.y = mode === 'sneak' ? sin(t * 4.6) * 0.5 : s * 0.2; });
+  a.eyes.forEach((e) => { e.cap.rotation.x = shut ? 1.1 : wide ? -0.7 : 0.12; e.pupil.rotation.y = mode === 'sneak' ? sin(t * 4.6) * 0.5 : mode === 'stare' || mode === 'plea' ? 0 : s * 0.2; });
 }
 
 export function makeBoot() {
@@ -243,9 +249,10 @@ export function makeGuard() {
   soft(head, 0.085, 0.07, 0.03, 0.012, steel, 0.03, -0.02, 0.29);
 
   const face = group(head, 0, 0, -0.03);
-  const felt = mat('#b9b4ac', { fur: true }), patch = mat('#6f7f8c', { fur: true }), thread = mat('#2a1518', { roughness: 0.7 });
+  const nap = (c) => { const m = mat(c, { fur: true }).clone(); m.bumpScale = 0.45; return m; };
+  const felt = nap('#b9b4ac'), patch = nap('#6f7f8c'), thread = mat('#2a1518', { roughness: 0.7 });
   ball(face, 0.3, felt, 0, -0.01, -0.075, 0.87, 0.98, 0.82);
-  ball(face, 0.15, mat('#d8d2c6', { fur: true }), 0, -0.1, -0.235, 1.25, 0.72, 0.7);
+  ball(face, 0.15, nap('#d8d2c6'), 0, -0.1, -0.235, 1.25, 0.72, 0.7);
   ball(face, 0.032, mat('#a86a6a', { roughness: 0.6 }), 0, -0.035, -0.335, 1.25, 0.8, 0.7);
   [-1, 1].forEach((s) => [-1, 0, 1].forEach((k) => pill(face, 0.005, 0.24, thread, s * 0.27, -0.08 + k * 0.035, -0.27, 0, s * 0.35, PI / 2 + s * k * 0.16)));
   const smile = new THREE.CatmullRomCurve3(Array.from({ length: 15 }, (_, i) => { const u = i / 7 - 1; return new THREE.Vector3(u * 0.2, -0.17 + u * u * 0.1, -0.33 + abs(u) ** 2.2 * 0.085); }));
