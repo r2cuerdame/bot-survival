@@ -75,11 +75,12 @@ def mat(name, base='#808080', metal=0, rough=0.4, coat=0, emit=None, power=0, tr
     return m
 
 
-def image_mat(name, path, rough=0.42, coat=0.22):
+def image_mat(name, path, rough=0.42, coat=0.1):
     m = mat(name, rough=rough, coat=coat)
     nt = m.node_tree
     im = nt.nodes.new('ShaderNodeTexImage')
     im.image = bpy.data.images.load(path)
+    nt.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = 0.22
     nt.links.new(im.outputs['Color'], nt.nodes['Principled BSDF'].inputs['Base Color'])
     return m
 
@@ -354,6 +355,33 @@ def setup(samples=96, transparent=False, W=540, H=960, res=2):
     soft(270, 700, 760, 900, 240, 0.7, 0, 3.0, (1, 0.95, 0.88))
     for k in range(4):
         soft(270, 60 - k * 330, 1500, 620, 90, 0, 0, 1.3, (1, 0.96, 0.9))
+
+
+def catcher(z=0):
+    me = bpy.data.meshes.new('catch')
+    me.from_pydata([(-200, 200, z), (800, 200, z), (800, -1200, z), (-200, -1200, z)], [], [(0, 1, 2, 3)])
+    o = link('catch', me, None)
+    o.is_shadow_catcher = True
+    return o
+
+
+def wipe():
+    for c in list(bpy.data.collections):
+        for o in list(c.objects):
+            bpy.data.objects.remove(o)
+    for d in (bpy.data.meshes, bpy.data.curves):
+        for m in list(d):
+            if not m.users:
+                d.remove(m)
+
+
+def region(b, W=540, H=960):
+    r = bpy.context.scene.render
+    r.use_border = bool(b)
+    r.use_crop_to_border = False
+    if b:
+        r.border_min_x, r.border_max_x = max(0, b[0] / W), min(1, b[2] / W)
+        r.border_min_y, r.border_max_y = max(0, 1 - b[3] / H), min(1, 1 - b[1] / H)
 
 
 def render(path):

@@ -22,7 +22,7 @@ const DRUM_TIME = 1.2;
 
 export function attachStage(sim) {
   const st = {
-    state: 'S0', score: 0, gauge: 0, gaugeShown: 0, drum: 0, drumFrom: 0, drumAt: -9,
+    state: 'S0', set: 0, score: 0, gauge: 0, gaugeShown: 0, drum: 0, drumFrom: 0, drumAt: -9,
     shutters: SHUTTERS.map((s) => ({ ...s, z: 0, want: 0, hitAt: -9, dropAt: -9, down: false })),
     waveClears: 0,
     bossDowns: 0,
@@ -237,6 +237,7 @@ function tickStage(sim, dt) {
     startExit(sim);
   }
   const done = tickTransition(sim, st.trans, () => {
+    st.set = 1 - st.set;
     st.drum = 0;
     st.tableShow = 0;
     st.gauge = 0;

@@ -142,7 +142,7 @@ def drum_face(n, i, ox=70, oy=120):
         for x, y in ((12, 26), (12, 138), (336, 26), (336, 138)):
             for a, b, c, d in ((x - 6, y - 6, x + 58, y), (x - 6, y + 70, x + 58, y + 76), (x - 6, y, x, y + 70), (x + 52, y, x + 58, y + 70)):
                 box(X(a), Y(b), X(c), Y(d), -26, -16, mat('brass'), 1)
-            box(X(x), Y(y), X(x + 52), Y(y + 70), -26, -25, mat('coalHot' if hot else 'coal', '#200804', 0, 0.8, 0, '#FF3A06', 0.22 if hot else 0.1), 0)
+            box(X(x), Y(y), X(x + 52), Y(y + 70), -26, -25, mat('coalHot' if hot else 'coal', '#200804', 0, 0.8, 0, '#FF8412', 0.3 if hot else 0.09), 0)
             if hot:
                 for k in (1, 2, 3):
                     tube([(X(x + 13 * k), Y(y)), (X(x + 13 * k), Y(y + 70))], 1.8, -18, B)
@@ -479,7 +479,7 @@ def target(x, y, hw, hh, dz=0, lit=True, tall=22):
             prism([(s * (r + 7 + k * 6), -4.6), (s * (r + 10 + k * 6), -4.6), (s * (r + 7.5 + k * 6 - 1), 4.6), (s * (r + 4.5 + k * 6 - 1), 4.6)], 0, 0.7, mat('ivory'), 0.2, parent=grp)
 
 
-def piston(p, hw, dz=0, hp=3, fire=0):
+def piston(p, hw, dz=0, hp=3, fire=0, gears=True):
     x, y = p['x'], p['y']
     h = hw
     z0 = -40
@@ -487,8 +487,9 @@ def piston(p, hw, dz=0, hp=3, fire=0):
     box(x - h, y - h, x + h, y + h, z0, zt - 6, mat('iron'), 2.2)
     box(x - h + 2.5, y - h + 2.5, x + h - 2.5, y + h - 2.5, zt - 8, zt, mat('enemy'), 2.4)
     box(x - h + 6, y - h + 6, x + h - 6, y - h + 27, zt - 1, zt + 0.8, mat('iron'), 0.6)
-    gear(x - 9, y - 9, 10, zt + 0.8, zt + 3.4, mat('brass'), 12, 0.0, holes=4)
-    gear(x + 9.6, y - 9, 10, zt + 0.8, zt + 3.4, mat('brass'), 12, TAU / 24, holes=4)
+    if gears:
+        gear(x - 9, y - 9, 10, zt + 0.8, zt + 3.4, mat('brass'), 12, 0.0, holes=4)
+        gear(x + 9.6, y - 9, 10, zt + 0.8, zt + 3.4, mat('brass'), 12, TAU / 24, holes=4)
     ln = 14 + fire
     grp = empty('gun')
     grp.location = (x, -(y + h - 12), zt - 5)
@@ -542,7 +543,7 @@ def wheel(x, y, r):
     cyl(0, 0, r * 0.6, -7, 7, mat('brass'), 1, 24, grp)
 
 
-def boss_body(T, phase, cover=None):
+def boss_body(T, phase, cover=None, gears=True):
     x = T['BOSS']['x']
     front = {1: 290, 2: 240, 3: 225}[phase]
     zt = 27
@@ -564,7 +565,7 @@ def boss_body(T, phase, cover=None):
     prism([(x - 36, ey - 11), (x + 36, ey - 11), (x + 31, ey + 12), (x - 31, ey + 12)], zt - 0.5, zt + 3, br, 1)
     prism([(x - 32, ey - 8), (x + 32, ey - 8), (x + 28, ey + 9), (x - 28, ey + 9)], zt + 2.9, zt + 3.2, mat('pit'), 0)
     if phase == 1:
-        for s in (-1, 1):
+        for s in (-1, 1) if gears else ():
             gear(x + s * 48, 222, 12, zt, zt + 3, br, 14, 0.1 * s, holes=5)
         box(x - 34, 212, x + 34, 236, zt - 0.5, zt + 1.4, br, 0.8)
         box(x - 31, 215, x + 31, 233, zt + 1.3, zt + 1.6, mat('fire', '#401004', 0, 0.6, 0, '#FF4A08', 1.6), 0)
@@ -577,7 +578,8 @@ def boss_body(T, phase, cover=None):
         box(x - 60, front - 3, x + 60, front + 2, 4, 15, mat('steelDark'), 1.2)
     else:
         for s in (-1, 1):
-            gear(x + s * 52, 210, 10, zt, zt + 3, br, 12, 0.1 * s, holes=0)
+            if gears:
+                gear(x + s * 52, 210, 10, zt, zt + 3, br, 12, 0.1 * s, holes=0)
             box(x + s * 60 - 5, 152, x + s * 60 + 5, 180, 6, zt + 6, mat('steel'), 1.4)
     if phase == 2:
         w = T['COVER_HW']
@@ -615,3 +617,39 @@ def fork(T, fx):
     prism([(ax - 7, 262), (ax + 7, 262), (fx + 7, 292), (fx - 7, 292)], 8, 14, S, 1.4)
     prism([(fx - 12, 288), (fx + 12, 288), (fx + 12, 304), (fx + 6, 312), (fx - 6, 312), (fx - 12, 304)], 2, 15, mat('enemy'), 1.8)
     lens(fx, 299, 6, 15, '#FF2A0A', 2.4, name='forkLens')
+
+
+def shutter_wall():
+    I = mat('doorIron', '#39424C', 0.8, 0.42, 0.15, bump=0.1, scale=0.4)
+    D = mat('iron')
+    for s in (0, 1):
+        x0 = s * 270
+        box(x0 + 0.5, -10, x0 + 269.5, 900, -6, 0, D, 1.5)
+        for k in range(12):
+            a = x0 + 10 + k * 21
+            box(a, 14, a + 15, 860, -1, 5, I, 3)
+        for y in (6, 150, 420, 640, 790):
+            box(x0 + 3, y, x0 + 267, y + 18, 3, 9, mat('steelDark'), 1.6)
+            for k in range(9):
+                screw(x0 + 14 + k * 30, y + 9, 9, 3, rot=k + y)
+        hazard(x0 + 3, 178, x0 + 267, 206, 3, 8, step=30)
+        hazard(x0 + 3, 600, x0 + 267, 628, 3, 8, step=30)
+    box(34, 236, 506, 404, 4, 11, mat('brass'), 2.4)
+    box(42, 244, 498, 396, 10.8, 11.6, mat('doorPlate', '#14181C', 0.3, 0.45, 0.4, bump=0.08, scale=0.6), 1)
+    for x in (48, 260, 280, 492):
+        for y in (250, 390):
+            screw(x, y, 11.6, 3.4, rot=x + y)
+    text(150, 292, 11.6, 'STAGE', 58, mat('ivory'), 2)
+    text(270, 358, 11.6, 'C L E A R', 46, mat('yellow', '#E9A81C', 0, 0.35, 0.6), 2)
+
+
+def digit(x, y, d):
+    text(x, y, 11.6, str(d), 58, mat('enemy'), 2)
+
+
+def hatch_half(T, s):
+    x, y = T['BOSS']['x'], T['BOSS']['y']
+    a = math.pi / 2 + s * math.pi
+    prism(arc(x + (1 if s else -1) * 0.8, y, 60, a, a + math.pi, 48), 3.4, 4.6, mat('ironLite'), 0.6)
+    for k in range(-2, 3):
+        rivet(x + (1 if s else -1) * (50 - abs(k) * 6), y + k * 20, 4.6, 2)

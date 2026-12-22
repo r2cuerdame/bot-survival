@@ -15,7 +15,7 @@ const audio = createAudio(sim);
 audio.prepare();
 const render = createRenderer(canvas);
 const view = { scale: 1, ox: 0, oy: 0, gauge: 0, strip: 0, touch: matchMedia('(pointer: coarse)').matches };
-window.__PB__ = { sim, setInput, jumpTo, step, audio, errors: [] };
+window.__PB__ = { sim, art: render.art, setInput, jumpTo, step, audio, errors: [] };
 window.addEventListener('error', (e) => window.__PB__.errors.push(String(e.message)));
 
 function layout() {
