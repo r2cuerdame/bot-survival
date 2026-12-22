@@ -28,6 +28,27 @@ check(kill.ok && kill.state.he === null && kill.state.hl === 0 && kill.state.hp 
 const prismWalk = stepEx(unit, { ...unit.start, hp: 21, he: 'F', hl: 1, runes: [] }, 'L');
 check(prismWalk.ok && prismWalk.state.he === 'W', 'prism cycles hero F->W');
 
+
+const sk = parseLevel({ map: ['## ## ## ## ## ## ##', '## @. .. K1 .. .. ##', '## .. .. .. [] >. ##', '## ## ## ## ## ## ##'] });
+let ks = { ...sk.start, hp: 9, he: 'F', hl: 1 };
+let kr = stepEx(sk, ks, 'R');
+check(kr.ok && kr.events[0].t === 'defeat' && kr.state.alive === 0 && kr.state.bones.length === 1, 'skeleton falls to bones');
+let kt = kr.state;
+for (const d of ['L', 'R']) kt = stepEx(sk, kt, d).state;
+check(kt.alive === 0 && kt.bones[0].t === 2, 'bones rattle 2 turns');
+const rev = stepEx(sk, kt, 'D');
+check(rev.ok && rev.state.alive === 1 && rev.events.some((e) => e.t === 'revive'), 'skeleton revives on 3rd turn');
+const crushLive = stepEx(sk, { ...sk.start, hp: 8, crates: [9] }, 'R');
+check(crushLive.ok && crushLive.state.alive === 0 && crushLive.state.crates[0] === 10 && crushLive.events.some((e) => e.t === 'crush'), 'crate crushes living skeleton');
+const pinned = stepEx(sk, { ...kt, hp: 10 }, 'R');
+check(pinned.ok && pinned.state.alive === 1, 'revive when hero steps off');
+const held = stepEx(sk, { ...kt, hp: 9 }, 'R');
+check(held.ok && held.state.alive === 0 && held.state.bones[0].t === 3, 'hero standing on bones holds revive');
+const crateExit = stepEx(sk, { ...sk.start, hp: 17 }, 'R');
+check(!crateExit.ok && crateExit.reason === 'crate', 'crate never blocks the exit');
+const crateSlide = stepEx(sk, { ...sk.start, hp: 25 - 7, crates: [11] }, 'U');
+check(crateSlide.ok === false, 'crate into wall refused');
+
 console.log('level  par  bfs  iddfs  paths  strategies  states');
 for (const def of LEVELS) {
   const lv = parseLevel(def);

@@ -38,7 +38,9 @@ export function draftLevel(seed, opts = {}) {
   const nMon = opts.mons || 1 + Math.floor(r() * 2);
   const nRune = opts.runes || nMon + 1 + Math.floor(r() * 2);
   const nPrism = r() < (opts.prismRate ?? 0.5) ? 1 : 0;
-  if (free.length < 2 + nMon + nRune + nPrism) return null;
+  const nSkel = opts.skels ?? (r() < (opts.skelRate ?? 0) ? 1 : 0);
+  const nCrate = opts.crates ?? (nSkel ? 1 + Math.floor(r() * 2) : r() < (opts.crateRate ?? 0) ? 1 : 0);
+  if (free.length < 2 + nMon + nRune + nPrism + nSkel + nCrate) return null;
   const take = () => free.pop();
   const put = ([x, y], t) => { grid[y][x] = t; };
   put(take(), '@.');
@@ -46,6 +48,8 @@ export function draftLevel(seed, opts = {}) {
   for (let i = 0; i < nPrism; i++) put(take(), '%.');
   for (let i = 0; i < nRune; i++) put(take(), `${pick(r, ELEMS).toLowerCase()}${r() < 0.8 ? 1 : 2}`);
   for (let i = 0; i < nMon; i++) put(take(), `${pick(r, ELEMS)}${1 + Math.floor(r() * 3)}`);
+  for (let i = 0; i < nSkel; i++) put(take(), `K${1 + Math.floor(r() * 2)}`);
+  for (let i = 0; i < nCrate; i++) put(take(), '[]');
   return { id: `g${seed}`, name: `Gen ${seed}`, map: grid.map((row) => row.join(' ')) };
 }
 
@@ -56,7 +60,9 @@ export function acceptLevel(def, opts = {}) {
   if (res.min < (opts.minPar || 8) || res.min > (opts.maxPar || 30)) return null;
   if (!res.eventUnique) return null;
   const sig = res.sigs[0];
-  const kinds = (sig.match(/merge|convert/g) || []).length;
+  if (opts.needCrush && !/crush/.test(sig)) return null;
+  if (opts.needSig && !opts.needSig.test(sig)) return null;
+  const kinds = (sig.match(/merge|convert|crush/g) || []).length;
   const defeats = (sig.match(/defeat/g) || []).length;
   if (kinds === 0 && defeats < 2) return null;
   return { ...def, par: res.min, solution: res.path, sig };

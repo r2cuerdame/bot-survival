@@ -11,25 +11,60 @@
 <main id="app">
   <header>
     <button id="prev" class="nav" aria-label="이전 판">‹</button>
-    <div class="title"><div id="lvname"></div><div class="sub">몬스터 <b id="mons"></b> · 손 <b id="held" class="held"></b></div></div>
+    <div class="plate">
+      <div class="lvrow"><b id="lvnum">01</b><span id="lvname"></span></div>
+      <div class="turns"><span id="moves">0</span><small>TURNS</small></div>
+    </div>
     <button id="next" class="nav" aria-label="다음 판">›</button>
   </header>
-  <div class="turns"><span id="moves">0</span><small>남은 턴</small></div>
-  <section id="stage"><div id="board"></div></section>
+  <div class="status">
+    <div class="box" id="monsBox"><i class="ico skull"></i><b id="mons"></b><small>남은 적</small></div>
+    <div class="box handbox"><small>손에 든 검</small><div id="held" class="slot empty"></div></div>
+  </div>
+  <section id="stage"><div class="frame"><div id="board"></div><div id="fx"></div></div></section>
   <footer>
-    <button id="undo">되돌리기</button>
-    <button id="reset">다시</button>
-    <button id="hint">힌트</button>
+    <button id="undo"><i>↶</i>되돌리기</button>
+    <button id="reset"><i>⟲</i>다시</button>
+    <button id="hint"><i>✦</i>힌트</button>
   </footer>
   <div id="toast"></div>
-  <div id="overlay" hidden>
+
+  <div id="tip" class="modal" hidden>
+    <div class="card scroll">
+      <div class="ribbon">NEW TRICK</div>
+      <div id="tipArt" class="tipart"></div>
+      <p id="tipText"></p>
+      <button id="tipOk" class="gold">알겠어</button>
+    </div>
+  </div>
+
+  <div id="overlay" class="modal" hidden>
     <div class="card">
       <h2 id="ovTitle"></h2>
       <p id="ovSub"></p>
-      <button id="ovNext">다음 판</button>
-      <button id="ovUndo">되돌리기</button>
+      <button id="ovUndo" class="gold">되돌리기</button>
       <button id="ovReset">다시</button>
     </div>
+  </div>
+
+  <div id="cutin" hidden>
+    <div class="band"></div>
+    <div id="cutArt" class="cutart" data-key="hero"></div>
+    <div class="cuttext">
+      <div id="cutNum" class="cutnum"></div>
+      <div class="stamp">CLEAR!</div>
+      <p id="cutLine"></p>
+      <small id="cutSub"></small>
+      <div class="cutbtns"><button id="cutUndo">되돌리기</button><button id="cutNext" class="gold">다음 방 ›</button></div>
+    </div>
+  </div>
+
+  <div id="title">
+    <div class="rays"></div>
+    <div class="logo"><small>검 하나, 방 하나</small><h1>DUNGEON<br>HERO</h1></div>
+    <div class="titlehero" data-key="hero"></div>
+    <div class="titlemobs"><i data-key="mon_F2"></i><i data-key="mon_K2"></i><i data-key="mon_W3"></i></div>
+    <div class="tap">탭해서 입장</div>
   </div>
 </main>
 <script type="module" src="js/game.js"></script>
