@@ -97,15 +97,16 @@ const stop = setTimeout(async () => { console.log('FAIL timeout', mode, W); awai
     }
     console.table(rows); info = { least: Math.min(...rows.map((r) => r.low)) }; pass = info.least >= +(process.env.LEAST || 70) && !errs.length;
   } else if (mode === 'career') {
-    const cut = +(process.env.CUT || 0), rows = [], text = (q) => p.locator(q).innerText().then((x) => x.replace(/\n+/g, ' / '));
+    const cut = +(process.env.CUT || 0), from = +(process.env.FROM || 1), to = +(process.env.TO || 7), rows = [], text = (q) => p.locator(q).innerText().then((x) => x.replace(/\n+/g, ' / '));
     const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem('nightShift3d.save') || '{}').night);
     const load = async () => { await p.waitForFunction(() => window.__p, null, { timeout: 30000 }); await p.waitForTimeout(400); };
+    if (from > 1) { await p.evaluate((night) => localStorage.setItem('nightShift3d.save', JSON.stringify({ night })), from); await p.reload(); await load(); }
     const first = await read(), title = await text('#title');
-    pass = first.mode === 'title' && first.night === 1 && first.count === 4;
+    pass = first.mode === 'title' && first.night === from && first.count === Math.min(9, from + 3);
     await tap('low'); await p.waitForTimeout(200); await meter();
-    for (let n = 1; n <= 7; n++) {
+    for (let n = from; n <= to; n++) {
       const row = { n, monitors: 0, tries: 1 };
-      const call = await until((s) => s.mode === 'call' && s.night === n, 3000); row.monitors = call?.count;
+      const call = await until((s) => s.mode === 'call' && s.night === n, 3000); row.monitors = call?.count; if (!call) { console.log('NO CALL', n, JSON.stringify(await read())); throw new Error('no call'); }
       if (n > 1 && n < 7) { await p.waitForTimeout(500); row.snowBefore = await p.evaluate((i) => window.__p.office.frames[i].u.snow.value, call.count - 1); await shot(`career-${n}-ring`); }
       await tap('low'); await until((s) => s.call === 'talk', 3000); await p.waitForTimeout(600);
       row.says = await text('#say'); if (n > 1 && n < 7) row.snowAfter = await p.evaluate((i) => window.__p.office.frames[i].u.snow.value, call.count - 1);
@@ -122,22 +123,25 @@ const stop = setTimeout(async () => { console.log('FAIL timeout', mode, W); awai
         const s = await read();
         if (s.mode === 'out') { row.tries++; await p.waitForTimeout(1000); await tap('big'); await p.waitForTimeout(200); if (cut) await p.evaluate((x) => { window.__p.state().shift.R.length = x; }, cut); continue; }
         if (s.mode !== 'play') break;
-        if (s.view === null && s.want === null && s.lock <= 0) { const hot = s.crew.find(([, st, i]) => st === 'cross' && !s.cams[i]); if (hot) await tap('mon', hot[2]); }
+        if (s.view === null && s.want === null && s.lock <= 0) { const hot = s.crew.filter(([, st, i]) => st === 'cross' && !s.cams[i]).sort((a, b) => b[3] - a[3])[0]; if (hot) await tap('mon', hot[2]); }
         else if (s.view !== null && s.zoom <= 0 && s.lock <= 0) await tap(s.crew.some((a) => a[2] === s.view && a[1] === 'cross') ? 'big' : 'low');
         await p.waitForTimeout(60);
       }
       await until((s) => s.mode === 'call', 5000); await tap('low'); await until((s) => s.call === 'talk', 3000); await answer();
       await until((s) => s.mode === 'clear' && s.since > 0.8, 5000); row.card = await text('#card'); row.button = await text('#again'); row.saved = await saved(); await shot(`career-${n}-clear`);
-      pass &&= row.monitors === n + 3 && row.saved === n + 1 && (n === 1 || (row.snowBefore === 1 && row.snowAfter < 0.1)); rows.push(row);
+      pass &&= row.monitors === n + 3 && row.saved === n + 1 && (n === 1 || (row.snowBefore === 1 && row.snowAfter < 0.1)); rows.push(row); console.log(JSON.stringify(row));
+      if (n === to) break;
       if (n === 3) { await p.reload(); await load(); const s = await read(); row.resumed = `${s.night}/${s.count} ${await text('#title')}`; await shot('career-resume'); pass &&= s.night === 4 && s.count === 7; await tap('low'); await p.waitForTimeout(200); await meter(); }
       else { const q = await spot('low'); const b = await p.locator('#again').boundingBox(); await at(b ? b.x + b.width / 2 : q[0], b ? b.y + b.height / 2 : q[1]); }
     }
+    if (to < 7) { info = { title, ...await frames() }; pass = pass && rows.length === to - from + 1 && !errs.length; }
+    else {
     const live = await until((s) => s.end === 'live' && s.et > 1.2, 26000), kept = await saved(); await tap('mon', 4);
     const black = await until((s) => s.end === 'black' && s.et > 2.2, 20000), reset = await saved(); await tap('low');
     const back = await until((s) => s.mode === 'title', 2000);
-    rows.forEach((r) => console.log(JSON.stringify(r)));
     info = { title, live: !!live, kept, black: !!black, reset, back: back && `${back.night}/${back.count}`, ...await frames() };
-    pass = pass && rows.length === 6 && live && kept === 7 && reset === 1 && back?.night === 1 && back.count === 4 && !errs.length;
+    pass = pass && rows.length === 7 - from && live && kept === 7 && reset === 1 && back?.night === 1 && back.count === 4 && !errs.length;
+    }
   } else if (mode === 'ending') {
     await chip(7); const talked = await answer();
     await until((s) => s.mode === 'play', 5000); await p.waitForTimeout(3000); await shot('e0-play');
