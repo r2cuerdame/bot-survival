@@ -5,17 +5,18 @@ export const COUNTS = [11, 10, 10, 10, 10];
 export const TOTAL = 51;
 
 export const DEFAULTS = {
-  half: 2.8,
-  shrink: [30, 60, 90],
+  half: 2.2,
+  shrink: [25, 50, 75],
   fuse: 0.8,
   fuseAdd: 0.4,
   fuseMax: 2.4,
   hard: 1.5,
-  speed: 2.7,
+  speed: 2.3,
   minPush: 0.34,
   clinch: 1.5,
   maxAge: 9,
-  crowd: 0,
+  crowd: 1.5,
+  grace: 6,
   scatter: true
 };
 
@@ -111,6 +112,7 @@ export class Match {
     this.events = [];
     this.over = null;
     this.closing = false;
+    this.spill = [0, 0];
     this.thrown = [{}, {}];
     this.nextBall = 1;
     this.stats = { launches: [0, 0], weight: [0, 0], clashes: 0, returns: 0 };
@@ -262,7 +264,9 @@ export class Match {
     this.moveBalls(dt);
     if (this.over) return;
     if (this.raise < 3 && this.t >= this.o.shrink[this.raise]) this.squeeze();
-    if (this.closing && !this.balls.length && !this.groups.length) this.judge(true);
+    if (this.closing) {
+      if (!this.balls.length && !this.groups.length) this.finish(true);
+    } else this.brim(dt);
   }
 
   moveBalls(dt) {
@@ -315,7 +319,6 @@ export class Match {
     if (!landed.length) return;
     this.balls = this.balls.filter((b) => !landed.includes(b));
     landed.forEach((b) => this.land(b));
-    this.judge(false);
   }
 
   land(b) {
@@ -364,16 +367,28 @@ export class Match {
     }
     this.emit('squeeze', { raise: this.raise });
     if (this.raise === 3) this.closing = true;
-    else this.judge(false);
   }
 
-  judge(last) {
+  brim(dt) {
+    const room = this.room();
+    for (const s of [0, 1]) {
+      if (this.count(s) <= room) {
+        if (this.spill[s] > 0) this.emit('relief', { side: s });
+        this.spill[s] = 0;
+        continue;
+      }
+      if (this.spill[s] === 0) this.emit('brim', { side: s });
+      this.spill[s] += dt;
+    }
+    if (Math.max(...this.spill) >= this.o.grace) this.finish(false);
+  }
+
+  finish(last) {
     if (this.over) return;
     const n = [this.count(0), this.count(1)];
-    const room = this.room();
-    if (n[0] <= room && n[1] <= room) return;
-    if (this.closing && !last && (this.balls.length || this.groups.length)) return;
-    const loser = n[0] > n[1] ? 0 : 1;
+    const loser = last || (this.spill[0] >= this.o.grace && this.spill[1] >= this.o.grace)
+      ? (n[0] > n[1] ? 0 : 1)
+      : (this.spill[0] >= this.o.grace ? 0 : 1);
     this.over = { loser, winner: 1 - loser, t: this.t, n, last };
     this.emit('over', this.over);
   }
