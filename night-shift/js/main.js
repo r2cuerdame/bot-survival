@@ -544,10 +544,10 @@ function draw(dt) {
   });
   const jolt = shake > 0 ? [Math.sin(clock * 90) * 0.05 * shake * zoomK, Math.cos(clock * 77) * 0.04 * shake * zoomK] : [0, 0];
   office.aim(zoomOn, k, jolt);
-  const s1 = ease((side * shift.R.turnAway - 0.3) / (shift.R.turnAway - 0.3));
+  const s1 = ease((side * shift.R.turnAway - 0.8) / (shift.R.turnAway - 0.8));
   office.turn(s1);
   office.narrow(mode === 'play' ? ease(lift) : 0, peep.x, peep.y, clock);
-  ui.blink.style.opacity = side > 0 && side < 1 ? Math.min(1, Math.sin(Math.PI * clamp((side - 0.38) / 0.56)) * 1.6) : 0;
+  ui.blink.style.opacity = side > 0 && side < 1 ? Math.min(1, Math.sin(Math.PI * clamp((side - 0.6) / 0.34)) * 1.7) : 0;
   office.dark(hush, clock);
   office.pull(lever, mode === 'play' && !!shift.job?.grip, clock);
   office.rap((clock - knockAt) / 0.4, k, zoomOn !== null && mode === 'play' && (shift.broken(zoomOn) || clock - knockAt < 0.6) ? 1 : 0, dt);
@@ -561,7 +561,7 @@ function draw(dt) {
 
   if (live) { renderMirror(); if (woken(WAKE[0]) > 0 || (ending.step === 'stare' && ending.t > 0.4)) for (let j = 0; j < 2; j++) renderWatcher(WAKE[(tick * 2 + j) % 8]); }
   office.guard.shade(dusk());
-  if (side > 0.68) office.guard.root.visible = false;
+  if (side > 0.74) office.guard.root.visible = false;
   renderer.render(office.scene, office.camera);
 }
 let leaning = 0;

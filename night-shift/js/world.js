@@ -210,9 +210,9 @@ const shade = (who, part) => picture(192, 192, (g) => {
     g.fillStyle = `rgba(4,6,8,${n ? 0.22 : 0.85})`; g.save(); g.translate(96, 120); g.scale(1 + n * 0.022, 1 + n * 0.022); g.translate(-96, -120);
     if (part === 'shadow') { const y = who === 'giraffe' ? 74 : 92; head(98, y, 0.86); if (who === 'giraffe') g.fillRect(86, y, 24, 70); blob(98, 176, 46, 56); }
     else if (part === 'ears') head(98, 164, 1.35);
-    else if (who === 'raccoon') for (let i = 0; i < 6; i++) blob(18 + i * 23, 138 - i * i * 2.6, 19 - i, 20 - i * 1.4);
-    else if (who === 'rabbit') { blob(34, 116, 33, 31); blob(0, 130, 40, 58); }
-    else { blob(4, 104, 36, 66); g.lineWidth = 8; g.strokeStyle = g.fillStyle; g.beginPath(); g.moveTo(24, 78); g.quadraticCurveTo(92, 66, 104, 126); g.stroke(); blob(106, 142, 12, 21); }
+    else if (who === 'raccoon') for (let i = 0; i < 6; i++) blob(30 + i * 23, 138 - i * i * 2.6, 19 - i, 20 - i * 1.4);
+    else if (who === 'rabbit') { blob(44, 136, 46, 62); blob(98, 146, 19, 18); blob(62, 62, 11, 38, 0.7); }
+    else { blob(16, 104, 36, 66); g.lineWidth = 8; g.strokeStyle = g.fillStyle; g.beginPath(); g.moveTo(24, 78); g.quadraticCurveTo(92, 66, 104, 126); g.stroke(); blob(106, 142, 12, 21); }
     g.restore();
   }
 });
@@ -221,11 +221,11 @@ function pane(scene, id) {
   const spot = PLAN[id]?.window, from = Object.keys(PLAN).find((k) => PLAN[k].pair?.cam === id);
   if (!spot || !from) return null;
   const [w, h] = spot.size, g = group(scene, ...spot.at); g.rotation.y = spot.ry;
-  const lit = put(g, new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: id === 'room' ? '#4a3b2c' : '#53655c', map: picture(128, 128, (c, a, b) => { c.fillStyle = '#d9e2da'; c.fillRect(0, 0, a, b); speckle(c, a, b, 900, 0.14); grime(c, a, b, 10, 0.5); }) }), 0, 0, 0); lit.castShadow = false;
-  if (id !== 'room') {
+  const lit = put(g, new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: id === 'room' ? '#75624b' : '#53655c', map: picture(128, 128, (c, a, b) => { c.fillStyle = '#d9e2da'; c.fillRect(0, 0, a, b); speckle(c, a, b, 900, 0.14); grime(c, a, b, 10, 0.5); }) }), 0, 0, 0); lit.castShadow = false;
+  {
     const frame = mat('#3a3f42', { roughness: 0.6, metalness: 0.4 });
     [[0, h / 2, w + 0.12, 0.07], [0, -h / 2, w + 0.12, 0.07], [-w / 2, 0, 0.07, h], [w / 2, 0, 0.07, h], [0, 0, 0.035, h]].forEach(([x, y, a, b]) => box(g, a, b, 0.07, frame, x, y, 0.02));
-    const sign = put(g, new THREE.PlaneGeometry(0.62, 0.24), new THREE.MeshBasicMaterial({ color: '#8b9088', map: picture(160, 62, (c, a, b) => { c.fillStyle = '#e4e0d2'; c.fillRect(0, 0, a, b); c.fillStyle = '#23201f'; c.font = '44px Jua'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(NAMES[from], a / 2, b / 2 + 2); }) }), 0, h / 2 + 0.2, 0.03); sign.castShadow = false;
+    const sign = put(g, new THREE.PlaneGeometry(0.62, 0.24), new THREE.MeshBasicMaterial({ color: '#8b9088', map: picture(160, 62, (c, a, b) => { c.fillStyle = '#e4e0d2'; c.fillRect(0, 0, a, b); c.fillStyle = '#23201f'; c.font = '44px Jua'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(NAMES[from], a / 2, b / 2 + 2); }) }), 0, (spot.sign || 1) * (h / 2 + 0.2), 0.03); sign.castShadow = false;
   }
   const size = Math.min(w, h * 1.25);
   const shades = Object.fromEntries(['rabbit', 'raccoon', 'giraffe'].map((who) => { const m = put(g, new THREE.PlaneGeometry(size, h), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, map: shade(who, PLAN[from].pair.part), depthWrite: false }), 0, 0, 0.008); m.castShadow = false; m.visible = false; return [who, m]; }));

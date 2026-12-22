@@ -73,7 +73,7 @@ export function makeOffice() {
   pill(arm, 0.055, 0.2, mat('#b3262e', { roughness: 0.35 }), 0, 0.37, 0.03, 0, 0, PI / 2);
   const pilot = ball(board, 0.035, new THREE.MeshStandardMaterial({ color: '#ff3a24', emissive: '#ff2a14', emissiveIntensity: 0 }), 0.36, 0.52, 0.13);
   const torch = new THREE.SpotLight('#dbe6ff', 0, 0, 0.3, 0.9, 2); torch.position.set(-3.9, 0.7, 3.4); torch.target.position.set(-4.4, 0.0, -0.4); scene.add(torch, torch.target);
-  const alarm = new THREE.PointLight('#ff3a22', 0, 9, 1.6); alarm.position.set(-2.6, 2.6, 1.2); scene.add(alarm);
+  const alarm = new THREE.PointLight('#ff3a22', 0, 9, 1.6); alarm.position.set(-2.4, 2.3, 4.3); scene.add(alarm);
   const reach = makeReach(); reach.root.visible = false; scene.add(reach.root);
 
   const bank = group(scene);
@@ -171,7 +171,7 @@ export function makeOffice() {
   function dark(k, t) {
     const live = 1 - k, buzz = 1 + sin(t * 9) * 0.04 - (sin(t * 0.7) * sin(t * 2.3 + 1) > 0.9 ? 0.25 : 0);
     wash.intensity = power.wash * live * buzz; top.intensity = power.top * (0.1 + 0.9 * live); rim.intensity = power.rim * live; ceiling.intensity = power.ceiling * live; hemi.intensity = power.hemi * (0.35 + 0.65 * live);
-    alarm.intensity = k * (15 + sin(t * 2.2) * 2.5); torch.intensity = k * 26; pilot.material.emissiveIntensity = k > 0.1 && t % 1.1 < 0.55 ? 4 : 0.2;
+    alarm.intensity = k * (21 + sin(t * 2.2) * 3.5); torch.intensity = k * 26; pilot.material.emissiveIntensity = k > 0.1 && t % 1.1 < 0.55 ? 4 : 0.2;
   }
   const grab = new THREE.Vector3();
   let hand = 0;
