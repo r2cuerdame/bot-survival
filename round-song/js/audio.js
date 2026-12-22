@@ -18,8 +18,10 @@ export class Sound {
     this.master.attack.value = 0.004;
     this.master.release.value = 0.12;
     this.out = ctx.createGain();
-    this.out.gain.value = 0.74;
-    this.master.connect(this.out).connect(ctx.destination);
+    this.out.gain.value = 1.35;
+    this.soft = ctx.createWaveShaper();
+    this.soft.curve = Float32Array.from({ length: 2049 }, (_, i) => Math.tanh((i / 1024 - 1) * 1.5) * 0.92);
+    this.master.connect(this.out).connect(this.soft).connect(ctx.destination);
     const len = Math.floor(ctx.sampleRate * 0.5);
     this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
     const d = this.noise.getChannelData(0);
