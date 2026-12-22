@@ -1,4 +1,6 @@
 import { emit } from './physics.js';
+import { createTurntable, startTurntable, tickTurntable } from './turntable.js';
+import { createBoss, startBoss, tickBoss, bossTargetsOff } from './boss.js';
 
 export const SHUTTERS = [
   { id: 'E1a', x: 170, y: 200 },
@@ -21,6 +23,7 @@ export function attachStage(sim) {
     state: 'S0', score: 0, gauge: 0, gaugeShown: 0, drum: 0, drumFrom: 0, drumAt: -9,
     shutters: SHUTTERS.map((s) => ({ ...s, z: 0, want: 0, hitAt: -9, dropAt: -9, down: false })),
     waveClears: 0,
+    bossDowns: 0,
     pistons: PISTONS.map((p) => ({ ...p, z: 0, want: 0, hp: 3, hitAt: -9, nextFire: 0, loading: false, firedAt: -9, broken: false })),
     shots: [],
   };
@@ -62,6 +65,8 @@ export function attachStage(sim) {
     pc.target = tg;
     sim.targets.push(tg);
   }
+  st.table = createTurntable(sim, st);
+  st.boss = createBoss(sim, st);
   sim.listeners.push((e) => {
     if (e.ev === 'rollover.01.pass' && st.state === 'S0') startWave1(sim);
     if (e.ev.endsWith('.hit') && e.jn) st.score += e.ev.startsWith('bumper') ? 100 : e.ev.startsWith('sling') ? 30 : 0;
@@ -88,6 +93,32 @@ function startWave2(sim) {
     pc.want = 1;
     pc.nextFire = sim.t + 1.2 + pc.phase;
   }
+}
+
+function startWave3(sim) {
+  sim.stage.state = 'S3';
+  startTurntable(sim, sim.stage.table);
+}
+
+function startBossWave(sim) {
+  const st = sim.stage;
+  st.state = 'S4';
+  st.gauge = 1;
+  startBoss(sim, st.boss);
+}
+
+export function jumpTo(sim, state, phase = 1) {
+  const st = sim.stage;
+  for (const o of [...st.shutters, ...st.pistons, ...st.table.cards]) {
+    o.want = 0;
+    o.z = 0;
+    o.target.solid = false;
+  }
+  bossTargetsOff(st.boss);
+  st.boss.mode = 'off';
+  st.shots = [];
+  ({ S1: startWave1, S2: startWave2, S3: startWave3, S4: startBossWave })[state](sim);
+  if (state === 'S4' && phase > 1) st.boss.skipTo = phase;
 }
 
 function ballOver(sim, o, pad) {
@@ -132,6 +163,14 @@ function tickPistons(sim, dt) {
   st.shots = st.shots.filter((s) => s.alive);
 }
 
+function advanceDrum(sim, state) {
+  const st = sim.stage;
+  st.state = state;
+  st.waveClears++;
+  st.drumAt = sim.t;
+  emit(sim, 'drum.advance', 'D1', { to: st.drum + 1 });
+}
+
 function tickStage(sim, dt) {
   const st = sim.stage;
   for (const sh of st.shutters) {
@@ -155,7 +194,7 @@ function tickStage(sim, dt) {
     emit(sim, 'drum.advance', 'D1', { to: st.drum + 1 });
   }
   if (st.state === 'S2' && st.pistons.every((p) => p.broken)) {
-    st.state = 'S2>S1';
+    st.state = 'S2>S3';
     st.gauge = 2 / 3;
     st.waveClears++;
     emit(sim, 'gauge.needle', 'G1', { value: +st.gauge.toFixed(3) });
@@ -166,9 +205,23 @@ function tickStage(sim, dt) {
     st.drum += 1;
     startWave2(sim);
   }
-  if (st.state === 'S2>S1' && sim.t - st.drumAt >= DRUM_TIME) {
+  if (st.state === 'S2>S3' && sim.t - st.drumAt >= DRUM_TIME) {
     st.drum += 1;
+    startWave3(sim);
+  }
+  tickTurntable(sim, st.table, dt, st.state === 'S3');
+  if (st.state === 'S3' && !st.table.turning && st.table.cards.every((c) => c.down)) advanceDrum(sim, 'S3>S4');
+  if (st.state === 'S3>S4' && sim.t - st.drumAt >= DRUM_TIME) {
+    st.drum += 1;
+    startBossWave(sim);
+  }
+  if (tickBoss(sim, st, st.boss, dt)) {
+    st.bossDowns += 1;
     st.gauge = 0;
+    advanceDrum(sim, 'S4>S1');
+  }
+  if (st.state === 'S4>S1' && sim.t - st.drumAt >= DRUM_TIME) {
+    st.drum += 1;
     startWave1(sim);
   }
   st.gaugeShown += (st.gauge - st.gaugeShown) * Math.min(1, dt * 12);

@@ -218,24 +218,40 @@ function collideFlipper(sim, b, f) {
   return true;
 }
 
+export function targetContact(tg, b) {
+  if (tg.cr) {
+    const dx = b.x - tg.x, dy = b.y - tg.y;
+    const d = Math.hypot(dx, dy);
+    return { depth: tg.cr + b.r - d, nx: d > 1e-6 ? dx / d : 0, ny: d > 1e-6 ? dy / d : 1 };
+  }
+  const p = tg.poly || [
+    [tg.x - tg.hw, tg.y - tg.hh], [tg.x + tg.hw, tg.y - tg.hh],
+    [tg.x + tg.hw, tg.y + tg.hh], [tg.x - tg.hw, tg.y + tg.hh],
+  ];
+  let near = null, face = null;
+  for (let i = 0; i < p.length; i++) {
+    const [ax, ay] = p[i], [bx, by] = p[(i + 1) % p.length];
+    const l = Math.hypot(bx - ax, by - ay);
+    const nx = (by - ay) / l, ny = -(bx - ax) / l;
+    const side = (b.x - ax) * nx + (b.y - ay) * ny;
+    if (!face || side > face.side) face = { side, nx, ny };
+    const [cx, cy] = closest(b.x, b.y, ax, ay, bx, by);
+    const d = Math.hypot(b.x - cx, b.y - cy);
+    if (!near || d < near.d) near = { d, cx, cy };
+  }
+  if (face.side <= 1e-6) return { depth: b.r - face.side, nx: face.nx, ny: face.ny };
+  return { depth: b.r - near.d, nx: (b.x - near.cx) / near.d, ny: (b.y - near.cy) / near.d };
+}
+
 function collideTargets(sim, b) {
   for (const tg of sim.targets) {
     if (!tg.solid) continue;
-    const qx = Math.max(tg.x - tg.hw, Math.min(tg.x + tg.hw, b.x));
-    const qy = Math.max(tg.y - tg.hh, Math.min(tg.y + tg.hh, b.y));
-    let n;
-    if (qx === b.x && qy === b.y) {
-      const dl = b.x - (tg.x - tg.hw), dr = tg.x + tg.hw - b.x, du = b.y - (tg.y - tg.hh), dd = tg.y + tg.hh - b.y;
-      const m = Math.min(dl, dr, du, dd);
-      n = m === du ? [0, -1] : m === dd ? [0, 1] : m === dl ? [-1, 0] : [1, 0];
-      b.x = n[0] ? (n[0] < 0 ? tg.x - tg.hw - b.r : tg.x + tg.hw + b.r) : b.x;
-      b.y = n[1] ? (n[1] < 0 ? tg.y - tg.hh - b.r : tg.y + tg.hh + b.r) : b.y;
-    } else {
-      n = pushFrom(b, qx, qy, b.r, 0, 1);
-      if (!n) continue;
-    }
+    const c = targetContact(tg, b);
+    if (c.depth <= 0) continue;
+    b.x += c.nx * c.depth;
+    b.y += c.ny * c.depth;
     const vIn = Math.hypot(b.vx, b.vy);
-    const jn = resolve(b, n[0], n[1], { e: tg.e ?? 0.45, f: 0.05 });
+    const jn = resolve(b, c.nx, c.ny, { e: tg.e ?? 0.45, f: 0.05, svx: tg.svx || 0 });
     if (jn > 30 && tg.onHit) tg.onHit(sim, jn, vIn);
   }
 }
@@ -308,12 +324,7 @@ export function penetration(b) {
 
 export function targetPenetration(sim, b) {
   let worst = 0;
-  for (const tg of sim.targets) {
-    if (!tg.solid) continue;
-    const qx = Math.max(tg.x - tg.hw, Math.min(tg.x + tg.hw, b.x));
-    const qy = Math.max(tg.y - tg.hh, Math.min(tg.y + tg.hh, b.y));
-    worst = Math.max(worst, b.r - Math.hypot(b.x - qx, b.y - qy));
-  }
+  for (const tg of sim.targets) if (tg.solid) worst = Math.max(worst, targetContact(tg, b).depth);
   return worst;
 }
 

@@ -1,5 +1,5 @@
 import { createSim, step, setInput, penetration, targetPenetration, flipperPose } from '../js/physics.js';
-import { attachStage } from '../js/stage.js';
+import { attachStage, jumpTo } from '../js/stage.js';
 import { STEP, MAX_SPEED, FLIPPER, W, H, BALL_R } from '../js/table.js';
 
 const fails = [];
@@ -97,7 +97,7 @@ function placeOnFlipper(sim, side, ratio, speed) {
 }
 
 const hitStats = { runs: 0, upward: 0, reachedStage: 0 };
-for (const side of (process.env.SKIP_FLIP ? [] : ['L', 'R'])) {
+for (const side of (process.env.SKIP_FLIP ? [] : process.env.FLIP_SIDE ? [process.env.FLIP_SIDE] : ['L', 'R'])) {
   for (let ri = 0; ri < 31; ri++) {
     const ratio = 0.1 + (0.9 * ri) / 30;
     for (let vi = 0; vi < 7; vi++) {
@@ -163,9 +163,43 @@ for (let seed = 1; seed <= SOAK_SEEDS; seed++) {
   for (const e of sim.events) soak.events[e.ev] = (soak.events[e.ev] || 0) + 1;
 }
 
+const barrage = {};
+const BARRAGE_SEEDS = +(process.env.BARRAGE_SEEDS || 8);
+for (const [name, state, phase] of [['S1', 'S1'], ['S2', 'S2'], ['S3', 'S3'], ['S4-1', 'S4', 1], ['S4-2', 'S4', 2], ['S4-3', 'S4', 3]]) {
+  const sum = barrage[name] = { throws: 0, events: {} };
+  for (let seed = 1; seed <= BARRAGE_SEEDS; seed++) {
+    const r = rng(seed * 7919);
+    const sim = createSim();
+    attachStage(sim);
+    sim.ball.mode = 'drained';
+    sim.ball.x = 270;
+    sim.respawnAt = 1e9;
+    jumpTo(sim, state, phase);
+    let next = state === 'S4' ? 3.2 : 0.8;
+    run(sim, 45, `barrage ${name} seed ${seed}`, (s) => {
+      if (s.t < next) return;
+      next = s.t + 1.5 + r() * 2;
+      const b = { ...s.ball, mode: 'field', gatePassed: true, angPrev: null };
+      for (let k = 0; k < 50; k++) {
+        b.x = 60 + r() * 420;
+        b.y = r() < 0.5 ? 60 + r() * 100 : 380 + r() * 60;
+        if (targetPenetration(s, b) <= 0 && penetration(b) <= 0 && Math.hypot(b.x - 270, b.y - 268) < 230) break;
+      }
+      const a = Math.atan2(230 - b.y, 270 + (r() - 0.5) * 180 - b.x);
+      const v = r() * 1600;
+      b.vx = Math.cos(a) * v;
+      b.vy = Math.sin(a) * v;
+      s.ball = b;
+      s.contactAt.flipper = s.t;
+      sum.throws++;
+    });
+    for (const e of sim.events) if (/^(shutter|piston|turret|turntable|boss|steam|led|shot\.graze)/.test(e.ev)) sum.events[e.ev] = (sum.events[e.ev] || 0) + 1;
+  }
+}
+
 const byKind = {};
 for (const f of fails) byKind[f.kind] = (byKind[f.kind] || 0) + 1;
-console.log(JSON.stringify({ counts, routes, hitStats, soak, failures: byKind, sample: fails.slice(0, 8) }, null, 1));
+console.log(JSON.stringify({ counts, routes, hitStats, soak, barrage, failures: byKind, sample: fails.slice(0, 8) }, null, 1));
 if (fails.length || routes.R1miss.length) {
   console.log('PHYSICS_FAIL');
   process.exit(1);
