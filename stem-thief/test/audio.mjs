@@ -1,55 +1,69 @@
-import fs from 'node:fs';
 import { execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 
 const { chromium } = createRequire(`${execSync('npm root -g').toString().trim()}/`)('playwright');
 const url = process.argv[2];
 const browser = await chromium.launch({ channel: 'chromium', args: ['--mute-audio', '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
-const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })).newPage();
-await page.goto(url);
-await page.waitForSelector('body.ready');
-await page.tap('#start');
-await page.waitForTimeout(1200);
-const levels = (setup, seconds) => page.evaluate(async ([stolen, sec]) => {
-  const { sim, sound } = window.stemThief;
-  const core = await import(new URL('js/core.js', location.href).href);
-  for (const s of stolen) {
-    if (!sim.present[s]) continue;
-    sim.present[s] = false;
-    sim.stolen.push(s);
-  }
-  for (const g of sim.guards) g.mode = 'asleep';
-  const an = sound.ctx.createAnalyser();
-  an.fftSize = 1024;
-  sound.master.connect(an);
-  const buf = new Float32Array(1024);
-  const sum = { loud: [0, 0], quiet: [0, 0] };
-  let peak = 0;
-  const end = performance.now() + sec * 1000;
-  while (performance.now() < end) {
-    await new Promise((r) => requestAnimationFrame(r));
-    an.getFloatTimeDomainData(buf);
-    const c = core.coverAt(sim.present, sim.beat);
-    const inside = c.left > 0.12 && c.span - c.left > 0.3;
-    let e = 0;
-    for (const v of buf) {
-      e += v * v;
-      peak = Math.max(peak, Math.abs(v));
+const LOOT = ['candlestick', 'glasses', 'clock', 'musicbox'];
+
+async function level(stage, stolen) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  await page.goto(url);
+  await page.waitForSelector('body.ready');
+  await page.tap(`#stage${stage}`);
+  await page.waitForFunction(() => Object.keys(window.stemThief.sound.takes).length === 13 && Object.keys(window.stemThief.sound.buffers).length === 3);
+  await page.waitForTimeout(600);
+  const r = await page.evaluate(async (list) => {
+    const { sim, sound } = window.stemThief;
+    const calls = {};
+    const play = sound.item.bind(sound);
+    sound.item = (kind, action, ...rest) => {
+      const src = play(kind, action, ...rest);
+      if (src) calls[`${kind} ${action}`] = (calls[`${kind} ${action}`] || 0) + 1;
+      return src;
+    };
+    sim.stolen = list;
+    sim.boxFrom = sim.time - 5;
+    for (const g of sim.guards) Object.assign(g, { mode: 'asleep', x: 1.5, z: 1.5, ear: -99 });
+    await new Promise((done) => setTimeout(done, 700));
+    const an = sound.ctx.createAnalyser();
+    an.fftSize = 2048;
+    const cut = sound.ctx.createBiquadFilter();
+    cut.type = 'highpass';
+    cut.frequency.value = 400;
+    sound.master.connect(cut).connect(an);
+    const buf = new Float32Array(2048);
+    const sum = { loud: [0, 0], quiet: [0, 0] };
+    let peak = 0;
+    const end = performance.now() + 7500;
+    while (performance.now() < end) {
+      await new Promise((next) => requestAnimationFrame(next));
+      an.getFloatTimeDomainData(buf);
+      const m = sim.music;
+      let e = 0;
+      for (const v of buf) {
+        e += v * v;
+        peak = Math.max(peak, Math.abs(v));
+      }
+      if (m.left < 0.2 || m.span - m.left < 0.5) continue;
+      const k = sum[m.loud ? 'loud' : 'quiet'];
+      k[0] += e / buf.length;
+      k[1] += 1;
     }
-    if (!inside) continue;
-    const k = c.loud ? 'loud' : 'quiet';
-    sum[k][0] += e / buf.length;
-    sum[k][1] += 1;
-  }
-  sound.master.disconnect(an);
-  const db = ([a, n]) => +(10 * Math.log10(a / n + 1e-12)).toFixed(1);
-  return { loud: db(sum.loud), quiet: db(sum.quiet), peakBeforeLimiter: +peak.toFixed(3) };
-}, [setup, seconds]);
-let bad = 0;
-for (const set of [[], ['lead'], ['lead', 'bass'], ['lead', 'bass', 'drums']]) {
-  const r = await levels(set, 7.2);
-  console.log('stolen', set.length, JSON.stringify(r));
-  if (r.loud - r.quiet < 6 || r.quiet < -75) bad += 1;
+    for (const gait of ['walk', 'run']) sound.step(gait, sim, false);
+    const db = ([a, n]) => +(10 * Math.log10(a / n + 1e-12)).toFixed(1);
+    return { loud: db(sum.loud), quiet: db(sum.quiet), peakBeforeLimiter: +peak.toFixed(2), calls, playing: sim.state };
+  }, stolen);
+  await ctx.close();
+  return r;
 }
+
+const [hall, bare, house, one, all] = await Promise.all([level(2, []), level(2, LOOT), level(1, []), level(1, ['clock']), level(1, LOOT)]);
+console.log(JSON.stringify({ hall, bare, house, one, all }, null, 1));
+const named = ['candlestick run', 'glasses walk', 'glasses run', 'clock tick', 'clock tock', 'musicbox wind', 'musicbox ring'];
+const ok = hall.loud - hall.quiet > 12 && hall.loud - house.loud > 15 && one.quiet > house.quiet + 3 && all.quiet > one.quiet + 3
+  && named.every((n) => all.calls[n] > 0 && bare.calls[n] > 0) && !Object.keys(house.calls).length && [hall, bare, house, one, all].every((r) => r.peakBeforeLimiter < 1);
 await browser.close();
-console.log(bad ? 'AUDIO_FAIL' : 'AUDIO_PASS');
+console.log(ok ? 'AUDIO_PASS' : 'AUDIO_FAIL');
+process.exit(ok ? 0 : 1);
