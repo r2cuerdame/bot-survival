@@ -1,4 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
+import { TREASURE } from './stages.js';
 
 const std = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...extra });
 const BRASS = () => std(0xdda044, { roughness: 0.28, metalness: 0.78, emissive: 0x3a2206 });
@@ -36,7 +37,7 @@ function lightCone(color) {
   return m;
 }
 
-export function makeMachine(kind, color, glowSprite) {
+export function makeMachine(kind, color, glowSprite, gem = true) {
   const group = new THREE.Group();
   const glowMat = std(color, { emissive: color, emissiveIntensity: 1 });
   const wood = std(0x54263a, { roughness: 0.5 });
@@ -95,17 +96,17 @@ export function makeMachine(kind, color, glowSprite) {
   const c = core(color, glowSprite);
   c.g.position.y = top;
   const cone = lightCone(color);
+  c.g.visible = gem;
   group.add(c.g, cone);
   let alive = 1;
   return {
     group,
     top,
     core: c,
-    update(beat, on, loud, dt, now, pull) {
-      alive += ((on ? 1 : 0) - alive) * Math.min(1, dt * 5);
+    update(beat, on, loud, dt, now, pull, rest = 0) {
+      alive += ((on ? 1 : rest) - alive) * Math.min(1, dt * 5);
       const f = beat % 1;
       const hit = on && loud ? (1 - f) ** 3 : 0;
-      c.g.visible = on;
       c.gem.rotation.y = now * 1.6;
       c.g.position.y = top + Math.sin(now * 2) * 0.05 - pull * 0.35;
       c.g.position.x = pull ? Math.sin(now * 55) * 0.03 * pull : 0;
@@ -119,12 +120,85 @@ export function makeMachine(kind, color, glowSprite) {
         }
         if (m.skin) m.skin.material.emissiveIntensity = alive * (0.2 + hit * 1.2);
         if (m.horn) {
-          m.horn.scale.setScalar(1 + hit * 0.16);
+          m.horn.scale.setScalar(1 + hit * 0.22);
+          m.horn.rotation.x = 0.75 + (1 - alive) * 0.5 - (on ? 0.1 * Math.sin(beat * Math.PI) : 0);
           m.mouth.material.opacity = alive * (0.25 + hit * 0.7);
-          if (on && loud) m.disc.rotation.y -= dt * 3;
+          m.disc.visible = on || rest > 0;
+          if (on && loud) m.disc.rotation.y -= dt * 5;
         }
         if (m.cap) m.cap.position.y = m.y + (on && loud ? 0.16 * Math.max(0, Math.sin((beat * 2 - m.i * 0.45) * Math.PI)) : 0);
       }
+    },
+  };
+}
+
+function shape(kind, tint) {
+  const g = new THREE.Group();
+  const gold = std(0xf2b73a, { roughness: 0.22, metalness: 0.75, emissive: 0x6a3f06 });
+  const jewel = std(tint, { emissive: tint, emissiveIntensity: 0.9, roughness: 0.15 });
+  if (kind === 'ruby') {
+    const top = mesh(new THREE.CylinderGeometry(0.2, 0.34, 0.16, 8), jewel, 0, 0.44, 0);
+    const low = mesh(new THREE.ConeGeometry(0.34, 0.36, 8).rotateX(Math.PI), jewel, 0, 0.18, 0);
+    g.add(top, low);
+  } else if (kind === 'painting') {
+    g.add(mesh(new THREE.BoxGeometry(0.82, 0.94, 0.09), gold, 0, 0.5, 0));
+    g.add(mesh(new THREE.BoxGeometry(0.64, 0.76, 0.1), std(0x2f6f63, { emissive: 0x14403a }), 0, 0.5, 0.01));
+    g.add(mesh(new THREE.CircleGeometry(0.17, 20), std(0xffe2bd, { emissive: 0x6a5030 }), 0, 0.58, 0.07));
+    g.add(mesh(new THREE.CircleGeometry(0.26, 20, 0, Math.PI), std(tint, { emissive: tint, emissiveIntensity: 0.4 }), 0, 0.15, 0.068));
+  } else if (kind === 'vase') {
+    const pts = [[0.14, 0], [0.2, 0.05], [0.34, 0.3], [0.32, 0.5], [0.13, 0.68], [0.12, 0.78], [0.22, 0.88]].map(([x, y]) => new THREE.Vector2(x, y));
+    g.add(mesh(new THREE.LatheGeometry(pts, 24), std(0xe8f0ff, { roughness: 0.2, side: THREE.DoubleSide, emissive: 0x2a3560 })));
+    for (const y of [0.24, 0.46]) g.add(mesh(new THREE.TorusGeometry(0.325, 0.035, 8, 28).rotateX(Math.PI / 2), std(tint, { emissive: tint, emissiveIntensity: 0.5 }), 0, y, 0));
+  } else if (kind === 'statue') {
+    const body = mesh(new THREE.SphereGeometry(0.34, 20, 16), gold, 0, 0.34, 0);
+    body.scale.set(1, 1.05, 0.9);
+    const head = mesh(new THREE.SphereGeometry(0.27, 20, 16), gold, 0, 0.84, 0.04);
+    g.add(body, head);
+    for (const x of [-1, 1]) {
+      g.add(mesh(new THREE.ConeGeometry(0.09, 0.2, 8), gold, x * 0.16, 1.1, 0.03));
+      g.add(mesh(new THREE.SphereGeometry(0.04, 8, 8), std(0x2a1030), x * 0.1, 0.88, 0.29));
+      g.add(mesh(new THREE.SphereGeometry(0.1, 10, 8), gold, x * 0.17, 0.08, 0.26));
+    }
+    const paw = mesh(new THREE.CapsuleGeometry(0.08, 0.26, 4, 10), gold, 0.36, 0.76, 0.1);
+    paw.name = 'paw';
+    g.add(paw, mesh(new THREE.TorusGeometry(0.2, 0.04, 8, 20).rotateX(Math.PI / 2), std(0xc9304a, { emissive: 0x5a0a18 }), 0, 0.62, 0.02));
+  } else {
+    g.add(mesh(new THREE.CylinderGeometry(0.34, 0.3, 0.2, 24, 1, true), std(0xf2b73a, { roughness: 0.22, metalness: 0.75, emissive: 0x6a3f06, side: THREE.DoubleSide }), 0, 0.14, 0));
+    for (let i = 0; i < 7; i += 1) {
+      const a = (i / 7) * Math.PI * 2;
+      g.add(mesh(new THREE.ConeGeometry(0.1, 0.3, 6), gold, Math.sin(a) * 0.33, 0.38, Math.cos(a) * 0.33));
+      g.add(mesh(new THREE.SphereGeometry(0.055, 10, 8), std(0xff4d86, { emissive: 0xff4d86, emissiveIntensity: 0.9 }), Math.sin(a) * 0.35, 0.56, Math.cos(a) * 0.35));
+    }
+  }
+  return g;
+}
+
+export function makeTreasure(kind, tint, glowSprite, main) {
+  const group = new THREE.Group();
+  const velvet = std(main ? 0x8a1f3c : 0x3d2a6a, { emissive: main ? 0x2c0612 : 0x140c2a });
+  group.add(mesh(new THREE.BoxGeometry(0.88, 0.5, 0.88), std(0x54263a, { roughness: 0.5 }), 0, 0.25, 0));
+  group.add(mesh(new THREE.BoxGeometry(0.96, 0.07, 0.96), BRASS(), 0, 0.53, 0));
+  group.add(mesh(new THREE.BoxGeometry(0.74, 0.1, 0.74), velvet, 0, 0.6, 0));
+  const thing = shape(kind, tint);
+  thing.scale.setScalar(main ? 1.12 : 0.9);
+  const halo = glowSprite(tint, main ? 2.5 : 1.5, main ? 0.6 : 0.4);
+  halo.position.y = 1.1;
+  const cone = lightCone(tint);
+  cone.visible = main;
+  group.add(thing, halo, cone);
+  const paw = thing.getObjectByName('paw');
+  return {
+    group,
+    top: 1.2,
+    update(taken, dt, now, pull) {
+      thing.visible = !taken;
+      halo.visible = !taken;
+      cone.visible = main && !taken;
+      thing.position.set(pull ? Math.sin(now * 55) * 0.03 * pull : 0, 0.66 + pull * 0.4 + (kind === 'painting' ? 0 : 0.03 * Math.sin(now * 2.2)), 0);
+      thing.rotation.y = kind === 'painting' || kind === 'statue' ? 0.12 * Math.sin(now * 1.3) : now * 0.8;
+      if (paw) paw.rotation.x = -0.5 + 0.5 * Math.sin(now * 5);
+      halo.material.opacity = (main ? 0.45 : 0.28) + 0.14 * Math.sin(now * 3) + pull * 0.3;
+      cone.material.uniforms.uA.value = 0.2 + pull * 0.3;
     },
   };
 }
@@ -143,7 +217,7 @@ function stripes(a, b, n) {
   return t;
 }
 
-export function makeThief(colors, glowSprite) {
+export function makeThief(glowSprite) {
   const group = new THREE.Group();
   const rig = new THREE.Group();
   group.add(rig);
@@ -187,14 +261,12 @@ export function makeThief(colors, glowSprite) {
   const sack = mesh(new THREE.SphereGeometry(0.17, 16, 12), std(0x8b5a34, { roughness: 0.9, emissive: 0x22140a }));
   const knot = mesh(new THREE.ConeGeometry(0.07, 0.13, 10), std(0xb07a45), 0, 0.18, 0);
   bag.add(sack, knot);
-  const loot = {};
-  for (const s of Object.keys(colors)) {
-    if (s === 'train' || s === 'danger') continue;
-    const o = glowSprite(colors[s], 0.62, 0.95);
+  const loot = [0, 1, 2].map(() => {
+    const o = glowSprite(0xffffff, 0.62, 0.95);
     o.visible = false;
     bag.add(o);
-    loot[s] = o;
-  }
+    return o;
+  });
   rig.add(body, head, tail, bag, ...feet, ...arms);
   const lamp = new THREE.PointLight(0xffe2b0, 1.1, 2.6, 1.6);
   lamp.position.set(0, 1.5, 0.5);
@@ -241,14 +313,19 @@ export function makeThief(colors, glowSprite) {
       if (blink < -0.1) blink = 1.5 + Math.random() * 3;
       const wide = caught ? 1.5 : 1;
       eyes.forEach((e, i) => e.scale.set(i % 2 ? 1 : wide, blink < 0 && !caught ? 0.1 : i % 2 ? 1 : wide, i % 2 ? 2.4 * (wide - 1) + 1 : wide));
-      const n = sim.stolen.length;
-      sack.scale.setScalar(0.85 + n * 0.22);
-      knot.position.y = 0.15 + n * 0.035;
-      sim.stolen.forEach((s, i) => {
-        const a = now * 1.8 + (i * 6.283) / Math.max(1, n);
-        loot[s].position.set(Math.cos(a) * 0.19, 0.12 + Math.sin(a * 1.3) * 0.08, Math.sin(a) * 0.12 - 0.04);
+      const got = sim.items.filter((i) => i.taken);
+      const heavy = Math.min(6, sim.weight);
+      sack.scale.setScalar(0.85 + heavy * 0.13);
+      knot.position.y = 0.15 + heavy * 0.022;
+      bag.position.y = 0.5 - heavy * 0.012;
+      if (!home && !title) rig.rotation.x += heavy * 0.022;
+      loot.forEach((o, i) => {
+        o.visible = i < got.length;
+        if (!o.visible) return;
+        const a = now * 1.8 + (i * 6.283) / got.length;
+        o.material.color.setHex(TREASURE[got[i].kind].tint);
+        o.position.set(Math.cos(a) * 0.19, 0.12 + Math.sin(a * 1.3) * 0.08, Math.sin(a) * 0.12 - 0.04);
       });
-      for (const s of Object.keys(loot)) loot[s].visible = sim.stolen.includes(s);
     },
   };
 }
@@ -292,6 +369,7 @@ export function makeGuard(glowSprite) {
   const calm = new THREE.Color(0xffd77a);
   const warn = new THREE.Color(0xff8a2a);
   const red = new THREE.Color(0xff2a20);
+  const tune = new THREE.Color(0x4fe3dc);
   const c = new THREE.Color();
   let perk = 0;
   return {
@@ -300,11 +378,11 @@ export function makeGuard(glowSprite) {
       group.position.set(g.x, 0, g.z);
       rig.rotation.y = g.angle;
       const asleep = g.mode === 'asleep';
-      const alert = g.mode === 'search' || g.ear > 0.4;
+      const alert = g.mode === 'search' || g.mode === 'shut' || g.ear > 0.4;
       arm.rotation.z = asleep ? 0.5 : alert ? Math.sin(beat * Math.PI * 2) * 0.55 : Math.sin(beat * Math.PI) * 0.42;
       perk += ((alert ? 1 : 0) - perk) * Math.min(1, dt * 12);
       ears.forEach((e, i) => e.scale.setScalar(1 + perk * 0.65 + (i ? 1 : -1) * perk * 0.1 * Math.sin(now * 30)));
-      c.copy(calm).lerp(warn, g.mode === 'search' ? 1 : Math.min(1, g.ear)).lerp(red, Math.min(1, g.eye * 1.3));
+      c.copy(g.mode === 'shut' ? tune : calm).lerp(warn, g.mode === 'search' ? 1 : Math.min(1, g.ear)).lerp(red, Math.min(1, g.eye * 1.3));
       eyeMat.emissive.copy(c);
       eyeMat.emissiveIntensity = asleep ? 0.05 : 2;
       halo.material.color.copy(c);
