@@ -97,6 +97,7 @@ let knockEnd = -9;
 let lever = 0;
 let litAt = [];
 let hush = 0;
+let rung = -1;
 
 function layout() {
   const vw = innerWidth, vh = innerHeight;
@@ -160,7 +161,7 @@ function phoneCall(lines, then) { mode = 'call'; since = 0; call = { lines, i: -
 function begin(n) {
   save.tries++; store();
   fresh(n); prepare(n);
-  sound.stop();
+  sound.start();
   phoneCall(n >= LAST ? CALLS.final : save.tries > 1 ? CALLS.again : CALLS.first, play);
 }
 function play() { connect(); mode = 'play'; since = 0; call = null; shift.chair = chair; shift.side = chairGoal = chair < 0 ? -1 : 1; sound.start(); }
@@ -343,6 +344,9 @@ function drivePlay(dt) {
   shift.update(dt);
   shift.take().forEach(handle);
   chair = shift.chair; chairGoal = shift.side;
+  const j = shift.job;
+  if (j?.kind === 'phone' && j.step === 'ring' && Math.floor(j.t / 2.2) !== rung) { rung = Math.floor(j.t / 2.2); sound.ring(); }
+  if (j?.kind !== 'phone') rung = -1;
   if (impact) {
     const p = clock - impact.at, before = impact.u;
     impact.u = p - 0.17;

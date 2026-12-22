@@ -21,8 +21,8 @@ export const RULES = {
   hint: 3.4,
   blindFrom: 2.6,
   blindTo: 1.9,
-  crossFrom: 11,
-  crossTo: 9.5,
+  crossFrom: 12,
+  crossTo: 10.5,
   lastExtra: 3.6,
   pauseFrom: 1.1,
   pauseTo: 2.3,
@@ -31,6 +31,7 @@ export const RULES = {
   hold: 0.5,
   glimpse: 1.5,
   after: 3,
+  patience: 4,
   knocks: 3,
   knock: 0.42,
   turnAway: 0.9,
@@ -149,7 +150,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover } = {}) {
     let dt = raw;
     const dark = a.at >= 0 && S.cams[a.at].dark > 0;
     const away = S.away();
-    if (dark && a.state !== 'kicked') return;
+    if (dark && a.state !== 'kicked' && (S.wrong < R.patience || (a.last && a.state === 'cross' && a.p >= R.hold))) return;
     a.rest = Math.max(0, a.rest - dt);
     a.t += dt;
     if (a.state === 'idle') {

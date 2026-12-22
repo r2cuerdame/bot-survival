@@ -71,6 +71,10 @@ const stop = setTimeout(async () => { console.log('FAIL timeout', mode, W); awai
       await tap('low'); await until((s) => s.view === null && s.lock <= 0, 4000);
     }
     await tap('mon', 0); await until((s) => s.view === 0 && s.zoom <= 0, 5000); await shot('cam-0'); pass = !errs.length;
+  } else if (mode === 'lose') {
+    await chip('go'); await until((s) => s.mode === 'play', 3000); await p.evaluate(() => { const s = window.__p.state().shift; s.jobs = []; s.chore = 1e9; s.next = 0.5; }); await meter();
+    const t0 = Date.now(), lost = await until((s) => s.mode === 'out', 80000), after = Math.round((Date.now() - t0) / 1000); await p.waitForTimeout(2600); await shot('out'); const text = (await p.locator('#card').innerText()).replace(/\n+/g, ' / ');
+    await tap('big'); const again = await until((s) => s.mode === 'play' && s.time < 1, 2000); info = { lost: !!lost, after, text, again: !!again, ...await frames() }; pass = lost && again && !errs.length;
   } else if (mode === 'ending') {
     await chip('end'); await meter();
     const live = await until((s) => s.end === 'live' && s.et > 1.2, 12000); await shot('end-1-live'); await tap('mon', 4);

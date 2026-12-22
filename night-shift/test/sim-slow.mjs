@@ -3,6 +3,7 @@ import { arrange } from '../js/layout.js';
 const DT = 1 / 60;
 const N = Number(process.argv[2] || 1000);
 const SHIFT = 3;
+const CAP = Number(process.env.CAP || 1800);
 const only = process.argv[3];
 const L = arrange(6);
 const free = (S) => S.view === null && S.want === null && S.lock <= 0 && !S.away();
@@ -86,7 +87,7 @@ for (const [name, make] of Object.entries(BOTS).filter(([k]) => !only || only.sp
     const S = createShift({ seed: n * 7919 + 13, shift: SHIFT, cover: L.cover });
     const act = make(random(n + 99)), open = new Map();
     let t = 0, returned = -9, away = false;
-    while (!S.over && t < 400) {
+    while (!S.over && t < CAP) {
       act(S, t); S.update(DT); t += DT;
       for (const e of S.take()) if (e.type === 'job') { if (S.crew.some((a) => a.state === 'cross' && a.last)) stuckJobs++; }
       if (away && !S.away()) returned = t;
