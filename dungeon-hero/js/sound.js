@@ -6,6 +6,10 @@ export const SOUND_IDS = {
   S5: 'convert',
   S6: 'defeat',
   S7: 'clear',
+  S8: 'shove',
+  S9: 'crush',
+  S10: 'rattle',
+  S11: 'revive',
 };
 
 const listeners = [];
@@ -29,4 +33,4 @@ export function haptic(kind) {
   if (pattern) navigator.vibrate(pattern);
 }
 
-export const EVENT_SOUND = { move: 'S1', push: 'S2', merge: 'S3', absorb: 'S4', convert: 'S5', defeat: 'S6' };
+export const EVENT_SOUND = { move: 'S1', push: 'S2', merge: 'S3', absorb: 'S4', convert: 'S5', defeat: 'S6', shove: 'S8', crush: 'S9', rattle: 'S10', revive: 'S11' };
