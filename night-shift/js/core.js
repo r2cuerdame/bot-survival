@@ -1,5 +1,6 @@
 import { arrange } from './layout.js';
 import { PLAN } from './plan.js';
+import { spotAt } from './disguise.js';
 
 export const RULES = {
   length: 90,
@@ -25,6 +26,9 @@ export const RULES = {
   dwellTo: 2.6,
   turned: 2.4,
   blip: 0.45,
+  disguise: true,
+  settle: 0.7,
+  worth: 1.2,
   still: 2.6,
   slow: 0.35,
   creep: 4.5,
@@ -100,8 +104,8 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover } = {}) {
     plan: [], chore: 26 + rnd() * 8, noise: mix(...R.noise, rnd()),
     job: null, jobs: [], lit: 99,
     events: [],
-    cams: Array.from({ length: count }, () => ({ dark: 0, blip: 0 })),
-    crew: crew.map((who, i) => ({ who, slot: i, state: 'idle', at: 0, p: 0, t: 0, dur: 0, route: null, leg: 0, last: false, kind: null, turn: -1, rest: 0, act: rnd() < 0.5 ? 0 : 1, actLeft: 3 + rnd() * 5, trail: [], stops: [], stage: 0, move: null, leaving: false, stare: 0 }))
+    cams: Array.from({ length: count }, () => ({ dark: 0, blip: 0, crackle: 0 })),
+    crew: crew.map((who, i) => ({ who, slot: i, state: 'idle', at: 0, p: 0, t: 0, dur: 0, route: null, leg: 0, last: false, kind: null, turn: -1, rest: 0, act: rnd() < 0.5 ? 0 : 1, actLeft: 3 + rnd() * 5, trail: [], stops: [], stage: 0, move: null, leaving: false, stare: 0, guise: false, flip: null }))
   };
   const kinds = ['screen', 'power', 'phone'].map((k) => [rnd(), k]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   S.jobs = R.jobs.map(([from, to], i) => ({ kind: kinds[i % 3], at: mix(from, to, rnd()) }));
@@ -128,6 +132,9 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover } = {}) {
     return '';
   };
   const blip = (i) => { S.cams[i].blip = R.blip; };
+  const fits = (a, p) => R.disguise && a.who === 'raccoon' && a.state === 'cross' && !!spotAt(CAMS[a.at], p);
+  const mask = (a) => { blip(a.at); S.cams[a.at].crackle = R.blip; };
+  const change = (a, to) => { a.flip = { to, t: 0 }; mask(a); emit('guise', { who: a.who, cam: a.at, to, near: S.watched(a.at) }); };
   const dwell = () => mix(R.dwellFrom, R.dwellTo, pace()) * (0.85 + rnd() * 0.3);
   const between = () => mix(...R.gap, rnd());
 
@@ -177,20 +184,21 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover } = {}) {
     const here = STOPS[CAMS[to]];
     a.stops = here.stops.map(([p]) => ({ p, hold: dwell() }));
     if (a.last) a.stops.push({ p: here.open, hold: R.open });
-    Object.assign(a, { p: a.stops[0].p, stage: 0, move: null, leaving: false, stare: 0, seen: 0, held: 0, halt: 0, mercy: R.mercy, blinded: false });
+    Object.assign(a, { p: a.stops[0].p, stage: 0, move: null, leaving: false, stare: 0, seen: 0, held: 0, halt: 0, mercy: R.mercy, blinded: false, flip: null });
     set(a, 'cross', a.stops.reduce((k, x) => k + x.hold, 0));
+    a.guise = !S.facing(to) && fits(a, a.p);
     a.trail.push({ cam: to, time: S.time });
-    blip(to);
+    mask(a);
     emit('enter', { who: a.who, cam: to });
   }
 
-  function leaveTo(a, state, dur) { a.from = a.at; if (a.at >= 0) blip(a.at); a.at = -1; a.move = null; set(a, state, dur); }
+  function leaveTo(a, state, dur) { a.from = a.at; if (a.at >= 0) mask(a); a.at = -1; a.move = null; a.guise = false; a.flip = null; set(a, state, dur); }
 
   function moveTo(a, to) {
     const jump = !S.watched(a.at);
     a.move = { from: a.p, to, t: 0, dur: jump ? R.blip : R.creep, jump };
     a.stare = 0;
-    if (jump) blip(a.at);
+    if (jump) mask(a);
     emit('move', { who: a.who, cam: a.at, near: !jump });
   }
 
@@ -198,9 +206,10 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover } = {}) {
     const m = a.move;
     m.t += dt;
     a.p = m.jump ? (m.t >= m.dur / 2 ? m.to : m.from) : mix(m.from, m.to, Math.min(1, m.t / m.dur));
+    if (m.jump && a.p === m.to) a.guise = fits(a, m.to);
     if (m.t < m.dur) return;
     a.p = m.to; a.move = null; a.t = 0;
-    if (a.state === 'cross' && a.last && a.stage === a.stops.length - 1) emit('latch', { who: a.who, cam: a.at });
+    if (a.state === 'cross' && a.last && a.stage === a.stops.length - 1) { if (a.who === 'raccoon' && R.disguise) a.seen = 0; emit('latch', { who: a.who, cam: a.at }); }
   }
 
   const remains = (a) => a.leaving ? (1 - a.p) / (1 - STOPS[CAMS[a.at]].open) * R.walkOut : 99;
@@ -228,9 +237,16 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover } = {}) {
     if (a.state === 'cross' || a.state === 'back') {
       const watched = S.watched(a.at), blind = S.blind(a.at);
       if (a.last) {
-        if (!blind) a.seen += dt;
+        if (!blind && !a.flip && (!a.guise || watched)) a.seen += dt;
         if (a.blinded && !blind && a.leaving) a.halt = Math.max(a.halt, R.after - remains(a));
         a.blinded = !!blind;
+      }
+      if (a.flip) {
+        a.flip.t += dt;
+        if (!watched) a.t += dt;
+        if (a.flip.t >= R.blip / 2) a.guise = a.flip.to;
+        if (a.flip.t >= R.blip) a.flip = null;
+        return;
       }
       if (a.move) { glide(a, dt); return; }
       if (a.leaving) { walkOut(a, dt, blind); return; }
@@ -241,7 +257,13 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover } = {}) {
         if (a.stage > 0) moveTo(a, a.stops[--a.stage].p); else leaveTo(a, 'home', 1.2);
         return;
       }
-      if (a.t < a.stops[a.stage].hold + (a.last && S.failing(a.at) ? 2 : 0)) return;
+      const left = a.stops[a.stage].hold + (a.last && S.failing(a.at) ? 2 : 0) - a.t;
+      if (left > 0) {
+        if (!a.guise && !S.facing(a.at) && a.t > R.settle && left > R.worth && fits(a, a.p)) change(a, true);
+        return;
+      }
+      const goes = a.turn === a.stage || (a.stage < a.stops.length - 1 ? watched : a.last && blind !== 'forced');
+      if (a.guise && goes) { change(a, false); return; }
       if (a.turn === a.stage) { a.turn = -1; a.t = 0; a.state = 'back'; a.stare = 0; S.turns++; emit('turn', { who: a.who, cam: a.at }); }
       else if (a.stage < a.stops.length - 1) moveTo(a, a.stops[++a.stage].p);
       else if (!a.last) { a.leg++; leaveTo(a, 'gap', between()); }
@@ -269,7 +291,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover } = {}) {
       const out = Math.max(0, (a.t - a.dur + 2.4) / 2.4);
       a.p = 0.5 * (inn - out);
       if (a.t >= a.dur) { leaveTo(a, 'home', 1.4); S.chore = 24 + rnd() * 12; }
-    } else if (a.state === 'kicked' && a.t >= a.dur) { a.at = 0; a.route = null; set(a, 'idle'); a.rest = R.rest; emit('landed', { who: a.who }); }
+    } else if (a.state === 'kicked' && a.t >= a.dur) { a.at = 0; a.guise = false; a.route = null; set(a, 'idle'); a.rest = R.rest; emit('landed', { who: a.who }); }
   }
 
   S.clue = () => {
@@ -327,9 +349,10 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover } = {}) {
     const runner = here.filter((a) => a.state === 'cross').sort((a, b) => b.p - a.p)[0];
     if (runner) {
       runner.hitAt = runner.p; runner.move = null; runner.leaving = false; runner.kind = null;
+      runner.flip = null;
       set(runner, 'kicked', R.kickHit + 1.6);
       S.lock = R.kickHit; S.kicks++;
-      emit('kick', { cam: i, screen, who: runner.who });
+      emit('kick', { cam: i, screen, who: runner.who, guise: runner.guise });
       return 'hit';
     }
     if (here.some((a) => a.state === 'kicked')) return null;
@@ -427,7 +450,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover } = {}) {
       if (!S.lock && S.busy) S.busy = false;
       else if (!S.lock && S.view !== null) { emit('back', { screen: S.view }); S.view = null; S.lock = R.leave; S.stayed = 0; }
     }
-    S.cams.forEach((c, i) => { c.blip = Math.max(0, c.blip - dt); if (c.dark > 0) { c.dark = Math.max(0, c.dark - dt); if (!c.dark) emit('signal', { cam: i }); } });
+    S.cams.forEach((c, i) => { c.blip = Math.max(0, c.blip - dt); c.crackle = Math.max(0, c.crackle - dt); if (c.dark > 0) { c.dark = Math.max(0, c.dark - dt); if (!c.dark) emit('signal', { cam: i }); } });
     work(dt);
     for (const a of S.crew) { step(a, dt); if (S.over) return; }
     const stuck = S.crew.find((a) => a.held > 0.35 && a.state === 'cross');

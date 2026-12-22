@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><body style="margin:0"><canvas id="c" width="300" height="225"></canvas>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { makeSet } from '../js/world.js';
+import { makeCostume } from '../js/costume.js';
+import { DISGUISE } from '../js/disguise.js';
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: false, preserveDrawingBuffer: true });
+const W = 114, H = 86, rt = new THREE.WebGLRenderTarget(W, H), buf = new Uint8Array(W * H * 4);
+const red = new THREE.MeshBasicMaterial({ color: '#ff0000', fog: false, toneMapped: false }), black = new THREE.MeshBasicMaterial({ color: '#000000', fog: false, side: THREE.DoubleSide });
+window.ids = Object.keys(DISGUISE);
+window.scan = (id) => {
+  const set = makeSet(id), c = makeCostume(DISGUISE[id].as), rows = [], P = new THREE.Vector3(), ray = new THREE.Raycaster(); set.scene.add(c.root); c.root.visible = true;
+  const face = set.eyes.A.camera.position;
+  const count = (part) => { const back = [], bg = set.scene.background, fog = set.scene.fog; set.scene.traverse((o) => { if (!o.isMesh) return; back.push([o, o.material]); let a = false; for (let q = o; q; q = q.parent) if (q === part) a = true; o.material = a ? red : black; }); set.scene.background = new THREE.Color(0); set.scene.fog = null; r.setRenderTarget(rt); r.render(set.scene, set.camera); r.readRenderTargetPixels(rt, 0, 0, W, H, buf); r.setRenderTarget(null); set.scene.background = bg; set.scene.fog = fog; back.forEach(([o, m]) => { o.material = m; }); let n = 0; for (let i = 0; i < buf.length; i += 4) if (buf[i] > 128) n++; return n; };
+  set.scene.updateMatrixWorld(true);
+  for (let i = 0; i <= 40; i++) {
+    const p = i / 40; set.place(p, P); c.root.position.copy(P); c.root.rotation.y = Math.atan2(face.x - P.x, face.z - P.z);
+    let near = 9; for (const y of set.crawl ? [0.25] : [0.2, 0.6]) for (let a = 0; a < 16; a++) { ray.set(new THREE.Vector3(P.x, P.y + y, P.z), new THREE.Vector3(Math.cos(a * Math.PI / 8), 0, Math.sin(a * Math.PI / 8))); ray.far = 2; const h = ray.intersectObject(set.props, true).filter((q) => q.object.name !== 'loose')[0]; if (h) near = Math.min(near, h.distance); }
+    const row = { p, near: +near.toFixed(2) };
+    for (const eye of Object.keys(set.eyes)) for (const side of [-1, 1]) { set.use(eye); c.pose(side, 0); row[eye + side] = count(c.clue); }
+    for (const eye of Object.keys(set.eyes)) { set.use(eye); row[eye + 'all'] = count(c.root); }
+    rows.push(row);
+  }
+  return rows;
+};
+</script>
