@@ -87,8 +87,8 @@ function react(e) {
         buzz.pulse(16 + Math.min(12, e.n) * 6);
         ghost = null;
         ghostAt = clock() + 5;
-        if (e.w > e.n) stage.word(`두 배로 ${e.w}!`, Math.max(80, Math.min(W - 80, x)), y - 46, 28, '#ff9f73');
-        else if (e.n >= 5) stage.word(e.n >= 8 ? `어마어마 ${e.n}` : `묵직해 ${e.n}`, Math.max(80, Math.min(W - 80, x)), y - 46, 22 + Math.min(12, e.n), '#ffe07a');
+        if (e.w > e.n) stage.word(`두 배로 ${e.w}!`, Math.max(80, Math.min(W - 80, x)), y + 40, 28, '#ff9f73');
+        else if (e.n >= 5) stage.word(e.n >= 8 ? `어마어마 ${e.n}` : `묵직해 ${e.n}`, Math.max(80, Math.min(W - 80, x)), y + 40, 22 + Math.min(12, e.n), '#ffe07a');
       } else if (firstIncoming) {
         firstIncoming = false;
         tip = { until: clock() + 4.5 };
