@@ -158,6 +158,8 @@ function begin(n) {
 function play() { connect(); mode = 'play'; since = 0; call = null; shift.chair = chair; shift.side = chairGoal = chair < 0 ? -1 : 1; sound.start(); }
 function retry() { save.tries++; store(); fresh(night); chairGoal = chair < 0 ? -1 : 1; play(); sound.back(); }
 
+function fall() { mode = 'ending'; Object.assign(ending, { step: 'fall', t: 0 }); sound.drone(14); if (chair < 1) { chairGoal = 1; sound.slide(); } }
+
 function finish() {
   since = 0; impact = null; sound.stop();
   if (shift.over === 'clear') {
@@ -165,7 +167,7 @@ function finish() {
     const current = night === save.night;
     if (current && night < LAST) save.night++;
     store();
-    if (night >= LAST) { mode = 'ending'; ending = { step: 'fall', t: 0, current }; sound.drone(14); return; }
+    if (night >= LAST) { ending = { current }; fall(); return; }
     sound.clear(); zoomOn = null; mode = 'wait';
   } else { mode = 'out'; zoomOn = shift.out.at; zoomK = Math.max(zoomK, 0.01); sound.gone(); store(); }
 }
@@ -423,7 +425,7 @@ box.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   if (!e.isPrimary) return;
   const chip = e.target.closest?.('#qa span');
-  if (chip) { sound.touch(); if (chip.dataset.n === 'end') { fresh(7); mode = 'ending'; ending = { step: 'fall', t: 0 }; sound.drone(14); } else begin(Number(chip.dataset.n)); return; }
+  if (chip) { sound.touch(); if (chip.dataset.n === 'end') { fresh(LAST); prepare(LAST); ending = {}; fall(); } else begin(Number(chip.dataset.n)); return; }
   const b = box.getBoundingClientRect();
   press({ x: (e.clientX - b.left) / b.width * W, y: (e.clientY - b.top) / b.height * L.H });
 });

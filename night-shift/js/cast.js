@@ -217,14 +217,25 @@ export function makeBoot() {
   return g;
 }
 
+function makeHand(parent, side, skin) {
+  const hand = group(parent);
+  soft(hand, 0.2, 0.21, 0.09, 0.04, skin, 0, -0.52, 0);
+  [[-0.098, 0.1, 0], [-0.034, 0.14, 0.02], [0.034, 0.15, 0.025], [0.098, 0.12, 0.01]].forEach(([x, len, drop]) => pill(hand, 0.027, len, skin, -x * side, -0.69 - drop, 0, 0, 0, -x * side * 1.75));
+  pill(hand, 0.031, 0.1, skin, side * 0.135, -0.54, 0, 0, 0, side * 0.75);
+  return hand;
+}
+
+export const BACK = { w: 1.12, top: 0.0 };
+
 export function makeGuard() {
   const root = new THREE.Group();
   const leather = mat('#3a2620', { roughness: 0.5 }), seam = mat('#1c1210', { roughness: 0.7 }), steel = mat('#5a5a62', { roughness: 0.35, metalness: 0.8 });
   const cloth = mat('#26344f', { roughness: 0.95 }), skin = mat('#b98d72', { roughness: 0.8 }), hair = mat('#1a1416', { roughness: 0.9 });
   const spin = group(root);
-  soft(spin, 1.24, 1.34, 0.24, 0.12, leather, 0, -1.02, 0.18);
-  soft(spin, 1.0, 1.06, 0.06, 0.03, seam, 0, -1.02, 0.295);
-  soft(spin, 0.92, 0.98, 0.09, 0.045, leather, 0, -1.02, 0.3);
+  const { w: bw, top: bt } = BACK, bh = bt + 1.69, by = bt - bh / 2;
+  soft(spin, bw, bh, 0.24, 0.12, leather, 0, by, 0.18);
+  soft(spin, bw - 0.24, bh - 0.26, 0.06, 0.03, seam, 0, by, 0.295);
+  soft(spin, bw - 0.32, bh - 0.34, 0.09, 0.045, leather, 0, by, 0.3);
   for (let i = 0; i < 9; i++) ball(spin, 0.026, steel, -0.28 + (i % 3) * 0.28, -0.72 - (i / 3 | 0) * 0.3, 0.35);
   [-1, 1].forEach((s) => { soft(spin, 0.18, 0.11, 0.86, 0.05, leather, s * 0.72, -1.42, -0.2); rod(spin, 0.035, 0.035, 0.42, steel, s * 0.72, -1.66, -0.1); });
   soft(spin, 1.2, 0.24, 1.0, 0.1, leather, 0, -1.84, -0.2);
@@ -254,7 +265,7 @@ export function makeGuard() {
   ball(face, 0.3, felt, 0, -0.01, -0.075, 0.87, 0.98, 0.82);
   ball(face, 0.15, nap('#d8d2c6'), 0, -0.1, -0.235, 1.25, 0.72, 0.7);
   ball(face, 0.032, mat('#a86a6a', { roughness: 0.6 }), 0, -0.035, -0.335, 1.25, 0.8, 0.7);
-  [-1, 1].forEach((s) => [-1, 0, 1].forEach((k) => pill(face, 0.005, 0.24, thread, s * 0.27, -0.08 + k * 0.035, -0.27, 0, s * 0.35, PI / 2 + s * k * 0.16)));
+  const whiskers = [-1, 1].map((s) => { const g = group(face, s * 0.14, 0, 0); g.visible = false; [-1, 0, 1].forEach((k) => pill(g, 0.005, 0.24, thread, s * 0.13, -0.08 + k * 0.035, -0.27, 0, s * 0.35, PI / 2 + s * k * 0.16)); return g; });
   const smile = new THREE.CatmullRomCurve3(Array.from({ length: 15 }, (_, i) => { const u = i / 7 - 1; return new THREE.Vector3(u * 0.2, -0.17 + u * u * 0.1, -0.33 + abs(u) ** 2.2 * 0.085); }));
   put(face, new THREE.TubeGeometry(smile, 40, 0.011, 8), thread);
   for (let i = 0; i < 9; i++) { const p = smile.getPoint((i + 0.5) / 9); box(face, 0.012, 0.062, 0.018, thread, p.x, p.y, p.z - 0.004, 0, 0, (i - 4) * 0.09); }
@@ -276,26 +287,35 @@ export function makeGuard() {
   pill(arm, 0.15, 0.36, cloth, 0, -0.24, 0);
   const fore = group(arm, 0, -0.52, 0);
   pill(fore, 0.12, 0.34, cloth, 0, -0.2, 0);
-  ball(fore, 0.12, skin, 0, -0.5, 0, 0.9, 1.1, 0.9);
+  ring(fore, 0.108, 0.03, mat('#1a2438'), 0, -0.38, 0, PI / 2);
   const phone = group(fore, 0, -0.55, 0.02);
   const red = mat('#8e2a2a', { roughness: 0.3 });
   pill(phone, 0.045, 0.28, red); [-1, 1].forEach((s) => ball(phone, 0.08, red, 0, s * 0.17, -0.04, 1, 0.8, 0.9));
   phone.visible = false;
   const left = group(man, -0.6, -0.5, -0.08);
   pill(left, 0.15, 0.36, cloth, 0, -0.24, 0);
-  left.rotation.set(0.5, 0, -0.12);
+  const wrist = group(left, 0, -0.52, 0);
+  pill(wrist, 0.12, 0.3, cloth, 0, -0.17, 0);
+  ring(wrist, 0.108, 0.03, mat('#1a2438'), 0, -0.38, 0, PI / 2);
+  const palms = [makeHand(wrist, -1, skin), makeHand(fore, 1, skin)];
 
-  return { root, spin, man, head, arm, fore, phone, left, shoulders };
+  return { root, spin, man, head, arm, fore, phone, left, wrist, palms, whiskers, shoulders };
 }
+
+const LIFT = 2.18;
 
 export function poseGuard(g, { t, lean = 0, call = 0, raise = 0, turn = 0, fear = 0 }) {
   g.man.position.y = sin(t * 1.35) * 0.012;
   g.spin.rotation.set(0, turn * PI + sin(t * 0.5) * 0.02 * (1 - fear), 0);
   g.root.rotation.z = -lean * 0.05;
   g.head.rotation.set(sin(t * 0.7) * 0.02, -lean * 0.32 + call * -0.12, -lean * 0.08 + call * 0.16);
-  const up = max(call, raise);
-  g.arm.rotation.set(0.5 + up * 0.35, 0, 0.12 + up * 0.62 + raise * 0.5);
-  g.fore.rotation.set(1.0 * (1 - up), 0, up * (call > raise ? 2.62 : 2.0));
+  g.arm.rotation.set(0.5 + call * 0.35, 0, 0.12 + call * 0.62);
+  g.fore.rotation.set(1.0 * (1 - call), 0, call * 2.62);
+  g.left.rotation.set(0.5 - raise * 0.4, 0, -0.12 - raise * (LIFT - 0.12));
+  g.wrist.rotation.set(1.0 * (1 - raise), 0, -raise * (PI - LIFT) - sin(raise * PI) * 0.7);
+  g.palms[0].rotation.y = (1 - raise) * PI; g.palms[1].rotation.y = (call - 1) * PI;
+  const grown = clamp((turn - 0.42) / 0.16);
+  g.whiskers.forEach((w) => { w.visible = grown > 0; w.scale.x = max(0.02, grown); });
   g.phone.visible = call > 0.25;
   g.phone.rotation.z = -0.35;
 }
