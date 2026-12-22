@@ -9,7 +9,7 @@
 - `assets/*.webp`: Nano Banana로 생성 후 최적화한 캐릭터 초상화 4종 및 달빛 실내 배경.
 
 ## 2. 코드 및 오프라인 원칙
-- RULES 19에 따라 모든 HTML/CSS/JS 파일에 주석을 두지 않는다.
+- RULES 8에 따라 모든 HTML/CSS/JS 파일에 주석을 두지 않는다.
 - 외부 폰트·CDN·API 요청을 일절 사용하지 않으며 오프라인/WebView 환경에서 동일하게 동작한다.
 
 ## 3. 자동 검증 브리지 (`window.__sleepwalk` / `window.__sleepwalkState`)
