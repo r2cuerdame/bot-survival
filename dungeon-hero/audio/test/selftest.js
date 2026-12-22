@@ -1,5 +1,5 @@
 import { createAudio } from '../../../shared-audio/js/index.js';
-import { createDungeonAudio, SOUND_KEYS } from '../dh_audio.js';
+import { createDungeonAudio, elemFreq, SOUND_KEYS } from '../dh_audio.js';
 
 const SR = 44100;
 const AT = 0.05;
@@ -61,7 +61,7 @@ function midShare(x) {
 
 async function render(sec, calls) {
   const ctx = new OfflineAudioContext(1, Math.ceil(sec * SR), SR);
-  const engine = createAudio({ context: ctx, theme: 'stone', seed: 7, latencyKey: null, autoSuspend: false });
+  const engine = createAudio({ context: ctx, theme: 'paper', seed: 7, latencyKey: null, autoSuspend: false });
   engine.prepare();
   const dh = createDungeonAudio(engine, { canPlay: () => true });
   const t0 = performance.now();
@@ -93,12 +93,14 @@ const DETAIL = {
   S9: [1, 2, 3].map((lv) => ({ at: 4, e: 'K', lv })),
   S10: [2, 1].map((left) => ({ at: 4, left })),
   S11: [1, 3].map((lv) => ({ at: 4, e: 'K', lv })),
+  S12: [{}],
+  S13: [{}],
 };
 DETAIL.S6.push(...[1, 2, 3].map((lv) => ({ at: 4, e: 'K', lv, pow: lv + 1, sk: 1, mi: 0 })));
 
 for (const id of SOUND_KEYS) {
   for (const d of DETAIL[id]) {
-    const sec = id === 'S7' ? 2.6 : 0.8;
+    const sec = { S7: 2.6, S12: 1.4, S13: 1.4 }[id] || 0.8;
     const r = await render(sec, (dh) => dh.play(id, d, AT));
     const pk = peakDb(r.x);
     const mid = midShare(r.x);
@@ -117,6 +119,11 @@ for (const id of SOUND_KEYS) {
   const c = await render(0.8, (dh) => dh.play('S3', { e: 'L', lv: 2 }, AT));
   const diff = firstNonZero(a.x, b.x) >= 0 && firstNonZero(b.x, c.x) >= 0 && firstNonZero(a.x, c.x) >= 0;
   check(diff, 'S3 F/W/L render differently');
+  const ladder = ['F', 'W', 'L'].map((e) => [1, 2, 3, 4, 5].map((lv) => Math.round(12 * Math.log2(elemFreq(e, lv) / 392))));
+  check(JSON.stringify(ladder) === '[[0,3,7,12,15],[3,7,12,15,19],[7,12,15,19,24]]', `element pitch ladder in semitones over G4, lv 1-5: F ${ladder[0]} W ${ladder[1]} L ${ladder[2]}`);
+  const op = await render(1.4, (dh) => dh.play('S12', {}, AT));
+  const cl = await render(1.4, (dh) => dh.play('S13', {}, AT));
+  check(firstNonZero(op.x, cl.x) >= 0, 'S12 curtain open and S13 curtain close render differently');
   const l2 = await render(0.8, (dh) => dh.play('S3', { e: 'F', lv: 3 }, AT));
   check(firstNonZero(a.x, l2.x) >= 0, 'S3 lv 2 vs 3 render differently');
   const fd = await render(0.8, (dh) => dh.play('S6', { e: 'F', lv: 1, pow: 1 }, AT));
@@ -147,7 +154,7 @@ for (const id of SOUND_KEYS) {
   let res = [];
   try {
     await render(0.3, (dh) => {
-      res = [dh.play('S12', {}, AT), dh.play('S3', null, AT), dh.play('S6', { e: 'X', lv: NaN, pow: 'a' }, AT), dh.play(undefined, undefined, AT)];
+      res = [dh.play('S99', {}, AT), dh.play('S3', null, AT), dh.play('S6', { e: 'X', lv: NaN, pow: 'a' }, AT), dh.play(undefined, undefined, AT)];
     });
   } catch (e) {
     threw = true;
@@ -157,7 +164,7 @@ for (const id of SOUND_KEYS) {
 
 {
   const ctx = new OfflineAudioContext(1, SR, SR);
-  const engine = createAudio({ context: ctx, theme: 'stone', latencyKey: null, autoSuspend: false });
+  const engine = createAudio({ context: ctx, theme: 'paper', latencyKey: null, autoSuspend: false });
   engine.prepare();
   const dh = createDungeonAudio(engine);
   check(dh.play('S3', { e: 'F', lv: 2 }) === false, `before unlock (state ${engine.state}): silent, nothing queued`);
