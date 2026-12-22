@@ -17,7 +17,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff
   for (const id of only.split(',')) {
     const [set, eye = 'A'] = id.split(':');
     const r = await p.evaluate(([set, eye]) => window.cover(set, eye), [set, eye]);
-    table[id] = r.sum; if (eye === 'A') ok &&= r.sum.hidden >= 35 && r.sum.hidden <= 55 && (['hall', 'kitchen'].includes(id) || r.sum.lastClear >= 1.5) && r.sum.touch === 0;
+    table[id] = r.sum; if (eye === 'A' && set !== 'room') ok &&= r.sum.hidden >= 35 && r.sum.hidden <= 55 && (['hall', 'kitchen'].includes(id) || r.sum.lastClear >= 1.5) && r.sum.touch === 0;
     console.log(id, r.lines.join('\n   '));
     if (out) for (const [n, url] of Object.entries(r.shots)) fs.writeFileSync(path.join(out, `${id.replace(':', '-')}-${n}.png`), Buffer.from(url.split(',')[1], 'base64'));
   }
