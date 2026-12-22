@@ -178,9 +178,9 @@
 - 봇은 2초 앞을 내다보므로 사람의 체감 난이도와 다르다. 판마다 출발 시각만 다르므로 완전히 독립된 표본도 아니다.
 
 ## 배포
-`index.html style.css js vendor audio fonts`만 새 폴더에 복사해 Cloudflare Worker `stem-thief-levels-preview`의 정적 자산으로 올린다. 1차판, 2차판, 비교판과 이 판의 이전 커밋(`a39c06e` = `stem-thief-stages-preview`, `4e0fca1` = `stem-thief-items-preview`) 주소는 건드리지 않는다.
+`index.html style.css js vendor audio fonts`만 새 폴더에 복사해 Cloudflare Worker `stem-thief-items-preview`의 정적 자산으로 올린다. `stem-thief-levels-preview`에는 같은 게임이 남아 있다. 1차판, 2차판, 비교판과 이 판의 첫 커밋(`a39c06e` = `stem-thief-stages-preview`) 주소는 건드리지 않는다. 음량을 바꾸기 전 판(`4e0fca1`)은 `b7cf2d93-stem-thief-items-preview`에서 열린다.
 
 ## 재료
 - 음악: 우리 작곡을 ACE-Step 1.5(MIT)로 만든 134 BPM 스템 3개. ORBIT s03과 같은 음원이다.
-- 물건 소리: `tools/items_make.py`가 합성한 파일(PR #34의 `d5674ba`). 음량은 같은 PR의 `35eccfb`이고, 예비인 앵무새는 넣지 않았다.
+- 물건 소리: `tools/items_make.py`가 합성한 파일(PR #34의 `d5674ba`). 음량은 같은 PR의 `35eccfb`이고, 예비인 앵무새는 넣지 않았다. 네 개를 들고 뛰면 발소리와 물건 소리가 겹치는 순간 짧게 찌그러진다(28초 녹음에서 저택 108, 음악 홀 126샘플). 저택 시계의 「딱」은 15번 중 11번만 뚜렷했다. 폰과 사람 귀로는 확인하지 못했다.
 - 글꼴: Limelight, Hahmlet (OFL). three.js r180 (MIT). 라이선스 파일은 각 폴더에 있다.
