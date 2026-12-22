@@ -1,19 +1,59 @@
-import { MACHINES, findPath, openCellNear, Sim } from '../js/core.js';
+import { Sim } from '../js/core.js';
 
 const DT = 1 / 30;
+const ROLL = 1 / 15;
+const STOP = { x: 0, y: 0, fast: false };
+const NOOKS = [
+  [[1, 17], [9, 17], [5, 13], [1, 12], [9, 12], [1, 14], [9, 14], [1, 7], [9, 10], [1, 10], [5, 9], [1, 2], [9, 2], [9, 4], [5, 5]],
+  [[5, 15], [1, 12], [9, 12], [9, 15], [1, 15], [1, 10], [9, 10], [1, 6], [9, 6], [5, 8], [1, 4], [9, 4], [1, 1], [9, 1]],
+];
 
-function clone(sim) {
+function clone(sim, view) {
   const c = Object.create(Sim.prototype);
-  Object.assign(c, structuredClone({ ...sim }));
+  Object.assign(c, sim, view, {
+    stolen: sim.stolen.slice(),
+    pull: { ...sim.pull },
+    player: { ...sim.player },
+    guards: sim.guards.map((g) => ({ ...g, path: g.path.slice() })),
+    events: [],
+  });
   return c;
 }
 
-function route(sim, goal) {
+function around(sim, sx, sz, tx, tz) {
+  const sleepers = sim.guards.filter((g) => g.mode === 'asleep');
+  const { W, H } = sim.level;
+  const near = sim.radiusFor('walk') + 0.5;
+  const cost = (x, z) => 1 + (sleepers.some((g) => Math.hypot(g.x - x - 0.5, g.z - z - 0.5) < near) ? 12 : 0);
+  const best = new Float32Array(W * H).fill(Infinity);
+  const from = new Int16Array(W * H).fill(-1);
+  const start = sz * W + sx;
+  best[start] = 0;
+  const queue = [start];
+  while (queue.length) {
+    const at = queue.shift();
+    const x = at % W;
+    const z = (at - x) / W;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const [nx, nz] = [x + dx, z + dz];
+      if (sim.level.solid(nx, nz)) continue;
+      const k = nz * W + nx;
+      const c = best[at] + cost(nx, nz);
+      if (c >= best[k]) continue;
+      best[k] = c;
+      from[k] = at;
+      queue.push(k);
+    }
+  }
+  const path = [];
+  for (let k = tz * W + tx; k !== -1; k = from[k]) path.push([(k % W) + 0.5, Math.floor(k / W) + 0.5]);
+  return path.reverse();
+}
+
+function route(sim, goal, wary) {
   const p = sim.player;
-  const [sx, sz] = openCellNear(p.x, p.z);
-  const [tx, tz] = goal.cell;
-  const path = findPath(sx, sz, tx, tz);
-  if (goal.exit) path.push([5.5, 16.4]);
+  const path = (wary ? around.bind(null, sim) : sim.level.findPath.bind(sim.level))(...sim.level.openCellNear(p.x, p.z), ...goal.cell);
+  if (goal.exit) path.push([sim.level.exit.x, sim.level.exit.z]);
   if (path.length > 1) {
     const [a, b] = path;
     const off = a[0] === b[0] ? Math.abs(p.x - a[0]) : Math.abs(p.z - a[1]);
@@ -22,61 +62,73 @@ function route(sim, goal) {
   return path;
 }
 
-function steer(sim, path) {
+function steer(sim, path, fast) {
   const p = sim.player;
   while (path.length && Math.hypot(path[0][0] - p.x, path[0][1] - p.z) < 0.16) path.shift();
-  if (!path.length) return { x: 0, y: 0 };
+  if (!path.length) return STOP;
   const dx = path[0][0] - p.x;
   const dz = path[0][1] - p.z;
   const d = Math.hypot(dx, dz);
-  return { x: dx / d, y: dz / d };
+  return { x: dx / d, y: dz / d, fast };
 }
 
-function risk(sim, plan, horizon, deaf) {
-  const c = clone(sim);
-  const path = plan.path.map((q) => q.slice());
+function risk(sim, plan, view) {
+  const c = clone(sim, view);
+  const path = plan.path.slice();
   let worst = 0;
-  const heard = c.heardCount;
-  for (let t = 0; t < horizon; t += DT) {
-    const go = plan.kind === 'stay' || t > plan.until ? { x: 0, y: 0 } : steer(c, path);
-    c.step(DT, go);
-    for (const g of c.guards) worst = Math.max(worst, g.eye, deaf ? 0 : g.ear * 0.5);
-    if (c.state === 'caught') return 100 - t;
+  for (let t = 0; t < plan.horizon; t += ROLL) {
+    c.step(ROLL, t > plan.until ? STOP : steer(c, path, plan.fast));
     if (c.state === 'escaped') return -1;
+    if (c.state === 'caught') return 100 - t;
+    for (const g of c.guards) {
+      const ear = g.mode === 'search' && !g.hears ? 0 : Math.min(1, g.ear) * (g.mode === 'asleep' ? 0.6 : 0.8);
+      worst = Math.max(worst, g.eye, ear);
+    }
   }
-  return worst + (deaf ? 0 : (c.heardCount - heard) * 2);
+  return worst + (c.heardCount - sim.heardCount) * 1.5;
 }
 
-export function makeBot(order, style = 'careful') {
+export function makeBot(order, style = 'careful', random = Math.random) {
+  const view = style === 'deaf' ? { deaf: true } : style === 'offbeat' ? { deafToMusic: true } : {};
+  const clumsy = style === 'clumsy';
+  const wary = style === 'careful' || clumsy || style === 'offbeat';
+  let waited = 0;
   let choice = null;
   let hold = 0;
   return (sim) => {
-    const next = order.find((s) => sim.present[s]);
-    const m = next && MACHINES[next];
-    const goal = m ? { cell: [Math.floor(m.fx), Math.floor(m.fz)] } : { cell: [5, 15], exit: true };
-    const path = route(sim, goal);
-    if (style === 'rush') return steer(sim, path);
-    if (style === 'music') return sim.cover && !sim.cover.loud ? { x: 0, y: 0 } : steer(sim, path);
+    const next = order.find((s) => !sim.stolen.includes(s));
+    const { level } = sim;
+    const m = next && level.places[next];
+    const goal = m ? { cell: [Math.floor(m.fx), Math.floor(m.fz)] } : { cell: [Math.floor(level.start.x), Math.floor(level.exit.z) - 1], exit: true };
+    if (style === 'rush') return steer(sim, route(sim, goal), true);
     hold -= DT;
-    if (hold > 0 && choice) return choice.kind === 'stay' ? { x: 0, y: 0 } : steer(sim, choice.live());
-    const back = [];
-    for (const cell of [[5, 15], [1, 12], [9, 12], [1, 10], [9, 10], [1, 6], [9, 6], [1, 4], [9, 4], [1, 1], [9, 1]]) {
-      const q = route(sim, { cell });
-      if (q.length > 1 && q.length < 9) back.push({ kind: 'back', path: q, until: 0.9, bias: 0.5, live: () => route(sim, { cell }) });
-    }
+    const act = () => (choice.goal ? steer(sim, route(sim, choice.goal, wary), choice.fast) : STOP);
+    if (hold > 0 && choice) return act();
+    const path = route(sim, goal, wary);
     const plans = [
-      { kind: 'go', path, until: 0.3, bias: 0, live: () => route(sim, goal) },
-      { kind: 'stay', path: [], until: 0, bias: 0.12, live: () => [] },
-      ...back,
+      { goal, path, fast: true, until: 0.4, horizon: 2, bias: 0 },
+      { goal, path, fast: false, until: 0.7, horizon: 2.2, bias: 0.06 },
+      { goal: null, path: [], fast: false, until: 0, horizon: 2, bias: 0.16 + waited * 0.05 },
     ];
+    for (const spot of NOOKS[level.index]) {
+      const q = route(sim, { cell: spot });
+      if (q.length < 2 || q.length > 8) continue;
+      for (const fast of [true, false]) plans.push({ goal: { cell: spot }, path: q, fast, until: 1.6, horizon: 2.2, bias: 0.42 + waited * 0.03 });
+    }
     let best = null;
     for (const plan of plans) {
-      const r = risk(sim, plan, 1.5, style === 'deaf') + plan.bias;
+      if (style === 'runner' && plan.goal && !plan.fast) continue;
+      const r = risk(sim, plan, view) + plan.bias;
       if (!best || r < best.r) best = { r, plan };
-      if (plan.kind === 'go' && r < 0.1) break;
+      if (plan.goal === goal && r < 0.15) break;
     }
     choice = best.plan;
-    hold = 0.1;
-    return choice.kind === 'stay' ? { x: 0, y: 0 } : steer(sim, choice.live());
+    waited = choice.goal === goal ? Math.max(0, waited - 0.5) : waited + 0.12;
+    hold = 0.12;
+    if (clumsy) {
+      hold = 0.35 + random() * 0.2;
+      if (random() < 0.12) choice = { ...choice, goal: choice.goal || goal, fast: true };
+    }
+    return act();
   };
 }

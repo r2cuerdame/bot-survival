@@ -1,18 +1,34 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { MACHINES, MAP, H, START, STEMS, TUNE, W, rayLength } from './core.js';
-import { makeGuard, makeMachine, makeThief } from './figures.js';
+import { BOX, ITEMS, LOOT, TUNE, boxAt } from './core.js';
+import { makeGuard, makeMachine, makeStand, makeThief } from './figures.js';
 
 export const COLORS = {
-  drums: 0xffa63d,
-  bass: 0xff4d86,
-  lead: 0x4fe3dc,
-  train: 0xdfe9ff,
+  candlestick: 0xb9c8ff,
+  glasses: 0x4fe3dc,
+  clock: 0xffa63d,
+  musicbox: 0xff5f9a,
   danger: 0xff3a2e,
 };
 
 const FAN = 26;
+const VOICED = LOOT.filter((k) => ITEMS[k].voice);
+const DRESS = [
+  {
+    tiles: ['#3a3058', '#2f274c'],
+    carpets: [[4.4, 10, 6.6, 20], [1.6, 8.9, 9.4, 10.1], [1.3, 12.2, 2.7, 14.8], [8.3, 12.2, 9.7, 14.8], [3.1, 1.9, 7.9, 3]],
+    beams: [[2.4, 9.2], [7.4, 8.4], [2.2, 17], [7.6, 17.4], [2.4, 3.6]],
+    lamps: [[5.5, 3, 0xffb070], [5.5, 9, 0xff9a6a], [5.5, 17, 0x8fa4ff]],
+    sky: 1.6,
+  },
+  {
+    tiles: ['#2b2348', '#221b3c'],
+    carpets: [[4.4, 11, 6.6, 17], [1.6, 5.8, 9.4, 8.2], [3.1, 1.9, 7.9, 3]],
+    beams: [[2.6, 3.2], [2.6, 8.9], [7.6, 9.2], [2.6, 14], [7.8, 3.4]],
+    sky: 1.25,
+  },
+];
 
-function floorTexture() {
+function floorTexture({ W, H }, dress) {
   const s = 96;
   const c = document.createElement('canvas');
   c.width = W * s;
@@ -21,7 +37,7 @@ function floorTexture() {
   for (let z = 0; z < H; z += 1) {
     for (let x = 0; x < W; x += 1) {
       const odd = (x + z) % 2;
-      g.fillStyle = odd ? '#2b2348' : '#221b3c';
+      g.fillStyle = dress.tiles[odd ? 0 : 1];
       g.fillRect(x * s, z * s, s, s);
       for (let i = 0; i < 4; i += 1) {
         g.fillStyle = `rgba(${odd ? '150,120,210' : '110,90,180'},${0.03 + ((x * 7 + z * 13 + i * 5) % 5) * 0.012})`;
@@ -53,9 +69,7 @@ function floorTexture() {
     g.lineWidth = 1.5;
     g.strokeRect(x + 13, z + 11, w - 26, h - 22);
   };
-  carpet(4.4, 11, 6.6, 17);
-  carpet(1.6, 5.8, 9.4, 7.2 + 1);
-  carpet(3.1, 1.9, 7.9, 3);
+  for (const c of dress.carpets) carpet(...c);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
@@ -78,7 +92,6 @@ uniform float uTrain;
 uniform vec3 uColor[3];
 uniform vec2 uPos[3];
 uniform float uOn[3];
-uniform vec2 uPlayer;
 void main() {
   vec2 t = fract(vP) - 0.5;
   float edge = max(abs(t.x), abs(t.y));
@@ -102,25 +115,6 @@ void main() {
   gl_FragColor = vec4(mix(q, c * shape, uLoud), 1.0);
 }`;
 
-const footFragment = `
-varying vec2 vUv;
-uniform float uLeft;
-uniform float uLoud;
-uniform float uTime;
-void main() {
-  vec2 p = vUv * 2.0 - 1.0;
-  float r = length(p);
-  float a = atan(p.x, p.y) / 6.2831853 + 0.5;
-  float ring = smoothstep(0.7, 0.75, r) * smoothstep(0.96, 0.91, r);
-  float on = step(a, uLeft);
-  vec3 go = vec3(1.0, 0.95, 0.78) * (0.22 + on * 1.0);
-  float dash = step(0.42, fract(a * 12.0));
-  vec3 stop = vec3(1.0, 0.22, 0.2) * dash * (0.3 + 0.9 * step(1.0 - uLeft, a));
-  vec3 c = mix(stop, go, uLoud) * ring;
-  c += mix(vec3(0.35, 0.03, 0.05), vec3(0.5, 0.42, 0.25), uLoud) * smoothstep(0.75, 0.1, r) * 0.45;
-  gl_FragColor = vec4(c, 1.0);
-}`;
-
 const uvVertex = `
 varying vec2 vUv;
 void main() {
@@ -130,14 +124,24 @@ void main() {
 
 const noiseFragment = `
 varying vec2 vUv;
-uniform float uN;
+uniform float uR;
+uniform float uT;
+uniform float uHot;
+uniform float uSoon;
+uniform float uDamp;
 void main() {
-  float r = length(vUv * 2.0 - 1.0);
-  float front = 1.0 - uN * 0.75;
-  float ring = smoothstep(front - 0.12, front, r) * smoothstep(front + 0.02, front, r);
-  float edge = smoothstep(0.95, 0.975, r) * smoothstep(1.0, 0.985, r);
-  float fill = smoothstep(1.0, 0.0, r) * 0.12;
-  gl_FragColor = vec4(vec3(1.0, 0.32, 0.18) * (ring * 1.2 + edge * 0.8 + fill) * uN, 1.0);
+  vec2 p = (vUv * 2.0 - 1.0) * (max(uR, uSoon) + 0.15);
+  float d = length(p);
+  float a = atan(p.x, p.y) / 6.2831853 + 0.5;
+  float edge = smoothstep(uR - 0.11, uR - 0.05, d) * smoothstep(uR + 0.02, uR - 0.02, d);
+  float inside = smoothstep(uR, uR - 0.04, d);
+  float wave = pow(0.5 + 0.5 * cos((d - uT * 1.5) * 9.0), 5.0) * smoothstep(0.2, 0.6, d);
+  float fill = 0.1 + 0.16 * (d / uR) + wave * 0.17;
+  vec3 calm = mix(vec3(1.0, 0.86, 0.5), vec3(0.55, 0.75, 1.0), uDamp);
+  vec3 col = mix(calm, vec3(1.0, 0.2, 0.12), uHot);
+  float soon = smoothstep(uSoon - 0.08, uSoon - 0.03, d) * smoothstep(uSoon + 0.02, uSoon - 0.02, d) * step(0.45, fract(a * 26.0 + uT * 0.6)) * step(0.01, uSoon);
+  float k = edge * 0.95 + inside * fill * (0.75 + uHot * 0.7);
+  gl_FragColor = vec4(mix(col, vec3(1.0, 0.36, 0.6), step(k, soon)), max(k, soon * 0.95));
 }`;
 
 const fanVertex = `
@@ -202,15 +206,7 @@ export class World {
     this.loudness = 1;
     this.view = { pos: new THREE.Vector3(), at: new THREE.Vector3() };
     this.lights();
-    this.room();
     this.effects();
-    this.machines = {};
-    for (const s of STEMS) {
-      const m = makeMachine(s, COLORS[s], glowSprite);
-      m.group.position.set(MACHINES[s].x, 0, MACHINES[s].z);
-      this.scene.add(m.group);
-      this.machines[s] = m;
-    }
     this.thief = makeThief(COLORS, glowSprite);
     this.scene.add(this.thief.group);
     this.guards = [0, 1, 2].map(() => {
@@ -221,46 +217,92 @@ export class World {
     });
   }
 
+  load(level) {
+    if (this.level === level) return;
+    if (this.set) {
+      this.scene.remove(this.set);
+      this.set.traverse((o) => {
+        if (o.geometry && !o.isSprite) o.geometry.dispose();
+        if (!o.material) return;
+        if (o.material.map && o.material.map !== glowSprite.map) o.material.map.dispose();
+        o.material.dispose();
+      });
+    }
+    this.level = level;
+    this.set = new THREE.Group();
+    this.scene.add(this.set);
+    const dress = DRESS[level.index];
+    this.sky.intensity = dress.sky;
+    this.moon.target.position.set(level.W / 2, 0, level.H / 2);
+    this.alarm.position.set(5.5, 3, level.H / 2);
+    this.lamps.forEach((l, i) => {
+      if (level.music) {
+        const at = level.places[VOICED[i]];
+        l.color.setHex(COLORS[VOICED[i]]);
+        l.position.set(at.x + (at.fx - at.x) * 0.8, 1.7, at.z + 0.3 + (at.fz - at.z) * 0.5);
+      } else {
+        const [x, z, c] = dress.lamps[i];
+        l.color.setHex(c);
+        l.position.set(x, 2.4, z);
+      }
+      l.intensity = 13;
+    });
+    this.room(dress);
+    this.glow.visible = level.music;
+    if (level.music) this.glow.material.uniforms.uPos.value = VOICED.map((k) => new THREE.Vector2(level.places[k].x, level.places[k].z));
+    this.glow.position.set(level.W / 2, 0.012, level.H / 2);
+    this.stands = {};
+    for (const k of LOOT) {
+      const { voice } = ITEMS[k];
+      const machine = level.music && voice;
+      const m = machine ? makeMachine(voice, k, COLORS[k], glowSprite) : makeStand(k, COLORS[k], glowSprite);
+      m.machine = machine;
+      m.group.position.set(level.places[k].x, 0, level.places[k].z);
+      this.set.add(m.group);
+      this.stands[k] = m;
+    }
+    this.mode = undefined;
+  }
+
   lights() {
-    this.scene.add(new THREE.HemisphereLight(0x8c8cff, 0x35152c, 1.15));
+    this.sky = new THREE.HemisphereLight(0x9a96ff, 0x4a2038, 1.6);
+    this.scene.add(this.sky);
     const moon = new THREE.DirectionalLight(0xa9c1ff, 1.9);
     moon.position.set(-5, 15, 13);
-    moon.target.position.set(W / 2, 0, H / 2);
+    this.moon = moon;
     moon.castShadow = true;
     moon.shadow.mapSize.set(1024, 1536);
     const c = moon.shadow.camera;
     c.left = -9;
     c.right = 9;
-    c.top = 11;
-    c.bottom = -11;
+    c.top = 12.5;
+    c.bottom = -12.5;
     c.near = 1;
     c.far = 40;
     moon.shadow.bias = -0.0015;
     moon.shadow.normalBias = 0.03;
     this.scene.add(moon, moon.target);
-    this.lamps = {};
-    for (const s of STEMS) {
-      const l = new THREE.PointLight(COLORS[s], 14, 7, 1.6);
-      l.position.set(MACHINES[s].x + (s === 'bass' ? 0.8 : s === 'drums' ? -0.8 : 0), 1.7, MACHINES[s].z + (s === 'lead' ? 0.8 : 0.3));
-      this.lamps[s] = l;
+    this.lamps = VOICED.map(() => {
+      const l = new THREE.PointLight(0xffffff, 13, 8, 1.5);
       this.scene.add(l);
-    }
+      return l;
+    });
     this.alarm = new THREE.PointLight(COLORS.danger, 0, 12, 1.2);
-    this.alarm.position.set(5.5, 3, 8);
     this.scene.add(this.alarm);
   }
 
-  room() {
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: floorTexture(), roughness: 0.62, metalness: 0.12 }));
+  room(dress) {
+    const { W, H, map } = this.level;
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: floorTexture(this.level, dress), roughness: 0.62, metalness: 0.12 }));
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(W / 2, 0, H / 2);
     floor.receiveShadow = true;
-    this.scene.add(floor);
+    this.set.add(floor);
     const walls = [];
     const pillars = [];
     for (let z = 0; z < H; z += 1) {
       for (let x = 0; x < W; x += 1) {
-        const k = MAP[z][x];
+        const k = map[z][x];
         if (k === '#') walls.push([x, z]);
         if (k === 'o') pillars.push([x, z]);
       }
@@ -282,9 +324,9 @@ export class World {
     body.castShadow = true;
     body.receiveShadow = true;
     trim.receiveShadow = true;
-    this.scene.add(body, trim, cap, skirt);
+    this.set.add(body, trim, cap, skirt);
     this.pillars(pillars);
-    this.frames();
+    this.frames(dress);
     this.exit();
   }
 
@@ -299,7 +341,7 @@ export class World {
       list.forEach(([x, z], i) => mesh.setMatrixAt(i, m.identity().setPosition(x + 0.5, y, z + 0.5)));
       mesh.castShadow = true;
       mesh.receiveShadow = true;
-      this.scene.add(mesh);
+      this.set.add(mesh);
     };
     part(new THREE.BoxGeometry(0.92, 0.16, 0.92), dark, 0.08);
     part(new THREE.CylinderGeometry(0.33, 0.38, 0.8, 20), marble, 0.55);
@@ -309,7 +351,7 @@ export class World {
     part(new THREE.CylinderGeometry(0.14, 0.14, 0.055, 18), new THREE.MeshStandardMaterial({ color: 0x9c2445, roughness: 0.5 }), 1.075);
   }
 
-  frames() {
+  frames(dress) {
     const gold = new THREE.MeshStandardMaterial({ color: 0xc8923c, roughness: 0.35, metalness: 0.7, emissive: 0x2a1804 });
     for (const [x, tint] of [[1.7, 0x5b3a86], [3.4, 0x2f5f7d], [7.6, 0x7d2f52], [9.3, 0x3f4c93]]) {
       const f = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.15, 0.08), gold);
@@ -318,28 +360,29 @@ export class World {
       p.position.set(x, 1.2, 1.035);
       const disc = new THREE.Mesh(new THREE.CircleGeometry(0.27, 24), new THREE.MeshStandardMaterial({ color: 0xe9c98d, roughness: 0.6 }));
       disc.position.set(x, 1.28, 1.095);
-      this.scene.add(f, p, disc);
+      this.set.add(f, p, disc);
     }
     const beam = new THREE.PlaneGeometry(1.1, 3.4);
     beam.applyMatrix4(new THREE.Matrix4().makeShear(0, 0, 0.35, 0, 0, 0));
     const mat = new THREE.MeshBasicMaterial({ color: 0x5f7dff, transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending, depthWrite: false });
-    for (const [x, z] of [[2.6, 3.2], [2.6, 8.9], [7.6, 9.2], [2.6, 14], [7.8, 3.4]]) {
+    for (const [x, z] of dress.beams) {
       for (const o of [0, 1.25]) {
         const b = new THREE.Mesh(beam, mat);
         b.rotation.set(-Math.PI / 2, 0, -0.5);
         b.position.set(x + o * 0.88, 0.014, z + o * 0.45);
-        this.scene.add(b);
+        this.set.add(b);
       }
     }
   }
 
   exit() {
+    const { exit } = this.level;
     const brass = new THREE.MeshStandardMaterial({ color: 0xe0a94a, roughness: 0.3, metalness: 0.75, emissive: 0x3a2206 });
     const wood = new THREE.MeshStandardMaterial({ color: 0x4a2030, roughness: 0.7 });
     this.door = new THREE.Group();
     this.leaves = [-1, 1].map((s) => {
       const hinge = new THREE.Group();
-      hinge.position.set(5.5 + s * 0.5, 0, 16.5);
+      hinge.position.set(5.5 + s * 0.5, 0, exit.z);
       const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.62, 0.1), wood);
       leaf.position.set(-s * 0.25, 0.31, 0);
       const knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), brass);
@@ -347,7 +390,7 @@ export class World {
       hinge.add(leaf, knob);
       this.door.add(hinge);
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.8, 0.22), brass);
-      post.position.set(5.5 + s * 0.57, 0.4, 16.5);
+      post.position.set(5.5 + s * 0.57, 0.4, exit.z);
       this.door.add(post);
       return { hinge, s };
     });
@@ -367,45 +410,41 @@ void main() {
 }`,
     }));
     this.way.rotation.x = -Math.PI / 2;
-    this.way.position.set(5.5, 0.03, 14.2);
-    this.scene.add(this.door, this.way);
+    this.way.position.set(5.5, 0.03, exit.z - 2.3);
+    this.set.add(this.door, this.way);
   }
 
   effects() {
-    this.glow = new THREE.Mesh(new THREE.PlaneGeometry(W - 2, H - 2), additive({
+    this.glow = new THREE.Mesh(new THREE.PlaneGeometry(9, 15), additive({
       uniforms: {
         uLoud: { value: 1 },
         uBeat: { value: 0 },
         uTrain: { value: 0 },
-        uColor: { value: STEMS.map((s) => new THREE.Color(COLORS[s])) },
-        uPos: { value: STEMS.map((s) => new THREE.Vector2(MACHINES[s].x, MACHINES[s].z)) },
+        uColor: { value: VOICED.map((k) => new THREE.Color(COLORS[k])) },
+        uPos: { value: VOICED.map(() => new THREE.Vector2()) },
         uOn: { value: [1, 1, 1] },
-        uPlayer: { value: new THREE.Vector2() },
       },
       vertexShader: glowVertex,
       fragmentShader: glowFragment,
     }));
     this.glow.rotation.x = -Math.PI / 2;
-    this.glow.position.set(W / 2, 0.012, H / 2);
-    this.foot = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), additive({
-      uniforms: { uLeft: { value: 1 }, uLoud: { value: 1 }, uTime: { value: 0 } },
-      vertexShader: uvVertex,
-      fragmentShader: footFragment,
-    }));
-    this.foot.rotation.x = -Math.PI / 2;
-    this.wave = new THREE.Mesh(new THREE.PlaneGeometry(TUNE.noiseRadius * 2, TUNE.noiseRadius * 2), additive({
-      uniforms: { uN: { value: 0 } },
+    this.ring = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), additive({
+      uniforms: { uR: { value: 0.4 }, uT: { value: 0 }, uHot: { value: 0 }, uSoon: { value: 0 }, uDamp: { value: 0 } },
       vertexShader: uvVertex,
       fragmentShader: noiseFragment,
+      blending: THREE.NormalBlending,
+      depthTest: false,
     }));
-    this.wave.rotation.x = -Math.PI / 2;
-    this.scene.add(this.glow, this.foot, this.wave);
+    this.ring.rotation.x = -Math.PI / 2;
+    this.ring.renderOrder = 1;
+    this.ring.frustumCulled = false;
+    this.scene.add(this.glow, this.ring);
     const n = 90;
     const pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i += 1) {
-      pos[i * 3] = Math.random() * W;
+      pos[i * 3] = Math.random() * 11;
       pos[i * 3 + 1] = Math.random() * 3;
-      pos[i * 3 + 2] = Math.random() * H;
+      pos[i * 3 + 2] = Math.random() * 20;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -464,7 +503,7 @@ void main() {
     fan.d.setX(0, 0);
     for (let i = 0; i <= FAN; i += 1) {
       const a = g.angle - TUNE.viewHalf + (i / FAN) * TUNE.viewHalf * 2;
-      const l = rayLength(g.x, g.z, a, range);
+      const l = this.level.rayLength(g.x, g.z, a, range);
       fan.pos.setXYZ(i + 1, g.x + Math.sin(a) * l, y, g.z + Math.cos(a) * l);
       fan.d.setX(i + 1, l / range);
     }
@@ -498,36 +537,35 @@ void main() {
 
   frame(sim, dt, now, mode) {
     const p = sim.player;
-    const cover = sim.cover || { loud: true, left: 1, span: 1 };
-    const none = !STEMS.some((s) => sim.present[s]);
-    const loud = mode === 'caught' ? 0 : mode === 'title' ? 0.8 : cover.loud ? 1 : 0;
+    const { music } = this.level;
+    const loud = mode === 'caught' || !music ? 0 : mode === 'title' ? 0.8 : sim.music.loud ? 1 : 0;
     this.loudness += (loud - this.loudness) * Math.min(1, dt * (loud > this.loudness ? 22 : 14));
-    const u = this.glow.material.uniforms;
-    u.uLoud.value = this.loudness;
-    u.uBeat.value = sim.beat;
-    u.uTrain.value = none ? 1 : 0;
-    STEMS.forEach((s, i) => {
-      const on = sim.present[s] ? 1 : 0;
-      u.uOn.value[i] += (on * 1.25 - u.uOn.value[i]) * Math.min(1, dt * 6);
-      const m = this.machines[s];
-      m.update(sim.beat, sim.present[s], cover.loud || mode === 'title', dt, now, sim.pull.stem === s ? sim.pull.t / TUNE.stealTime : 0);
-      const want = sim.present[s] ? 9 + 9 * this.loudness * (1 - (sim.beat % 1) * 0.5) : 0;
-      this.lamps[s].intensity += (want - this.lamps[s].intensity) * Math.min(1, dt * 12);
-    });
+    const pulled = (k) => (sim.pull.item === k ? sim.pull.t / TUNE.stealTime : 0);
+    for (const k of LOOT) {
+      const here = !sim.stolen.includes(k);
+      const m = this.stands[k];
+      if (m.machine) m.update(sim.beat, here, sim.music.loud || mode === 'title', dt, now, pulled(k));
+      else m.update(here && (mode !== 'title' || music), dt, now, pulled(k));
+    }
+    if (music) {
+      const u = this.glow.material.uniforms;
+      u.uLoud.value = this.loudness;
+      u.uBeat.value = sim.beat;
+      u.uTrain.value = VOICED.every((k) => sim.stolen.includes(k)) ? 1 : 0;
+      VOICED.forEach((k, i) => {
+        const on = sim.stolen.includes(k) ? 0 : 1;
+        u.uOn.value[i] += (on * 1.25 - u.uOn.value[i]) * Math.min(1, dt * 6);
+        const want = on ? 9 + 9 * this.loudness * (1 - (sim.beat % 1) * 0.5) : 0;
+        this.lamps[i].intensity += (want - this.lamps[i].intensity) * Math.min(1, dt * 12);
+      });
+    }
     this.thief.update(p, sim, dt, now, mode);
-    this.foot.visible = mode === 'play';
-    this.foot.position.set(p.x, 0.045, p.z);
-    const f = this.foot.material.uniforms;
-    f.uLoud.value = cover.loud ? 1 : 0;
-    f.uLeft.value = Math.min(1, cover.left / Math.min(4, cover.span || 1));
-    this.wave.position.set(p.x, 0.05, p.z);
-    this.wave.material.uniforms.uN.value = mode === 'play' ? p.noise : 0;
-    this.wave.visible = p.noise > 0.01;
+    this.noise(sim, dt, now, mode);
     sim.guards.forEach((g, i) => {
       const v = this.guards[i];
       v.update(g, sim.beat, now, dt);
       const asleep = g.mode === 'asleep';
-      v.fan.mesh.visible = !asleep;
+      v.fan.mesh.visible = !asleep && mode !== 'title';
       if (!asleep) {
         this.updateFan(v.fan, g, sim.viewRange());
         const c = v.fan.mesh.material.uniforms;
@@ -560,7 +598,27 @@ void main() {
     this.renderer.render(this.scene, this.camera);
   }
 
+  noise(sim, dt, now, mode) {
+    const p = sim.player;
+    const title = mode === 'title';
+    this.ring.visible = mode === 'play' || title;
+    if (!this.ring.visible) return;
+    const u = this.ring.material.uniforms;
+    const r = title ? 1.5 + 0.12 * Math.sin(now * 6.28) : p.noise;
+    let soon = 0;
+    if (sim.box === 'wind' && mode === 'play') soon = p.noise + (sim.radiusFor(p.gait, true) - p.noise) * Math.min(1, (BOX.wind - boxAt(sim.time - sim.boxFrom).left) * 3);
+    const hot = title ? 0 : sim.guards.reduce((a, g) => Math.max(a, g.hears ? 0.55 + 0.45 * Math.min(1, g.ear) : 0), 0);
+    u.uR.value = r;
+    u.uT.value = now;
+    u.uSoon.value = soon;
+    u.uHot.value += (hot - u.uHot.value) * Math.min(1, dt * 14);
+    u.uDamp.value += ((mode === 'play' && this.level.music && sim.music.loud ? 1 : 0) - u.uDamp.value) * Math.min(1, dt * 10);
+    this.ring.position.set(p.x, 0.05, p.z);
+    this.ring.scale.setScalar(Math.max(r, soon) + 0.15);
+  }
+
   moveCamera(p, dt, now, mode) {
+    const { W, H, start } = this.level;
     const cam = this.camera;
     const aspect = cam.aspect;
     const half = Math.tan((34 * Math.PI) / 360);
@@ -568,21 +626,22 @@ void main() {
     const at = this.wantAt || (this.wantAt = new THREE.Vector3());
     if (mode === 'title') {
       const wide = Math.min(1.5, 0.5 / aspect);
-      pos.set(6.3 + Math.sin(now * 0.3) * 0.3, 1.75, 20.2 + wide * 1.6);
-      at.set(5.5, 0.92, START.z);
+      pos.set(6.3 + Math.sin(now * 0.3) * 0.3, 1.95, start.z + 5.5 + wide * 1.6);
+      at.set(5.5, 0.92, start.z);
     } else if (mode === 'caught' || mode === 'home') {
       const d = mode === 'home' ? 8.6 : 8;
       const lift = mode === 'home' ? -0.25 : 0.2;
       pos.set(p.x + Math.sin(now * 0.4) * 0.5, d * (mode === 'home' ? 0.62 : 1.05), p.z + d * (mode === 'home' ? 1 : 0.8));
       at.set(p.x, -lift + 0.4, p.z);
     } else {
-      const width = 10.3 * Math.max(1, aspect / 0.6);
+      const width = 11.3 * Math.max(1, aspect / 0.6);
       const dist = width / 2 / (half * Math.min(aspect, 0.8));
       const tilt = 1.08;
       const x = W / 2 + (p.x - W / 2) * 0.12;
       const span = (dist * half * 2) / Math.sin(tilt);
-      const room = Math.max(0, H + 1.2 - span * 0.8) / 2;
-      const z = H / 2 + Math.max(-room, Math.min(room, p.z - H / 2)) - (aspect > 0.5 ? 0.95 : 0.35);
+      const short = aspect > 0.5;
+      const room = Math.max(this.level.music && short ? 2 : 0, H + 1.2 - span * 0.8) / 2;
+      const z = H / 2 + Math.max(-room, Math.min(room, p.z - H / 2)) - (short ? (this.level.music ? 1.5 : 0.95) : 0.35);
       at.set(x, 0, z);
       pos.set(x, Math.sin(tilt) * dist, z + Math.cos(tilt) * dist);
     }
