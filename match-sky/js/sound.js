@@ -85,8 +85,10 @@ export function createSound(audio) {
       const t = at();
       const m = mass(n);
       const g = mine ? 1 : 0.55;
-      tone({ t, f: 210 - 90 * m, to: 62 - 20 * m, d: 0.2 + 0.28 * m, g: (0.4 + 0.3 * m) * g, pan });
-      air({ t, f: mine ? 420 : 2400, to: mine ? 2900 - 1500 * m : 600, d: 0.32 + 0.3 * m, a: 0.03, g: (0.34 + 0.22 * m) * g, q: 1.1, pan });
+      tone({ t, f: 210 - 90 * m, to: 62 - 20 * m, d: 0.2 + 0.28 * m, g: (0.24 + 0.2 * m) * g, pan });
+      air({ t, f: mine ? 900 : 2800, to: mine ? 3400 - 1500 * m : 800, d: 0.32 + 0.3 * m, a: 0.015, g: (0.8 + 0.5 * m) * g, q: 0.9, pan });
+      tone({ t, f: 1500 - 650 * m, to: 2300 - 900 * m, d: 0.13 + 0.16 * m, g: (0.22 + 0.12 * m) * g, type: 'triangle', pan });
+      tone({ t: t + 0.01, f: 2250 - 975 * m, d: 0.06 + 0.12 * m, g: 0.1 * g, type: 'triangle', pan });
       tone({ t, f: 640 - 330 * m, to: (640 - 330 * m) * 1.9, d: 0.2 + 0.1 * m, g: 0.16 * g, type: 'triangle', pan });
       if (n >= 6) tone({ t: t + 0.03, f: 150, to: 300, d: 0.4, g: 0.12 * g, type: 'sawtooth', pan });
     },
@@ -94,9 +96,9 @@ export function createSound(audio) {
       if (!ready()) return;
       const t = at();
       const m = mass(n - 3);
-      tone({ t, f: 170 - 70 * m, to: 44, d: 0.28 + 0.35 * m, g: 0.6 + 0.2 * m, pan });
-      air({ t, f: 1700 - 700 * m, to: 500, d: 0.1 + 0.12 * m, g: 0.7, q: 0.7, pan });
-      [1, 1.47, 2.09].forEach((k) => tone({ t, f: (980 - 480 * m) * k, d: 0.13 + 0.15 * m, g: 0.12, type: 'square', pan }));
+      tone({ t, f: 170 - 70 * m, to: 44, d: 0.28 + 0.35 * m, g: 0.36 + 0.16 * m, pan });
+      air({ t, f: 2300 - 900 * m, to: 900, d: 0.12 + 0.16 * m, g: 1.3, q: 0.6, pan });
+      [1, 1.47, 2.09].forEach((k, i) => tone({ t, f: (1450 - 600 * m) * k, d: 0.16 + 0.2 * m - i * 0.03, g: 0.16 + 0.05 * m, type: 'triangle', pan }));
     },
     turn(up, pan) {
       if (!ready()) return;
@@ -107,8 +109,8 @@ export function createSound(audio) {
       if (!ready()) return;
       const t = at();
       const m = mass(kinds.length);
-      tone({ t, f: 130 - 50 * m, to: 46, d: 0.16 + 0.26 * m, g: (0.35 + 0.35 * m) * (mine ? 1 : 0.5), pan });
-      kinds.slice(0, 9).forEach((k, i) => DROP[k](t + 0.02 + i * 0.036 + (i % 2) * 0.012, (mine ? 0.85 : 0.4) * (1 - i * 0.05), pan));
+      tone({ t, f: 130 - 50 * m, to: 46, d: 0.16 + 0.26 * m, g: (0.22 + 0.2 * m) * (mine ? 1 : 0.5), pan });
+      kinds.slice(0, 9).forEach((k, i) => DROP[k](t + 0.02 + i * 0.036 + (i % 2) * 0.012, (mine ? 1.1 : 0.5) * (1 - i * 0.05), pan));
     },
     alarm(left, mine) {
       if (!ready()) return;
@@ -121,8 +123,9 @@ export function createSound(audio) {
     squeeze() {
       if (!ready()) return;
       const t = at();
-      air({ t, f: 180, to: 90, d: 0.9, a: 0.1, g: 0.9, q: 0.8 });
-      [0, 0.22].forEach((d, i) => ['sawtooth', 'triangle'].forEach((type) => tone({ t: t + d, f: hz(57 + i * 7), d: 0.4, a: 0.03, g: 0.12, type })));
+      air({ t, f: 180, to: 90, d: 0.9, a: 0.1, g: 1.2, q: 0.8 });
+      air({ t, f: 1400, to: 700, d: 0.8, a: 0.06, g: 0.5, q: 1.2 });
+      [0, 0.22].forEach((d, i) => ['sawtooth', 'triangle'].forEach((type) => tone({ t: t + d, f: hz(57 + i * 7), d: 0.4, a: 0.03, g: 0.16, type })));
     },
     finish(won) {
       if (!ready()) return;

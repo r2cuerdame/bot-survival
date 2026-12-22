@@ -15,7 +15,7 @@ export const DEFAULTS = {
   minPush: 0.34,
   clinch: 1.5,
   maxAge: 9,
-  crowd: 1.5,
+  rage: 2,
   grace: 6,
   scatter: true
 };
@@ -222,17 +222,16 @@ export class Match {
     const sign = s === 0 ? 1 : -1;
     const y = sign * (this.o.half + ROWS - this.raise - r / n - 0.5);
     const ball = { id: this.nextBall++, items: g.items, x: x / n, y, w: [0, 0], age: 0, stall: 0, lastDir: -sign, sealed: false };
-    ball.w[s] = n * this.force(s, n);
+    ball.w[s] = this.force(s, n);
     this.balls.push(ball);
     this.stats.launches[s]++;
     this.stats.weight[s] += n;
-    this.emit('launch', { side: s, n, x: ball.x, y, ball: ball.id, from });
+    this.emit('launch', { side: s, n, w: ball.w[s], x: ball.x, y, ball: ball.id, from });
     this.ignite(s, fell);
   }
 
   force(s, n) {
-    const lean = (this.count(s) + n) / (TOTAL / 2) - 1;
-    return Math.max(0.5, 1 + this.o.crowd * lean);
+    return this.spill[s] > 0 ? Math.round(n * this.o.rage) : n;
   }
 
   radius(ball) { return 0.32 + 0.3 * Math.sqrt(ball.items.length); }
@@ -328,7 +327,6 @@ export class Match {
     const items = shuffle([...b.items], this.rand);
     const placed = [];
     let order = [];
-    let extra = 0;
     for (const it of items) {
       it.hard = this.o.hard;
       it.locked = true;
@@ -345,7 +343,7 @@ export class Match {
       }
       let c;
       if (at >= 0) c = order.splice(at, 1)[0];
-      else c = extra++ % COLS;
+      else c = cols.reduce((low, col, i) => (col.length < cols[low].length ? i : low), 0);
       cols[c].push(it);
       placed.push({ id: it.id, c });
     }

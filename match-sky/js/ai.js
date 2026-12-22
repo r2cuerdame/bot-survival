@@ -1,6 +1,8 @@
 import { COLS, stepItem, lineThrough, clump, rng } from './core.js';
 
 export const LEVELS = {
+  novice: { think: 3.4, step: 0.34, slip: 0.35, reach: 3, guard: 0 },
+  slow: { think: 3.6, step: 0.36, slip: 0.35, reach: 4, guard: 0.1 },
   calm: { think: 2.6, step: 0.32, slip: 0.3, reach: 4, guard: 0.3 },
   even: { think: 1.7, step: 0.26, slip: 0.18, reach: 5, guard: 0.7 },
   keen: { think: 1.0, step: 0.18, slip: 0.06, reach: 6, guard: 1 }

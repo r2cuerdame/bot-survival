@@ -84,7 +84,9 @@ export function createStage(canvas) {
     }
   }
   const ring = (x, y, r, color, life = 0.4) => rings.push({ x, y, r, color, life, age: 0 });
-  const word = (str, x, y, size, color, life = 1) => { words.push({ str, x, y, size, color, life, age: 0 }); if (words.length > 5) words.shift(); };
+  const word = (str, x, y, size, color, life = 1) => {
+    while (words.some((o) => Math.abs(o.y - y) < 27 && Math.abs(o.x - x) < 170)) y += y < S.mid ? -28 : 28;
+    words.push({ str, x, y, size, color, life, age: 0 }); if (words.length > 5) words.shift(); };
 
   function render(v) {
     const { match, dt, now } = v;
@@ -222,7 +224,7 @@ export function createStage(canvas) {
     lit.forEach((q, grp) => {
       const x = q.x / q.n;
       const y = q.y / q.n;
-      tag(x, y, `${grp.items.length}`, s ? '#5fe6dc' : '#ffc53d', 17 + Math.min(8, grp.items.length));
+      tag(x, y, `${match.force(s, grp.items.length)}`, s ? '#5fe6dc' : '#ffc53d', 17 + Math.min(8, grp.items.length));
     });
     if (held) {
       const a = art.items[held.it.k];
@@ -254,9 +256,12 @@ export function createStage(canvas) {
       const f = g.createLinearGradient(0, y, 0, y + tail * len);
       f.addColorStop(0, color); f.addColorStop(1, `${color}00`);
       g.fillStyle = f;
-      g.beginPath(); g.moveTo(x - rad * 0.95, y);
-      g.quadraticCurveTo(x - rad * 0.7, y + tail * len * 0.6, x + Math.sin(v.now * 20) * 6, y + tail * len);
-      g.quadraticCurveTo(x + rad * 0.7, y + tail * len * 0.6, x + rad * 0.95, y); g.closePath(); g.fill();
+      const tip = x + Math.sin(v.now * 17) * 7;
+      g.globalAlpha = 0.8;
+      g.beginPath(); g.moveTo(x - rad * 0.9, y);
+      g.bezierCurveTo(x - rad * 1.1, y + tail * len * 0.55, tip - rad * 0.35, y + tail * len * 0.7, tip, y + tail * len);
+      g.bezierCurveTo(tip + rad * 0.35, y + tail * len * 0.7, x + rad * 1.1, y + tail * len * 0.55, x + rad * 0.9, y); g.closePath(); g.fill();
+      g.globalAlpha = 1;
       if (Math.random() < v.dt * 40) sparks.push({ x: x + (Math.random() - 0.5) * rad, y: y + tail * rad, vx: 0, vy: tail * 60, life: 0.5, age: 0, size: 4, color, spin: 0 });
     }
     const halo = g.createRadialGradient(x, y, rad * 0.3, x, y, rad * 1.55);

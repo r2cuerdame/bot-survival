@@ -13,8 +13,8 @@ const sound = createSound(audio);
 const buzz = createHaptics({ storageKey: 'matchSky.haptics' });
 const query = new URLSearchParams(location.search);
 const W = stage.S.W;
-const ORDER = ['calm', 'even', 'keen'];
-const NAMES = ['느긋한 이웃', '손 빠른 이웃', '번개 이웃'];
+const ORDER = ['slow', 'calm', 'even', 'keen'];
+const NAMES = ['졸린 이웃', '느긋한 이웃', '손 빠른 이웃', '번개 이웃'];
 const COLORS = { mine: ['#ffd35a', '#fff3b8', '#ff8a4a'], theirs: ['#6ff0e6', '#e4fffb', '#4aa0ff'], dust: ['#fff3d8', '#e8c9a0', '#c99572'] };
 
 const save = { level: 0, wins: 0, taught: false, thrown: {} };
@@ -87,7 +87,8 @@ function react(e) {
         buzz.pulse(16 + Math.min(12, e.n) * 6);
         ghost = null;
         ghostAt = clock() + 5;
-        if (e.n >= 5) stage.word(e.n >= 8 ? `어마어마 ${e.n}` : `묵직해 ${e.n}`, Math.max(80, Math.min(W - 80, x)), y - 46, 22 + Math.min(12, e.n), '#ffe07a');
+        if (e.w > e.n) stage.word(`두 배로 ${e.w}!`, Math.max(80, Math.min(W - 80, x)), y - 46, 28, '#ff9f73');
+        else if (e.n >= 5) stage.word(e.n >= 8 ? `어마어마 ${e.n}` : `묵직해 ${e.n}`, Math.max(80, Math.min(W - 80, x)), y - 46, 22 + Math.min(12, e.n), '#ffe07a');
       } else if (firstIncoming) {
         firstIncoming = false;
         tip = { until: clock() + 4.5 };
@@ -142,7 +143,7 @@ function react(e) {
     Object.entries(match.thrown[0]).forEach(([k, n]) => { save.thrown[k] = (save.thrown[k] || 0) + n; });
     save.taught = true;
     match.level = save.level;
-    if (e.winner === 0) { save.wins++; save.level = Math.min(2, save.level + 1); }
+    if (e.winner === 0) { save.wins++; save.level = Math.min(3, save.level + 1); }
     store();
   }
 }
