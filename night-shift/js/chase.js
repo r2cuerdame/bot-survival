@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mat, ball, pill, group } from './stuff.js';
+import { mat, ball, pill, group, aside } from './stuff.js';
 import { makeAnimal, poseAnimal, makeBoot, makeGuard, BACK } from './cast.js';
 
 const { PI, sin, abs, max, min } = Math;
@@ -9,10 +9,10 @@ const mix = (a, b, k) => a + (b - a) * k;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 const LAYER = 2, SPAN = 2.6, DEPTH = 4.45, SIZE = 0.56, EDGE = 1.06, UNIT = 0.545;
-export const WIDTH = { rabbit: [0.36, 0.12], raccoon: [0.34, 0.62], giraffe: [0.3, 0.12] };
-const AWAY = { rabbit: 1.75, raccoon: 2.4, giraffe: 1.75 }, SWAP = 0.18, STOOP = 0.48, HIP = 1.45, DUCK = 0.8, RISE = 0.3;
-const BY = { rabbit: 'nape', raccoon: 'tail', giraffe: 'nape' };
-const GRIP = { rabbit: V(0.2, 0.0, -0.14), raccoon: V(0, 0.3, -0.52), giraffe: V(0.06, 0.42, -0.12) };
+export const WIDTH = { rabbit: [0.36, 0.12], raccoon: [0.34, 0.62], giraffe: [0.3, 0.12], leopard: [0.34, 0.42], chameleon: [0.34, 0.4] };
+const AWAY = { rabbit: 1.75, raccoon: 2.4, giraffe: 1.75, leopard: 2.1, chameleon: 2.1 }, SWAP = 0.18, STOOP = 0.48, HIP = 1.45, DUCK = 0.8, RISE = 0.3;
+const BY = { rabbit: 'nape', raccoon: 'tail', giraffe: 'nape', leopard: 'nape', chameleon: 'nape' };
+const GRIP = { rabbit: V(0.2, 0.0, -0.14), raccoon: V(0, 0.3, -0.52), giraffe: V(0.06, 0.42, -0.12), leopard: V(0.2, 0.0, -0.14), chameleon: V(0.2, 0.0, -0.14) };
 export const BEAT = { held: 0.5, out: 1.1, near: [1.2, 1.55], door: [1.3, 1.55], shove: [1.5, 1.95], shut: 2.2, far: [2.35, 2.7], back: [2.55, 3.1] };
 
 const SHADE = {
@@ -47,7 +47,7 @@ function makeWalker(parent) {
 
 export function makeChase(office) {
   const { scene, guard } = office;
-  const crew = Object.fromEntries(Object.keys(BY).map((who) => { const m = makeAnimal(who); m.root.traverse((o) => { o.layers.enable(LAYER); o.castShadow = false; }); m.root.visible = false; scene.add(m.root); return [who, m]; }));
+  const crew = Object.fromEntries(Object.keys(BY).map((who) => { const m = ['leopard', 'chameleon'].includes(who) ? aside(() => makeAnimal(who)) : makeAnimal(who); m.root.traverse((o) => { o.layers.enable(LAYER); o.castShadow = false; }); m.root.visible = false; scene.add(m.root); return [who, m]; }));
   const boot = makeBoot(); boot.visible = false; scene.add(boot);
   const arm = sleeve(scene), thigh = sleeve(scene, '#23304a'), walker = makeWalker(scene);
   const film = new THREE.WebGLRenderTarget(192, 192, { depthBuffer: true });

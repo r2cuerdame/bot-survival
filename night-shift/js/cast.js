@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { rosette } from './lurker.js';
 import { mat, ball, pill, rod, box, soft, cone, ring, group, picture, put, speckle } from './stuff.js';
 
 const { sin, cos, PI, max, min, abs } = Math;
@@ -96,6 +97,28 @@ const BUILD = {
     [-1, 1].forEach((s) => { ball(h, 0.018, dark, s * 0.05, 0.07, 0.345); rod(h, 0.022, 0.028, 0.15, plain, s * 0.075, 0.33, -0.03); ball(h, 0.042, dark, s * 0.075, 0.42, -0.03); });
     a.eyes = eyes(h, 0.15, 0.11, 0.125, 0.062, plain);
     a.ears = [-1, 1].map((s) => { const e = group(h, s * 0.18, 0.17, -0.04); ball(e, 0.1, plain, s * 0.07, 0, 0, 1, 0.45, 0.4); return e; });
+  },
+  leopard(a) {
+    const coat = new THREE.MeshStandardMaterial({ map: rosette(), roughness: 1 }), pale = mat('#d9c7a0', { fur: true }), dark = mat('#2a1a10', { fur: true });
+    a.skin(coat, pale, '415');
+    const h = a.head;
+    ball(h, 0.26, coat, 0, 0.17, 0, 1.08, 0.92, 0.95);
+    ball(h, 0.13, pale, 0, 0.07, 0.2, 1.15, 0.75, 0.9); ball(h, 0.04, mat('#5a2f2a', { roughness: 0.4 }), 0, 0.12, 0.31, 1.3, 0.8, 0.8);
+    a.eyes = eyes(h, 0.21, 0.19, 0.115, 0.064, coat);
+    a.ears = [-1, 1].map((s) => { const e = group(h, s * 0.18, 0.37, -0.03); ball(e, 0.085, coat, 0, 0, 0, 1, 1, 0.5); ball(e, 0.05, dark, 0, 0, 0.03, 1, 1, 0.4); return e; });
+    a.tail = group(a.body, 0, 0.1, -0.2);
+    for (let i = 0; i < 10; i++) ball(a.tail, 0.06 - i * 0.0015, i > 7 || i % 3 === 2 ? dark : coat, 0, 0.02 + i * i * 0.0065, -0.06 - i * 0.055 + i * i * 0.0022);
+  },
+  chameleon(a) {
+    const scale = new THREE.MeshStandardMaterial({ map: picture(256, 256, (g, w, h) => { g.fillStyle = '#6f8f4e'; g.fillRect(0, 0, w, h); for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? '#587a3e' : '#8aa75c'; g.fillRect(i * w / 9, 0, w / 18, h); } speckle(g, w, h, 2600, 0.16); }), roughness: 0.9 }), dark = mat('#4c6a3a', { fur: true }), white = mat('#e8dcae', { roughness: 0.3, emissive: '#cfc48c', emissiveIntensity: 0.6 }), black = mat('#0c0a0e', { roughness: 0.1 });
+    a.skin(scale, dark, '523');
+    const h = a.head; a.bare = new Set();
+    ball(h, 0.25, scale, 0, 0.16, 0.02, 0.9, 0.86, 1.1); ball(h, 0.14, scale, 0, 0.08, 0.23, 1.05, 0.66, 1);
+    cone(h, 0.18, 0.36, dark, 0, 0.41, -0.12, -0.5).scale.z = 0.55;
+    a.eyes = [-1, 1].map((s) => { const e = group(h, s * 0.19, 0.22, 0.13); e.rotation.y = s * 0.42; ball(e, 0.112, dark); const pupil = group(e), cap = ball(e, 0.08, dark, 0, 0.034, 0.055, 1, 0.8, 1); a.bare.add(ball(pupil, 0.073, white, 0, 0, 0.066)); a.bare.add(ball(pupil, 0.034, black, 0, 0, 0.117)); return { pupil, cap, r: 0.073 }; });
+    a.tail = group(a.body, 0, 0.08, -0.18); const roll = group(a.tail); roll.rotation.y = 0.25;
+    const curl = [new THREE.Vector3(0, 0, 0.04)]; for (let i = 0; i <= 40; i++) { const k = i / 40 * PI * 3.4 - 0.6, r = 0.24 * (1 - i / 46); curl.push(new THREE.Vector3(0, 0.02 + r * sin(k), -0.26 - r * cos(k))); }
+    put(roll, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(curl), 70, 0.052, 9), scale);
   },
   sheep(a) {
     const wool = mat('#e9e3d6', { fur: true }), face = mat('#3a3238', { fur: true }), apron = mat('#5f8f86', { roughness: 0.95 });

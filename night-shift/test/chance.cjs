@@ -17,7 +17,7 @@ let browser;
   const until = async (fn, ms = 6000) => { const t = Date.now(); while (Date.now() - t < ms) { const s = await read(); if (fn(s)) return s; await p.waitForTimeout(8); } throw new Error('until ' + fn); };
   const meter = () => p.evaluate(() => { const L = (window.__gaps = []); let last = 0; const go = (t) => { if (last) L.push([t - last, window.__p.state().shift.chance?.step || window.__p.state().mode]); last = t; requestAnimationFrame(go); }; requestAnimationFrame(go); });
   const frames = () => p.evaluate(() => { const g = window.__gaps.slice().sort((a, b) => b[0] - a[0]); return { max: +g[0][0].toFixed(1), in: g[0][1], over50: g.filter((x) => x[0] > 50).length, n: g.length }; });
-  const start = async (chip = 'go') => { await p.goto((url || `http://127.0.0.1:${srv.address().port}/night-shift/`) + '?seed=7&qa=1'); await p.waitForFunction(() => window.__p, null, { timeout: 30000 }); await p.waitForTimeout(400); const b = await p.locator(`#qa span[data-n="${chip}"]`).boundingBox(); await at(b.x + b.width / 2, b.y + b.height / 2); await until((s) => s.mode === 'play'); if (chip !== 'chance') await p.evaluate((chip) => { const s = window.__p.state().shift; s.plan = []; s.noise = s.chore = 1e9; if (chip === 'go') s.jobs = []; }, chip); await meter(); };
+  const start = async (chip = 'go') => { await p.goto((url || `http://127.0.0.1:${srv.address().port}/night-shift/`) + '?seed=7&qa=1&stage=all'); await p.waitForFunction(() => window.__p, null, { timeout: 30000 }); await p.waitForTimeout(400); const b = await p.locator(`#qa span[data-n="${chip}"]`).boundingBox(); await at(b.x + b.width / 2, b.y + b.height / 2); await until((s) => s.mode === 'play'); if (chip !== 'chance') await p.evaluate((chip) => { const s = window.__p.state().shift; s.plan = []; s.noise = s.chore = 1e9; if (chip === 'go') s.jobs = []; }, chip); await meter(); };
   const flee = (w = who) => p.evaluate((w) => { const { shift } = window.__p.state(); return shift.flee(w); }, w);
   const when = (u) => p.evaluate((u) => new Promise((ok) => { const go = () => { const { shift } = window.__p.state(), c = shift.chance; if (c?.step === 'pass' && c.t / shift.R.chance.pass >= u) ok(c.t); else requestAnimationFrame(go); }; go(); }), u);
   const mid = () => p.evaluate(() => { const f = document.getElementById('frame').getBoundingClientRect(); return [f.left + f.width * 0.3, f.top + f.height * 0.62]; });
@@ -34,7 +34,7 @@ let browser;
   run.skip = async () => { await start(); for (const n of [1, 2]) { await flee(); await when(0.44); await at(...await mid()); await until((q) => q.chance?.step === 'scene', 900); await p.waitForTimeout(500); const t = Date.now(); await at(...await mid()); await until((q) => !q.chance, 5000); ok[`skip${n}`] = n === 1 ? Date.now() - t > 1500 : Date.now() - t < 400; await p.waitForTimeout(300); } info.skip = await frames(); };
   run.shadow = async () => {
     await start(); info.shadow = {};
-    for (const w of ['rabbit', 'raccoon', 'giraffe']) for (const from of [-1, 1]) {
+    for (const w of ['rabbit', 'raccoon', 'giraffe', 'leopard', 'chameleon']) for (const from of [-1, 1]) {
       await p.evaluate(([w, from]) => { const { shift: s } = window.__p.state(); s.flee(w); s.chance.from = from; }, [w, from]);
       await until((s) => s.chance?.step === 'pass', 4000);
       const rows = await p.evaluate(async () => {
@@ -60,7 +60,7 @@ let browser;
   for (const k of parts.split(',')) if (run[k]) await run[k]();
   if (out && parts.includes('look')) {
     await start(); await p.evaluate(() => { const s = window.__p.state().shift; window.__real = s.update; });
-    for (const w of who === 'all' ? ['raccoon', 'rabbit', 'giraffe'] : [who]) {
+    for (const w of who === 'all' ? ['raccoon', 'rabbit', 'giraffe', 'leopard', 'chameleon'] : [who]) {
       await p.evaluate((w) => { const s = window.__p.state().shift; s.update = window.__real; s.saved = 0; s.flee(w); s.take(); s.chance.from = w === 'rabbit' ? 1 : -1; }, w);
       for (const [step, t] of [['warn', 0.9], ['pass', 0.25], ['pass', 0.36], ['pass', 0.55], ['pass', 0.74], ['scene', 0.2], ['scene', 0.45], ['scene', 0.7], ['scene', 0.92], ['scene', 1.15], ['scene', 1.62], ['scene', 1.85], ['scene', 2.1], ['scene', 2.75], ['scene', 2.95]]) {
         await p.evaluate(([step, t]) => { const s = window.__p.state().shift; if (step === 'scene' && s.chance.step !== 'scene') { s.chance.step = 'pass'; s.chance.t = 0.52; s.chance.tried = false; s.chance.tap = -9; s.grab(); s.take(); } Object.assign(s.chance, { step, t: Math.max(0, t - 0.09) }); s.update = (dt) => { s.chance.t = Math.min(t, s.chance.t + dt); s.chair *= 0.7; }; }, [step, t]);

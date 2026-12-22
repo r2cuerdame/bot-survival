@@ -204,6 +204,8 @@ const shade = (who, part) => picture(192, 192, (g) => {
     blob(x, y, 36 * k, 32 * k);
     if (who === 'rabbit') { blob(x - 15 * k, y - 52 * k, 9 * k, 34 * k, -0.12); blob(x + 21 * k, y - 48 * k, 9 * k, 33 * k, 0.34); }
     else if (who === 'raccoon') { blob(x - 28 * k, y - 27 * k, 13 * k, 13 * k); blob(x + 28 * k, y - 27 * k, 13 * k, 13 * k); }
+    else if (who === 'leopard') { blob(x - 24 * k, y - 24 * k, 9 * k, 10 * k); blob(x + 24 * k, y - 24 * k, 9 * k, 10 * k); blob(x, y + 14 * k, 21 * k, 15 * k); }
+    else if (who === 'chameleon') { g.beginPath(); g.moveTo(x - 25 * k, y - 18 * k); g.quadraticCurveTo(x - 2 * k, y - 78 * k, x + 13 * k, y - 66 * k); g.quadraticCurveTo(x + 24 * k, y - 40 * k, x + 25 * k, y - 18 * k); g.fill(); [-1, 1].forEach((s) => blob(x + s * 36 * k, y - 6 * k, 13 * k, 13 * k)); }
     else { [-1, 1].forEach((s) => { g.fillRect(x + s * 13 * k - 3 * k, y - 56 * k, 6 * k, 30 * k); blob(x + s * 13 * k, y - 57 * k, 7 * k, 7 * k); blob(x + s * 43 * k, y - 8 * k, 16 * k, 7 * k, s * 0.3); }); }
   };
   for (let n = 5; n >= 0; n--) {
@@ -211,6 +213,8 @@ const shade = (who, part) => picture(192, 192, (g) => {
     if (part === 'shadow') { const y = who === 'giraffe' ? 74 : 92; head(98, y, 0.86); if (who === 'giraffe') g.fillRect(86, y, 24, 70); blob(98, 176, 46, 56); }
     else if (part === 'ears') head(98, 164, 1.35);
     else if (who === 'raccoon') for (let i = 0; i < 6; i++) blob(30 + i * 23, 138 - i * i * 2.6, 19 - i, 20 - i * 1.4);
+    else if (who === 'leopard') { g.lineWidth = 13; g.lineCap = 'round'; g.strokeStyle = g.fillStyle; g.beginPath(); g.moveTo(0, 150); g.bezierCurveTo(70, 170, 104, 128, 96, 82); g.bezierCurveTo(90, 48, 126, 36, 140, 62); g.stroke(); }
+    else if (who === 'chameleon') { g.lineWidth = 13; g.lineCap = 'round'; g.strokeStyle = g.fillStyle; g.beginPath(); g.moveTo(0, 150); for (let i = 0; i <= 60; i++) { const k = i / 60 * PI * 3.4 + 1.9, r = 46 * (1 - i / 70); g.lineTo(88 + r * cos(k), 100 + r * sin(k)); } g.stroke(); }
     else if (who === 'rabbit') { blob(44, 136, 46, 62); blob(98, 146, 19, 18); blob(62, 62, 11, 38, 0.7); }
     else { blob(16, 104, 36, 66); g.lineWidth = 8; g.strokeStyle = g.fillStyle; g.beginPath(); g.moveTo(24, 78); g.quadraticCurveTo(92, 66, 104, 126); g.stroke(); blob(106, 142, 12, 21); }
     g.restore();
@@ -228,7 +232,7 @@ function pane(scene, id) {
     const sign = put(g, new THREE.PlaneGeometry(0.62, 0.24), new THREE.MeshBasicMaterial({ color: '#8b9088', map: picture(160, 62, (c, a, b) => { c.fillStyle = '#e4e0d2'; c.fillRect(0, 0, a, b); c.fillStyle = '#23201f'; c.font = '44px Jua'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(NAMES[from], a / 2, b / 2 + 2); }) }), 0, (spot.sign || 1) * (h / 2 + 0.2), 0.03); sign.castShadow = false;
   }
   const size = Math.min(w, h * 1.25);
-  const shades = Object.fromEntries(['rabbit', 'raccoon', 'giraffe'].map((who) => { const m = put(g, new THREE.PlaneGeometry(size, h), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, map: shade(who, PLAN[from].pair.part), depthWrite: false }), 0, 0, 0.008); m.castShadow = false; m.visible = false; return [who, m]; }));
+  const shades = Object.fromEntries(['rabbit', 'raccoon', 'giraffe', 'leopard', 'chameleon'].map((who) => { const m = put(g, new THREE.PlaneGeometry(size, h), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, map: shade(who, PLAN[from].pair.part), depthWrite: false }), 0, 0, 0.008); m.castShadow = false; m.visible = false; return [who, m]; }));
   return {
     group: g, shades,
     show(who, t, dt) {
@@ -248,7 +252,7 @@ export function makeSet(id) {
     s.L.hemi.intensity = glow.hemi; s.L.sign.intensity = glow.sign; s.L.fill.intensity = glow.fill;
     s.L.power = s.L.key.intensity = glow.key[0]; s.L.key.angle = glow.key[1]; s.L.key.position.set(...glow.key[2]); s.L.key.target.position.set(...glow.key[3]);
   }
-  if (PLAN[id]?.seats) s.slots = ['rabbit', 'raccoon', 'giraffe', 'sheep'].map((k) => V(...PLAN[id].seats[k]));
+  if (PLAN[id]?.seats) s.slots = Object.fromEntries(Object.entries(PLAN[id].seats).map(([k, v]) => [k, V(...v)]));
   const props = clutter(scene, id), glass = pane(scene, id);
   const eyes = Object.fromEntries(['A', 'B'].filter((k) => k === 'A' || views[k]).map((k) => {
     const v = { ...s, ...views[k] }, camera = new THREE.PerspectiveCamera(v.fov, 4 / 3, 0.1, 40);
@@ -261,7 +265,7 @@ export function makeSet(id) {
   const curve = s.path ? new THREE.CatmullRomCurve3(s.path, false, 'centripetal') : null;
   const swing = s.hinge ? s.hinge.rotation.y : 0, lamps = [s.L.hemi.intensity, s.L.fill.intensity];
   return {
-    id, scene, eyes, get camera() { return camera; }, props, glass, open: PLAN[id]?.open, curve, slots: s.slots, crawl: !!s.crawl, tally: s.tally,
+    id, scene, eyes, get camera() { return camera; }, props, glass, open: PLAN[id]?.open, curve, slots: s.slots, lamp: s.L.key, get bright() { return s.L.power * light; }, crawl: !!s.crawl, tally: s.tally,
     use(k = 'A') { ({ camera, fov: wide, rest, light } = eyes[k] || eyes.A); s.L.hemi.intensity = lamps[0] * light; s.L.fill.intensity = lamps[1] * light; return this; },
     place(p, out) { curve.getPointAt(Math.max(0, Math.min(1, p)), out); return out; },
     heading(p) { const t = curve.getTangentAt(Math.max(0.001, Math.min(0.999, p))); return Math.atan2(t.x, t.z); },

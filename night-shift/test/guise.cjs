@@ -39,7 +39,7 @@ const CAMS = ['room', 'hall', 'vent', 'door', 'kitchen', 'laundry'];
     const until = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < ms) { const s = await read(); if (fn(s)) return s; await p.waitForTimeout(12); } return null; };
     const mid = async (i) => { const r = await mon(i); return [r.x + r.width / 2, r.y + r.height / 2]; };
     const big = await p.evaluate(() => { const l = window.__p.layout(), f = document.getElementById('frame').getBoundingClientRect(), k = f.width / l.W; return { x: f.left + l.big.x * k, y: f.top + l.big.y * k, width: l.big.w * k, height: l.big.h * k }; });
-    const snap = (n) => p.screenshot({ clip: big, path: path.join(out, `${n}_${W}.png`) });
+    const snap = (n) => out && p.screenshot({ clip: big, path: path.join(out, `${n}_${W}.png`) });
     const res = [], want = mode.split(',');
     for (const [id, cam, q] of list.filter(([id]) => want.includes(id))) for (const eye of await p.evaluate((cam) => window.__p.state().shift.eyes[cam].map((_, k) => k), cam)) {
       const n = `${id}_${q}_${'AB'[eye]}`, i = await p.evaluate(([cam, eye]) => window.__p.state().shift.eyes[cam][eye], [cam, eye]);
@@ -62,8 +62,8 @@ const CAMS = ['room', 'hall', 'vent', 'door', 'kitchen', 'laundry'];
   for (const [id, cam, q, side, eyes] of rows) {
     await p.evaluate(([id, q, side]) => { window.__spot(id, q)[2] = side; }, [id, q, side]);
     await put(cam, q, true); await p.waitForTimeout(280);
-    for (const [k, i] of eyes.entries()) await p.screenshot({ clip: await mon(i), path: path.join(out, `${id}_${q}_${side}_${'AB'[k]}_${W}.png`) });
+    for (const [k, i] of eyes.entries()) if (out) await p.screenshot({ clip: await mon(i), path: path.join(out, `${id}_${q}_${side}_${'AB'[k]}_${W}.png`) });
   }
-  for (const cam of [1, 2, 3, 4, 5]) { await put(cam, 0, null); await p.waitForTimeout(280); const eyes = await p.evaluate((cam) => window.__p.state().shift.eyes[cam], cam); for (const [k, i] of eyes.entries()) await p.screenshot({ clip: await mon(i), path: path.join(out, `${CAMS[cam]}_empty_${'AB'[k]}_${W}.png`) }); }
+  for (const cam of [1, 2, 3, 4, 5]) { await put(cam, 0, null); await p.waitForTimeout(280); const eyes = await p.evaluate((cam) => window.__p.state().shift.eyes[cam], cam); for (const [k, i] of eyes.entries()) if (out) await p.screenshot({ clip: await mon(i), path: path.join(out, `${CAMS[cam]}_empty_${'AB'[k]}_${W}.png`) }); }
   console.log(rows.length, 'errors', errs.length, errs[0] || ''); clearTimeout(kill); await browser.close(); srv.close();
 })();

@@ -1,11 +1,11 @@
-import { createShift, random, screensFor, RULES } from '../js/core.js';
+import { createShift, random, screensFor, teamFor, RULES } from '../js/core.js';
 import { arrange } from '../js/layout.js';
 import { spawn } from 'node:child_process';
 import { cpus } from 'node:os';
 import { fileURLToPath } from 'node:url';
-const DT = 1 / 60;
+const DT = 1 / 60, LEAST = 1.5 - 1e-9;
 const N = Number(process.argv[2] || 1000);
-const SHIFT = 3;
+const SHIFT = 3, STAGE = process.env.STAGE === 'all' ? 'all' : Number(process.env.STAGE || 0), CREW = teamFor(STAGE), has = (who) => CREW.team.includes(who);
 const CAP = Number(process.env.CAP || 1800);
 const only = process.argv[3];
 const runs = (name) => (name === 'ordinary' && !only ? N * 8 : N);
@@ -70,13 +70,13 @@ const person = (o) => (r) => {
       const place = S.screens[eye].place;
       shift = t + o.dwell * (0.7 + r() * 0.6);
       if ((skip.get(place) || 0) > t || S.cams[place].dark > 0 || S.hides(eye)) return;
-      const there = S.crew.find((a) => a.at === place && out(a)), clear = there ? (there.guise ? 1 - o.duped : 1 - S.veil(there, S.screens[eye].eye) * o.fooled) : 0;
+      const there = S.crew.find((a) => a.at === place && out(a)), clear = there ? (!S.shown(there) ? 0 : there.guise ? 1 - o.duped : 1 - S.veil(there, S.screens[eye].eye) * o.fooled) : 0;
       if (there ? r() < o.catch * clear * (S.broken(eye) ? 0.4 : 1) : r() < o.check * (fresh && heard[0] === place ? 3 : 1)) { target = eye; shift += o.react * (0.7 + r() * 0.6); }
       return;
     }
     if (S.lock > 0 || S.zoomLeft > 0) return;
     if (!until) until = t + o.stay * (0.8 + r() * 0.4);
-    const here = S.screens[S.view], seen = S.on(here.place).filter(out), a = seen.find((x) => x.state === 'cross' && (!x.guise || spots)) || seen.find((x) => !x.guise);
+    const here = S.screens[S.view], seen = S.on(here.place).filter(out), a = seen.find((x) => x.state === 'cross' && (!x.guise || spots) && S.shown(x)) || seen.find((x) => !x.guise);
     if (a && decided === null) decided = t + (a.guise ? 0.8 : 0) + o.react * (0.7 + r() * 0.6) * (1 + S.veil(a, here.eye) * o.fooled);
     if (a && decided !== null && t >= decided) {
       const right = a.state === 'cross';
@@ -105,20 +105,20 @@ const BOTS = {
 };
 
 const table = {}, raw = {};
-const all = { soon: 99, moved: 0, twice: 0, exits: 0, hidden: 0, back: 99, seen: 99, elsewhere: 0, warn: 99, stuck: 0, wait: 0, lies: 0, plain: 99, bare: 0, guised: 0, legs: 0, props: 0, lone: 0, clues: 0, reals: {}, doors: {} };
+const all = { soon: 99, moved: 0, twice: 0, exits: 0, hidden: 0, back: 99, seen: 99, elsewhere: 0, warn: 99, stuck: 0, wait: 0, lies: 0, plain: 99, bare: 0, guised: 0, legs: 0, props: 0, lone: 0, den: 0, cat: 0, glint: 99, brief: 0, blend: 0, lizard: 0, seam: 99, short: 0, clues: 0, reals: {}, doors: {} };
 const names = Object.keys(BOTS).filter((k) => !only || only.split(',').includes(k));
 if (PART) for (const name of names) {
   const make = BOTS[name];
   let loose = 0, caught = 0, saved = 0, win = 0, stuck = 0, kicks = 0, wrong = 0, sent = 0, done = 0, door = 0;
   const lost = [], wall = [];
   for (let n = PART[0]; n < N; n += PART[1]) {
-    const S = createShift({ seed: n * 7919 + 13, shift: SHIFT, cover: L.cover, rules: { ...RULE, chance: RULE.chance === null ? null : { ...RULES.chance, ...RULE.chance } } });
+    const S = createShift({ seed: n * 7919 + 13, shift: SHIFT, cover: L.cover, ...CREW, rules: { ...RULE, chance: RULE.chance === null ? null : { ...RULES.chance, ...RULE.chance } } });
     const act = make(random(n + 99)), legs = new Map(), told = [];
     let t = 0, asked = 0, chances = 0, came = -99;
     const real = S.script.filter((e) => e.kind === 'real').length;
     const escaped = (a) => {
       const g = legs.get(a.who);
-      all.exits++; all.seen = Math.min(all.seen, g.open); if (a.who === 'raccoon') { all.lone++; all.plain = Math.min(all.plain, g.plain); } all.warn = Math.min(all.warn, t - g.latch);
+      all.exits++; all.seen = Math.min(all.seen, g.open); if (a.who === 'raccoon') { all.lone++; all.plain = Math.min(all.plain, g.plain); } if (a.who === 'leopard') { all.cat++; all.glint = Math.min(all.glint, g.plain); if (g.plain < LEAST) all.brief++; } if (a.who === 'chameleon') { all.lizard++; all.seam = Math.min(all.seam, g.plain); if (g.plain < LEAST) all.short++; } all.warn = Math.min(all.warn, t - g.latch);
       if (g.open < DT) all.hidden++;
       if (g.was) all.elsewhere++; else all.back = Math.min(all.back, t - g.back);
     };
@@ -143,15 +143,15 @@ if (PART) for (const name of names) {
       if (S.view !== null && S.zoomLeft <= 0 && asked) { all.wait = Math.max(all.wait, t - asked); asked = 0; }
       if (!froze) S.crew.forEach((a, k) => {
         const g = legs.get(a.who), [worn, p, place, down] = coat[k];
-        if (a.who === 'raccoon' && place > 0) {
+        if (['raccoon', 'leopard', 'chameleon'].includes(a.who) && place > 0) {
           const hidden = S.cams[place].crackle > 0.02 || S.cams[place].dark > 0 || down || a.state === 'kicked';
           if (worn !== a.guise && !hidden) all.bare++;
           if (worn && a.guise && a.at === place && a.p !== p && !hidden) all.props++;
-          if (g && a.guise && !g.worn) { g.worn = true; all.guised++; }
+          if (g && a.guise && !g.worn) { g.worn = true; all[{ leopard: 'den', chameleon: 'blend' }[a.who] || 'guised']++; }
         }
         if (!g || !a.last || (a.state !== 'cross' && a.state !== 'gone')) return;
         const dim = !!before[k];
-        if (!dim && !S.cams[place]?.crackle && (!a.guise || S.watched(a.at))) g.plain += DT;
+        if (!dim && !S.cams[place]?.crackle && (!a.guise || S.watched(a.at)) && S.shown(a)) g.plain += DT;
         if (!dim) { g.open += DT; if (g.was) g.back = t; } else if (!g.was) g.blindFrom = t;
         g.was = dim;
       });
@@ -182,7 +182,7 @@ if (PART) for (const name of names) {
 if (PART) { process.stdout.write(JSON.stringify({ raw, all })); process.exit(0); }
 const file = fileURLToPath(import.meta.url), queue = names.flatMap((name) => { const split = 4 * runs(name) / N; return Array.from({ length: split }, (_, i) => [name, i, split]); });
 const one = ([name, i, split]) => new Promise((ok, no) => { const c = spawn(process.execPath, [file, String(runs(name)), name], { env: { ...process.env, PART: `${i}/${split}` } }); let s = ''; c.stdout.on('data', (d) => { s += d; }); c.stderr.pipe(process.stderr); c.on('close', (code) => (code ? no(new Error(`${name} ${i} exit ${code}`)) : ok(JSON.parse(s)))); });
-const LOW = ['soon', 'back', 'seen', 'warn', 'plain'], got = [];
+const LOW = ['soon', 'back', 'seen', 'warn', 'plain', 'glint', 'seam'], got = [];
 await Promise.all(Array.from({ length: Math.max(2, Math.floor(cpus().length / 2)) }, async () => { while (queue.length) got.push(await one(queue.shift())); }));
 for (const g of got) {
   for (const [k, v] of Object.entries(g.all)) {
@@ -196,13 +196,16 @@ for (const name of names) {
   const mid = (a) => (a.length ? +a.sort((x, y) => x - y)[a.length >> 1].toFixed(1) : null);
   table[name] = { shifts: G, win: +(100 * win / G).toFixed(1), caught: loose ? +(100 * caught / loose).toFixed(1) : null, savedWin: +(100 * saved / G).toFixed(1), stuck, real: +(sent / G).toFixed(1), atDoor: +(door / G).toFixed(2), kicks: +(kicks / G).toFixed(1), wrong: +(wrong / G).toFixed(1), jobs: +(done / G).toFixed(1), lostAt: mid(lost), wonAt: mid(wall) };
 }
+console.log(`stage ${STAGE}: ${CREW.team.join(' ')}, first out ${CREW.star || 'anyone'}`);
 console.table(table);
 console.log(`exits ${all.exits}, started and finished unseen ${all.hidden}, least time left after eyes came back ${all.back.toFixed(2)}s, least visible time on the last leg ${all.seen.toFixed(2)}s, left while the player was on another screen ${all.elsewhere}, least time from door sound to exit ${all.warn.toFixed(2)}s`);
 console.log(`longest wait to see a screen ${all.wait.toFixed(2)}s, jobs started during a last leg ${all.stuck}, clues ${all.clues} false ${all.lies}, planned escapes ${JSON.stringify(all.reals)}`);
 console.log(`disguised legs ${all.guised}, changed in plain sight ${all.bare}, disguise slid ${all.props}, raccoon escapes ${all.lone}, least time a raccoon could be told apart after the door sound ${all.plain.toFixed(2)}s`);
+console.log(`leopard legs in the dark ${all.den}, escapes ${all.cat}, least time its eyes or body could be seen after the door sound ${all.glint.toFixed(2)}s, under 1.5 s ${all.brief}`);
+console.log(`chameleon legs in camouflage ${all.blend}, escapes ${all.lizard}, least time it could be told apart after the door sound ${all.seam.toFixed(2)}s, under 1.5 s ${all.short}`);
 console.log(`last chance: moved while frozen ${all.moved}, twice in one shift ${all.twice}, soonest exit after coming back ${all.soon.toFixed(2)}s`);
 if (!only) {
-  const fair = !all.moved && !all.twice && all.soon >= 3 && all.guised > 0 && !all.bare && !all.props && all.plain >= 1.5 && !all.hidden && !all.stuck && !all.lies && all.back >= 3 && all.wait <= 2.02 && Object.keys(all.reals).every((k) => k === '3' || k === '4');
+  const fair = !all.moved && !all.twice && all.soon >= 3 && all.guised > 0 && !all.bare && !all.props && all.plain >= LEAST && all.den > 0 === has('leopard') && !all.brief && all.blend > 0 === has('chameleon') && !all.short && !all.hidden && !all.stuck && !all.lies && all.back >= 3 && all.wait <= 2.02 && Object.keys(all.reals).every((k) => k === '3' || k === '4');
   const ok = fair && table.careful.win >= 90 && table.ordinary.win >= 50 && table.ordinary.win <= 65 && ['random', 'sweepKick', 'sweepMash', 'doorKick', 'camper', 'nothing', 'starer'].every((k) => table[k].win <= 5) && ['careful', 'ordinary', 'distracted'].every((k) => !table[k].stuck);
   console.log(ok ? 'SIM_PASS' : 'SIM_FAIL'); process.exit(ok ? 0 : 1);
 }

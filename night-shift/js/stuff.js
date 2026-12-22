@@ -5,6 +5,7 @@ const geos = new Map();
 const share = (key, make) => { if (!geos.has(key)) geos.set(key, make()); return geos.get(key); };
 let seed = 7;
 export const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+export const aside = (make) => { const was = seed, made = make(); seed = was; return made; };
 
 export function picture(w, h, draw, repeat, color = true) {
   const c = document.createElement('canvas');

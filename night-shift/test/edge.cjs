@@ -1,6 +1,6 @@
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
-const [W = '390', H = '844', out = '.', parts = 'wall,zoom,power,phone,kitchen', url = ''] = process.argv.slice(2), root = path.resolve(__dirname, '../..');
+const [W = '390', H = '844', out = '', parts = 'wall,zoom,power,phone,kitchen', url = ''] = process.argv.slice(2), root = path.resolve(__dirname, '../..');
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 let browser;
 (async () => {
@@ -19,7 +19,7 @@ let browser;
   const read = () => p.evaluate(() => { const { shift: s, mode, side, lift } = window.__p.state(); return { mode, side, lift, view: s.view, zoom: s.zoomLeft, lock: s.lock, job: s.job && { ...s.job } }; });
   const until = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < ms) { const s = await read(); if (fn(s)) return s; await p.waitForTimeout(20); } throw new Error('until ' + fn); };
   const start = async (chip) => { await p.goto((url || `http://127.0.0.1:${srv.address().port}/night-shift/`) + '?seed=7&qa=1'); await p.waitForFunction(() => window.__p, null, { timeout: 30000 }); await p.waitForTimeout(400); const b = await p.locator(`#qa span[data-n="${chip}"]`).boundingBox(); await at(b.x + b.width / 2, b.y + b.height / 2); await until((s) => s.mode === 'play', 4000); await p.evaluate(() => { const s = window.__p.state().shift; s.plan = []; s.noise = s.chore = 1e9; }); };
-  const snap = (n, clip) => p.screenshot({ path: path.join(out, `${n}-${W}.png`), ...(clip ? { clip } : {}) });
+  const snap = (n, clip) => out && p.screenshot({ path: path.join(out, `${n}-${W}.png`), ...(clip ? { clip } : {}) });
   const breakAll = (on) => p.evaluate((on) => { const s = window.__p.state().shift; window.__whole ||= s.broken; s.broken = on ? () => true : window.__whole; }, on);
   const has = (n) => parts.split(',').includes(n), info = {};
   if (has('wall')) {

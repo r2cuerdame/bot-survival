@@ -15,6 +15,7 @@ const stop = setTimeout(async () => { console.log('FAIL timeout', mode, W); awai
   p.on('console', (m) => ['error', 'warning'].includes(m.type()) && errs.push(m.text()));
   p.on('response', (r) => r.status() >= 400 && errs.push(r.status() + ' ' + r.url()));
   await p.addInitScript(() => { window.__nightShiftProbe = (x) => { window.__p = x; }; window.__buzz = 0; Navigator.prototype.vibrate = () => { window.__buzz++; return true; }; });
+  if (process.env.STAGE) await p.addInitScript((n) => { if (!localStorage.getItem('nightShiftSlow.save')) localStorage.setItem('nightShiftSlow.save', JSON.stringify({ tries: 1, clears: n, stage: n })); }, +process.env.STAGE);
   await p.goto((url || `http://127.0.0.1:${srv.address().port}/night-shift/`) + `?seed=${seed}${mode === 'clear' ? '' : '&qa=1'}`);
   await p.waitForFunction(() => window.__p, null, { timeout: 30000 });
   const cdp = await c.newCDPSession(p);
