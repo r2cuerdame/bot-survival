@@ -1,0 +1,141 @@
+{
+ "bus": "sfx",
+ "files": {
+  "candlestick_run_1.wav": {
+   "item": "candlestick",
+   "action": "run",
+   "seconds": 0.2,
+   "gain": 0.159,
+   "vibrate": [
+    12
+   ]
+  },
+  "candlestick_run_2.wav": {
+   "item": "candlestick",
+   "action": "run",
+   "seconds": 0.2,
+   "gain": 0.163,
+   "vibrate": [
+    12
+   ]
+  },
+  "candlestick_run_3.wav": {
+   "item": "candlestick",
+   "action": "run",
+   "seconds": 0.2,
+   "gain": 0.159,
+   "vibrate": [
+    12
+   ]
+  },
+  "glasses_walk_1.wav": {
+   "item": "glasses",
+   "action": "walk",
+   "seconds": 0.16,
+   "gain": 0.057,
+   "vibrate": null
+  },
+  "glasses_walk_2.wav": {
+   "item": "glasses",
+   "action": "walk",
+   "seconds": 0.16,
+   "gain": 0.06,
+   "vibrate": null
+  },
+  "glasses_walk_3.wav": {
+   "item": "glasses",
+   "action": "walk",
+   "seconds": 0.16,
+   "gain": 0.057,
+   "vibrate": null
+  },
+  "glasses_run_1.wav": {
+   "item": "glasses",
+   "action": "run",
+   "seconds": 0.6,
+   "gain": 0.527,
+   "vibrate": [
+    28,
+    30,
+    18
+   ]
+  },
+  "glasses_run_2.wav": {
+   "item": "glasses",
+   "action": "run",
+   "seconds": 0.6,
+   "gain": 0.566,
+   "vibrate": [
+    28,
+    30,
+    18
+   ]
+  },
+  "glasses_run_3.wav": {
+   "item": "glasses",
+   "action": "run",
+   "seconds": 0.6,
+   "gain": 0.574,
+   "vibrate": [
+    28,
+    30,
+    18
+   ]
+  },
+  "clock_tick.wav": {
+   "item": "clock",
+   "action": "tick",
+   "seconds": 0.2,
+   "gain": 0.296,
+   "vibrate": null
+  },
+  "clock_tock.wav": {
+   "item": "clock",
+   "action": "tock",
+   "seconds": 0.2,
+   "gain": 0.306,
+   "vibrate": null
+  },
+  "musicbox_wind.wav": {
+   "item": "musicbox",
+   "action": "wind",
+   "seconds": 1.5,
+   "gain": 0.654,
+   "vibrate": [
+    34,
+    166,
+    34,
+    152,
+    33,
+    139,
+    33,
+    124,
+    32,
+    111,
+    32,
+    98,
+    31,
+    86,
+    30,
+    74,
+    30,
+    62,
+    29,
+    49,
+    28,
+    37,
+    26,
+    30
+   ]
+  },
+  "musicbox_ring.wav": {
+   "item": "musicbox",
+   "action": "ring",
+   "seconds": 3.0,
+   "gain": 0.361,
+   "vibrate": [
+    900
+   ]
+  }
+ }
+}
