@@ -36,8 +36,24 @@ let browser;
     await start(); info.shadow = {};
     for (const w of ['rabbit', 'raccoon', 'giraffe']) for (const from of [-1, 1]) {
       await p.evaluate(([w, from]) => { const { shift: s } = window.__p.state(); s.flee(w); s.chance.from = from; }, [w, from]);
-      const rows = await p.evaluate(() => new Promise((ok) => { const { state, chase, renderer } = window.__p, out = [], N = chase.film.width, px = new Uint8Array(N * N * 4), W2 = chase.onBack.material.uniforms.size.value.x / 2; const go = () => { const { shift } = state(), c = shift.chance; if (!c) return ok(out); if (c.step === 'pass' && chase.onBack.visible) { renderer.readRenderTargetPixels(chase.film, 0, 0, N, N, px); let lo = N, hi = 0; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (px[(y * N + x) * 4] > 120) { lo = Math.min(lo, x); hi = Math.max(hi, x + 1); } const u = chase.onBack.material.uniforms, a = u.x.value + (lo / N - 0.5) * u.span.value, b = u.x.value + (hi / N - 0.5) * u.span.value; out.push([c.t / shift.R.chance.pass, b > -W2 && a < W2 && hi > lo, (lo / N - 0.5) * 2.6, (hi / N - 0.5) * 2.6]); } requestAnimationFrame(go); }; go(); }));
-      const on = rows.filter((r) => r[1]).map((r) => r[0]), key = `${w}${from}`; info.shadow[key] = [on[0], on.at(-1)].map((x) => +(x * 1.1).toFixed(2)); ok[key] = Math.abs(on[0] * 1.1 - 0.35) < 0.05 && Math.abs(on.at(-1) * 1.1 - 0.75) < 0.05; (info.size ||= {})[key] = [Math.min(...rows.map((r) => r[2])), Math.max(...rows.map((r) => r[3]))].map((x) => +x.toFixed(2));
+      await until((s) => s.chance?.step === 'pass', 4000);
+      const rows = await p.evaluate(async () => {
+        const { state, chase, renderer, office } = window.__p, { shift: s } = state(), gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, n = w * h, back = chase.onBack, live = s.update, out = [];
+        const grab = () => { renderer.setRenderTarget(null); renderer.render(office.scene, office.camera); const b = new Uint8Array(n * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; };
+        const lum = (b, i) => b[i * 4] * 0.3 + b[i * 4 + 1] * 0.59 + b[i * 4 + 2] * 0.11, next = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+        let hold = 0.2, plate = 0; s.update = () => { if (s.chance) s.chance.t = hold; }; await next();
+        const beasts = office.scene.children.filter((o) => o.isGroup && o.visible && Math.abs(o.scale.x - 0.56) < 0.02 && Math.abs(o.position.z - 4.45) < 0.2), m = back.material, was = back.visible;
+        back.material = new m.constructor({ vertexShader: m.vertexShader, fragmentShader: 'void main(){gl_FragColor=vec4(1.,0.,1.,1.);}', uniforms: { size: m.uniforms.size }, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); back.visible = true; beasts.forEach((o) => { o.visible = false; });
+        const P = grab(); back.material = m; back.visible = was; beasts.forEach((o) => { o.visible = true; }); for (let i = 0; i < n; i++) if (P[i * 4] > 240 && P[i * 4 + 1] < 20 && P[i * 4 + 2] > 240) plate++;
+        for (let k = 25; k <= 85; k++) {
+          hold = k / 100; await next(); const on = back.visible, A = grab(); back.visible = false; const B = grab(); back.visible = on; let dark = 0;
+          for (let i = 0; i < n; i++) { const b = lum(B, i); if (b > 14 && b - lum(A, i) > b * 0.3) dark++; }
+          out.push([hold, dark / plate * 100]);
+        }
+        s.update = live; return { rows: out, plate, beasts: beasts.length };
+      });
+      const on = rows.rows.filter((r) => r[1] >= 5).map((r) => r[0]), key = `${w}${from}`, want = w === 'giraffe' ? +W < 360 ? 0.4 : 0.38 : 0.35, top = rows.rows.reduce((a, b) => b[1] > a[1] ? b : a);
+      ok[key] = rows.beasts === 1 && rows.plate > 1000 && Math.abs(on[0] - want) < 0.026 && Math.abs(on.at(-1) - 0.75) < 0.026; info.shadow[key] = [on[0], on.at(-1), Math.round(top[1]), top[0]];
       await until((s) => s.mode === 'out', 2000); await p.waitForTimeout(900); await at(...await mid()); await until((s) => s.mode === 'play' && !s.chance, 2000); await p.evaluate(() => { const s = window.__p.state().shift; s.plan = []; s.jobs = []; s.noise = s.chore = 1e9; });
     }
   };

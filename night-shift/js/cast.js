@@ -200,7 +200,12 @@ export function poseAnimal(a, { mode, t, phase = 0, act = 0, look = 0 }) {
     legs.forEach((x, i) => { x.g.rotation.x = sin(w + i * PI) * 1.05; x.g.position.y = 0.36 + max(0, cos(w + i * PI)) * 0.09; });
     lean.rotation.x = 0.3; lean.position.y = 0.35 + abs(sin(w)) * 0.03;
     arms.forEach((x, i) => { x.g.rotation.x = -1.3 + sin(w + i * PI) * 0.25; });
-    neck.rotation.x = giraffe ? 0.5 : -0.05; head.rotation.x = giraffe ? -0.7 : -0.2;
+    neck.rotation.x = giraffe ? 0.12 : -0.05; head.rotation.x = giraffe ? -0.3 : -0.2;
+  } else if (mode === 'hang') {
+    const w = sin(t * 9);
+    lean.rotation.x = -0.12; head.rotation.x = 0.3; head.rotation.y = 0.35; if (giraffe) neck.rotation.x = 0.1;
+    arms.forEach((x, i) => { x.g.rotation.x = -0.5 + w * 0.2; x.g.rotation.z = (i ? -1 : 1) * 0.1; });
+    legs.forEach((x, i) => { x.g.rotation.x = -0.75 + sin(t * 9 + i * 0.7) * 0.25; });
   } else if (mode === 'flail') {
     arms.forEach((x, i) => { x.g.rotation.x = -1.5 + sin(t * 22 + i * PI) * 0.7; x.g.rotation.z = (i ? 1 : -1) * 0.5; });
     legs.forEach((x, i) => { x.g.rotation.x = sin(t * 26 + i * PI) * 0.95; });
@@ -283,8 +288,7 @@ export function makeGuard() {
   });
   const shoulders = ball(man, 0.5, cloth, 0, -0.52, -0.08, 1.42, 0.56, 0.62);
   ball(man, 0.52, cloth, 0, -1.0, -0.12, 1.0, 1.1, 0.62);
-  rod(man, 0.13, 0.16, 0.26, skin, 0, -0.2, -0.06);
-  ring(man, 0.17, 0.055, cloth, 0, -0.27, -0.06, PI / 2);
+  const nape = [rod(man, 0.13, 0.16, 0.26, skin, 0, -0.2, -0.06), ring(man, 0.17, 0.055, cloth, 0, -0.27, -0.06, PI / 2)];
   const head = group(man, 0, 0.08, -0.06);
   ball(head, 0.265, skin, 0, 0, 0, 0.95, 1.1, 1);
   ball(head, 0.275, hair, 0, 0.0, 0.03, 0.97, 1.0, 0.95);
@@ -339,7 +343,7 @@ export function makeGuard() {
   const palms = [makeHand(wrist, -1, glove), makeHand(fore, 1, glove)];
   const shade = (k) => glove.color.setRGB(...['r', 'g', 'b'].map((c) => skin.color[c] * (DUSK[c] / skin.color[c]) ** k));
 
-  return { root, shade, spin, man, legs, face, head, arm, fore, phone, left, wrist, palms, whiskers, shoulders };
+  return { root, shade, spin, man, legs, face, head, nape, arm, fore, phone, left, wrist, palms, whiskers, shoulders };
 }
 
 const LIFT = 2.18;

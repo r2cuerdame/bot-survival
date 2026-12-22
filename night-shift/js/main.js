@@ -360,7 +360,7 @@ function renderFeed(screen, rt) {
   }
   set.glass?.show(mode === 'play' && !shift.cams[i].dark ? shift.echo(i)?.who : null, clock, Math.min(0.2, clock - (shown[i] || 0))); shown[i] = clock;
   placeBoot(screen);
-  if (i === 0 && c?.step === 'scene' && zoomOn === 0) { set.punch(1.25, P.set(1.72, 0.88, -1.9)); set.camera.fov = 25; set.camera.updateProjectionMatrix(); }
+  if (i === 0 && c?.step === 'scene' && zoomOn === 0) { set.punch(1.25, P.set(1.72, 1.12, -1.9)); set.camera.fov = 29; set.camera.updateProjectionMatrix(); }
   if (i === 0 && tallyFor !== save.kicks) paintTally(set);
   set.tick(clock + i * 1.7, open);
   renderer.setRenderTarget(rt); renderer.render(set.scene, set.camera); renderer.setRenderTarget(null);
@@ -630,7 +630,7 @@ function draw(dt) {
   spill = chase.draw(renderer, L, mode === 'play' ? shift.chance : null, shift.R.chance, clock); office.spill(spill);
   if (live) { renderMirror(); if (woken(WAKE[0]) > 0 || (ending.step === 'stare' && ending.t > 0.4)) for (let j = 0; j < 2; j++) renderWatcher(WAKE[(tick * 2 + j) % 8]); }
   office.guard.shade(dusk());
-  office.guard.face.visible = mode !== 'play';
+  office.guard.face.visible = mode === 'ending'; office.guard.palms.forEach((p) => { p.visible = mode !== 'out'; });
   if (side > 0.74) office.guard.root.visible = false;
   renderer.render(office.scene, office.camera);
 }
