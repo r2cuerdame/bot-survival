@@ -1,14 +1,14 @@
 import { W, H, STEP } from './table.js';
 import { createSim, step, setInput } from './physics.js';
 import { createRenderer } from './render.js';
-import { attachStage } from './stage.js';
+import { attachStage, jumpTo } from './stage.js';
 
 const canvas = document.getElementById('board');
 const sim = createSim();
 attachStage(sim);
 const render = createRenderer(canvas);
 const view = { scale: 1, ox: 0, oy: 0, gauge: 0, strip: 0 };
-window.__PB__ = { sim, setInput, errors: [] };
+window.__PB__ = { sim, setInput, jumpTo, step, errors: [] };
 window.addEventListener('error', (e) => window.__PB__.errors.push(String(e.message)));
 
 function layout() {

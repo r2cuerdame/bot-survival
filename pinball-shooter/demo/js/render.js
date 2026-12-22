@@ -1,13 +1,14 @@
 import { W, H, ARCH, LANE, FLIPPER, BUMPERS, SLINGS, RAILS, APRON, GATE, RO1, GAUGE, PLUNGER, WALL_L, WALL_R } from './table.js';
 import { flipperPose } from './physics.js';
+import { drawTurntable, drawHatch, drawCard, drawVent, drawVentSlats, drawSteam, drawBoss } from './render-machines.js';
 
-const C = {
+export const C = {
   floor: '#232830', iron: '#1A1D22', brass: '#C89B3C', brassHi: '#FFE6C2', brassLo: '#7A5A1E',
   steel: '#8C96A4', steelHi: '#B8C2CC', copper: '#B86B43', rubber: '#141518', lamp: '#FF9428',
   lampOff: '#3A2414', led: '#FF2418', ledOff: '#2A0808', chrome: '#F2F5F8', glass: '#EEF6F8',
 };
 
-function brassGrad(g, x0, y0, x1, y1) {
+export function brassGrad(g, x0, y0, x1, y1) {
   const gr = g.createLinearGradient(x0, y0, x1, y1);
   gr.addColorStop(0, C.brassHi);
   gr.addColorStop(0.35, C.brass);
@@ -15,7 +16,7 @@ function brassGrad(g, x0, y0, x1, y1) {
   return gr;
 }
 
-function rivet(g, x, y, r = 2.2) {
+export function rivet(g, x, y, r = 2.2) {
   const gr = g.createRadialGradient(x - r * 0.4, y - r * 0.4, 0.2, x, y, r);
   gr.addColorStop(0, '#D7DEE6');
   gr.addColorStop(0.6, C.steel);
@@ -144,6 +145,8 @@ function drawStatic(g) {
   g.textAlign = 'center';
   g.fillText('BOILER WORKS No.1', 270, 952);
 
+  drawVent(g);
+
   g.fillStyle = '#0C0D10';
   g.fillRect(160, 70, 220, 22);
   g.strokeStyle = C.brassLo;
@@ -227,14 +230,14 @@ function drawShutter(g, sh, t) {
   lamp(g, sh.x, y + 14 + z * 0.5, 3.5, t - sh.hitAt < 0.07 ? 1 : sh.z >= 1 ? 0.6 : 0.2);
 }
 
-function gear(g, x, y, r, rot) {
+export function gear(g, x, y, r, rot, n = 16) {
   g.save();
   g.translate(x, y);
   g.rotate(rot);
   g.fillStyle = brassGrad(g, -r, -r, r, r);
   g.beginPath();
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
     const rr = i % 2 ? r : r * 0.78;
     g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
   }
@@ -319,7 +322,7 @@ function drawSling(g, s, lit) {
   rivet(g, s.b[0] + (s.side === 'L' ? 6 : -6), s.b[1] - 4, 1.8);
 }
 
-function lamp(g, x, y, r, k) {
+export function lamp(g, x, y, r, k) {
   const gr = g.createRadialGradient(x, y, 0, x, y, r * (1 + k * 1.6));
   gr.addColorStop(0, k > 0.5 ? '#FFF1C9' : '#7A4A22');
   gr.addColorStop(0.4, k > 0.5 ? C.lamp : '#4A2A14');
@@ -478,6 +481,12 @@ function drawGauge(g, value, t) {
   g.fill();
 }
 
+function ledCount(bo, t) {
+  if (bo.mode === 'lift') return Math.floor(Math.max(0, t - bo.since - 1.2) / 0.08);
+  if (bo.mode === 'down') return t - bo.since < 0.45 && (t - bo.since) % 0.15 < 0.08 ? 10 : 0;
+  return bo.mode === 'fight' || bo.mode === 'morph' ? bo.hp : 0;
+}
+
 function drawLeds(g, lit) {
   for (let i = 0; i < 10; i++) {
     const x = 172 + i * 20;
@@ -527,10 +536,21 @@ export function createRenderer(canvas) {
       const p = st.state.includes('>') ? Math.min(1, (t - st.drumAt) / 1.05) : 0;
       drawDrum(g, st.drum + p * p * (3 - 2 * p));
     } else drawDrum(g, 0);
-    drawLeds(g, 0);
+    drawLeds(g, st ? ledCount(st.boss, t) : 0);
     drawGauge(g, st ? st.gaugeShown : 0, t);
     if (st) for (const sh of st.shutters) drawShutter(g, sh, t);
     if (st) for (const pc of st.pistons) drawPiston(g, pc, t);
+    if (st && st.tableShow > 0) {
+      g.globalAlpha = st.tableShow;
+      drawTurntable(g, st.table, t);
+      drawHatch(g, st.boss);
+      g.globalAlpha = 1;
+      if (st.state === 'S3') for (const c of [...st.table.cards].sort((a, b) => a.y - b.y)) drawCard(g, c, t);
+    }
+    if (st) {
+      drawVentSlats(g, st.boss, t);
+      drawBoss(g, st.boss, t);
+    }
     if (st) for (const s of st.shots) drawShot(g, s);
     drawRollover(g, sim.roFlash && t - sim.roFlash < 0.2 ? 1 : 0.15);
     for (const s of SLINGS) drawSling(g, s, t - (sim.slingFlash[s.id] || -9) < 0.12);
@@ -538,6 +558,7 @@ export function createRenderer(canvas) {
     drawGate(g, sim.gateAt ? t - sim.gateAt : 9);
     drawPlunger(g, sim.plunger.held ? Math.min(1, sim.plunger.pull) : 0);
     if (sim.ball.mode !== 'drained') drawBall(g, sim.ball);
+    if (st) drawSteam(g, st.boss, t);
     drawFlipper(g, sim.flippers.L);
     drawFlipper(g, sim.flippers.R);
   };

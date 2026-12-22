@@ -24,6 +24,7 @@ export function attachStage(sim) {
     shutters: SHUTTERS.map((s) => ({ ...s, z: 0, want: 0, hitAt: -9, dropAt: -9, down: false })),
     waveClears: 0,
     bossDowns: 0,
+    tableShow: 0,
     pistons: PISTONS.map((p) => ({ ...p, z: 0, want: 0, hp: 3, hitAt: -9, nextFire: 0, loading: false, firedAt: -9, broken: false })),
     shots: [],
   };
@@ -209,6 +210,8 @@ function tickStage(sim, dt) {
     st.drum += 1;
     startWave3(sim);
   }
+  const tableOn = st.state === 'S3' || st.state === 'S3>S4' || st.state === 'S4';
+  st.tableShow = Math.max(0, Math.min(1, st.tableShow + (tableOn ? dt : -dt) / 0.3));
   tickTurntable(sim, st.table, dt, st.state === 'S3');
   if (st.state === 'S3' && !st.table.turning && st.table.cards.every((c) => c.down)) advanceDrum(sim, 'S3>S4');
   if (st.state === 'S3>S4' && sim.t - st.drumAt >= DRUM_TIME) {
