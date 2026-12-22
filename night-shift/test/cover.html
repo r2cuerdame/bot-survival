@@ -24,10 +24,10 @@ window.cover = (id, eye = 'A') => {
   };
   const place = (m, p, pose) => { set.place(p, m.root.position); m.root.scale.setScalar(set.crawl ? 0.98 : 1.32); m.root.rotation.y = set.heading(p); poseAnimal(m, { mode: set.crawl ? 'crawl' : pose, t: p * 9 }); };
   if (!set.curve) { const calls = () => { r.setRenderTarget(rt); r.info.autoReset = false; r.info.reset(); r.render(set.scene, set.camera); const n = r.info.render.calls; r.info.autoReset = true; r.setRenderTarget(null); return n; }; calls(); const fused = calls(); set.scene.remove(set.props); const raw = clutter(set.scene, id, false); calls(); const loose = calls(); set.scene.remove(raw); set.scene.add(set.props); r.setSize(700, 525, false); r.render(set.scene, set.camera); return { lines, shots: { empty: r.domElement.toDataURL() }, sum: { hidden: 0, touch: 0, calls: `${loose} > ${fused}` } }; }
-  let total = 0, n = 0, closed = 0, worst = 99; const ears = [];
+  let total = 0, n = 0, closed = 0, worst = 99; const ears = [], bulk = [];
   for (const [who, m] of Object.entries(cast)) {
-    set.scene.add(m.root); const row = [];
-    for (let i = 0; i <= N; i++) { place(m, i / N, 'sneak'); const all = count(m, false), see = count(m, true); row.push(all < 60 ? null : 1 - see / all); }
+    set.scene.add(m.root); const row = [], area = [];
+    for (let i = 0; i <= N; i++) { place(m, i / N, 'sneak'); const all = count(m, false), see = count(m, true); row.push(all < 60 ? null : 1 - see / all); area.push(see / W / H * 100); }
     set.scene.remove(m.root);
     const known = row.filter((x) => x !== null); total += known.reduce((a, b) => a + b, 0); n += known.length; closed += known.filter((x) => x >= 0.5).length;
     const free = PLAN[id].open ?? PLAN[id].stops.at(-1)[0], at = (p) => row[Math.round(p * N)];
@@ -35,6 +35,7 @@ window.cover = (id, eye = 'A') => {
     worst = Math.min(worst, (at(free) === null || at(free) < 0.35 ? (PLAN[id].open ? RULES.open : RULES.dwellTo * 0.85) : 0) + seen);
     lines.push(who.padEnd(8) + row.map((x) => (x === null ? '.' : Math.min(9, Math.floor(x * 10)))).join('') + ` mean ${Math.round(known.reduce((a, b) => a + b, 0) / known.length * 100)}%`);
     ears.push([...PLAN[id].stops.map(([p]) => p), ...(PLAN[id].open ? [PLAN[id].open] : [])].map((p) => { const x = at(p); return x === null ? '-' : Math.round(x * 100); }).join('/'));
+    bulk.push([...PLAN[id].stops.map(([p]) => p), ...(PLAN[id].open ? [PLAN[id].open] : [])].map((p) => area[Math.round(p * N)].toFixed(1)).join('/'));
   }
   let touch = 0; const ray = new THREE.Raycaster(), dir = new THREE.Vector3(); const hits = [];
   set.scene.updateMatrixWorld(true);
@@ -52,6 +53,6 @@ window.cover = (id, eye = 'A') => {
   const m = cast.rabbit, k = cast.raccoon; set.tick(1.3, 0);
   r.render(set.scene, set.camera); shots.empty = r.domElement.toDataURL();
   set.scene.add(m.root); for (const [name, p] of [['z', PLAN[id].stops[0][0]], ['a', PLAN[id].stops[1][0]], ['b', PLAN[id].stops[2][0]], ['c', PLAN[id].open ?? PLAN[id].stops[3][0]]]) { place(m, p, 'hide'); r.render(set.scene, set.camera); shots[name] = r.domElement.toDataURL(); } set.scene.remove(m.root);
-  return { lines, shots, sum: { hidden: Math.round(total / n * 100), pathOverHalf: Math.round(closed / n * 100), lastClear: +worst.toFixed(1), atStops: ears.join(' '), touch, window: pane, calls: `${loose} > ${fused}` } };
+  return { lines, shots, sum: { hidden: Math.round(total / n * 100), pathOverHalf: Math.round(closed / n * 100), lastClear: +worst.toFixed(1), atStops: ears.join(' '), bodyAtStops: bulk.join(' '), touch, window: pane, calls: `${loose} > ${fused}` } };
 };
 </script>
