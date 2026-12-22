@@ -8,9 +8,10 @@ export const SHUTTERS = [
   { id: 'E1b', x: 270, y: 170 },
   { id: 'E1c', x: 370, y: 200 },
 ];
+export const PISTON_HW = 25;
 export const PISTONS = [
-  { id: 'P1', n: 1, x: 150, y: 260, phase: 0 },
-  { id: 'P2', n: 2, x: 390, y: 260, phase: 1.25 },
+  { id: 'P1', n: 1, x: 180, y: 260, phase: 0 },
+  { id: 'P2', n: 2, x: 360, y: 260, phase: 1.25 },
 ];
 const FIRE_EVERY = 2.5;
 const LOAD = 0.3;
@@ -49,7 +50,7 @@ export function attachStage(sim) {
   }
   for (const pc of st.pistons) {
     const tg = {
-      id: pc.id, x: pc.x, y: pc.y, hw: 20, hh: 20, e: 0.5, solid: false,
+      id: pc.id, x: pc.x, y: pc.y, hw: PISTON_HW, hh: PISTON_HW, e: 0.5, solid: false,
       onHit(s, jn, v) {
         if (pc.broken || pc.z < 0.9 || s.t - pc.hitAt < 0.12) return;
         pc.hitAt = s.t;
@@ -158,7 +159,7 @@ function tickPistons(sim, dt) {
       pc.loading = false;
       pc.firedAt = sim.t;
       pc.nextFire = sim.t + FIRE_EVERY;
-      st.shots.push({ x: pc.x, y: pc.y + 26, r: 5, alive: true });
+      st.shots.push({ x: pc.x, y: pc.y + PISTON_HW + 6, r: 5, alive: true });
       emit(sim, `piston.0${pc.n}.fire`, pc.id);
       emit(sim, 'shot.spawn', 'SH1');
     }

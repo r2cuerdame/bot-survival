@@ -1,5 +1,6 @@
 import { W, H, ARCH, LANE, FLIPPER, BUMPERS, SLINGS, RAILS, APRON, GATE, RO1, GAUGE, PLUNGER, WALL_L, WALL_R } from './table.js';
 import { flipperPose } from './physics.js';
+import { PISTON_HW } from './stage.js';
 import { drawScoop, drawWall } from './render-wall.js';
 import { drawTurntable, drawHatch, drawCard, drawVent, drawVentSlats, drawSteam, drawBoss, puff } from './render-machines.js';
 import { drawDrum, DRUM } from './render-drum.js';
@@ -216,6 +217,15 @@ export function gear(g, x, y, r, rot, n = 16) {
 }
 
 function drawPiston(g, pc, t) {
+  const k = PISTON_HW / 20;
+  g.save();
+  g.translate(pc.x * (1 - k), pc.y * (1 - k));
+  g.scale(k, k);
+  drawPistonBody(g, pc, t);
+  g.restore();
+}
+
+function drawPistonBody(g, pc, t) {
   if (pc.z <= 0.001) {
     g.strokeStyle = '#0E1013';
     g.lineWidth = 2;
