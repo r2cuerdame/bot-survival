@@ -67,7 +67,7 @@ function layout() {
   canvas.height = Math.round(cw * ratio * dpr);
   scale = canvas.width / W;
   const spare = H - 671;
-  const top = 72 + spare * 0.16;
+  const top = 72 + spare * 0.3;
   const gap = 146 + Math.min(16, spare * 0.09);
   const mon = [0, 1, 2, 3].map((i) => ({ x: i % 2 ? 206 : 16, y: top + (i >> 1) * gap, w: 168, h: 126 }));
   const low = top + gap * 2 + 2;
@@ -232,6 +232,14 @@ function deskPicture() {
   x.beginPath(); x.roundRect(24, y - 10, 64, 62, 12); ink('#e9ddcb');
   x.beginPath(); x.ellipse(56, y - 8, 30, 8, 0, 0, 7); ink('#4a2c22');
   x.fillStyle = '#d9727b'; x.beginPath(); x.moveTo(56, y + 38); x.bezierCurveTo(30, y + 18, 46, y + 4, 56, y + 18); x.bezierCurveTo(66, y + 4, 82, y + 18, 56, y + 38); x.fill();
+  if (H > 780) {
+    const q = H - 92;
+    x.beginPath(); x.ellipse(84, q + 34, 62, 13, 0, 0, 7); x.fillStyle = 'rgba(20,8,14,.35)'; x.fill();
+    x.beginPath(); x.ellipse(82, q, 50, 38, 0, 0, 7); ink('#e6a25c');
+    x.beginPath(); x.ellipse(82, q - 5, 44, 31, 0, 0, 7); x.fillStyle = '#f08aa0'; x.fill();
+    x.beginPath(); x.ellipse(82, q - 3, 15, 10, 0, 0, 7); ink('#5a3a30');
+    [[54, -14, '#fff'], [70, -26, '#ffe066'], [98, -25, '#8fd0b5'], [113, -8, '#fff'], [104, 14, '#ffe066'], [60, 11, '#8fd0b5']].forEach(([a, b, c]) => { x.save(); x.translate(a, q + b); x.rotate(a); x.fillStyle = c; x.fillRect(-6, -2, 12, 4); x.restore(); });
+  }
   for (let i = 0; i < 2; i++) {
     x.save(); x.translate(226 + i * 78, H + 26); x.rotate(i ? 0.13 : -0.1);
     x.beginPath(); x.roundRect(-34, -124, 68, 190, 30); ink('#3b2430');
@@ -296,9 +304,9 @@ function plate(y, h) {
   g.strokeStyle = '#c9b88a'; g.lineWidth = 2; g.stroke(); g.restore();
 }
 
-function stamp(s, y) {
+function stamp(s, y, x = 195) {
   const p = 1 + Math.sin(clock * 5) * 0.025;
-  g.save(); g.translate(195, y); g.rotate(-0.03); g.scale(p, p);
+  g.save(); g.translate(x, y); g.rotate(-0.03); g.scale(p, p);
   g.fillStyle = '#c8434f'; g.beginPath(); g.roundRect(-96, -27, 192, 54, 13); g.fill(); g.strokeStyle = '#7a2230'; g.lineWidth = 4; g.stroke();
   text(s, 0, 2, 27, '#fff6e0'); g.restore();
 }
@@ -371,7 +379,7 @@ function drawPlay() {
   else if (k > 0.9) say(shift.kicks === 0 && shift.rooms[v].who !== 'innocent' && save.clears === 0 ? '빠져나가는 순간에 톡' : '바깥을 누르면 뒤로');
 }
 
-function say(s) { const y = L.thumbs[0].y + 78 + Math.max(30, (H - L.thumbs[0].y - 78) * 0.24); g.save(); g.shadowColor = '#000'; g.shadowBlur = 6; text(s, 195, y, 23, '#f6ecc9'); g.restore(); }
+function say(s) { const y = L.desk + 106; g.save(); g.shadowColor = '#000'; g.shadowBlur = 6; text(s, 195, y, 23, '#f6ecc9'); g.restore(); }
 
 function drawTitle() {
   room();
@@ -379,7 +387,7 @@ function drawTitle() {
   deadMonitor();
   if (QA) { g.save(); g.fillStyle = '#8fd0b5'; g.fillRect(L.dead.x + 8, L.dead.y + L.dead.h - 16, 100, 25); text('엔딩 보기', L.dead.x + 58, L.dead.y + L.dead.h - 2, 17, '#1d2f2a'); g.restore(); }
   note(['야간 근무', '아무도 내보내지 말 것'], true);
-  stamp('근무 시작', L.desk + 62);
+  stamp('근무 시작', L.desk + 62, 246);
 }
 
 function drawOut() {
