@@ -28,6 +28,6 @@ export function arrange(count, H = 844) {
   });
   const cover = { '-1': [], 1: [] };
   [-1, 1].forEach((s) => hidden(s).forEach((v, i) => v > 0.05 && cover[s].push(i)));
-  const phone = { x: W / 2 + 78, y: base + 2, w: 110, h: 92 };
+  const phone = { x: W / 2 + 66, y: base + 2, w: 112, h: 92 };
   return { W, H, phone, mon, base, reach, head, hidden, cover, big: { x: 16, y: H * 0.37 - 134, w: 358, h: 268.5 } };
 }

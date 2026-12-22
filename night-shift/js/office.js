@@ -62,15 +62,15 @@ export function makeOffice() {
   const hemi = scene.children[0];
   const board = group(scene, -4.4, 0, -0.46);
   const tin = mat('#59645f', { roughness: 0.55, metalness: 0.45 }), hollow = mat('#1a1d1c', { roughness: 0.8 });
-  soft(board, 1.12, 1.56, 0.2, 0.03, tin); soft(board, 0.98, 1.42, 0.05, 0.02, hollow, 0, 0, 0.09);
-  const door = group(board, -0.56, 0, 0.1); door.rotation.y = -1.9; soft(door, 1.08, 1.5, 0.04, 0.02, tin, 0.54, 0, 0);
-  for (let i = 0; i < 8; i++) { const x = -0.33 + (i % 4) * 0.22, y = -0.28 - (i / 4 | 0) * 0.24; soft(board, 0.16, 0.19, 0.06, 0.01, mat('#d2ccba', { roughness: 0.6 }), x, y, 0.13); soft(board, 0.07, 0.08, 0.05, 0.01, mat('#191719'), x, y - 0.02, 0.17, 0.4); }
+  soft(board, 1.12, 1.84, 0.2, 0.03, tin, 0, -0.14, 0); soft(board, 0.98, 1.7, 0.05, 0.02, hollow, 0, -0.14, 0.09);
+  const door = group(board, -0.56, 0, 0.1); door.rotation.y = -1.9; soft(door, 1.08, 1.78, 0.04, 0.02, tin, 0.54, -0.14, 0);
+  for (let i = 0; i < 8; i++) { const x = -0.33 + (i % 4) * 0.22, y = -0.26 - (i / 4 | 0) * 0.29; soft(board, 0.16, 0.17, 0.06, 0.01, mat('#d2ccba', { roughness: 0.6 }), x, y, 0.13); soft(board, 0.07, 0.08, 0.05, 0.01, mat('#191719'), x, y - 0.02, 0.17, 0.4); }
   const nameplate = (p, text, w, h, x, y, z, c = '#d9d2bd') => { const m = put(p, new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ roughness: 0.9, map: picture(128, Math.round(128 * h / w), (g, a, b) => { g.fillStyle = c; g.fillRect(0, 0, a, b); g.fillStyle = '#2a2320'; g.font = `${b * 0.84 | 0}px Jua`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, a / 2, b * 0.54); grime(g, a, b, 5, 0.3); }) }), x, y, z); m.castShadow = false; return m; };
-  for (let i = 0; i < 8; i++) nameplate(board, String(i + 1), 0.075, 0.05, -0.33 + (i % 4) * 0.22, -0.158 - (i / 4 | 0) * 0.24, 0.135);
-  const spareFuse = group(board, 0.3, -0.645, 0.12); spareFuse.rotation.z = -0.07;
-  soft(spareFuse, 0.16, 0.13, 0.05, 0.01, mat('#a79f8b', { roughness: 0.7 })); soft(spareFuse, 0.06, 0.06, 0.04, 0.01, mat('#191719'), 0, -0.01, 0.035, 0.7);
-  [0.32, -0.26].forEach((r, i) => { const t = soft(spareFuse, 0.3, 0.045, 0.006, 0.002, mat('#b9a98a', { roughness: 0.85 }), 0, 0, 0.062 + i * 0.004); t.rotation.z = r; });
-  nameplate(spareFuse, '10', 0.12, 0.075, -0.235, -0.022, 0.07);
+  for (let i = 0; i < 8; i++) nameplate(board, String(i + 1), 0.075, 0.05, -0.33 + (i % 4) * 0.22, -0.148 - (i / 4 | 0) * 0.29, 0.135);
+  const spareFuse = group(board, 0.3, -0.865, 0.12); spareFuse.rotation.z = -0.07;
+  soft(spareFuse, 0.16, 0.17, 0.05, 0.01, mat('#a79f8b', { roughness: 0.7 })); soft(spareFuse, 0.07, 0.08, 0.05, 0.01, mat('#191719'), 0, -0.03, 0.04, 0.4);
+  [0.32, -0.26].forEach((r, i) => { const t = soft(spareFuse, 0.27, 0.042, 0.006, 0.002, mat('#b9a98a', { roughness: 0.85 }), 0, 0.03, 0.072 + i * 0.004); t.rotation.z = r; });
+  nameplate(spareFuse, '10', 0.12, 0.075, 0, 0.13, 0.02);
   for (let i = 0; i < 6; i++) put(board, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-0.4 + i * 0.16, 0.7, 0.12), new THREE.Vector3(-0.34 + i * 0.13, 0.48, 0.17), new THREE.Vector3(-0.42 + i * 0.17, 0.3, 0.12)]), 10, 0.013, 5), mat(['#8e2a2a', '#26344f', '#c9a53a'][i % 3], { roughness: 0.6 }));
   [-0.4, 0.05, 0.3].forEach((x, i) => rod(board, 0.045, 0.045, 3, mat('#4c4f55', { roughness: 0.5, metalness: 0.5 }), x, 2.25 + i * 0.02, 0));
   soft(board, 0.5, 0.5, 0.08, 0.02, mat('#2b2f30', { roughness: 0.6 }), 0, 0.2, 0.12);
@@ -78,7 +78,7 @@ export function makeOffice() {
   soft(arm, 0.07, 0.36, 0.06, 0.02, mat('#8b9299', { metalness: 0.7, roughness: 0.3 }), 0, 0.18, 0.02);
   pill(arm, 0.055, 0.2, mat('#b3262e', { roughness: 0.35 }), 0, 0.37, 0.03, 0, 0, PI / 2);
   const pilot = ball(board, 0.035, new THREE.MeshStandardMaterial({ color: '#ff3a24', emissive: '#ff2a14', emissiveIntensity: 0 }), 0.36, 0.52, 0.13);
-  const torch = new THREE.SpotLight('#dbe6ff', 0, 0, 0.3, 0.9, 2); torch.position.set(-3.9, 0.7, 3.4); torch.target.position.set(-4.4, 0.0, -0.4); scene.add(torch, torch.target);
+  const torch = new THREE.SpotLight('#dbe6ff', 0, 0, 0.3, 0.9, 2); torch.position.set(-3.9, 0.7, 3.4); torch.target.position.set(-4.4, -0.12, -0.4); scene.add(torch, torch.target);
   const alarm = new THREE.PointLight('#ff3a22', 0, 9, 1.6); alarm.position.set(-2.4, 2.3, 4.3); scene.add(alarm);
   const reach = makeReach(); reach.root.visible = false; scene.add(reach.root);
 
@@ -86,9 +86,9 @@ export function makeOffice() {
   const desk = group(scene);
   const top1 = mat('#5f4334', { roughness: 0.55 });
   soft(desk, 7, 0.16, 1.7, 0.05, top1, 0, 0, 0.55); soft(desk, 7, 1.3, 0.12, 0.03, mat('#3f2b22'), 0, -0.72, 1.3);
-  const phone = group(desk, 1.31, 0.08, 0.97);
+  const phone = group(desk, 1.2, 0.08, 0.97);
   const red = mat('#a02c2c', { roughness: 0.28 });
-  soft(phone, 0.62, 0.16, 0.46, 0.06, red, 0, 0.08, 0, 0.18); rod(phone, 0.13, 0.13, 0.04, mat('#e6dcc4'), 0, 0.2, 0.04, 0.18);
+  soft(phone, 0.62, 0.16, 0.46, 0.06, red, 0, 0.08, 0, 0.18); const dial = rod(phone, 0.13, 0.13, 0.04, mat('#e6dcc4').clone(), 0, 0.2, 0.04, 0.18).material, ivory = dial.color.clone();
   const handset = group(phone, 0, 0.29, -0.05); pill(handset, 0.045, 0.42, red, 0, 0, 0, 0, 0, PI / 2); [-1, 1].forEach((s) => ball(handset, 0.09, red, s * 0.25, -0.04, 0, 1, 0.8, 1));
   const bulb = ball(phone, 0.045, new THREE.MeshStandardMaterial({ color: '#ffb23c', emissive: '#ff8a1c', emissiveIntensity: 0 }), -0.21, 0.088, 0.245);
   soft(phone, 0.56, 0.13, 0.03, 0.01, mat('#2a1a1a', { roughness: 0.6 }), 0, 0.085, 0.225);
@@ -110,7 +110,7 @@ export function makeOffice() {
     fragmentShader: 'precision mediump float; varying vec2 v; uniform vec2 at,tel; uniform float k,ratio,time; void main(){ vec2 d=(v-at)*vec2(1.,ratio); float r=length(d)+sin(time*1.35)*.015; gl_FragColor=vec4(.012,.008,.016,k*.965*smoothstep(.34,.92,r)*mix(.5,1.,smoothstep(.08,.36,length((v-tel)*vec2(1.,ratio))))); }'
   }));
   veil.frustumCulled = false; veil.renderOrder = 99; veil.castShadow = false; veil.visible = false;
-  function narrow(k, x, y, t) { const u = veil.material.uniforms; veil.visible = k > 0.005; u.k.value = k; u.at.value.set(x, y); u.tel.value.set((layout.phone.x + layout.phone.w * 0.55) / W * 2 - 1, 1 - (layout.phone.y + layout.phone.h * 0.4) / layout.H * 2); u.ratio.value = 1 / camera.aspect; u.time.value = t; }
+  function narrow(k, x, y, t) { dial.color.copy(ivory).multiplyScalar(1 - 0.47 * k); const u = veil.material.uniforms; veil.visible = k > 0.005; u.k.value = k; u.at.value.set(x, y); u.tel.value.set((layout.phone.x + layout.phone.w * 0.55) / W * 2 - 1, 1 - (layout.phone.y + layout.phone.h * 0.4) / layout.H * 2); u.ratio.value = 1 / camera.aspect; u.time.value = t; }
 
   const frames = [];
   const casing = mat('#4b4853', { roughness: 0.5, metalness: 0.25 }), inner = mat('#121015', { roughness: 0.5 });
@@ -173,7 +173,7 @@ export function makeOffice() {
   const spot = new THREE.Vector3();
   function turn(k) {
     if (k <= 0) { camera.rotation.set(0, 0, 0); return; }
-    spot.set(-4.36, 0.02, 2.75);
+    spot.set(-4.36, -0.1, 2.75);
     camera.position.lerp(spot, k);
     camera.rotation.set(0, Math.sin(k * PI) * 0.5, 0);
   }
