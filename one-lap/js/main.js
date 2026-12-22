@@ -118,7 +118,7 @@ function onEvent(e, loud) {
     const s = view.game.state;
     const due = e.t - AIR / 2;
     const near = s.taps.map((t) => t - due).sort((a, b) => Math.abs(a) - Math.abs(b))[0];
-    reason = near === undefined || Math.abs(near) > slotDur(s.set) * 0.9 ? '여긴 뛰어야 해' : near < 0 ? '조금 빨랐어' : '조금 늦었어';
+    reason = e.full ? '가시밭이 됐어' : near === undefined || Math.abs(near) > slotDur(s.set) * 0.9 ? '여긴 뛰어야 해' : near < 0 ? '조금 빨랐어' : '조금 늦었어';
     view.hurt = e.slot;
     view.shake = 1;
     stage.burst(e.slot + off, 12, 16, [CORAL, PAPER, INK], 1.1);

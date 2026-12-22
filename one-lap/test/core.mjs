@@ -94,7 +94,11 @@ ok(lazy.end === 'dead', 'never jumping an old thorn dies');
 const idle = play({ choose: () => -1, limit: 60 });
 ok(idle.end === 'run' && idle.g.state.grown === 0, 'ignoring the lantern never dies and never advances');
 const mash = play({ extra: () => true });
-ok(mash.end === 'done', `tapping every slot still clears (${mash.g.state.stats.extra} extra thorns)`);
+ok(mash.end === 'dead', `tapping every slot chokes the ring in set ${mash.g.state.set}`);
+for (const n of [1, 2]) {
+  const spare = play({ extra: (slot, bar) => slot === 7 && n > 0 && bar === 0 || (n > 1 && slot === 0 && bar === 1) });
+  ok(spare.end === 'done', `${n} stray thorn(s) per set still clear`);
+}
 let ran = 1;
 const rnd = () => (ran = (ran * 16807) % 2147483647) / 2147483647;
 const gauss = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(6.283 * rnd());

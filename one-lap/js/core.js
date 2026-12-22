@@ -82,10 +82,6 @@ export function createGame() {
           g.stats.falls++;
           emit('dead', { slot: k % SLOTS, t: ts });
         }
-        if (g.phase === 'run' && k % SLOTS === SLOTS - 1 && !g.offers.length && g.dropAt === null) {
-          g.grown++;
-          if (g.grown >= LAPS) commitDrop(Math.floor(k / SLOTS) + 2);
-        }
       }
       if (g.phase === 'run' && g.dropAt !== null && t >= at(g.dropAt * SLOTS)) {
         g.phase = 'drop';
@@ -109,6 +105,14 @@ export function createGame() {
     const out = events;
     events = [];
     return out;
+  }
+
+  function choke(slot, t) {
+    if (g.offers.length || g.dropAt !== null) return;
+    g.phase = 'dead';
+    g.deadAt = t;
+    g.stats.falls++;
+    emit('dead', { slot, t, full: true });
   }
 
   function commitDrop(bar) {
@@ -142,11 +146,13 @@ export function createGame() {
       } else {
         g.offers = refill(SETS[g.set].offers[g.grown]);
         g.offerBar = bar + 1;
+        choke(slot, t);
       }
       return { kind: 'plant', slot, err, grade, t, grown: g.grown, missed };
     }
     g.stats.extra++;
     if (g.offers.includes(slot)) g.offers = refill(g.offers);
+    choke(slot, t);
     return { kind: 'extra', slot, err, grade, t };
   }
 
