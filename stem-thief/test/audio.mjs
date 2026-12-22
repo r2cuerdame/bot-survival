@@ -20,7 +20,7 @@ async function level(stage, stolen) {
     const play = sound.item.bind(sound);
     sound.item = (kind, action, ...rest) => {
       const src = play(kind, action, ...rest);
-      if (src) calls[`${kind} ${action}`] = (calls[`${kind} ${action}`] || 0) + 1;
+      if (src.src) calls[`${kind} ${action}`] = (calls[`${kind} ${action}`] || 0) + 1;
       return src;
     };
     sim.stolen = list;

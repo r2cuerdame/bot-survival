@@ -1,4 +1,4 @@
-import { ITEMS, LOOT, SPB, STAGES, STRIKES, Sim, TOTAL, musicAt } from './core.js';
+import { ITEMS, LOOT, SPB, STAGES, STRIKES, Sim, TOTAL, musicAt, useItems } from './core.js';
 import { Hud, STICK, haul } from './hud.js';
 import { Sound } from './audio.js';
 import { COLORS, World } from './world.js';
@@ -24,11 +24,13 @@ const keep = () => {
   }
 };
 
+const items = await fetch('audio/items/items.json').then((r) => r.json());
+useItems(items);
 const sim = new Sim(save.stage);
 const world = new World($('stage'));
 world.load(sim.level);
 const hud = new Hud($('hud'));
-const sound = new Sound();
+const sound = new Sound(items);
 sound.setMuted(save.muted);
 
 let mode = 'title';
@@ -43,7 +45,7 @@ let later = '';
 const keys = new Set();
 
 const buzz = (ms) => {
-  if (save.buzz && navigator.vibrate && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate(ms);
+  if (save.buzz && typeof navigator.vibrate === 'function' && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate(ms);
 };
 
 sound.buzz = buzz;
@@ -142,6 +144,7 @@ function setPause(on) {
     sound.start(sim.beat);
   }
   buzz(0);
+  if (!on && sim.box !== 'rest') sound.boxStart(sim);
   labels();
   show(on ? 'pause' : null);
 }
@@ -166,10 +169,10 @@ function events() {
       later = e.count === 1 ? '이제 나가도 되고, 더 훔쳐도 된다' : sim.level.music && ITEMS[e.item].voice ? '악기 하나가 멎었다. 음악이 짧아진다' : '';
     } else if (e.type === 'box') {
       if (e.phase === 'wind') {
-        sound.boxStart('wind');
+        sound.boxStart(sim);
         hud.say('오르골이 곧 울린다. 경비에게서 떨어지기', 3);
       } else if (e.phase === 'ring') {
-        if (!sound.box.length) sound.boxStart('ring');
+        if (!sound.box.length) sound.boxStart(sim);
       } else sound.boxStop();
     } else if (e.type === 'perk') {
       sound.perk();

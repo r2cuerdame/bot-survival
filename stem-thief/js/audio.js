@@ -1,4 +1,4 @@
-import { BOX, ITEMS, LOOT, SPB } from './core.js';
+import { BOX, CLOCK, ITEMS, LOOT, Level, SPB, loudness, noiseRadius } from './core.js';
 
 const LOOP = 1263761 / 44100;
 const PRE = 0.25;
@@ -10,10 +10,30 @@ export const ITEM_SOUNDS = {
   clock: { tick: ['clock_tick'], tock: ['clock_tock'] },
   musicbox: { wind: ['musicbox_wind'], ring: ['musicbox_ring'] },
 };
+const AHEAD = 0.2;
+const plain = new Level(0);
+const alone = (gait, kind, ringing = false) => 1 / loudness(noiseRadius({ level: plain, gait, stolen: kind ? [kind] : [], ringing, loud: false }));
+const BASE = {
+  walk: alone('walk'),
+  run: alone('run'),
+  candlestick: { run: alone('run', 'candlestick') },
+  glasses: { walk: alone('walk', 'glasses'), run: alone('run', 'glasses') },
+  clock: { tick: alone('still', 'clock'), tock: alone('still', 'clock') },
+  musicbox: { wind: alone('still', 'musicbox', true), ring: alone('still', 'musicbox', true) },
+};
+function rest(pattern, seconds) {
+  if (seconds < 0.06) return pattern;
+  let skip = seconds * 1000;
+  let i = 0;
+  while (i < pattern.length && skip >= pattern[i]) skip -= pattern[i++];
+  const out = pattern.slice(i);
+  if (out.length) out[0] = Math.round(out[0] - skip);
+  return i % 2 ? [0, ...out] : out;
+}
 const TAKES = Object.values(ITEM_SOUNDS).flatMap((k) => Object.values(k).flat());
 
 export class Sound {
-  constructor() {
+  constructor(items) {
     this.ctx = null;
     this.bytes = {};
     this.buffers = {};
@@ -31,9 +51,9 @@ export class Sound {
     this.lastTake = {};
     this.box = [];
     this.lastTick = -1;
+    this.pending = null;
     this.buzz = () => {};
-    this.meta = fetch('audio/items/items.json').then((r) => r.json()).then((j) => j.files);
-    this.meta.catch(() => {});
+    this.meta = items.files;
     for (const t of TAKES) {
       this.bytes[t] = fetch(`audio/items/${t}.wav`).then((r) => {
         if (!r.ok) throw new Error(`audio ${t} ${r.status}`);
@@ -68,16 +88,23 @@ export class Sound {
     this.sfx = ctx.createGain();
     this.sfx.gain.value = 0.9;
     this.sfx.connect(this.master);
-    this.loot = ctx.createGain();
-    this.loot.connect(this.sfx);
-    Promise.all([this.meta, ...TAKES.map((t) => this.bytes[t])]).then(async ([meta, ...all]) => {
-      for (let i = 0; i < all.length; i += 1) this.takes[TAKES[i]] = { buffer: await ctx.decodeAudioData(all[i]), gain: meta[`${TAKES[i]}.wav`].gain, vibrate: meta[`${TAKES[i]}.wav`].vibrate };
+    this.mine = ctx.createGain();
+    this.mine.gain.value = 0;
+    this.mine.connect(this.sfx);
+    this.warning = ctx.createGain();
+    this.warning.gain.value = 0;
+    this.warning.connect(this.sfx);
+    for (const t of TAKES) this.bytes[t].then((b) => ctx.decodeAudioData(b)).then((buffer) => {
+      this.takes[t] = buffer;
     }).catch(() => {});
     this.hall = ctx.createConvolver();
     this.hall.buffer = this.impulse(1.5);
     const wet = ctx.createGain();
     wet.gain.value = 0.35;
     this.hall.connect(wet).connect(this.master);
+    this.echo = ctx.createGain();
+    this.echo.gain.value = 0;
+    this.mine.connect(this.echo).connect(this.hall);
     this.noiseBuffer = this.noise(1);
     for (const s of STEMS) {
       const input = ctx.createGain();
@@ -132,6 +159,7 @@ export class Sound {
     this.playing = true;
     if (!this.ctx) return;
     this.stopSources();
+    this.dropTick();
     const when = this.ctx.currentTime + 0.03;
     const at = ((beat * SPB + 0.03 + this.lag()) % LOOP + LOOP) % LOOP;
     for (const s of STEMS) {
@@ -173,9 +201,10 @@ export class Sound {
   stop() {
     this.playing = false;
     this.anchor = null;
+    this.boxStop();
     if (this.ctx) {
       this.stopSources();
-      this.boxStop();
+      this.dropTick();
       this.set(this.rumble.gain, 0, 0.05);
     }
   }
@@ -193,44 +222,63 @@ export class Sound {
     for (const s of STEMS) this.set(this.stems[s].input.gain, home || !sim.stolen.includes(OWNER[s]) ? 1 : 0, 0.05);
     const bare = music && STEMS.every((s) => sim.stolen.includes(OWNER[s]));
     this.set(this.rumble.gain, !play ? 0 : music ? (bare && loud ? 0.9 : 0) : 0.12, 0.12);
-    this.set(this.loot.gain, mode === 'caught' ? 0 : 1.25, 0.05);
+    this.set(this.mine.gain, play ? loudness(sim.player.noise) : 0, 0.015);
+    this.set(this.warning.gain, play ? loudness(sim.soon()) : 0, 0.015);
+    this.set(this.echo.gain, play && music && !sim.music.loud ? 1 : 0, 0.02);
   }
 
-  item(kind, action, at = 0, level = 1) {
+  item(kind, action, when = 0, skip = 0) {
     const names = ITEM_SOUNDS[kind][action];
     let i = Math.floor(Math.random() * names.length);
     if (names.length > 1 && i === this.lastTake[kind]) i = (i + 1) % names.length;
     this.lastTake[kind] = i;
-    const t = this.takes[names[i]];
-    if (!t || !this.ctx) return null;
+    const { gain, vibrate } = this.meta[`${names[i]}.wav`];
+    const take = { kind, action, vibrate, when: 0, src: null };
+    const buffer = this.takes[names[i]];
+    if (!buffer || !this.ctx) return take;
     const src = this.ctx.createBufferSource();
     const g = this.ctx.createGain();
-    src.buffer = t.buffer;
-    g.gain.value = t.gain * level;
-    src.connect(g).connect(this.loot);
-    src.start(this.ctx.currentTime + at);
-    src.vibrate = t.vibrate;
-    return src;
+    src.buffer = buffer;
+    g.gain.value = gain * 1.25 * BASE[kind][action];
+    src.connect(g).connect(action === 'wind' ? this.warning : this.mine);
+    take.when = Math.max(when, this.ctx.currentTime);
+    take.src = src;
+    src.start(take.when, skip);
+    return take;
   }
 
   carry(sim) {
-    if (!this.ctx || !sim.stolen.includes('clock')) return;
-    const n = Math.floor(sim.level.music ? sim.beat / 2 : sim.time);
-    if (n === this.lastTick) return;
+    if (!this.ctx || this.ctx.state !== 'running' || !sim.stolen.includes('clock')) return;
+    const { music } = sim.level;
+    if (music && !this.anchor) return;
+    const now = this.ctx.currentTime;
+    const every = music ? CLOCK.beats * SPB : CLOCK.seconds;
+    const at = music ? this.anchor.at + now - this.anchor.when : sim.time + this.lag();
+    const n = Math.floor(at / every) + 1;
+    const wait = n * every - at;
+    if (n === this.lastTick || wait > AHEAD) return;
     this.lastTick = n;
-    this.item('clock', n % 2 ? 'tock' : 'tick', 0, 1.2);
+    this.pending = this.item('clock', n % 2 ? 'tock' : 'tick', now + wait);
   }
 
-  boxStart(phase) {
+  dropTick() {
+    if (this.pending?.src && this.pending.when > this.ctx.currentTime) this.pending.src.stop();
+    this.pending = null;
+    this.lastTick = -1;
+  }
+
+  boxStart(sim) {
     this.boxStop();
-    if (!this.ctx) return;
-    this.box = (phase === 'wind' ? [this.item('musicbox', 'wind'), this.item('musicbox', 'ring', BOX.wind)] : [this.item('musicbox', 'ring')]).filter(Boolean);
-    if (this.box.length) this.buzz(this.box.flatMap((s) => s.vibrate));
+    const now = this.ctx ? this.ctx.currentTime : 0;
+    const left = sim.boxLeft();
+    const gone = BOX[sim.box] - left;
+    this.box = sim.box === 'wind' ? [this.item('musicbox', 'wind', now, gone), this.item('musicbox', 'ring', now + left)] : [this.item('musicbox', 'ring', now, gone)];
+    this.buzz(rest(this.box.flatMap((t) => t.vibrate || []), gone));
   }
 
   boxStop() {
     if (!this.box.length) return;
-    for (const src of this.box) src.stop();
+    for (const t of this.box) t.src?.stop();
     this.box = [];
     this.buzz(0);
   }
@@ -257,7 +305,7 @@ export class Sound {
     o.stop(t + len + 0.02);
   }
 
-  burst(freq, q, len, level, delay = 0, wet = 0) {
+  burst(freq, q, len, level, delay = 0, wet = 0, bus = this.sfx) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime + delay;
     const s = this.ctx.createBufferSource();
@@ -269,23 +317,22 @@ export class Sound {
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(level, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    s.connect(f).connect(g).connect(this.sfx);
+    s.connect(f).connect(g).connect(bus);
     if (wet) g.connect(this.hall);
     s.start(t, Math.random() * 0.5, len + 0.05);
   }
 
   step(gait, sim, masked) {
-    const echo = sim.level.music && !masked;
-    const wet = echo ? 1 : 0;
-    if (masked) this.burst(420, 1.2, 0.05, 0.16);
-    else if (gait === 'run') {
-      this.burst(1500, 2, 0.07, echo ? 1.3 : 0.75, 0, wet);
-      this.tone(230, 90, 0.09, echo ? 0.5 : 0.3, 'triangle', 0, wet);
-    } else this.burst(520, 1.2, 0.05, echo ? 0.5 : 0.18, 0, wet);
+    const run = gait === 'run';
+    if (masked) this.burst(420, 1.2, 0.05, (run ? 0.5 : 0.18) * BASE[gait], 0, 0, this.mine);
+    else if (run) {
+      this.burst(1500, 2, 0.07, 0.75 * BASE.run, 0, 0, this.mine);
+      this.tone(230, 90, 0.09, 0.3 * BASE.run, 'triangle', 0, 0, this.mine);
+    } else this.burst(520, 1.2, 0.05, 0.18 * BASE.walk, 0, 0, this.mine);
     for (const kind of ['candlestick', 'glasses']) {
       if (!sim.stolen.includes(kind) || !ITEM_SOUNDS[kind][gait]) continue;
-      const src = this.item(kind, gait, 0, gait === 'run' ? 1 : 1.6);
-      if (src?.vibrate && sim.box === 'rest') this.buzz(src.vibrate);
+      const { vibrate } = this.item(kind, gait);
+      if (vibrate && sim.box === 'rest') this.buzz(vibrate);
     }
   }
 

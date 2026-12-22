@@ -25,10 +25,11 @@ await new Promise((r) => server.listen(0, r));
 const base = live || `http://localhost:${server.address().port}/`;
 const browser = await chromium.launch({ channel: 'chromium', args: ['--mute-audio', '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 let failed = 0;
-const LOOT = ['clock', 'musicbox', 'glasses', 'candlestick'];
+const ORDER = { 1: ['clock', 'musicbox', 'glasses', 'candlestick'], 2: ['musicbox', 'clock', 'candlestick', 'glasses'] };
 
 async function session(w, h, stage) {
   const tag = `${w}_s${stage}`;
+  const LOOT = ORDER[stage];
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
   const page = await ctx.newPage();
   const errors = [];

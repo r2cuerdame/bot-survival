@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { BOX, ITEMS, LOOT, TUNE, boxAt } from './core.js';
+import { BOX, ITEMS, LOOT, TUNE } from './core.js';
 import { makeGuard, makeMachine, makeStand, makeThief } from './figures.js';
 
 export const COLORS = {
@@ -606,7 +606,7 @@ void main() {
     const u = this.ring.material.uniforms;
     const r = title ? 1.5 + 0.12 * Math.sin(now * 6.28) : p.noise;
     let soon = 0;
-    if (sim.box === 'wind' && mode === 'play') soon = p.noise + (sim.radiusFor(p.gait, true) - p.noise) * Math.min(1, (BOX.wind - boxAt(sim.time - sim.boxFrom).left) * 3);
+    if (sim.box === 'wind' && mode === 'play') soon = p.noise + (sim.soon() - p.noise) * Math.min(1, (BOX.wind - sim.boxLeft()) * 8);
     const hot = title ? 0 : sim.guards.reduce((a, g) => Math.max(a, g.hears ? 0.55 + 0.45 * Math.min(1, g.ear) : 0), 0);
     u.uR.value = r;
     u.uT.value = now;

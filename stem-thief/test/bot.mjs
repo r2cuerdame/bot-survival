@@ -1,4 +1,4 @@
-import { Sim } from '../js/core.js';
+import { BOX, Sim } from '../js/core.js';
 
 const DT = 1 / 30;
 const ROLL = 1 / 15;
@@ -88,14 +88,20 @@ function risk(sim, plan, view) {
   return worst + (c.heardCount - sim.heardCount) * 1.5;
 }
 
-export function makeBot(order, style = 'careful', random = Math.random) {
-  const view = style === 'deaf' ? { deaf: true } : style === 'offbeat' ? { deafToMusic: true } : {};
+export function makeBot(order, style = 'careful', random = Math.random, delay = 0.35) {
+  const late = style === 'late';
+  const view = late ? {} : style === 'deaf' ? { deaf: true } : style === 'offbeat' ? { deafToMusic: true } : {};
   const clumsy = style === 'clumsy';
-  const wary = style === 'careful' || clumsy || style === 'offbeat';
+  const wary = style === 'careful' || late || clumsy || style === 'offbeat';
   let waited = 0;
   let choice = null;
   let hold = 0;
   return (sim) => {
+    if (late) {
+      const knew = !view.deafToBox;
+      view.deafToBox = sim.stolen.includes('musicbox') && (sim.box === 'rest' || (sim.box === 'wind' && BOX.wind - sim.boxLeft() < delay));
+      if (!knew && !view.deafToBox) hold = 0;
+    }
     const next = order.find((s) => !sim.stolen.includes(s));
     const { level } = sim;
     const m = next && level.places[next];

@@ -12,7 +12,14 @@ export const ITEMS = {
 };
 export const LOOT = Object.keys(ITEMS);
 export const TOTAL = LOOT.reduce((a, k) => a + ITEMS[k].value, 0);
-export const BOX = { rest: 6, wind: 1.5, ring: 3 };
+export const BOX = { rest: 6, wind: 0, ring: 0 };
+export const CLOCK = { seconds: 0, beats: 0 };
+export function useItems({ files }) {
+  BOX.wind = files['musicbox_wind.wav'].seconds;
+  BOX.ring = files['musicbox_ring.wav'].seconds;
+  CLOCK.seconds = files['clock_tick.wav'].intervalSeconds;
+  CLOCK.beats = files['clock_tick.wav'].beats;
+}
 export const VOICES = {
   drums: [[0, 2.5], [4, 5.5]],
   bass: [[2, 4]],
@@ -74,7 +81,7 @@ export const STAGES = [
   {
     name: '음악 홀',
     music: true,
-    load: 0.5,
+    load: 0.6,
     mask: 0.2,
     echo: 2.4,
     viewLoss: 0.35,
@@ -231,6 +238,8 @@ export function noiseRadius({ level, gait, stolen, ringing, loud }) {
   return steps + goods * level.load;
 }
 
+export const loudness = (radius) => radius ** 0.7;
+
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const turn = (a, b, max) => a + Math.max(-max, Math.min(max, wrap(b - a)));
 
@@ -307,7 +316,7 @@ export class Sim {
   }
 
   tickBox() {
-    if (!this.stolen.includes('musicbox')) return;
+    if (this.deafToBox || !this.stolen.includes('musicbox')) return;
     const { phase } = boxAt(this.time - this.boxFrom);
     if (phase !== this.box) {
       this.box = phase;
@@ -317,6 +326,14 @@ export class Sim {
 
   radiusFor(gait, ringing = this.box === 'ring') {
     return noiseRadius({ level: this.level, gait, stolen: this.stolen, ringing, loud: this.deafToMusic ? false : this.music.loud });
+  }
+
+  boxLeft() {
+    return boxAt(this.time - this.boxFrom).left;
+  }
+
+  soon() {
+    return this.radiusFor(this.player.gait, true);
   }
 
   viewRange() {

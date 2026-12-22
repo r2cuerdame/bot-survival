@@ -1,4 +1,4 @@
-import { CYCLE, ITEMS, LEFTOVER, LOOT, STRIKES, TUNE, VOICES, windowsFor } from './core.js';
+import { BOX, CYCLE, ITEMS, LEFTOVER, LOOT, STRIKES, TUNE, VOICES, windowsFor } from './core.js';
 
 const INK = '#140c26';
 const PAPER = '#f3dfb4';
@@ -284,6 +284,28 @@ export class Hud {
     glyph(g, sim.pull.item, p.x, p.y - 14, 9, '#fff4dc');
   }
 
+  warn(sim, world, now) {
+    if (sim.box === 'rest') return;
+    const g = this.g;
+    const wind = sim.box === 'wind';
+    const p = world.project(sim.player.x, 1.5, sim.player.z);
+    const r = 21;
+    const x = Math.max(r + 6, Math.min(this.w - r - 6, p.x));
+    const y = Math.max(this.top + (sim.level.music ? 190 : 136), p.y - (sim.pull.item ? 62 : 26));
+    const left = sim.boxLeft() / BOX[sim.box];
+    const pop = !wind ? 2 * Math.sin(now * 30) : left > 0.8 ? 4 : 0;
+    g.fillStyle = wind ? 'rgba(20,10,34,.92)' : TINT.musicbox;
+    g.beginPath();
+    g.arc(x, y, r + pop, 0, 6.3);
+    g.fill();
+    g.lineWidth = 5;
+    g.strokeStyle = wind ? TINT.musicbox : '#fff4dc';
+    g.beginPath();
+    g.arc(x, y, r + pop - 2, -1.57, -1.57 + 6.283 * left);
+    g.stroke();
+    glyph(g, 'musicbox', x + Math.sin(now * 45) * 1.5, y, 10, wind ? '#fff4dc' : INK);
+  }
+
   stick(s) {
     if (!s) return;
     const g = this.g;
@@ -365,6 +387,7 @@ export class Hud {
     if (mode !== 'play') return;
     this.marks(sim, world, now);
     this.pull(sim, world);
+    this.warn(sim, world, now);
     this.bag(sim, now);
     if (sim.level.music) this.tape(sim);
     this.lamps(sim, now);

@@ -2,6 +2,7 @@ import assert from 'node:assert';
 import os from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
+import './items.mjs';
 import { BOX, ITEMS, LOOT, Level, STAGES, STEP, Sim, TUNE, musicAt, noiseRadius, windowsFor } from '../js/core.js';
 import { makeBot } from './bot.mjs';
 
