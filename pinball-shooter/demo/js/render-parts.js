@@ -227,7 +227,9 @@ export function createParts(g, art) {
       if (set.n !== 1) return;
       for (const c of [...st.table.cards].sort((a, b) => a.y - b.y)) rising('card', c, t);
     },
-    boss,
+    boss(...a) {
+      (set.n === 1 ? boss : clock.boss)(...a);
+    },
     slings(sim, t) {
       for (const s of SLINGS) put(`sling${s.side}${t - (sim.slingFlash[s.id] || -9) < 0.12 ? 1 : 0}`, 0, 0);
     },

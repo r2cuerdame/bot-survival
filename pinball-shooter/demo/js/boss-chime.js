@@ -4,12 +4,14 @@ export const FACE = { x: 270, y: 222, r: 58 };
 export const BELL = { dx: 80, y: 226, r: 20 };
 export const BOB = { orbit: 80, r: 20 };
 export const ROOF = [[270, 130], [364, 190], [364, 202], [176, 202], [176, 190]];
-export const OPEN_TIME = 6;
-const SWING = { 1: 0.5, 2: 0.55, 3: 0.6 };
+export const OPEN_TIME = 18;
+const CATCH = 0.6;
+const CATCH_SPEED = 1.6;
+const SWING = { 1: 0.5, 2: 0.6, 3: 0.6 };
 const PERIOD = { 1: 2.8, 2: 2.4, 3: 1.9 };
 const SWAT = 380;
 const SWAT_GAP = 0.15;
-const BELL_HP = 2;
+const BELL_HP = 3;
 
 function place(bo, w) {
   bo.bob.x = FACE.x + Math.sin(bo.swing) * BOB.orbit;
@@ -18,7 +20,7 @@ function place(bo, w) {
 }
 
 export const CHIME = {
-  phaseHp: [0, 4, 3, 3],
+  phaseHp: [0, 4, 2, 4],
   lift: { hw: 106, y0: 130, y1: 324 },
   build(bo, weak) {
     Object.assign(bo, { swing: 0, beat: 0, openUntil: -9, coverOpen: false, swatAt: -9, bellHp: [BELL_HP, BELL_HP], bellAt: [-9, -9] });
@@ -44,7 +46,7 @@ export const CHIME = {
       emit(sim, 'boss.swat', 'B2');
       return null;
     }
-    if (id === 'B2.face') return bo.coverOpen && sim.ball.y > FACE.y ? 'hit' : 'block';
+    if (id === 'B2.face') return bo.coverOpen ? 'hit' : 'block';
     const i = id === 'B2.bell1' ? 0 : 1;
     if (bo.phase === 1) {
       if (!bo.bellHp[i]) return 'block';
@@ -55,12 +57,18 @@ export const CHIME = {
     if (bo.phase === 3 || bo.coverOpen) return 'block';
     bo.bellAt[i] = sim.t;
     bo.openUntil = sim.t + OPEN_TIME;
+    bo.caught = i ? CATCH : -CATCH;
     emit(sim, 'boss.open', 'B2');
     return null;
   },
   move(sim, bo, dt) {
     const prev = bo.swing;
     if (bo.mode === 'lift') bo.swing = bo.beat = 0;
+    else if (bo.coverOpen && bo.mode === 'fight') {
+      const gap = bo.caught - bo.swing, most = CATCH_SPEED * dt;
+      bo.swing += Math.max(-most, Math.min(most, gap));
+      bo.beat = Math.asin(Math.max(-1, Math.min(1, bo.swing / SWING[2])));
+    }
     else if (bo.mode === 'fight') {
       bo.beat += (dt * Math.PI * 2) / PERIOD[bo.phase];
       const amp = SWING[Math.max(1, bo.phase - 1)] + (SWING[bo.phase] - SWING[Math.max(1, bo.phase - 1)]) * Math.min(1, bo.clock);

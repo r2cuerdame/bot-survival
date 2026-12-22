@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs';
 import * as T from '../../js/table.js';
 import { PISTON_HW } from '../../js/stage.js';
 import { TABLE } from '../../js/turntable.js';
+import { FACE, BELL, BOB, ROOF } from '../../js/boss-chime.js';
 import { DIAL, HAND_SHAPE } from '../../js/clock-hand.js';
 import { SCOOP, WALL } from '../../js/transition.js';
 import { BOSS, VENT, COVER_HW, CORE_R, VANE_HALF } from '../../js/boss.js';
@@ -9,5 +10,5 @@ import { BOSS, VENT, COVER_HW, CORE_R, VANE_HALF } from '../../js/boss.js';
 const { W, H, BALL_R, ARCH, WALL_L, WALL_R, LANE, FLIPPER, LAYOUTS, RO1, GAUGE, DRAIN, PLUNGER, SLINGS, APRON, GATE, RAILS } = T;
 writeFileSync(process.argv[2], JSON.stringify({
   W, H, BALL_R, ARCH, WALL_L, WALL_R, LANE, FLIPPER, LAYOUTS, RO1, GAUGE, DRAIN, PLUNGER, SLINGS, APRON, GATE, RAILS,
-  PISTON_HW, TABLE, DIAL, HAND_SHAPE, SCOOP, WALL, BOSS, VENT, COVER_HW, CORE_R, VANE_HALF,
+  PISTON_HW, TABLE, DIAL, HAND_SHAPE, FACE, BELL, BOB, ROOF, SCOOP, WALL, BOSS, VENT, COVER_HW, CORE_R, VANE_HALF,
 }, null, 1));

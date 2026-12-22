@@ -40,6 +40,6 @@ export function drawSteam(g, bo, t) {
   }
   if (bo.mode === 'morph') {
     const m = t - bo.since;
-    for (const s of [-1, 1]) puff(g, BOSS.x + s * (74 + m * 26), BOSS.y + 6 - m * 20, 12 + m * 20, 0.35 * clamp01(1 - m / 0.6));
+    for (const s of [-1, 1]) puff(g, BOSS.x + s * ((bo.bells ? 100 : 74) + m * 26), BOSS.y + 6 - m * 20, 12 + m * 20, 0.35 * clamp01(1 - m / 0.6));
   }
 }

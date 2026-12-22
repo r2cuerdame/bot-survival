@@ -85,8 +85,8 @@ def stageset(T, n):
         for k, fire in enumerate((-8, 0, 6)):
             job(f'piston{hp}{k}', pb, (270, 230), lambda hp=hp, fire=fire: P.piston(pc, 25, 0, hp, fire, False))
     job('gear', (250, 580, 290, 622), (270, 600), lambda: gear(270, 600, 16, 7.4, 10.4, mat('brass'), 12, 0, holes=4), None)
-    (turntable if n == 1 else clock)(T, job)
-    fork(T, job)
+    for part in (turntable, fork) if n == 1 else (clock, chime):
+        part(T, job)
     return out
 
 
@@ -98,6 +98,18 @@ def clock(T, job):
     job('hub', (228, 190, 332, 290), c, lambda: C.hub(T), 3.4)
     for i in range(12):
         job(f'hand{i}', big, c, lambda i=i: C.hand(T, i * math.pi / 6), 3.4)
+
+
+def chime(T, job):
+    F, B = T['FACE'], T['BELL']
+    c, big = (F['x'], F['y']), (150, 110, 396, 350)
+    job('roof', big, c, lambda: C.chime_roof(T), 3.4, samples=96)
+    job('face0', big, c, lambda: C.chime_face(T, False), 3.4, samples=96)
+    job('face1', big, c, lambda: C.chime_face(T, True), 3.4, samples=96)
+    for k in (0, 1):
+        job(f'bell{k}', (232, 192, 316, 278), (270, 230), lambda k=k: C.chime_bell(270, 230, B['r'], bool(k)), 3.4)
+        for i in range(7):
+            job(f'pend{k}{i}', big, c, lambda k=k, i=i: C.chime_bob(T, (i - 3) * 0.2, bool(k)), 3.4)
 
 
 def turntable(T, job):
