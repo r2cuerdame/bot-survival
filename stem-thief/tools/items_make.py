@@ -13,11 +13,11 @@ PEAK = 0.84
 OUT = Path(__file__).resolve().parent.parent / 'audio' / 'items'
 
 TARGET = {
-    'candlestick_run': -33.0,
+    'candlestick_run': -30.0,
     'glasses_walk': -41.0,
-    'glasses_run': -20.0,
+    'glasses_run': -26.0,
     'clock': -29.0,
-    'musicbox_wind': -23.0,
+    'musicbox_wind': -21.6,
     'musicbox_ring': -20.0,
     'parrot_squawk': -20.0,
 }

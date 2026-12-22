@@ -70,7 +70,7 @@ def order(data, pcm):
     walk, candle, run = (group[k] for k in (('glasses', 'walk'), ('candlestick', 'run'), ('glasses', 'run')))
     if not (max(walk) + 3 < min(candle) and max(candle) + 3 < min(run)):
         bad.append('order')
-    if any(abs(v - np.mean(run)) > 1 for v in group[('parrot', 'squawk')]):
+    if any(abs(v - np.mean(group[('musicbox', 'ring')])) > 1 for v in group[('parrot', 'squawk')]):
         bad.append('parrot level')
     return lines, bad
 

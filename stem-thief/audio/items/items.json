@@ -5,7 +5,7 @@
    "item": "candlestick",
    "action": "run",
    "seconds": 0.2,
-   "gain": 0.159,
+   "gain": 0.224,
    "vibrate": [
     12
    ]
@@ -14,7 +14,7 @@
    "item": "candlestick",
    "action": "run",
    "seconds": 0.2,
-   "gain": 0.163,
+   "gain": 0.23,
    "vibrate": [
     12
    ]
@@ -23,7 +23,7 @@
    "item": "candlestick",
    "action": "run",
    "seconds": 0.2,
-   "gain": 0.159,
+   "gain": 0.224,
    "vibrate": [
     12
    ]
@@ -53,7 +53,7 @@
    "item": "glasses",
    "action": "run",
    "seconds": 0.6,
-   "gain": 0.527,
+   "gain": 0.264,
    "vibrate": [
     28,
     30,
@@ -64,7 +64,7 @@
    "item": "glasses",
    "action": "run",
    "seconds": 0.6,
-   "gain": 0.566,
+   "gain": 0.284,
    "vibrate": [
     28,
     30,
@@ -75,7 +75,7 @@
    "item": "glasses",
    "action": "run",
    "seconds": 0.6,
-   "gain": 0.574,
+   "gain": 0.288,
    "vibrate": [
     28,
     30,
@@ -104,7 +104,7 @@
    "item": "musicbox",
    "action": "wind",
    "seconds": 1.5,
-   "gain": 0.654,
+   "gain": 0.768,
    "vibrate": [
     34,
     166,
