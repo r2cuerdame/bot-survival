@@ -327,7 +327,7 @@ export function makeGuard() {
   const palms = [makeHand(wrist, -1, glove), makeHand(fore, 1, glove)];
   const shade = (k) => glove.color.setRGB(...['r', 'g', 'b'].map((c) => skin.color[c] * (DUSK[c] / skin.color[c]) ** k));
 
-  return { root, shade, spin, man, legs, head, arm, fore, phone, left, wrist, palms, whiskers, shoulders };
+  return { root, shade, spin, man, legs, face, head, arm, fore, phone, left, wrist, palms, whiskers, shoulders };
 }
 
 const LIFT = 2.18;

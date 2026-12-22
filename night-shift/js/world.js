@@ -51,14 +51,14 @@ function exitSign(s, x, y, z, ry = 0, flip = false) {
 function rig(s, o) {
   s.background = new THREE.Color(o.void || '#050507');
   s.fog = new THREE.FogExp2(o.void || '#050507', o.fog ?? 0.055);
-  s.add(new THREE.HemisphereLight(o.sky || '#7f93b4', o.ground || '#3a2a22', (o.amb ?? 0.55) * 1.5));
+  const hemi = new THREE.HemisphereLight(o.sky || '#7f93b4', o.ground || '#3a2a22', (o.amb ?? 0.55) * 1.5); s.add(hemi);
   const key = new THREE.SpotLight(o.color || '#ffe2b0', o.power ?? 70, 0, o.cone ?? 1.0, o.pen ?? 0.7, 2);
   key.position.set(...o.key); key.target.position.set(...(o.aim || [0, 0, 0]));
   key.castShadow = true; key.shadow.mapSize.set(512, 512); key.shadow.bias = -0.002; key.shadow.normalBias = 0.03; key.shadow.camera.near = 0.3; key.shadow.camera.far = 16;
   s.add(key, key.target);
   const sign = new THREE.PointLight(o.tint || '#38ff9a', (o.tintPower ?? 5) * 0.5, 7, 2); sign.position.set(...o.sign); s.add(sign);
   const fill = new THREE.PointLight(o.fillTint || '#e4f3ea', o.fill[3], 6, 2); fill.position.set(o.fill[0], o.fill[1], o.fill[2]); s.add(fill);
-  return { key, sign, power: key.intensity };
+  return { key, sign, hemi, fill, power: key.intensity };
 }
 
 const lamp = (s, x, y, z, w = 1.1) => { soft(s, w, 0.09, 0.26, 0.03, mat('#4c4f55'), x, y, z); const t = pill(s, 0.035, w * 0.78, glow('#ffe9c4', 2.4), x, y - 0.07, z, 0, 0, PI / 2); t.castShadow = false; };
@@ -243,7 +243,12 @@ function pane(scene, id) {
 
 export function makeSet(id) {
   const scene = new THREE.Scene();
-  const s = SETS[id](scene);
+  const s = { ...SETS[id](scene), ...PLAN[id]?.cams?.A }, glow = PLAN[id]?.light;
+  if (glow) {
+    s.L.hemi.intensity = glow.hemi; s.L.sign.intensity = glow.sign; s.L.fill.intensity = glow.fill;
+    s.L.power = s.L.key.intensity = glow.key[0]; s.L.key.angle = glow.key[1]; s.L.key.position.set(...glow.key[2]); s.L.key.target.position.set(...glow.key[3]);
+  }
+  if (PLAN[id]?.seats) s.slots = ['rabbit', 'raccoon', 'giraffe', 'sheep'].map((k) => V(...PLAN[id].seats[k]));
   const camera = new THREE.PerspectiveCamera(s.fov, 4 / 3, 0.1, 40);
   camera.position.set(...s.eye); camera.lookAt(...s.aim); camera.rotateZ(s.roll || 0);
   const props = clutter(scene, id), glass = pane(scene, id);

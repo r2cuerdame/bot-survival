@@ -561,6 +561,7 @@ function draw(dt) {
 
   if (live) { renderMirror(); if (woken(WAKE[0]) > 0 || (ending.step === 'stare' && ending.t > 0.4)) for (let j = 0; j < 2; j++) renderWatcher(WAKE[(tick * 2 + j) % 8]); }
   office.guard.shade(dusk());
+  office.guard.face.visible = mode !== 'play';
   if (side > 0.74) office.guard.root.visible = false;
   renderer.render(office.scene, office.camera);
 }
