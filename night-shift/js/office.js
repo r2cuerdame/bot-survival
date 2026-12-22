@@ -18,7 +18,7 @@ const SCREEN = {
     void main(){
       vec2 q=vUv*2.-1.;
       vec2 e=abs(q); float r=.09; vec2 k=max(e-(1.-vec2(r*.75,r)),0.)/vec2(r*.75,r); if(length(k)>1.) discard;
-      vec2 c=q*(1.+dot(q.yx*q.yx,vec2(.035,.045))); vec2 uv=c*.5+.5;
+      vec2 c=q*(1.+dot(q.yx*q.yx,vec2(.035,.045))); vec2 uv=c*.5+.5; float rimmed=1.-smoothstep(.985,1.,max(abs(c.x),abs(c.y)));
       float row=floor(uv.y*120.); float tick=floor(time*14.);
       float tear=step(.985,hash(vec2(floor(uv.y*14.),tick+id)))*.012;
       uv.x+=(hash(vec2(row,tick))-.5)*(.0016+snow*.09)+tear;
@@ -33,7 +33,7 @@ const SCREEN = {
       a*=.90+.10*sin(uv.y*lines*3.14159);
       float roll=fract(uv.y*.5+time*.09); a+=smoothstep(.97,1.,roll)*.05;
       a*=1.-.86*pow(clamp(length(q*vec2(.76,.82)),0.,1.),2.4);
-      vec4 t=texture2D(label,uv); a=mix(a,t.rgb,t.a*(1.-snow*.7));
+      vec4 t=texture2D(label,uv); a=mix(a,t.rgb,t.a*(1.-snow*.7)); a*=rimmed;
       a+=vec3(.10,.13,.13)*smoothstep(.75,.0,length((vUv-vec2(.26,.95))*vec2(1.1,3.2)))*.55;
       a*=1.-dim; a=clamp(a,0.,1.);
       if(linear>.5) a=pow(a,vec3(2.2));
