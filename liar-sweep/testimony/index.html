@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#151816">
+  <title>사라진 필름 릴 · LIAR SWEEP</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="play.mjs"></script>
+</head>
+<body>
+  <main>
+    <header class="case-file">
+      <span class="wordmark">LIAR <b>SWEEP</b></span>
+      <h1>사라진 필름 릴</h1>
+      <p>정전이 끝나자 필름 릴이 사라졌다.</p>
+    </header>
+    <section class="board" aria-labelledby="board-title">
+      <h2 id="board-title">용의자와 장소</h2>
+      <p id="rules">한 방에 한 명. <strong>범인만 거짓말</strong>합니다.<br>칸을 탭하면 X를 표시하거나 해제합니다.</p>
+      <table aria-labelledby="board-title" aria-describedby="rules">
+        <thead id="rooms"></thead>
+        <tbody id="grid"></tbody>
+      </table>
+    </section>
+    <section class="evidence" aria-labelledby="evidence-title">
+      <h2 id="evidence-title">증언</h2>
+      <ul id="testimonies"></ul>
+      <details id="hint">
+        <summary>증언 비교 힌트</summary>
+        <p>윤서와 세라는 둘 다 음향실을 언급합니다. 서로 다른 두 사람이 같은 방에 있었다는 말이 동시에 참일 수 있을까요?</p>
+        <button type="button" id="show-next" aria-controls="next-hint" aria-expanded="false">한 번 더 비교</button>
+        <p id="next-hint" hidden>윤서와 민재는 둘 다 세라의 위치를 말합니다. 민재의 증언을 기준으로 두 사람이 꼽은 장소를 비교해 보세요.</p>
+      </details>
+    </section>
+    <button class="primary accuse" type="button" id="accuse">범인과 장소 지목</button>
+    <section id="verdict" hidden aria-live="polite">
+      <h2 tabindex="-1">사건 해결</h2>
+      <p id="explanation"></p>
+      <button type="button" id="restart">다시 풀기</button>
+    </section>
+  </main>
+  <dialog id="accusation" aria-labelledby="accusation-title">
+    <h2 id="accusation-title">범인과 장소 지목</h2>
+    <p>릴을 가져간 사람과 그 사람이 있던 방을 고르세요.</p>
+    <form id="accusation-form">
+      <fieldset><legend>범인</legend><div id="suspect-options" class="choices"></div></fieldset>
+      <fieldset><legend>장소</legend><div id="room-options" class="choices"></div></fieldset>
+      <p id="feedback" aria-live="polite"></p>
+      <div class="actions">
+        <button type="button" id="close-accusation">표로 돌아가기</button>
+        <button class="primary" type="submit" id="submit-accusation" disabled>지목 확인</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

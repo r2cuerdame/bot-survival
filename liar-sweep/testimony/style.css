@@ -1,0 +1,118 @@
+:root {
+  color-scheme: dark;
+  font: 15px/1.45 system-ui, "Malgun Gothic", sans-serif;
+  color: #f5eedd;
+  background: #151816;
+  --muted: #c6c3b7;
+  --gold: #e8bc79;
+  --panel: #222722;
+  --line: #484941;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+[hidden] { display: none !important; }
+main { width: min(100%, 500px); margin: auto; padding: 12px 12px 24px; }
+h1, h2, p, ul { margin: 0; }
+h2 { font-size: 17px; }
+button, summary, .choices label { cursor: pointer; touch-action: manipulation; }
+button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: #2b322a;
+  color: inherit;
+  font: 700 14px/1.25 system-ui, "Malgun Gothic", sans-serif;
+}
+:focus-visible, .choices label:has(:focus-visible) { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+.case-file {
+  display: grid;
+  align-content: end;
+  min-height: 96px;
+  padding: 10px 13px;
+  border: 1px solid #65543c;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #1c1b16 4%, #1c1b16de 48%, #1c1b1655),
+    url("../assets/interrogation_room.webp") center 48% / cover;
+}
+.wordmark { font: 700 11px Georgia, serif; letter-spacing: .24em; }
+.wordmark b { color: var(--gold); }
+.case-file h1 { margin: 2px 0; font-size: clamp(25px, 8vw, 34px); line-height: 1.15; letter-spacing: -.05em; }
+.case-file p { color: var(--muted); font-size: 13px; }
+
+.board, .evidence { margin-top: 12px; }
+#rules { margin: 2px 0 5px; color: var(--muted); font-size: 13px; word-break: keep-all; }
+#rules strong { color: var(--gold); }
+table { width: 100%; table-layout: fixed; border-spacing: 3px 2px; }
+th { padding: 0; text-align: center; font-size: 13px; }
+thead th { color: var(--muted); }
+thead th:first-child { width: 70px; text-align: left; }
+tbody th { text-align: left; white-space: nowrap; }
+td { padding: 0; }
+.polaroid {
+  display: inline-block;
+  vertical-align: middle;
+  width: 29px;
+  margin-right: 5px;
+  padding: 2px 2px 4px;
+  background: #e4dbc1;
+  transform: rotate(-4deg);
+}
+tr:nth-child(even) .polaroid { transform: rotate(3deg); }
+.polaroid img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+td button { width: 100%; padding: 0; border-color: #747865; color: transparent; font-size: 24px; }
+td button[aria-pressed="true"] { border-color: #aa7060; color: #ffb098; background: #3f2a26; }
+
+#testimonies { margin-top: 4px; padding: 0; list-style: none; border-block: 1px solid var(--line); }
+#testimonies li { display: grid; grid-template-columns: 39px 1fr; gap: 6px; align-items: baseline; padding: 3px 7px; }
+#testimonies li:nth-child(odd) { background: var(--panel); }
+#testimonies b { color: var(--gold); font-size: 13px; }
+q { font-size: 15px; }
+details summary { min-height: 44px; align-content: center; padding-inline: 4px; color: var(--gold); font-weight: 700; }
+details p { padding: 8px; border-left: 2px solid var(--gold); background: var(--panel); }
+details button { margin: 6px 0; }
+.primary { background: var(--gold); color: #201911; border-color: var(--gold); }
+.primary:disabled { opacity: .55; cursor: default; }
+.accuse { width: 100%; margin-top: 4px; }
+
+dialog {
+  width: min(calc(100% - 24px), 450px);
+  max-height: calc(100% - 24px);
+  padding: 15px;
+  border: 1px solid #8c764e;
+  border-radius: 8px;
+  background: #20251f;
+  color: inherit;
+}
+dialog::backdrop { background: #10120fbe; }
+dialog h2 { font-size: 21px; }
+dialog > p { margin: 4px 0 12px; color: var(--muted); }
+fieldset { margin: 0 0 9px; padding: 0; border: 0; }
+legend { margin-bottom: 4px; padding: 0; font-weight: 700; }
+.choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.choices label {
+  position: relative;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 1px;
+  background: #2b322a;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font-size: 13px;
+}
+.choices input { position: absolute; opacity: 0; }
+.choices label:has(:checked) { border-color: var(--gold); background: #483b27; color: #ffdfa9; }
+#feedback { margin: 8px 0; color: #ffb098; }
+#feedback:empty { margin: 0; }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+#verdict { padding: 14px; border: 1px solid var(--gold); border-radius: 5px; background: var(--panel); }
+#verdict h2 { color: var(--gold); }
+#verdict p { margin: 3px 0 10px; }
+
+@media (min-width: 480px) {
+  main { padding-inline: 18px; }
+  .case-file { min-height: 150px; }
+}
