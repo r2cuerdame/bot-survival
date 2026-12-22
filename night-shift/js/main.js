@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createShift, monitorsFor, CAMS } from './core.js';
+import { createShift, monitorsFor, CAMS, LAST } from './core.js';
 import { arrange, W } from './layout.js';
 import { makeOffice, FAR } from './office.js';
 import { makeSet, NAMES } from './world.js';
@@ -13,11 +13,12 @@ const SEED = query.get('seed');
 const $ = (id) => document.getElementById(id);
 const box = $('frame');
 const canvas = $('stage');
-const ui = Object.fromEntries(['clock', 'tip', 'pow', 'say', 'card', 'again', 'title', 'qa', 'shade', 'last'].map((k) => [k, $(k)]));
+const ui = Object.fromEntries(['clock', 'tip', 'pow', 'say', 'card', 'again', 'title', 'qa', 'shade', 'last', 'lead', 'go'].map((k) => [k, $(k)]));
 const sound = createSound();
 const KEY = 'nightShift3d.save';
-const save = { kicks: 0, tries: 0, clears: 0 };
+const save = { kicks: 0, tries: 0, clears: 0, night: 1 };
 try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { save.kicks = 0; }
+save.night = Math.max(1, Math.min(LAST, Math.floor(Number(save.night)) || 1));
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { return; } };
 
 const WHO = { rabbit: '토끼가', raccoon: '너구리가', giraffe: '기린이', sheep: '양이' };
@@ -26,7 +27,12 @@ const CALLS = {
   first: ['오늘부터 나오는 분이죠?', '애들이 방에서 나오면 발로 차 넣으세요.', '한 마리도 나가면 안 됩니다.'],
   again: ['어제 일은 못 본 걸로 할게요.', '한 마리도 나가면 안 됩니다.'],
   done: ['고생했어요. 다들 방에 있네요.', '내일은 모니터를 한 대 더 달아 둘게요.'],
-  more: ['모니터 늘린 거 보이죠?', '하던 대로만 하세요.'],
+  full: ['고생했어요. 다들 방에 있네요.', '내일은 더 달 모니터가 없어요.'],
+  2: ['주방에 한 대 더 달았어요.', '하던 대로만 하세요.'],
+  3: ['세탁실에도 달았어요.', '애들이 그 길을 알아냈더라고요.'],
+  4: ['계단에도 달았어요.', '요즘 애들이 부쩍 서두르네요.'],
+  5: ['창고에도 달았어요.', '거기 쌓인 건 안 봐도 돼요.'],
+  6: ['담장까지 달아서 이제 아홉 대예요.', '여기까지 나온 분은 처음이에요.'],
   final: ['오늘은 전화할 일이 없을 거예요.']
 };
 const WRONG = { mop: '청소하던 양이었다', back: '돌아가는 중이었다', room: '방에 잘 있었다', empty: '허공을 찼다', hint: '아직 안 나갔다' };
@@ -82,6 +88,8 @@ let tick = 0;
 let wrongWhy = '';
 let tallyFor = -1;
 let warmed = false;
+let added = null;
+let mirrored = false;
 
 function layout() {
   const vw = innerWidth, vh = innerHeight;
@@ -106,29 +114,51 @@ const show = (el, on, html) => { el.hidden = !on; if (on && html !== undefined &
 
 function fresh(n) {
   night = n;
-  const rules = n >= 7 ? { length: 13 } : {};
+  const rules = n >= LAST ? { length: 13 } : {};
   shift = createShift({ seed: SEED ? Number(SEED) + save.tries : (Math.random() * 1e9) | 0, shift: n, rules, cover: arrange(monitorsFor(n)).cover });
   chairGoal = shift.side;
-  impact = null; foley = {}; zoomK = 0; zoomOn = null; turn = 0; raise = 0; ending = null; wrongWhy = '';
+  impact = null; foley = {}; zoomK = 0; zoomOn = null; turn = 0; raise = 0; ending = null; wrongWhy = ''; added = null;
   layout();
 }
+
+function home(n = save.night) {
+  fresh(n); mode = 'title'; since = 0;
+  ui.lead.textContent = n > 1 ? `${n}번째 근무, 모니터 ${monitorsFor(n)}대` : '한 마리도 내보내지 말 것';
+  ui.go.textContent = n > 1 ? '이어서 근무' : '근무 시작';
+}
+
+function prepare(n) {
+  if (n > LAST) return;
+  const i = monitorsFor(n) - 1;
+  if (!sets[i]) { const set = setAt(i); compileInto(smallAt(i), set.scene, set.camera); }
+  if (n === LAST && !mirrored) { mirrored = true; compileInto(mirror[0], office.scene, mirrorCam); }
+}
+function compileInto(rt, scene, camera) {
+  renderer.setRenderTarget(rt); renderer.compileAsync(scene, camera); renderer.setRenderTarget(null);
+}
+
+function connect() { if (added && added.at < 0) { added.at = clock; sound.signal(added.cam); } }
 
 function phoneCall(lines, then) { mode = 'call'; since = 0; call = { lines, i: -1, t: 0, k: 0, step: 'ring', then, rung: -1 }; }
 
 function begin(n) {
   save.tries++; store();
-  fresh(n);
+  fresh(n); prepare(n);
   sound.stop();
-  phoneCall(n >= 7 ? CALLS.final : n > 1 ? CALLS.more : save.tries > 1 ? CALLS.again : CALLS.first, play);
+  if (monitorsFor(n) > monitorsFor(n - 1) && n > 1) added = { cam: monitorsFor(n) - 1, at: -1 };
+  phoneCall(n >= LAST ? CALLS.final : n > 1 ? CALLS[n] : save.tries > 1 ? CALLS.again : CALLS.first, play);
 }
-function play() { mode = 'play'; since = 0; call = null; shift.chair = chair; shift.side = chairGoal = chair < 0 ? -1 : 1; sound.start(); }
+function play() { connect(); mode = 'play'; since = 0; call = null; shift.chair = chair; shift.side = chairGoal = chair < 0 ? -1 : 1; sound.start(); }
 function retry() { save.tries++; store(); fresh(night); chairGoal = chair < 0 ? -1 : 1; play(); sound.back(); }
 
 function finish() {
   since = 0; impact = null; sound.stop();
   if (shift.over === 'clear') {
-    save.clears++; store();
-    if (night >= 7) { mode = 'ending'; ending = { step: 'fall', t: 0 }; sound.drone(14); return; }
+    save.clears++;
+    const current = night === save.night;
+    if (current && night < LAST) save.night++;
+    store();
+    if (night >= LAST) { mode = 'ending'; ending = { step: 'fall', t: 0, current }; sound.drone(14); return; }
     sound.clear(); zoomOn = null; mode = 'wait';
   } else { mode = 'out'; zoomOn = shift.out.at; zoomK = Math.max(zoomK, 0.01); sound.gone(); store(); }
 }
@@ -293,19 +323,19 @@ function driveCall(dt) {
   else if (c.step === 'talk') { c.k = 1; if (c.t > 1.0 + c.lines[c.i].length * 0.085) nextLine(); }
   else if (c.step === 'hang') { c.k = Math.min(c.k, 1 - ease(c.t / 0.6)); if (c.t > 0.65) c.then(); }
 }
-function nextLine() { const c = call; c.i++; c.t = 0; if (c.i >= c.lines.length) { c.step = 'hang'; sound.hang(); } else { c.step = 'talk'; sound.murmur(c.lines[c.i].length); } }
+function nextLine() { const c = call; c.i++; c.t = 0; if (c.i >= c.lines.length) { c.step = 'hang'; sound.hang(); } else { c.step = 'talk'; connect(); sound.murmur(c.lines[c.i].length); } }
 
 function driveEnding(dt) {
   const E = ending; E.t += dt;
   if (E.step === 'fall' && E.t > 3.1) { E.step = 'live'; E.t = 0; sound.signal(4); }
   if (E.step === 'raise') { raise = ease(E.t / 1.1); if (E.t > 1.9) { E.step = 'turn'; E.t = 0; sound.chair(); sound.drone(9); } }
   if (E.step === 'turn') { raise = 1 - ease(E.t / 1.4); turn = ease((E.t - 0.4) / 4.4); if (E.t > 5) { E.step = 'stare'; E.t = 0; } }
-  if (E.step === 'stare' && E.t > 5.6) { E.step = 'black'; E.t = 0; }
+  if (E.step === 'stare' && E.t > 5.6) { E.step = 'black'; E.t = 0; if (E.current) { save.night = 1; store(); } }
 }
 
 function report() {
-  mode = 'clear'; since = 0;
-  show(ui.card, true, `<h2 style="color:#3a2430">${night === 1 ? '첫' : `${night}번째`} 근무 끝</h2><p>제자리로 찬 횟수 <b>${shift.kicks}번</b></p><p>괜히 찬 횟수 ${shift.wrong}번</p>`);
+  mode = 'clear'; since = 0; prepare(night + 1);
+  show(ui.card, true, `<h2 style="color:#3a2430">${night === 1 ? '첫' : `${night}번째`} 근무 끝</h2><p>제자리로 찬 횟수 <b>${shift.kicks}번</b></p><p>괜히 찬 횟수 ${shift.wrong}번</p>${monitorsFor(night + 1) > monitorsFor(night) ? `<p>내일 모니터 <b>${monitorsFor(night + 1)}대</b></p>` : ''}`);
 }
 
 function hud() {
@@ -335,7 +365,7 @@ function hud() {
     show(ui.again, since > 0.8, '다시 근무'); ui.again.style.top = `calc(var(--u)*${L.big.y + L.big.h + 190})`;
   } else if (mode === 'clear') {
     ui.card.style.top = `calc(var(--u)*${L.H * 0.3})`;
-    show(ui.again, since > 0.7, '한 번 더'); ui.again.style.top = `calc(var(--u)*${L.H * 0.3 + 180})`;
+    show(ui.again, since > 0.7, '다음 근무'); ui.again.style.top = `calc(var(--u)*${L.H * 0.3 + 206})`;
   } else { show(ui.card, false); show(ui.again, false); }
   const E = ending;
   ui.shade.style.opacity = E ? (E.step === 'black' ? 1 : E.step === 'stare' ? ease((E.t - 3.4) / 2.2) : 0) : 0;
@@ -343,7 +373,7 @@ function hud() {
 }
 
 function press(p) {
-  if (mode === 'title') { sound.touch(); begin(1); return; }
+  if (mode === 'title') { sound.touch(); begin(night); return; }
   if (mode === 'call') { const c = call; if (c.t < 0.18 && c.step !== 'ring') return; sound.touch(); if (c.step === 'ring') { c.step = 'pick'; c.t = 0; chairGoal = 1; sound.slide(); sound.pick(); } else if (c.step === 'talk') nextLine(); return; }
   if (mode === 'play') {
     if (shift.view === null) {
@@ -355,11 +385,11 @@ function press(p) {
     return;
   }
   if (mode === 'out' && since > 0.8) { retry(); return; }
-  if (mode === 'clear' && since > 0.7) { begin(night); return; }
+  if (mode === 'clear' && since > 0.7) { sound.touch(); begin(night + 1); return; }
   if (mode === 'ending') {
     const E = ending, r = L.mon[4];
     if (E.step === 'live' && E.t > 0.8 && p.x > r.x - 20 && p.x < r.x + r.w + 20 && p.y > r.y - 20 && p.y < r.y + r.h + 20) { E.step = 'raise'; E.t = 0; sound.touch(); sound.creak(); }
-    else if (E.step === 'black' && E.t > 1.8) { fresh(1); mode = 'title'; since = 0; }
+    else if (E.step === 'black' && E.t > 1.8) home();
   }
 }
 
@@ -401,6 +431,7 @@ function draw(dt) {
     if (mode === 'out') { const t = Math.max(0, since - 0.9) % 3.6; if (i === zoomOn) snow = since < 0.9 ? 0.12 : t < 0.2 ? 0.8 : 0.03; else dim = 0.55; }
     if (mode === 'clear') dim = 0.35;
     if (mode === 'ending') { const E = ending; const at = 0.4 + ((i * 5) % 9) * 0.25; if (E.step === 'fall') { snow = clamp((E.t - at) / 0.12); dim = i === 4 ? 0 : clamp((E.t - at - 0.6) / 0.4) * 0.93; } else { snow = i === 4 ? clamp(1 - E.t / 0.7) * (E.step === 'live' ? 1 : 0) : 1; dim = i === 4 ? 0 : 0.93; } }
+    if (added && added.cam === i) snow = added.at < 0 ? 1 : Math.max(snow, clamp(1 - (clock - added.at) / 0.4));
     f.u.snow.value = snow; f.u.dim.value = dim;
     f.led.material.emissiveIntensity = snow > 0.5 ? 0 : 2;
   });
@@ -438,7 +469,7 @@ function warm() {
 
 if (QA) ui.qa.innerHTML = [1, 2, 3, 4, 5, 6, 7].map((n) => `<span data-n="${n}">${monitorsFor(n)}대${n === 7 ? '+' : ''}</span>`).join('') + '<span data-n="end">엔딩</span>';
 document.fonts.load('20px Jua', '야간').finally(() => {
-  fresh(QA && query.get('shift') ? clamp(Number(query.get('shift')) || 1, 1, 7) : 1);
+  home(QA && query.get('shift') ? clamp(Math.floor(Number(query.get('shift'))) || 1, 1, LAST) : save.night);
   chair = chairGoal;
   warm();
   requestAnimationFrame(frame);

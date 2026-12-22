@@ -78,6 +78,7 @@ for (const shift of only ? [only] : [1, 2, 3, 4, 5, 6]) {
   console.table(out);
   ok &&= worst <= 1 / 3 && blind === 0;
   if (shift === 1) ok &&= out.careful.win >= 75 && out.ordinary.win >= 40 && out.random.win <= 3 && out.sweepKick.win <= 3 && out.camper.win <= 3 && out.nothing.win === 0 && out.careful.win > out.hasty.win + 25;
+  else ok &&= out.careful.win >= 95 && out.ordinary.win >= 36 && out.ordinary.win <= 50 && out.random.win <= 3 && out.sweepKick.win <= 3 && out.camper.win <= 8 && out.nothing.win === 0;
 }
 console.log(ok ? 'SIM_PASS' : 'SIM_FAIL');
 process.exit(ok ? 0 : 1);

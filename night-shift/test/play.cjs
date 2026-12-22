@@ -4,7 +4,7 @@ const [W = '390', H = '844', mode = 'clear', out = '', url = '', seed = '7', nig
 const root = path.resolve(__dirname, '../..');
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 let browser;
-const stop = setTimeout(async () => { console.log('FAIL timeout', mode, W); await browser?.close(); process.exit(1); }, 300000);
+const stop = setTimeout(async () => { console.log('FAIL timeout', mode, W); await browser?.close(); process.exit(1); }, mode === 'career' ? 900000 : 300000);
 (async () => {
   const srv = http.createServer((q, r) => { let f = path.join(root, path.normalize(decodeURIComponent(q.url.split('?')[0]))); if (f.endsWith(path.sep)) f += 'index.html'; fs.readFile(f, (e, b) => { r.writeHead(e ? 404 : 200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); r.end(b); }); });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
@@ -15,7 +15,7 @@ const stop = setTimeout(async () => { console.log('FAIL timeout', mode, W); awai
   p.on('console', (m) => ['error', 'warning'].includes(m.type()) && errs.push(m.text()));
   p.on('response', (r) => r.status() >= 400 && errs.push(r.status() + ' ' + r.url()));
   await p.addInitScript(() => { window.__nightShiftProbe = (x) => { window.__p = x; }; window.__buzz = 0; Navigator.prototype.vibrate = () => { window.__buzz++; return true; }; });
-  await p.goto((url || `http://127.0.0.1:${srv.address().port}/night-shift/`) + `?seed=${seed}&qa=1`);
+  await p.goto((url || `http://127.0.0.1:${srv.address().port}/night-shift/`) + `?seed=${seed}${mode === 'career' ? '' : '&qa=1'}`);
   await p.waitForFunction(() => window.__p, null, { timeout: 30000 });
   const cdp = await c.newCDPSession(p);
   const at = async (x, y) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
@@ -23,12 +23,12 @@ const stop = setTimeout(async () => { console.log('FAIL timeout', mode, W); awai
   const tap = async (kind, i = 0) => at(...await spot(kind, i));
   const took = new Set();
   const shot = async (n) => { if (out && !took.has(n)) { took.add(n); await p.screenshot({ path: path.join(out, `${n}-${W}.png`) }); } };
-  const read = () => p.evaluate(() => { const { mode, shift: s, ending, call, since, zoomK, chair, impact } = window.__p.state(); return { mode, view: s.view, want: s.want, zoom: s.zoomLeft, lock: s.lock, time: s.time, kicks: s.kicks, wrong: s.wrong, side: s.side, chair, zoomK, since, u: impact?.u ?? -1, call: call?.step, end: ending?.step, et: ending?.t, cams: s.cams.map((x) => x.dark), crew: s.crew.map((a) => [a.who, a.state, a.at, a.p]) }; });
+  const read = () => p.evaluate(() => { const { mode, night, shift: s, ending, call, since, zoomK, chair, impact } = window.__p.state(); return { mode, night, count: s.count, view: s.view, want: s.want, zoom: s.zoomLeft, lock: s.lock, time: s.time, kicks: s.kicks, wrong: s.wrong, side: s.side, chair, zoomK, since, u: impact?.u ?? -1, call: call?.step, end: ending?.step, et: ending?.t, cams: s.cams.map((x) => x.dark), crew: s.crew.map((a) => [a.who, a.state, a.at, a.p]) }; });
   const until = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < ms) { const s = await read(); if (fn(s)) return s; await p.waitForTimeout(30); } return null; };
   const chip = async (n) => { const b = await p.locator(`#qa span[data-n="${n}"]`).boundingBox(); await at(b.x + b.width / 2, b.y + b.height / 2); };
   const answer = async () => { await until((s) => s.mode === 'call', 4000); await p.waitForTimeout(250); let talked = 0; for (let i = 0; i < 40; i++) { const s = await read(); if (s.mode !== 'call') break; if (s.call === 'talk') talked++; await tap('low'); await p.waitForTimeout(220); } return talked; };
-  const meter = () => p.evaluate(() => { const L = (window.__log = { gaps: [], peak: 0 }); const { audio } = window.__p.sound; const an = audio.context.createAnalyser(); an.fftSize = 2048; audio.bus('sfx').connect(an); audio.bus('music').connect(an); const buf = new Float32Array(2048); let last = 0; const loop = (t) => { if (last) L.gaps.push(t - last); last = t; an.getFloatTimeDomainData(buf); for (const v of buf) L.peak = Math.max(L.peak, Math.abs(v)); requestAnimationFrame(loop); }; requestAnimationFrame(loop); });
-  const frames = () => p.evaluate(() => { const q = window.__log.gaps.slice().sort((a, b) => a - b); return { peak: +window.__log.peak.toFixed(2), p95: +q[(q.length * 0.95) | 0].toFixed(1), max: +q[q.length - 1].toFixed(1), over50: q.filter((x) => x > 50).length, frames: q.length, buzz: window.__buzz }; });
+  const meter = () => p.evaluate(() => { const L = (window.__log = { gaps: [], slow: [], peak: 0 }); const { audio } = window.__p.sound; const an = audio.context.createAnalyser(); an.fftSize = 2048; audio.bus('sfx').connect(an); audio.bus('music').connect(an); const buf = new Float32Array(2048); let last = 0; const loop = (t) => { if (last) L.gaps.push(t - last); if (last && t - last > 30) { const s = window.__p.state(); L.slow.push(`${s.night}:${s.mode}${s.call ? '/' + s.call.step : ''}@${s.since.toFixed(2)}=${Math.round(t - last)}`); } last = t; an.getFloatTimeDomainData(buf); for (const v of buf) L.peak = Math.max(L.peak, Math.abs(v)); requestAnimationFrame(loop); }; requestAnimationFrame(loop); });
+  const frames = () => p.evaluate(() => { const q = window.__log.gaps.slice().sort((a, b) => a - b); return { peak: +window.__log.peak.toFixed(2), p95: +q[(q.length * 0.95) | 0].toFixed(1), max: +q[q.length - 1].toFixed(1), over50: q.filter((x) => x > 50).length, slow: window.__log.slow.join(' '), frames: q.length, buzz: window.__buzz }; });
   await p.waitForTimeout(500);
   let pass = false, info = {};
   if (mode === 'chair') {
@@ -96,6 +96,48 @@ const stop = setTimeout(async () => { console.log('FAIL timeout', mode, W); awai
       await p.reload(); await p.waitForFunction(() => window.__p, null, { timeout: 30000 }); await p.waitForTimeout(300);
     }
     console.table(rows); info = { least: Math.min(...rows.map((r) => r.low)) }; pass = info.least >= +(process.env.LEAST || 70) && !errs.length;
+  } else if (mode === 'career') {
+    const cut = +(process.env.CUT || 0), rows = [], text = (q) => p.locator(q).innerText().then((x) => x.replace(/\n+/g, ' / '));
+    const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem('nightShift3d.save') || '{}').night);
+    const load = async () => { await p.waitForFunction(() => window.__p, null, { timeout: 30000 }); await p.waitForTimeout(400); };
+    const first = await read(), title = await text('#title');
+    pass = first.mode === 'title' && first.night === 1 && first.count === 4;
+    await tap('low'); await p.waitForTimeout(200); await meter();
+    for (let n = 1; n <= 7; n++) {
+      const row = { n, monitors: 0, tries: 1 };
+      const call = await until((s) => s.mode === 'call' && s.night === n, 3000); row.monitors = call?.count;
+      if (n > 1 && n < 7) { await p.waitForTimeout(500); row.snowBefore = await p.evaluate((i) => window.__p.office.frames[i].u.snow.value, call.count - 1); await shot(`career-${n}-ring`); }
+      await tap('low'); await until((s) => s.call === 'talk', 3000); await p.waitForTimeout(600);
+      row.says = await text('#say'); if (n > 1 && n < 7) row.snowAfter = await p.evaluate((i) => window.__p.office.frames[i].u.snow.value, call.count - 1);
+      await shot(`career-${n}-talk`); await answer(); await until((s) => s.mode === 'play', 5000);
+      if (n === 2) {
+        await p.evaluate(() => { const s = window.__p.state().shift; Object.assign(s.crew[0], { state: 'cross', at: 3, p: 0.9, dur: 1, seen: 9, held: 0, route: [3], leg: 0, last: true, turnAt: 0, trail: [{ cam: 3, time: 0 }] }); });
+        await until((s) => s.mode === 'out', 5000); await p.waitForTimeout(1100); await tap('big');
+        const again = await until((s) => s.mode === 'play' && s.time < 1, 2000); row.lossKeepsNight = again?.night === 2 && await saved() === 2; pass &&= row.lossKeepsNight;
+      }
+      if (cut) await p.evaluate((x) => { window.__p.state().shift.R.length = Math.min(window.__p.state().shift.R.length, x); }, cut);
+      if (n === 7) break;
+      const t0 = Date.now();
+      while (Date.now() - t0 < 240000 && !errs.length) {
+        const s = await read();
+        if (s.mode === 'out') { row.tries++; await p.waitForTimeout(1000); await tap('big'); await p.waitForTimeout(200); if (cut) await p.evaluate((x) => { window.__p.state().shift.R.length = x; }, cut); continue; }
+        if (s.mode !== 'play') break;
+        if (s.view === null && s.want === null && s.lock <= 0) { const hot = s.crew.find(([, st, i]) => st === 'cross' && !s.cams[i]); if (hot) await tap('mon', hot[2]); }
+        else if (s.view !== null && s.zoom <= 0 && s.lock <= 0) await tap(s.crew.some((a) => a[2] === s.view && a[1] === 'cross') ? 'big' : 'low');
+        await p.waitForTimeout(60);
+      }
+      await until((s) => s.mode === 'call', 5000); await tap('low'); await until((s) => s.call === 'talk', 3000); await answer();
+      await until((s) => s.mode === 'clear' && s.since > 0.8, 5000); row.card = await text('#card'); row.button = await text('#again'); row.saved = await saved(); await shot(`career-${n}-clear`);
+      pass &&= row.monitors === n + 3 && row.saved === n + 1 && (n === 1 || (row.snowBefore === 1 && row.snowAfter < 0.1)); rows.push(row);
+      if (n === 3) { await p.reload(); await load(); const s = await read(); row.resumed = `${s.night}/${s.count} ${await text('#title')}`; await shot('career-resume'); pass &&= s.night === 4 && s.count === 7; await tap('low'); await p.waitForTimeout(200); await meter(); }
+      else { const q = await spot('low'); const b = await p.locator('#again').boundingBox(); await at(b ? b.x + b.width / 2 : q[0], b ? b.y + b.height / 2 : q[1]); }
+    }
+    const live = await until((s) => s.end === 'live' && s.et > 1.2, 26000), kept = await saved(); await tap('mon', 4);
+    const black = await until((s) => s.end === 'black' && s.et > 2.2, 20000), reset = await saved(); await tap('low');
+    const back = await until((s) => s.mode === 'title', 2000);
+    rows.forEach((r) => console.log(JSON.stringify(r)));
+    info = { title, live: !!live, kept, black: !!black, reset, back: back && `${back.night}/${back.count}`, ...await frames() };
+    pass = pass && rows.length === 6 && live && kept === 7 && reset === 1 && back?.night === 1 && back.count === 4 && !errs.length;
   } else if (mode === 'ending') {
     await chip(7); const talked = await answer();
     await until((s) => s.mode === 'play', 5000); await p.waitForTimeout(3000); await shot('e0-play');

@@ -40,6 +40,8 @@ const PATHS = {
   8: [[1, 3], [7, 2], [4, 3], [1, 5], [6, 2], [4, 7, 5]],
   9: [[1, 3, 8], [7, 2], [4, 3, 8], [1, 5], [6, 2], [4, 7, 5], [6, 8]]
 };
+export const HASTE = { 2: 0.04, 3: 0.08, 4: 0.04, 5: 0.17, 6: 0.24 };
+export const LAST = 7;
 export const monitorsFor = (shift) => Math.min(9, shift + 3);
 
 export function random(seed) {
@@ -53,7 +55,10 @@ export function random(seed) {
 }
 
 export function createShift({ seed = 1, shift = 1, rules = {}, cover } = {}) {
-  const R = { ...RULES, ...rules };
+  const haste = HASTE[shift] || 0;
+  const gap = 1 - haste;
+  const walk = 1 - haste * 0.6;
+  const R = { ...RULES, gapFrom: RULES.gapFrom * gap, gapTo: RULES.gapTo * gap, crossFrom: RULES.crossFrom * walk, crossTo: RULES.crossTo * walk, ...rules };
   const rnd = random(seed);
   const count = monitorsFor(shift);
   const routes = PATHS[count];
