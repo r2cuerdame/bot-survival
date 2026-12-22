@@ -1,0 +1,42 @@
+import { createSim, step, setInput } from '../js/physics.js';
+import { attachStage } from '../js/stage.js';
+import { STEP } from '../js/table.js';
+
+const sim = createSim();
+const st = attachStage(sim);
+const run = (sec) => { for (let i = 0, n = Math.round(sec / STEP); i < n; i++) step(sim); };
+const errors = [];
+const expect = (cond, msg) => { if (!cond) errors.push(msg); };
+const park = () => { sim.ball.mode = 'drained'; sim.respawnAt = 1e9; };
+
+setInput(sim, 'P', true);
+run(0.6);
+setInput(sim, 'P', false);
+run(1.2);
+expect(st.state === 'S1', `S1 after launch, got ${st.state}`);
+park();
+run(0.4);
+expect(st.shutters.every((s) => s.z === 1 && s.target.solid), 'shutters up and solid');
+for (const sh of st.shutters) sh.target.onHit(sim, 400, 600);
+run(0.05);
+expect(st.state === 'S1>S2', `drum after wave 1, got ${st.state}`);
+expect(Math.abs(st.gauge - 1 / 3) < 1e-9, 'gauge 33%');
+expect(st.shutters.every((s) => !s.target.solid), 'dropped shutters not solid');
+run(1.25);
+expect(st.state === 'S2' && st.drum === 1, `S2 after drum, got ${st.state} drum ${st.drum}`);
+run(0.5);
+expect(st.pistons.every((p) => p.z === 1 && p.target.solid), 'pistons up');
+run(3);
+expect(sim.events.some((e) => e.ev === 'piston.01.fire') && sim.events.some((e) => e.ev === 'piston.02.fire'), 'both pistons fire');
+expect(sim.events.some((e) => e.ev === 'piston.01.load'), 'load cue before fire');
+for (const pc of st.pistons) for (let k = 0; k < 3; k++) { pc.target.onHit(sim, 400, 600); run(0.2); }
+expect(st.pistons.every((p) => p.broken), 'pistons broken after 3 hits');
+expect(st.state === 'S2>S1', `drum after wave 2, got ${st.state}`);
+expect(Math.abs(st.gauge - 2 / 3) < 1e-9, 'gauge 66%');
+run(1.3);
+expect(st.state === 'S1' && st.drum === 2, `wave 1 again (S3 not built yet), got ${st.state}`);
+const evs = sim.events.map((e) => e.ev);
+for (const ev of ['shutter.E1a.drop', 'piston.01.break', 'piston.02.break', 'drum.advance', 'gauge.needle']) expect(evs.includes(ev), `event ${ev}`);
+console.log(JSON.stringify({ score: st.score, events: evs.length, errors }));
+console.log(errors.length ? 'FLOW_FAIL' : 'FLOW_PASS');
+process.exit(errors.length ? 1 : 0);

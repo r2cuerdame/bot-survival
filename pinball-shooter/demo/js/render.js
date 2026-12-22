@@ -227,6 +227,73 @@ function drawShutter(g, sh, t) {
   lamp(g, sh.x, y + 14 + z * 0.5, 3.5, t - sh.hitAt < 0.07 ? 1 : sh.z >= 1 ? 0.6 : 0.2);
 }
 
+function gear(g, x, y, r, rot) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(rot);
+  g.fillStyle = brassGrad(g, -r, -r, r, r);
+  g.beginPath();
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const rr = i % 2 ? r : r * 0.78;
+    g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+  }
+  g.closePath();
+  g.fill();
+  g.fillStyle = '#1A1D22';
+  g.beginPath();
+  g.arc(0, 0, r * 0.3, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+}
+
+function drawPiston(g, pc, t) {
+  if (pc.z <= 0.001) {
+    g.strokeStyle = '#0E1013';
+    g.lineWidth = 2;
+    g.strokeRect(pc.x - 21, pc.y - 21, 42, 42);
+    return;
+  }
+  const z = pc.z * 14;
+  const kick = t - pc.hitAt < 0.13 ? Math.sin((t - pc.hitAt) * 60) * 3 : 0;
+  const x = pc.x + kick, y = pc.y - z;
+  g.fillStyle = 'rgba(0,0,0,0.45)';
+  g.fillRect(pc.x - 20 + z * 0.3, pc.y - 20 + z * 0.4, 40, 40);
+  const body = g.createLinearGradient(x - 20, y - 20, x + 20, y + 20);
+  body.addColorStop(0, '#3A4049');
+  body.addColorStop(0.5, '#1A1D22');
+  body.addColorStop(1, '#0B0C0E');
+  g.fillStyle = body;
+  g.fillRect(x - 20, y - 20, 40, 40 + z);
+  const load = pc.loading ? Math.min(1, 1 - (pc.nextFire - t) / 0.3) : 0;
+  const fire = Math.max(0, 1 - (t - pc.firedAt) / 0.2);
+  const len = 14 + fire * 9 - load * 9;
+  g.fillStyle = '#8C96A4';
+  g.fillRect(x - 5, y + 12, 10, len);
+  g.fillStyle = '#B8C2CC';
+  g.fillRect(x - 5, y + 12, 3, len);
+  const rot = t * (pc.loading ? 8 : 1.2);
+  gear(g, x - 11, y - 8, 8, rot);
+  gear(g, x + 5, y - 8, 8, -rot + 0.2);
+  for (let i = 0; i < 3; i++) {
+    g.fillStyle = i < pc.hp && !pc.broken ? '#FF2418' : '#2A0808';
+    g.fillRect(x + 13, y - 14 + i * 9, 5, 7);
+  }
+  rivet(g, x - 16, y + 16, 1.5);
+  rivet(g, x + 16, y + 16, 1.5);
+  if (pc.loading) lamp(g, x, y + 26, 3.5, Math.sin(t * 40) > 0 ? 1 : 0.2);
+}
+
+function drawShot(g, s) {
+  const gr = g.createRadialGradient(s.x - 1.5, s.y - 2, 0.3, s.x, s.y, s.r);
+  gr.addColorStop(0, '#6A7280');
+  gr.addColorStop(1, '#14171C');
+  g.fillStyle = gr;
+  g.beginPath();
+  g.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+  g.fill();
+}
+
 function drawSling(g, s, lit) {
   g.beginPath();
   g.moveTo(...s.a);
@@ -457,12 +524,14 @@ export function createRenderer(canvas) {
     g.drawImage(base, 0, 0, W, H);
     const st = sim.stage;
     if (st) {
-      const p = st.state === 'S1>S2' ? Math.min(1, (t - st.drumAt) / 1.05) : 0;
+      const p = st.state.includes('>') ? Math.min(1, (t - st.drumAt) / 1.05) : 0;
       drawDrum(g, st.drum + p * p * (3 - 2 * p));
     } else drawDrum(g, 0);
     drawLeds(g, 0);
     drawGauge(g, st ? st.gaugeShown : 0, t);
     if (st) for (const sh of st.shutters) drawShutter(g, sh, t);
+    if (st) for (const pc of st.pistons) drawPiston(g, pc, t);
+    if (st) for (const s of st.shots) drawShot(g, s);
     drawRollover(g, sim.roFlash && t - sim.roFlash < 0.2 ? 1 : 0.15);
     for (const s of SLINGS) drawSling(g, s, t - (sim.slingFlash[s.id] || -9) < 0.12);
     BUMPERS.forEach((bp, i) => drawBumper(g, bp, Math.max(0, 1 - (t - sim.bumperFlash[i]) / 0.1)));
