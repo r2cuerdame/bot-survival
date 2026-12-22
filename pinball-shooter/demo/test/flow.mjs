@@ -1,5 +1,5 @@
 import { createSim, step, setInput } from '../js/physics.js';
-import { attachStage } from '../js/stage.js';
+import { attachStage, jumpTo } from '../js/stage.js';
 import { STEP } from '../js/table.js';
 
 const sim = createSim();
@@ -68,11 +68,26 @@ expect(bo.hp === 3, 'vanes closed at phase start block');
 while (bo.mode === 'fight') { bo.core.onHit(sim, 400, 600); step(sim); }
 expect(bo.hp === 0 && bo.mode === 'down', `boss down, got ${bo.hp} ${bo.mode}`);
 run(2.1);
-expect(st.bossDowns === 1 && st.state === 'S4>S1' && !bo.body.solid, `after boss, got ${st.state}`);
-run(1.3);
-expect(st.state === 'S1' && st.drum === 4, `wave 1 again (S5 not built yet), got ${st.state} drum ${st.drum}`);
+expect(st.bossDowns === 1 && st.state === 'S5' && !bo.body.solid, `after boss, got ${st.state}`);
+const tr = st.trans;
+run(4.2);
+expect(tr.clears === 1 && st.state === 'S0' && st.drum === 0 && st.gauge === 0, `drain branch ends in S0, got ${st.state} clears ${tr.clears}`);
+expect(sim.ball.mode === 'lane', 'new ball after wall opened');
+jumpTo(sim, 'S5');
+sim.ball = { ...sim.ball, mode: 'field', x: 66, y: 560, vx: -20, vy: 200 };
+run(0.5);
+expect(tr.caught && sim.ball.mode === 'held', 'scoop catches ball');
+setInput(sim, 'P', true);
+run(1.5);
+setInput(sim, 'P', false);
+expect(tr.latched && sim.ball.mode === 'held', 'wall latched while ball held');
+run(2.6);
+expect(sim.events.some((e) => e.ev === 'scoop.eject'), 'ball ejected');
+run(2);
+expect(st.state === 'S1' && tr.clears === 2, `wave 1 after eject, got ${st.state} clears ${tr.clears}`);
+expect(!sim.events.some((e) => e.ev === 'transitionLoss' || e.ev === 'waitTimeout'), 'no transition loss');
 const evs = sim.events.map((e) => e.ev);
-for (const ev of ['shutter.E1a.drop', 'piston.01.break', 'piston.02.break', 'drum.advance', 'gauge.needle', 'turntable.turn', 'turret.E3a.drop', 'steam.vent', 'boss.lift.up', 'boss.hit', 'boss.phase.2', 'boss.phase.3', 'boss.fire', 'led.hp.tick', 'boss.down']) expect(evs.includes(ev), `event ${ev}`);
+for (const ev of ['shutter.E1a.drop', 'piston.01.break', 'piston.02.break', 'drum.advance', 'gauge.needle', 'turntable.turn', 'turret.E3a.drop', 'steam.vent', 'boss.lift.up', 'boss.hit', 'boss.phase.2', 'boss.phase.3', 'boss.fire', 'led.hp.tick', 'boss.down', 'scoop.catch', 'wall.shutter.close', 'wall.shutter.latch', 'wall.shutter.open']) expect(evs.includes(ev), `event ${ev}`);
 console.log(JSON.stringify({ score: st.score, events: evs.length, errors }));
 console.log(errors.length ? 'FLOW_FAIL' : 'FLOW_PASS');
 process.exit(errors.length ? 1 : 0);

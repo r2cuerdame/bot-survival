@@ -1,5 +1,6 @@
 import { emit } from './physics.js';
 import { createTurntable, startTurntable, tickTurntable } from './turntable.js';
+import { createTransition, startTransition, tickTransition } from './transition.js';
 import { createBoss, startBoss, tickBoss, bossTargetsOff } from './boss.js';
 
 export const SHUTTERS = [
@@ -68,6 +69,7 @@ export function attachStage(sim) {
   }
   st.table = createTurntable(sim, st);
   st.boss = createBoss(sim, st);
+  st.trans = createTransition();
   sim.listeners.push((e) => {
     if (e.ev === 'rollover.01.pass' && st.state === 'S0') startWave1(sim);
     if (e.ev.endsWith('.hit') && e.jn) st.score += e.ev.startsWith('bumper') ? 100 : e.ev.startsWith('sling') ? 30 : 0;
@@ -108,6 +110,13 @@ function startBossWave(sim) {
   startBoss(sim, st.boss);
 }
 
+function startExit(sim) {
+  const st = sim.stage;
+  st.state = 'S5';
+  st.shots = [];
+  startTransition(sim, st.trans);
+}
+
 export function jumpTo(sim, state, phase = 1) {
   const st = sim.stage;
   for (const o of [...st.shutters, ...st.pistons, ...st.table.cards]) {
@@ -118,7 +127,10 @@ export function jumpTo(sim, state, phase = 1) {
   bossTargetsOff(st.boss);
   st.boss.mode = 'off';
   st.shots = [];
-  ({ S1: startWave1, S2: startWave2, S3: startWave3, S4: startBossWave })[state](sim);
+  st.trans.mode = 'off';
+  st.trans.wall = 0;
+  sim.holdBall = false;
+  ({ S1: startWave1, S2: startWave2, S3: startWave3, S4: startBossWave, S5: startExit })[state](sim);
   if (state === 'S4' && phase > 1) st.boss.skipTo = phase;
 }
 
@@ -220,12 +232,15 @@ function tickStage(sim, dt) {
   }
   if (tickBoss(sim, st, st.boss, dt)) {
     st.bossDowns += 1;
+    st.waveClears++;
+    startExit(sim);
+  }
+  const done = tickTransition(sim, st.trans, () => {
+    st.drum = 0;
+    st.tableShow = 0;
     st.gauge = 0;
-    advanceDrum(sim, 'S4>S1');
-  }
-  if (st.state === 'S4>S1' && sim.t - st.drumAt >= DRUM_TIME) {
-    st.drum += 1;
-    startWave1(sim);
-  }
+  });
+  if (done === 'play') startWave1(sim);
+  else if (done) st.state = 'S0';
   st.gaugeShown += (st.gauge - st.gaugeShown) * Math.min(1, dt * 12);
 }

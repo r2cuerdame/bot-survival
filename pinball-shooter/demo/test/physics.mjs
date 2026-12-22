@@ -1,5 +1,6 @@
 import { createSim, step, setInput, penetration, targetPenetration, flipperPose } from '../js/physics.js';
 import { attachStage, jumpTo } from '../js/stage.js';
+import { SCOOP } from '../js/transition.js';
 import { STEP, MAX_SPEED, FLIPPER, W, H, BALL_R } from '../js/table.js';
 
 const fails = [];
@@ -15,6 +16,7 @@ function monitor(sim, st, label) {
     return;
   }
   st.drainChecked = false;
+  if (sim.stage && sim.events.at(-1)?.ev === 'transitionLoss') return fail('transitionLoss', sim, label);
   if (![b.x, b.y, b.vx, b.vy].every(Number.isFinite)) return fail('nan', sim, label);
   if (b.x < 0 || b.x > W || b.y < -10) return fail('out', sim, label);
   const pen = Math.max(penetration(b), targetPenetration(sim, b));
@@ -96,7 +98,7 @@ function placeOnFlipper(sim, side, ratio, speed) {
   b.vy = uy * speed;
 }
 
-const hitStats = { runs: 0, upward: 0, reachedStage: 0 };
+const hitStats = { runs: 0, upward: 0, reachedStage: 0, scoop: 0 };
 for (const side of (process.env.SKIP_FLIP ? [] : process.env.FLIP_SIDE ? [process.env.FLIP_SIDE] : ['L', 'R'])) {
   for (let ri = 0; ri < 31; ri++) {
     const ratio = 0.1 + (0.9 * ri) / 30;
@@ -107,13 +109,15 @@ for (const side of (process.env.SKIP_FLIP ? [] : process.env.FLIP_SIDE ? [proces
         const sim = createSim();
         placeOnFlipper(sim, side, ratio, speed);
         const pressAt = Math.round(delay / STEP), releaseAt = pressAt + Math.round(0.25 / STEP);
-        let minY = sim.ball.y;
+        let minY = sim.ball.y, scoop = false;
         const ok = run(sim, 2.5, `flip ${side} r${ratio.toFixed(2)} v${speed} d${delay.toFixed(2)}`, (s, i) => {
           if (i === pressAt) setInput(s, side, true);
           if (i === releaseAt) setInput(s, side, false);
+          if (Math.hypot(s.ball.x - SCOOP.x, s.ball.y - SCOOP.y) < SCOOP.r) scoop = true;
           if (s.ball.mode === 'field') minY = Math.min(minY, s.ball.y);
         });
         hitStats.runs++;
+        if (scoop) hitStats.scoop++;
         if (sim.events.some((e) => e.ev === `flipper.${side}.hit`)) hitStats.upward++;
         if (minY < 420) hitStats.reachedStage++;
         if (!ok) continue;
@@ -165,7 +169,7 @@ for (let seed = 1; seed <= SOAK_SEEDS; seed++) {
 
 const barrage = {};
 const BARRAGE_SEEDS = +(process.env.BARRAGE_SEEDS || 8);
-for (const [name, state, phase] of [['S1', 'S1'], ['S2', 'S2'], ['S3', 'S3'], ['S4-1', 'S4', 1], ['S4-2', 'S4', 2], ['S4-3', 'S4', 3]]) {
+for (const [name, state, phase] of [['S1', 'S1'], ['S2', 'S2'], ['S3', 'S3'], ['S4-1', 'S4', 1], ['S4-2', 'S4', 2], ['S4-3', 'S4', 3], ['S5', 'S5']].filter(([n]) => !process.env.ONLY || process.env.ONLY.split(',').includes(n))) {
   const sum = barrage[name] = { throws: 0, events: {} };
   for (let seed = 1; seed <= BARRAGE_SEEDS; seed++) {
     const r = rng(seed * 7919);
@@ -175,9 +179,12 @@ for (const [name, state, phase] of [['S1', 'S1'], ['S2', 'S2'], ['S3', 'S3'], ['
     sim.ball.x = 270;
     sim.respawnAt = 1e9;
     jumpTo(sim, state, phase);
+    if (state === 'S5') sim.ball = { ...sim.ball, mode: 'field', x: 80 + r() * 380, y: 150 + r() * 250, vx: (r() - 0.5) * 1200, vy: (r() - 0.5) * 1200 };
     let next = state === 'S4' ? 3.2 : 0.8;
     run(sim, 45, `barrage ${name} seed ${seed}`, (s) => {
       if (s.t < next) return;
+      if (s.stage.trans.mode !== 'off') return;
+      if (state === 'S5') jumpTo(s, 'S5');
       next = s.t + 1.5 + r() * 2;
       const b = { ...s.ball, mode: 'field', gatePassed: true, angPrev: null };
       for (let k = 0; k < 50; k++) {
@@ -193,7 +200,7 @@ for (const [name, state, phase] of [['S1', 'S1'], ['S2', 'S2'], ['S3', 'S3'], ['
       s.contactAt.flipper = s.t;
       sum.throws++;
     });
-    for (const e of sim.events) if (/^(shutter|piston|turret|turntable|boss|steam|led|shot\.graze)/.test(e.ev)) sum.events[e.ev] = (sum.events[e.ev] || 0) + 1;
+    for (const e of sim.events) if (/^(shutter|piston|turret|turntable|boss|steam|scoop|wall|wait|led|shot\.graze)/.test(e.ev)) sum.events[e.ev] = (sum.events[e.ev] || 0) + 1;
   }
 }
 

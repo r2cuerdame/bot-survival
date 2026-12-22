@@ -1,5 +1,6 @@
 import { W, H, ARCH, LANE, FLIPPER, BUMPERS, SLINGS, RAILS, APRON, GATE, RO1, GAUGE, PLUNGER, WALL_L, WALL_R } from './table.js';
 import { flipperPose } from './physics.js';
+import { drawScoop, drawWall } from './render-wall.js';
 import { drawTurntable, drawHatch, drawCard, drawVent, drawVentSlats, drawSteam, drawBoss } from './render-machines.js';
 
 export const C = {
@@ -552,6 +553,9 @@ export function createRenderer(canvas) {
       drawBoss(g, st.boss, t);
     }
     if (st) for (const s of st.shots) drawShot(g, s);
+    if (st) drawScoop(g, st.trans, t);
+    if (st) drawWall(g, st.trans, t);
+    if (st) drawGauge(g, st.gaugeShown, t);
     drawRollover(g, sim.roFlash && t - sim.roFlash < 0.2 ? 1 : 0.15);
     for (const s of SLINGS) drawSling(g, s, t - (sim.slingFlash[s.id] || -9) < 0.12);
     BUMPERS.forEach((bp, i) => drawBumper(g, bp, Math.max(0, 1 - (t - sim.bumperFlash[i]) / 0.1)));

@@ -18,6 +18,7 @@ export function createSim(opts = {}) {
     events: [],
     log: opts.log || null,
     respawnAt: 0,
+    holdBall: false,
     stats: { launches: 0, drains: 0 },
     bumperFlash: BUMPERS.map(() => 0),
     slingFlash: { SL: 0, SR: 0 },
@@ -79,7 +80,7 @@ export function launchSpeed(power) {
 
 function fire(sim, power) {
   const b = sim.ball;
-  if (!b || b.mode !== 'lane') return;
+  if (!b || b.mode !== 'lane' || sim.holdBall) return;
   if (b.x < LANE.inner || b.y < PLUNGER.rest - 12 || Math.abs(b.vy) > 40) return;
   const v = launchSpeed(power);
   b.vy = -v;
@@ -301,8 +302,8 @@ export function step(sim, dt = STEP) {
   if (pl.held) pl.pull = Math.min(1, pl.pull + dt);
   const b = sim.ball;
   if (b.mode === 'drained') {
-    if (sim.t >= sim.respawnAt) spawnBall(sim);
-  } else stepBall(sim, b, dt);
+    if (!sim.holdBall && sim.t >= sim.respawnAt) spawnBall(sim);
+  } else if (b.mode !== 'held') stepBall(sim, b, dt);
   for (const fn of sim.tickers) fn(sim, dt);
 }
 
