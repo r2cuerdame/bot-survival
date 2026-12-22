@@ -184,7 +184,9 @@ export function createRenderer(canvas) {
     g.setTransform(1, 0, 0, 1, 0, 0);
     const want = st.set + 1;
     if (!art.sets[want]) art.loadSet(want);
-    const set = art.sets[want] || art.sets[1];
+    const ready = !!art.sets[want];
+    st.trans.hold = !ready;
+    const set = art.sets[want] || art.sets[3 - want];
     if (!set || !art.common) return loading(view);
     if (st.state === 'S2' || want === 2) art.loadSet(3 - want);
     parts.use(set);
@@ -197,14 +199,14 @@ export function createRenderer(canvas) {
     drawStageDigit(g, want);
     drawLeds(g, ledCount(st.boss, t));
     parts.targets(st, t);
-    if (st.tableShow > 0) {
+    if (ready && st.tableShow > 0) {
       g.globalAlpha = st.tableShow;
       parts.table(st.table, st.boss, t);
       g.globalAlpha = 1;
       if (st.state === 'S3') parts.cards(st, t);
     }
     drawVentSlats(g, st.boss, t);
-    parts.boss(st.boss, t, sim.ball);
+    if (ready) parts.boss(st.boss, t, sim.ball);
     for (const s of st.shots) parts.shot(s);
     parts.rollover(sim.roFlash && t - sim.roFlash < 0.2 ? 1 : 0.15);
     parts.slings(sim, t);

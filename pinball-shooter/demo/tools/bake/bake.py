@@ -21,9 +21,10 @@ setup(64)
 bpy.context.scene.render.use_persistent_data = False
 P.palette(n)
 todo = jobs.common(T) if what == 'common' else jobs.stageset(T, n)
+os.makedirs(f'{OUT}/raw', exist_ok=True)
+json.dump({j['name']: dict(box=j['box'], anchor=j['anchor'], opaque=j['opaque']) for j in todo}, open(f'{OUT}/raw/_{what}.json', 'w'))
 if only:
     todo = [j for j in todo if any(j['name'].startswith(o) for o in only)]
-os.makedirs(f'{OUT}/raw', exist_ok=True)
 t0 = time.time()
 sc = bpy.context.scene
 for j in todo[part::parts_n]:
@@ -38,5 +39,4 @@ for j in todo[part::parts_n]:
     sc.render.image_settings.color_mode = 'RGB' if j['opaque'] else 'RGBA'
     region(j['box'])
     render(f'{OUT}/raw/{j["name"]}.png')
-json.dump({j['name']: dict(box=j['box'], anchor=j['anchor'], opaque=j['opaque']) for j in todo}, open(f'{OUT}/raw/_{what}{"_only" if only else ""}.json', 'w'))
 print('BAKED', what, part, len(todo[part::parts_n]), round(time.time() - t0, 1), 's')

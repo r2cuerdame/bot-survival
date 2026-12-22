@@ -1,6 +1,7 @@
 import { emit } from './physics.js';
 import { LAYOUTS } from './table.js';
 import { createTurntable, startTurntable, tickTurntable } from './turntable.js';
+import { createHand, startHand, tickHand, handOff } from './clock-hand.js';
 import { createTransition, startTransition, tickTransition } from './transition.js';
 import { createBoss, startBoss, tickBoss, bossTargetsOff } from './boss.js';
 
@@ -12,9 +13,15 @@ const RISE = 0.267;
 const DROP = 0.183;
 const DRUM_TIME = 1.2;
 
+const CENTERS = [
+  { start: startTurntable, tick: tickTurntable, cleared: (tt) => !tt.turning && tt.cards.every((c) => c.down) },
+  { start: startHand, tick: tickHand, cleared: (hd) => hd.done && hd.z <= 0 },
+];
+
 export function applySet(sim, n) {
   const st = sim.stage, layout = LAYOUTS[n];
   st.set = n;
+  st.table = st.tables[n];
   sim.bumpers = layout.bumpers;
   for (const [list, spots] of [[st.shutters, layout.shutters], [st.pistons, layout.pistons]]) {
     list.forEach((o, i) => {
@@ -72,7 +79,7 @@ export function attachStage(sim, set = 0) {
     pc.target = tg;
     sim.targets.push(tg);
   }
-  st.table = createTurntable(sim, st);
+  st.tables = [createTurntable(sim, st), createHand(sim, st)];
   st.boss = createBoss(sim, st);
   st.trans = createTransition();
   sim.listeners.push((e) => {
@@ -106,7 +113,7 @@ function startWave2(sim) {
 
 function startWave3(sim) {
   sim.stage.state = 'S3';
-  startTurntable(sim, sim.stage.table);
+  CENTERS[sim.stage.set].start(sim, sim.stage.table);
 }
 
 function startBossWave(sim) {
@@ -125,11 +132,12 @@ function startExit(sim) {
 
 export function jumpTo(sim, state, phase = 1) {
   const st = sim.stage;
-  for (const o of [...st.shutters, ...st.pistons, ...st.table.cards]) {
+  for (const o of [...st.shutters, ...st.pistons, ...st.tables[0].cards]) {
     o.want = 0;
     o.z = 0;
     o.target.solid = false;
   }
+  handOff(st.tables[1]);
   bossTargetsOff(st.boss);
   st.boss.mode = 'off';
   st.shots = [];
@@ -230,8 +238,9 @@ function tickStage(sim, dt) {
   }
   const tableOn = st.state === 'S3' || st.state === 'S3>S4' || st.state === 'S4';
   st.tableShow = Math.max(0, Math.min(1, st.tableShow + (tableOn ? dt : -dt) / 0.3));
-  tickTurntable(sim, st.table, dt, st.state === 'S3');
-  if (st.state === 'S3' && !st.table.turning && st.table.cards.every((c) => c.down)) advanceDrum(sim, 'S3>S4');
+  const center = CENTERS[st.set];
+  center.tick(sim, st.table, dt, st.state === 'S3');
+  if (st.state === 'S3' && center.cleared(st.table)) advanceDrum(sim, 'S3>S4');
   if (st.state === 'S3>S4' && sim.t - st.drumAt >= DRUM_TIME) {
     st.drum += 1;
     startBossWave(sim);

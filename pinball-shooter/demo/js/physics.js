@@ -260,7 +260,13 @@ function collideTargets(sim, b) {
     b.x += c.nx * c.depth;
     b.y += c.ny * c.depth;
     const vIn = Math.hypot(b.vx, b.vy);
-    const jn = resolve(b, c.nx, c.ny, { e: tg.e ?? 0.45, f: 0.05, svx: tg.svx || 0 });
+    let svx = tg.svx || 0, svy = 0;
+    if (tg.spin) {
+      svx = -tg.spin.w * (b.y - c.ny * b.r - tg.spin.y);
+      svy = tg.spin.w * (b.x - c.nx * b.r - tg.spin.x);
+    }
+    const jn = resolve(b, c.nx, c.ny, { e: tg.e ?? 0.45, f: 0.05, svx, svy, kick: tg.kick });
+    if (tg.onTouch) tg.onTouch(sim, c, jn);
     if (jn > 30 && tg.onHit) tg.onHit(sim, jn, vIn);
   }
 }

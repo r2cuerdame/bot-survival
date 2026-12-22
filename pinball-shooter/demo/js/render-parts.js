@@ -4,6 +4,7 @@ import { BOSS, COVER_HW, CORE_R } from './boss.js';
 import { sprite, frameOf, SHEETS } from './art.js';
 import { lamp, gearSpin, lift } from './render-kit.js';
 import { puff } from './render-steam.js';
+import { createClock } from './render-clock.js';
 
 const TAU = Math.PI * 2;
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
@@ -14,6 +15,7 @@ export function createParts(g, art) {
   const C = SHEETS.common;
   const put = (name, x, y, s) => sprite(g, set.sheet, F, name, x, y, s);
   const com = (name, x, y, s) => sprite(g, art.common.sheet, C, name, x, y, s);
+  const clock = createClock(g, put);
   const cog = (x, y, r, rot) => gearSpin(g, set.sheet, F.gear, x, y, r / 16, rot);
   const spin = (name, x, y, rot) => {
     g.save();
@@ -218,8 +220,11 @@ export function createParts(g, art) {
       for (const sh of st.shutters) rising('target', sh, t, st.state === 'S1');
       for (const pc of st.pistons) piston(pc, t, st.state === 'S2');
     },
-    table,
+    table(...a) {
+      (set.n === 1 ? table : clock.table)(...a);
+    },
     cards(st, t) {
+      if (set.n !== 1) return;
       for (const c of [...st.table.cards].sort((a, b) => a.y - b.y)) rising('card', c, t);
     },
     boss,

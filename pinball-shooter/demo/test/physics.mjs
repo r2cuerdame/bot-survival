@@ -201,7 +201,7 @@ for (const [name, state, phase] of [['S1', 'S1'], ['S2', 'S2'], ['S3', 'S3'], ['
       s.contactAt.flipper = s.t;
       sum.throws++;
     });
-    for (const e of sim.events) if (/^(shutter|piston|turret|turntable|boss|steam|scoop|wall|wait|led|shot\.graze)/.test(e.ev)) sum.events[e.ev] = (sum.events[e.ev] || 0) + 1;
+    for (const e of sim.events) if (/^(shutter|piston|turret|turntable|hand|boss|steam|scoop|wall|wait|led|shot\.graze)/.test(e.ev)) sum.events[e.ev] = (sum.events[e.ev] || 0) + 1;
   }
 }
 

@@ -62,7 +62,7 @@ export function tickTransition(sim, tr, swapSet) {
       emit(sim, 'wall.shutter.latch', 'W1');
       swapSet();
     }
-  } else if (tr.mode === 'swap' && age >= SWAP_TIME) {
+  } else if (tr.mode === 'swap' && age >= SWAP_TIME && !tr.hold) {
     tr.latched = false;
     setMode(sim, tr, 'open');
     emit(sim, 'wall.shutter.open', 'W1');
