@@ -20,9 +20,9 @@ export const FRICTION = { wall: 0.08, flipper: 0.2, arch: 0.02 };
 export const KICK = { bumper: 420, sling: 430, slingMin: 60 };
 
 export const BUMPERS = [
-  { id: 'BP01', x: 200, y: 520, r: 26, note: 0 },
-  { id: 'BP02', x: 340, y: 520, r: 26, note: 1 },
-  { id: 'BP03', x: 270, y: 600, r: 26, note: 2 },
+  { id: 'BP01', x: 140, y: 500, r: 26, note: 0 },
+  { id: 'BP02', x: 400, y: 500, r: 26, note: 1 },
+  { id: 'BP03', x: 340, y: 610, r: 26, note: 2 },
 ];
 
 export const RO1 = { id: 'RO1', x: 430, y: 110 };
