@@ -1,8 +1,7 @@
-import { BUMPERS, FLIPPER } from './table.js';
-import { SHUTTERS, PISTONS } from './stage.js';
+import { LAYOUTS, FLIPPER } from './table.js';
 
 const X = { PL: 507, GT: 507, RO1: 430, FL: FLIPPER.L.x, FR: FLIPPER.R.x, SL: 118, SR: 422, G1: 60, KS: 60, DR: 270, LED: 270 };
-for (const p of [...BUMPERS, ...SHUTTERS, ...PISTONS]) X[p.id] = p.x;
+const SPOTS = LAYOUTS.map((l) => Object.fromEntries([...l.bumpers, ...l.shutters, ...l.pistons].map((p) => [p.id, p.x])));
 
 const s01 = (jn, lo, hi) => Math.max(0, Math.min(1, (jn - lo) / (hi - lo)));
 
@@ -11,7 +10,7 @@ export const SILENT = new Set([
 ]);
 
 export function soundsFor(e, ctx = {}) {
-  const x = e.x ?? X[e.part] ?? 270;
+  const x = e.x ?? SPOTS[ctx.set || 0][e.part] ?? X[e.part] ?? 270;
   const one = (name, o = {}) => [{ name, x, s: 1, ...o }];
   const ev = e.ev;
   if (ev === 'plunger.pull') return one(ev, { hold: 'pull' });

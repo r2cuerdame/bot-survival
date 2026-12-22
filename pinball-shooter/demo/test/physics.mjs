@@ -3,6 +3,7 @@ import { attachStage, jumpTo } from '../js/stage.js';
 import { SCOOP } from '../js/transition.js';
 import { STEP, MAX_SPEED, FLIPPER, W, H, BALL_R } from '../js/table.js';
 
+const SET = +(process.env.SET || 0);
 const fails = [];
 const counts = { runs: 0, steps: 0 };
 
@@ -19,7 +20,7 @@ function monitor(sim, st, label) {
   if (sim.stage && sim.events.at(-1)?.ev === 'transitionLoss') return fail('transitionLoss', sim, label);
   if (![b.x, b.y, b.vx, b.vy].every(Number.isFinite)) return fail('nan', sim, label);
   if (b.x < 0 || b.x > W || b.y < -10) return fail('out', sim, label);
-  const pen = Math.max(penetration(b), targetPenetration(sim, b));
+  const pen = Math.max(penetration(b, sim.bumpers), targetPenetration(sim, b));
   if (pen > 0.5) return fail('tunnel', sim, label, `pen ${pen.toFixed(2)}`);
   for (const f of Object.values(sim.flippers)) {
     const p = flipperPose(f);
@@ -70,7 +71,7 @@ function launch(sim, power) {
 const routes = { R0: 0, R1: 0, R1miss: [] };
 for (let i = 0; i <= 30; i++) {
   const power = i / 30;
-  const sim = createSim();
+  const sim = createSim({ set: SET });
   launch(sim, power);
   run(sim, 6, `launch ${power.toFixed(3)}`);
   const evs = sim.events.map((e) => e.ev);
@@ -106,7 +107,7 @@ for (const side of (process.env.SKIP_FLIP ? [] : process.env.FLIP_SIDE ? [proces
       const speed = vi * 100;
       for (let di = 0; di < 14; di++) {
         const delay = di * 0.01;
-        const sim = createSim();
+        const sim = createSim({ set: SET });
         placeOnFlipper(sim, side, ratio, speed);
         const pressAt = Math.round(delay / STEP), releaseAt = pressAt + Math.round(0.25 / STEP);
         let minY = sim.ball.y, scoop = false;
@@ -136,8 +137,8 @@ const SOAK_SEEDS = +(process.env.SOAK_SEEDS || 20);
 const SOAK_SEC = +(process.env.SOAK_SEC || 60);
 for (let seed = 1; seed <= SOAK_SEEDS; seed++) {
   const r = rng(seed);
-  const sim = createSim();
-  attachStage(sim);
+  const sim = createSim({ set: SET });
+  attachStage(sim, SET);
   let next = { L: 0, R: 0, P: 0 };
   run(sim, SOAK_SEC, `soak seed ${seed}`, (s, i) => {
     const t = s.t;
@@ -173,8 +174,8 @@ for (const [name, state, phase] of [['S1', 'S1'], ['S2', 'S2'], ['S3', 'S3'], ['
   const sum = barrage[name] = { throws: 0, events: {} };
   for (let seed = 1; seed <= BARRAGE_SEEDS; seed++) {
     const r = rng(seed * 7919);
-    const sim = createSim();
-    attachStage(sim);
+    const sim = createSim({ set: SET });
+    attachStage(sim, SET);
     sim.ball.mode = 'drained';
     sim.ball.x = 270;
     sim.respawnAt = 1e9;
@@ -190,7 +191,7 @@ for (const [name, state, phase] of [['S1', 'S1'], ['S2', 'S2'], ['S3', 'S3'], ['
       for (let k = 0; k < 50; k++) {
         b.x = 60 + r() * 420;
         b.y = r() < 0.5 ? 60 + r() * 100 : 380 + r() * 60;
-        if (targetPenetration(s, b) <= 0 && penetration(b) <= 0 && Math.hypot(b.x - 270, b.y - 268) < 230) break;
+        if (targetPenetration(s, b) <= 0 && penetration(b, s.bumpers) <= 0 && Math.hypot(b.x - 270, b.y - 268) < 230) break;
       }
       const a = Math.atan2(230 - b.y, 270 + (r() - 0.5) * 180 - b.x);
       const v = r() * 1600;

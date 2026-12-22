@@ -5,12 +5,13 @@ import { makePlayer, rng } from './player.mjs';
 
 const SEEDS = +(process.env.SEEDS || 16);
 const FIRST = +(process.env.FIRST || 1);
+const SET = +(process.env.SET || 0);
 const LIMIT = +(process.env.LIMIT || 900);
 
 const rows = [];
 for (let seed = FIRST; seed < FIRST + SEEDS; seed++) {
   const sim = createSim();
-  const st = attachStage(sim);
+  const st = attachStage(sim, SET);
   const play = makePlayer(rng(seed));
   const enter = {};
   let prev = '';

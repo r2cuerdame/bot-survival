@@ -1,18 +1,10 @@
 import { emit } from './physics.js';
+import { LAYOUTS } from './table.js';
 import { createTurntable, startTurntable, tickTurntable } from './turntable.js';
 import { createTransition, startTransition, tickTransition } from './transition.js';
 import { createBoss, startBoss, tickBoss, bossTargetsOff } from './boss.js';
 
-export const SHUTTERS = [
-  { id: 'E1a', x: 170, y: 200 },
-  { id: 'E1b', x: 270, y: 170 },
-  { id: 'E1c', x: 370, y: 200 },
-];
 export const PISTON_HW = 25;
-export const PISTONS = [
-  { id: 'P1', n: 1, x: 180, y: 260, phase: 0 },
-  { id: 'P2', n: 2, x: 360, y: 260, phase: 1.25 },
-];
 const FIRE_EVERY = 2.5;
 const LOAD = 0.3;
 const SHOT_SPEED = 220;
@@ -20,14 +12,26 @@ const RISE = 0.267;
 const DROP = 0.183;
 const DRUM_TIME = 1.2;
 
-export function attachStage(sim) {
+export function applySet(sim, n) {
+  const st = sim.stage, layout = LAYOUTS[n];
+  st.set = n;
+  sim.bumpers = layout.bumpers;
+  for (const [list, spots] of [[st.shutters, layout.shutters], [st.pistons, layout.pistons]]) {
+    list.forEach((o, i) => {
+      o.x = o.target.x = spots[i].x;
+      o.y = o.target.y = spots[i].y;
+    });
+  }
+}
+
+export function attachStage(sim, set = 0) {
   const st = {
     state: 'S0', set: 0, score: 0, gauge: 0, gaugeShown: 0, drum: 0, drumFrom: 0, drumAt: -9,
-    shutters: SHUTTERS.map((s) => ({ ...s, z: 0, want: 0, hitAt: -9, dropAt: -9, down: false })),
+    shutters: LAYOUTS[0].shutters.map((s) => ({ ...s, z: 0, want: 0, hitAt: -9, dropAt: -9, down: false })),
     waveClears: 0,
     bossDowns: 0,
     tableShow: 0,
-    pistons: PISTONS.map((p) => ({ ...p, z: 0, want: 0, hp: 3, hitAt: -9, nextFire: 0, loading: false, firedAt: -9, broken: false })),
+    pistons: LAYOUTS[0].pistons.map((p) => ({ ...p, z: 0, want: 0, hp: 3, hitAt: -9, nextFire: 0, loading: false, firedAt: -9, broken: false })),
     shots: [],
   };
   sim.stage = st;
@@ -76,6 +80,7 @@ export function attachStage(sim) {
     if (e.ev.endsWith('.hit') && e.jn) st.score += e.ev.startsWith('bumper') ? 100 : e.ev.startsWith('sling') ? 30 : 0;
   });
   sim.tickers.push(tickStage);
+  applySet(sim, set);
   return st;
 }
 
@@ -237,7 +242,7 @@ function tickStage(sim, dt) {
     startExit(sim);
   }
   const done = tickTransition(sim, st.trans, () => {
-    st.set = 1 - st.set;
+    applySet(sim, (st.set + 1) % LAYOUTS.length);
     st.drum = 0;
     st.tableShow = 0;
     st.gauge = 0;

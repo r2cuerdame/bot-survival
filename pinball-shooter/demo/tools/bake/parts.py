@@ -22,7 +22,7 @@ def palette(n):
     if n == 1:
         THEME.update(trim=mat('trim1', '#1F6E78', 0, 0.3, 0.9), trim2=mat('trim1b', '#E8D2A4', 0, 0.3, 0.8), pipe=mat('copper'), cap='#F09A2C', band=mat('bandO', '#E8702A', 0, 0.45, 0.2), metal=mat('brass'), deck=mat('deck1', '#20343A', 0.35, 0.42, 0.35, bump=0.14, scale=0.55))
     else:
-        THEME.update(trim=mat('trim2', '#8C2136', 0, 0.3, 0.9), trim2=mat('trim2b', '#4FA79F', 0, 0.3, 0.8), pipe=mat('steel'), cap='#58C8BC', band=mat('bandT', '#EFE3C8', 0, 0.45, 0.2), metal=mat('steel'), deck=mat('deck2', '#3E1622', 0.35, 0.42, 0.35, bump=0.14, scale=0.55))
+        THEME.update(trim=mat('trim2', '#157047', 0, 0.3, 0.9), trim2=mat('trim2b', '#E9A23A', 0, 0.3, 0.8), pipe=mat('steel'), cap='#F3E6C6', band=mat('bandT', '#EFE3C8', 0, 0.45, 0.2), metal=mat('steel'), deck=mat('deck2', '#1B3A2C', 0.35, 0.42, 0.35, bump=0.14, scale=0.55))
 
 
 def floor(T, art, n):
@@ -85,7 +85,7 @@ def flange(x, y, r, z, vertical):
 
 def drum_face(n, i, ox=70, oy=120):
     A, B = mat('ironLite'), mat('iron')
-    cp = mat('copperDark', '#3E2A24', 0.6, 0.5, bump=0.08, scale=0.4) if n == 1 else mat('plum', '#4A2230', 0.5, 0.4, bump=0.08, scale=0.4)
+    cp = mat('copperDark', '#3E2A24', 0.6, 0.5, bump=0.08, scale=0.4) if n == 1 else mat('moss', '#1D3A2D', 0.5, 0.4, bump=0.08, scale=0.4)
     X = lambda v: ox + v
     Y = lambda v: oy + v
     if n == 2:
@@ -326,11 +326,6 @@ def vent(T):
     for s in (-1, 1):
         for t in (-1, 1):
             rivet(x + s * 17, y + t * 7, 1.6, 1.3)
-
-
-def slots(T):
-    for s in T['SHUTTERS']:
-        pass
 
 
 def fixed(T):

@@ -21,7 +21,7 @@ P.drum_face(n, {'S1': 0, 'S2': 1, 'S3': 2, 'S4': 3}[state[:2]])
 P.cabinet(T, n)
 for i, (x, y, t) in enumerate(((192, 706, '1'), (244, 718, '2'), (296, 718, '3'), (348, 706, 'F'))):
     P.insert(x, y, 15, t, lit=i < {'S1': 1, 'S2': 2, 'S3': 3, 'S4': 4}[state[:2]])
-for i, b in enumerate(T['BUMPERS']):
+for i, b in enumerate(T['LAYOUTS'][n - 1]['bumpers']):
     P.bumper_base(b, i)
     P.bumper_cap(b, lit=i == 1)
 for s in T['SLINGS']:
@@ -38,11 +38,11 @@ P.flipper(T, 'L', T['FLIPPER']['rest'])
 P.flipper(T, 'R', T['FLIPPER']['up'])
 use('moving')
 if state == 'S1':
-    for s in T['SHUTTERS']:
+    for s in T['LAYOUTS'][n - 1]['shutters']:
         P.slot(s['x'], s['y'], 23, 7)
         P.target(s['x'], s['y'], 23, 7)
 if state == 'S2':
-    for p in T['PISTONS']:
+    for p in T['LAYOUTS'][n - 1]['pistons']:
         P.piston(p, T['PISTON_HW'])
 if state[:2] == 'S4':
     P.turntable(T)

@@ -1,6 +1,6 @@
 import {
   W, H, BALL_R, GRAVITY, STEP, MAX_SPEED, ARCH, LANE, FLIPPER, E, FRICTION, KICK,
-  BUMPERS, RO1, DRAIN, PLUNGER, GATE, staticSegments,
+  LAYOUTS, RO1, DRAIN, PLUNGER, GATE, staticSegments,
 } from './table.js';
 
 const SEGS = staticSegments();
@@ -20,8 +20,9 @@ export function createSim(opts = {}) {
     respawnAt: 0,
     holdBall: false,
     stats: { launches: 0, drains: 0 },
-    bumperFlash: BUMPERS.map(() => 0),
-    bumperJn: BUMPERS.map(() => 0),
+    bumpers: LAYOUTS[opts.set || 0].bumpers,
+    bumperFlash: [0, 0, 0],
+    bumperJn: [0, 0, 0],
     slingFlash: { SL: 0, SR: 0 },
     contactAt: { flipper: 0 },
     targets: [],
@@ -194,7 +195,7 @@ function collideGate(sim, b) {
 }
 
 function collideBumpers(sim, b) {
-  BUMPERS.forEach((bp, i) => {
+  sim.bumpers.forEach((bp, i) => {
     const n = pushFrom(b, bp.x, bp.y, bp.r + b.r, 0, -1);
     if (!n) return;
     const vIn = Math.hypot(b.vx, b.vy);
@@ -319,14 +320,14 @@ export function advance(sim, seconds) {
   for (let i = 0; i < n; i++) step(sim);
 }
 
-export function penetration(b) {
+export function penetration(b, bumpers = LAYOUTS[0].bumpers) {
   let worst = 0;
   for (const s of SEGS) {
     const [cx, cy] = closest(b.x, b.y, s.ax, s.ay, s.bx, s.by);
     const d = Math.hypot(b.x - cx, b.y - cy);
     worst = Math.max(worst, b.r - d);
   }
-  for (const bp of BUMPERS) worst = Math.max(worst, bp.r + b.r - Math.hypot(b.x - bp.x, b.y - bp.y));
+  for (const bp of bumpers) worst = Math.max(worst, bp.r + b.r - Math.hypot(b.x - bp.x, b.y - bp.y));
   return worst;
 }
 

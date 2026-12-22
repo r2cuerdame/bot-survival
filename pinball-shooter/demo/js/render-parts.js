@@ -1,4 +1,4 @@
-import { BUMPERS, SLINGS, FLIPPER, GATE, PLUNGER, GAUGE, RO1, ARCH, LANE } from './table.js';
+import { SLINGS, FLIPPER, GATE, PLUNGER, GAUGE, RO1, ARCH, LANE } from './table.js';
 import { TABLE } from './turntable.js';
 import { BOSS, COVER_HW, CORE_R } from './boss.js';
 import { sprite, frameOf, SHEETS } from './art.js';
@@ -227,7 +227,7 @@ export function createParts(g, art) {
       for (const s of SLINGS) put(`sling${s.side}${t - (sim.slingFlash[s.id] || -9) < 0.12 ? 1 : 0}`, 0, 0);
     },
     bumpers(sim, t) {
-      BUMPERS.forEach((bp, i) => bumper(bp, sim.bumperFlash[i] ? t - sim.bumperFlash[i] : 9, sim.bumperJn[i]));
+      sim.bumpers.forEach((bp, i) => bumper(bp, sim.bumperFlash[i] ? t - sim.bumperFlash[i] : 9, sim.bumperJn[i]));
     },
     gate(sim, t) {
       com(`gate${frameOf(sim.gateAt ? Math.max(0, 1 - (t - sim.gateAt) / 0.27) : 0, 6)}`, GATE.b[0], GATE.b[1]);

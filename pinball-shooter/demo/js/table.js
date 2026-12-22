@@ -19,10 +19,21 @@ export const E = { wall: 0.4, flipper: 0.25, sling: 0.3, bumper: 0.6, gate: 0.2 
 export const FRICTION = { wall: 0.08, flipper: 0.2, arch: 0.02 };
 export const KICK = { bumper: 420, sling: 430, slingMin: 60 };
 
-export const BUMPERS = [
-  { id: 'BP01', x: 140, y: 500, r: 26, note: 0 },
-  { id: 'BP02', x: 400, y: 500, r: 26, note: 1 },
-  { id: 'BP03', x: 340, y: 610, r: 26, note: 2 },
+const bumpers = (pts) => pts.map(([x, y], i) => ({ id: `BP0${i + 1}`, x, y, r: 26, note: i }));
+const shutters = (pts) => pts.map(([x, y], i) => ({ id: `E1${'abc'[i]}`, x, y }));
+const pistons = (pts) => pts.map(([x, y], i) => ({ id: `P${i + 1}`, n: i + 1, x, y, phase: i * 1.25 }));
+
+export const LAYOUTS = [
+  {
+    bumpers: bumpers([[140, 500], [400, 500], [340, 610]]),
+    shutters: shutters([[170, 200], [270, 170], [370, 200]]),
+    pistons: pistons([[180, 260], [360, 260]]),
+  },
+  {
+    bumpers: bumpers([[110, 470], [430, 560], [200, 610]]),
+    shutters: shutters([[140, 250], [270, 200], [400, 250]]),
+    pistons: pistons([[150, 215], [380, 290]]),
+  },
 ];
 
 export const RO1 = { id: 'RO1', x: 430, y: 110 };

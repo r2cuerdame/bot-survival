@@ -164,7 +164,7 @@ export function createAudio(sim) {
   }
 
   sim.listeners.push((e) => {
-    const list = soundsFor(e);
+    const list = soundsFor(e, { set: sim.stage?.set });
     if (!list) {
       if (!au.missing.includes(e.ev)) au.missing.push(e.ev);
       return;
