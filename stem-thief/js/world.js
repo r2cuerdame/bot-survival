@@ -1,12 +1,12 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { MACHINES, MAP, H, START, STEMS, TUNE, W, rayLength } from './core.js';
-import { makeGuard, makeMachine, makeThief } from './figures.js';
+import { BOX, EXIT, H, HALL, HIDES, LOOT, MAP, PLACES, PLAYER_PIECE, START, TUNE, W, boxAt, inHall, rayLength } from './core.js';
+import { makeGuard, makeHide, makeOrgan, makeStand, makeThief } from './figures.js';
 
 export const COLORS = {
-  drums: 0xffa63d,
-  bass: 0xff4d86,
-  lead: 0x4fe3dc,
-  train: 0xdfe9ff,
+  clock: 0xffa63d,
+  glasses: 0x4fe3dc,
+  cage: 0xb6f05a,
+  musicbox: 0xff5f9a,
   danger: 0xff3a2e,
 };
 
@@ -21,7 +21,8 @@ function floorTexture() {
   for (let z = 0; z < H; z += 1) {
     for (let x = 0; x < W; x += 1) {
       const odd = (x + z) % 2;
-      g.fillStyle = odd ? '#2b2348' : '#221b3c';
+      const hall = inHall(x, z);
+      g.fillStyle = hall ? (odd ? '#3a2350' : '#1c1330') : odd ? '#3a3058' : '#2f274c';
       g.fillRect(x * s, z * s, s, s);
       for (let i = 0; i < 4; i += 1) {
         g.fillStyle = `rgba(${odd ? '150,120,210' : '110,90,180'},${0.03 + ((x * 7 + z * 13 + i * 5) % 5) * 0.012})`;
@@ -53,9 +54,10 @@ function floorTexture() {
     g.lineWidth = 1.5;
     g.strokeRect(x + 13, z + 11, w - 26, h - 22);
   };
-  carpet(4.4, 11, 6.6, 17);
-  carpet(1.6, 5.8, 9.4, 7.2 + 1);
-  carpet(3.1, 1.9, 7.9, 3);
+  carpet(4.4, 10, 6.6, 20);
+  carpet(1.6, 8.9, 9.4, 10.1);
+  carpet(1.3, 12.2, 2.7, 14.8);
+  carpet(8.3, 12.2, 9.7, 14.8);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
@@ -74,11 +76,8 @@ const glowFragment = `
 varying vec2 vP;
 uniform float uLoud;
 uniform float uBeat;
-uniform float uTrain;
 uniform vec3 uColor[3];
 uniform vec2 uPos[3];
-uniform float uOn[3];
-uniform vec2 uPlayer;
 void main() {
   vec2 t = fract(vP) - 0.5;
   float edge = max(abs(t.x), abs(t.y));
@@ -92,33 +91,12 @@ void main() {
   for (int i = 0; i < 3; i++) {
     float d = distance(floor(vP) + 0.5, uPos[i]);
     float wave = 0.5 + 0.5 * cos((d - fract(uBeat * 0.5) * 9.0) * 0.8);
-    float near = 1.0 / (1.0 + d * 0.16);
-    c += uColor[i] * uOn[i] * near * (0.42 + 0.85 * wave * wave + 0.35 * pulse);
+    float near = 1.0 / (1.0 + d * 0.2);
+    c += uColor[i] * near * (0.42 + 0.85 * wave * wave + 0.35 * pulse);
   }
-  float strip = smoothstep(0.35, 0.0, abs(fract(vP.y * 0.2 + vP.x * 0.05 - uBeat * 0.9) - 0.5)) ;
-  c += vec3(0.72, 0.84, 1.0) * uTrain * (0.3 + strip * 1.2);
   float hushLine = (line * 0.12 + gem * 0.1);
   vec3 q = vec3(0.16, 0.2, 0.55) * hushLine;
   gl_FragColor = vec4(mix(q, c * shape, uLoud), 1.0);
-}`;
-
-const footFragment = `
-varying vec2 vUv;
-uniform float uLeft;
-uniform float uLoud;
-uniform float uTime;
-void main() {
-  vec2 p = vUv * 2.0 - 1.0;
-  float r = length(p);
-  float a = atan(p.x, p.y) / 6.2831853 + 0.5;
-  float ring = smoothstep(0.7, 0.75, r) * smoothstep(0.96, 0.91, r);
-  float on = step(a, uLeft);
-  vec3 go = vec3(1.0, 0.95, 0.78) * (0.22 + on * 1.0);
-  float dash = step(0.42, fract(a * 12.0));
-  vec3 stop = vec3(1.0, 0.22, 0.2) * dash * (0.3 + 0.9 * step(1.0 - uLeft, a));
-  vec3 c = mix(stop, go, uLoud) * ring;
-  c += mix(vec3(0.35, 0.03, 0.05), vec3(0.5, 0.42, 0.25), uLoud) * smoothstep(0.75, 0.1, r) * 0.45;
-  gl_FragColor = vec4(c, 1.0);
 }`;
 
 const uvVertex = `
@@ -130,14 +108,24 @@ void main() {
 
 const noiseFragment = `
 varying vec2 vUv;
-uniform float uN;
+uniform float uR;
+uniform float uT;
+uniform float uHot;
+uniform float uSoon;
+uniform float uDamp;
 void main() {
-  float r = length(vUv * 2.0 - 1.0);
-  float front = 1.0 - uN * 0.75;
-  float ring = smoothstep(front - 0.12, front, r) * smoothstep(front + 0.02, front, r);
-  float edge = smoothstep(0.95, 0.975, r) * smoothstep(1.0, 0.985, r);
-  float fill = smoothstep(1.0, 0.0, r) * 0.12;
-  gl_FragColor = vec4(vec3(1.0, 0.32, 0.18) * (ring * 1.2 + edge * 0.8 + fill) * uN, 1.0);
+  vec2 p = (vUv * 2.0 - 1.0) * (max(uR, uSoon) + 0.15);
+  float d = length(p);
+  float a = atan(p.x, p.y) / 6.2831853 + 0.5;
+  float edge = smoothstep(uR - 0.11, uR - 0.05, d) * smoothstep(uR + 0.02, uR - 0.02, d);
+  float inside = smoothstep(uR, uR - 0.04, d);
+  float wave = pow(0.5 + 0.5 * cos((d - uT * 1.5) * 9.0), 5.0) * smoothstep(0.2, 0.6, d);
+  float fill = 0.1 + 0.16 * (d / uR) + wave * 0.17;
+  vec3 calm = mix(vec3(1.0, 0.86, 0.5), vec3(0.55, 0.75, 1.0), uDamp);
+  vec3 col = mix(calm, vec3(1.0, 0.2, 0.12), uHot);
+  float soon = smoothstep(uSoon - 0.08, uSoon - 0.03, d) * smoothstep(uSoon + 0.02, uSoon - 0.02, d) * step(0.45, fract(a * 26.0 + uT * 0.6)) * step(0.01, uSoon);
+  float k = edge * 0.95 + inside * fill * (0.75 + uHot * 0.7);
+  gl_FragColor = vec4(mix(col, vec3(1.0, 0.36, 0.6), step(k, soon)), max(k, soon * 0.95));
 }`;
 
 const fanVertex = `
@@ -204,13 +192,23 @@ export class World {
     this.lights();
     this.room();
     this.effects();
-    this.machines = {};
-    for (const s of STEMS) {
-      const m = makeMachine(s, COLORS[s], glowSprite);
-      m.group.position.set(MACHINES[s].x, 0, MACHINES[s].z);
+    this.stands = {};
+    for (const s of LOOT) {
+      const m = makeStand(s, COLORS[s], glowSprite);
+      m.group.position.set(PLACES[s].x, 0, PLACES[s].z);
       this.scene.add(m.group);
-      this.machines[s] = m;
+      this.stands[s] = m;
     }
+    this.organ = makeOrgan(0xffd27a, glowSprite);
+    this.organ.group.position.set(PLAYER_PIECE.x, 0, PLAYER_PIECE.z);
+    this.scene.add(this.organ.group);
+    this.hides = HIDES.map(([x, z]) => {
+      const h = makeHide(glowSprite);
+      h.group.position.set(x + 0.5, 0, z + 0.5);
+      h.at = [x, z];
+      this.scene.add(h.group);
+      return h;
+    });
     this.thief = makeThief(COLORS, glowSprite);
     this.scene.add(this.thief.group);
     this.guards = [0, 1, 2].map(() => {
@@ -222,7 +220,7 @@ export class World {
   }
 
   lights() {
-    this.scene.add(new THREE.HemisphereLight(0x8c8cff, 0x35152c, 1.15));
+    this.scene.add(new THREE.HemisphereLight(0x9a96ff, 0x4a2038, 1.6));
     const moon = new THREE.DirectionalLight(0xa9c1ff, 1.9);
     moon.position.set(-5, 15, 13);
     moon.target.position.set(W / 2, 0, H / 2);
@@ -231,22 +229,23 @@ export class World {
     const c = moon.shadow.camera;
     c.left = -9;
     c.right = 9;
-    c.top = 11;
-    c.bottom = -11;
+    c.top = 12.5;
+    c.bottom = -12.5;
     c.near = 1;
     c.far = 40;
     moon.shadow.bias = -0.0015;
     moon.shadow.normalBias = 0.03;
     this.scene.add(moon, moon.target);
-    this.lamps = {};
-    for (const s of STEMS) {
-      const l = new THREE.PointLight(COLORS[s], 14, 7, 1.6);
-      l.position.set(MACHINES[s].x + (s === 'bass' ? 0.8 : s === 'drums' ? -0.8 : 0), 1.7, MACHINES[s].z + (s === 'lead' ? 0.8 : 0.3));
-      this.lamps[s] = l;
+    this.hallLamp = new THREE.PointLight(0xffb070, 14, 9, 1.5);
+    this.hallLamp.position.set(5.5, 2, 2.8);
+    this.scene.add(this.hallLamp);
+    for (const [x, z, c] of [[5.5, 9, 0xff9a6a], [5.5, 17, 0x8fa4ff]]) {
+      const l = new THREE.PointLight(c, 13, 8, 1.4);
+      l.position.set(x, 2.4, z);
       this.scene.add(l);
     }
     this.alarm = new THREE.PointLight(COLORS.danger, 0, 12, 1.2);
-    this.alarm.position.set(5.5, 3, 8);
+    this.alarm.position.set(5.5, 3, 10);
     this.scene.add(this.alarm);
   }
 
@@ -323,7 +322,7 @@ export class World {
     const beam = new THREE.PlaneGeometry(1.1, 3.4);
     beam.applyMatrix4(new THREE.Matrix4().makeShear(0, 0, 0.35, 0, 0, 0));
     const mat = new THREE.MeshBasicMaterial({ color: 0x5f7dff, transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending, depthWrite: false });
-    for (const [x, z] of [[2.6, 3.2], [2.6, 8.9], [7.6, 9.2], [2.6, 14], [7.8, 3.4]]) {
+    for (const [x, z] of [[2.4, 9.2], [7.4, 8.4], [2.2, 17], [7.6, 17.4]]) {
       for (const o of [0, 1.25]) {
         const b = new THREE.Mesh(beam, mat);
         b.rotation.set(-Math.PI / 2, 0, -0.5);
@@ -339,7 +338,7 @@ export class World {
     this.door = new THREE.Group();
     this.leaves = [-1, 1].map((s) => {
       const hinge = new THREE.Group();
-      hinge.position.set(5.5 + s * 0.5, 0, 16.5);
+      hinge.position.set(5.5 + s * 0.5, 0, EXIT.z);
       const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.62, 0.1), wood);
       leaf.position.set(-s * 0.25, 0.31, 0);
       const knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), brass);
@@ -347,7 +346,7 @@ export class World {
       hinge.add(leaf, knob);
       this.door.add(hinge);
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.8, 0.22), brass);
-      post.position.set(5.5 + s * 0.57, 0.4, 16.5);
+      post.position.set(5.5 + s * 0.57, 0.4, EXIT.z);
       this.door.add(post);
       return { hinge, s };
     });
@@ -367,39 +366,35 @@ void main() {
 }`,
     }));
     this.way.rotation.x = -Math.PI / 2;
-    this.way.position.set(5.5, 0.03, 14.2);
+    this.way.position.set(5.5, 0.03, EXIT.z - 2.3);
     this.scene.add(this.door, this.way);
   }
 
   effects() {
-    this.glow = new THREE.Mesh(new THREE.PlaneGeometry(W - 2, H - 2), additive({
+    const [hw, hd] = [HALL.x1 - HALL.x0, HALL.z1 - HALL.z0];
+    this.glow = new THREE.Mesh(new THREE.PlaneGeometry(hw, hd), additive({
       uniforms: {
         uLoud: { value: 1 },
         uBeat: { value: 0 },
-        uTrain: { value: 0 },
-        uColor: { value: STEMS.map((s) => new THREE.Color(COLORS[s])) },
-        uPos: { value: STEMS.map((s) => new THREE.Vector2(MACHINES[s].x, MACHINES[s].z)) },
-        uOn: { value: [1, 1, 1] },
-        uPlayer: { value: new THREE.Vector2() },
+        uColor: { value: [0xffa63d, 0xff4d86, 0x4fe3dc].map((c) => new THREE.Color(c)) },
+        uPos: { value: [[5.5, 1.5], [1.5, 4.5], [9.5, 4.5]].map((q) => new THREE.Vector2(...q)) },
       },
       vertexShader: glowVertex,
       fragmentShader: glowFragment,
     }));
     this.glow.rotation.x = -Math.PI / 2;
-    this.glow.position.set(W / 2, 0.012, H / 2);
-    this.foot = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), additive({
-      uniforms: { uLeft: { value: 1 }, uLoud: { value: 1 }, uTime: { value: 0 } },
-      vertexShader: uvVertex,
-      fragmentShader: footFragment,
-    }));
-    this.foot.rotation.x = -Math.PI / 2;
-    this.wave = new THREE.Mesh(new THREE.PlaneGeometry(TUNE.noiseRadius * 2, TUNE.noiseRadius * 2), additive({
-      uniforms: { uN: { value: 0 } },
+    this.glow.position.set(HALL.x0 + hw / 2, 0.012, HALL.z0 + hd / 2);
+    this.ring = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), additive({
+      uniforms: { uR: { value: 0.4 }, uT: { value: 0 }, uHot: { value: 0 }, uSoon: { value: 0 }, uDamp: { value: 0 } },
       vertexShader: uvVertex,
       fragmentShader: noiseFragment,
+      blending: THREE.NormalBlending,
+      depthTest: false,
     }));
-    this.wave.rotation.x = -Math.PI / 2;
-    this.scene.add(this.glow, this.foot, this.wave);
+    this.ring.rotation.x = -Math.PI / 2;
+    this.ring.renderOrder = 1;
+    this.ring.frustumCulled = false;
+    this.scene.add(this.glow, this.ring);
     const n = 90;
     const pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i += 1) {
@@ -498,38 +493,24 @@ void main() {
 
   frame(sim, dt, now, mode) {
     const p = sim.player;
-    const cover = sim.cover || { loud: true, left: 1, span: 1 };
-    const none = !STEMS.some((s) => sim.present[s]);
-    const loud = mode === 'caught' ? 0 : mode === 'title' ? 0.8 : cover.loud ? 1 : 0;
+    const loud = mode === 'caught' ? 0 : mode === 'title' ? 0.8 : sim.music.loud ? 1 : 0;
     this.loudness += (loud - this.loudness) * Math.min(1, dt * (loud > this.loudness ? 22 : 14));
     const u = this.glow.material.uniforms;
     u.uLoud.value = this.loudness;
     u.uBeat.value = sim.beat;
-    u.uTrain.value = none ? 1 : 0;
-    STEMS.forEach((s, i) => {
-      const on = sim.present[s] ? 1 : 0;
-      u.uOn.value[i] += (on * 1.25 - u.uOn.value[i]) * Math.min(1, dt * 6);
-      const m = this.machines[s];
-      m.update(sim.beat, sim.present[s], cover.loud || mode === 'title', dt, now, sim.pull.stem === s ? sim.pull.t / TUNE.stealTime : 0);
-      const want = sim.present[s] ? 9 + 9 * this.loudness * (1 - (sim.beat % 1) * 0.5) : 0;
-      this.lamps[s].intensity += (want - this.lamps[s].intensity) * Math.min(1, dt * 12);
-    });
+    this.organ.update(sim.beat, sim.music.loud || mode === 'title');
+    this.hallLamp.intensity = 4 + 16 * this.loudness * (1 - (sim.beat % 1) * 0.4);
+    for (const s of LOOT) this.stands[s].update(!sim.stolen.includes(s) && mode !== 'title', dt, now, sim.pull.item === s ? sim.pull.t / TUNE.stealTime : 0);
+    for (const h of this.hides) h.update(p.hidden && Math.floor(p.x) === h.at[0] && Math.floor(p.z) === h.at[1], dt, now);
     this.thief.update(p, sim, dt, now, mode);
-    this.foot.visible = mode === 'play';
-    this.foot.position.set(p.x, 0.045, p.z);
-    const f = this.foot.material.uniforms;
-    f.uLoud.value = cover.loud ? 1 : 0;
-    f.uLeft.value = Math.min(1, cover.left / Math.min(4, cover.span || 1));
-    this.wave.position.set(p.x, 0.05, p.z);
-    this.wave.material.uniforms.uN.value = mode === 'play' ? p.noise : 0;
-    this.wave.visible = p.noise > 0.01;
+    this.noise(sim, dt, now, mode);
     sim.guards.forEach((g, i) => {
       const v = this.guards[i];
       v.update(g, sim.beat, now, dt);
       const asleep = g.mode === 'asleep';
-      v.fan.mesh.visible = !asleep;
+      v.fan.mesh.visible = !asleep && mode !== 'title';
       if (!asleep) {
-        this.updateFan(v.fan, g, sim.viewRange());
+        this.updateFan(v.fan, g, TUNE.viewRange);
         const c = v.fan.mesh.material.uniforms;
         const hot = Math.min(1, g.eye * 1.4);
         c.uC.value.setHex(g.mode === 'search' ? 0xff9a3a : 0xffdc8a).lerp(this.red || (this.red = new THREE.Color(COLORS.danger)), hot);
@@ -560,6 +541,25 @@ void main() {
     this.renderer.render(this.scene, this.camera);
   }
 
+  noise(sim, dt, now, mode) {
+    const p = sim.player;
+    const title = mode === 'title';
+    this.ring.visible = mode === 'play' || title;
+    if (!this.ring.visible) return;
+    const u = this.ring.material.uniforms;
+    const r = title ? 1.5 + 0.12 * Math.sin(now * 6.28) : p.noise;
+    let soon = 0;
+    if (sim.box === 'wind' && mode === 'play') soon = p.noise + BOX.loud * (p.hidden ? TUNE.hideMuffle : 1) * Math.min(1, (BOX.wind - boxAt(sim.time - sim.boxFrom).left) * 3);
+    const hot = title ? 0 : sim.guards.reduce((a, g) => Math.max(a, g.hears ? 0.55 + 0.45 * Math.min(1, g.ear) : 0), 0);
+    u.uR.value = r;
+    u.uT.value = now;
+    u.uSoon.value = soon;
+    u.uHot.value += (hot - u.uHot.value) * Math.min(1, dt * 14);
+    u.uDamp.value += ((p.hidden || (mode === 'play' && inHall(p.x, p.z) && sim.music.loud) ? 1 : 0) - u.uDamp.value) * Math.min(1, dt * 10);
+    this.ring.position.set(p.x, 0.05, p.z);
+    this.ring.scale.setScalar(Math.max(r, soon) + 0.15);
+  }
+
   moveCamera(p, dt, now, mode) {
     const cam = this.camera;
     const aspect = cam.aspect;
@@ -568,7 +568,7 @@ void main() {
     const at = this.wantAt || (this.wantAt = new THREE.Vector3());
     if (mode === 'title') {
       const wide = Math.min(1.5, 0.5 / aspect);
-      pos.set(6.3 + Math.sin(now * 0.3) * 0.3, 1.75, 20.2 + wide * 1.6);
+      pos.set(6.3 + Math.sin(now * 0.3) * 0.3, 1.95, START.z + 5.5 + wide * 1.6);
       at.set(5.5, 0.92, START.z);
     } else if (mode === 'caught' || mode === 'home') {
       const d = mode === 'home' ? 8.6 : 8;
@@ -576,7 +576,7 @@ void main() {
       pos.set(p.x + Math.sin(now * 0.4) * 0.5, d * (mode === 'home' ? 0.62 : 1.05), p.z + d * (mode === 'home' ? 1 : 0.8));
       at.set(p.x, -lift + 0.4, p.z);
     } else {
-      const width = 10.3 * Math.max(1, aspect / 0.6);
+      const width = 11.3 * Math.max(1, aspect / 0.6);
       const dist = width / 2 / (half * Math.min(aspect, 0.8));
       const tilt = 1.08;
       const x = W / 2 + (p.x - W / 2) * 0.12;
