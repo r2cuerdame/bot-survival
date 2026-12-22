@@ -179,7 +179,7 @@ function ring(g, x, y, r) {
 }
 
 function drawIntro(g) {
-  if (sim.stats.launches || sim.ball.mode !== 'lane') return;
+  if (sim.stats.launches || sim.ball.mode !== 'lane' || !render.art.sets[1] || !render.art.common) return;
   const dpr = view.scale / view.css;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const k = Math.max(0.8, Math.min(1.25, view.css / 0.72));

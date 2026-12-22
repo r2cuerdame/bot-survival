@@ -91,7 +91,7 @@ def make(n):
         circ(bp['x'], bp['y'], 36, s['deep'], s['c'], 2)
     d.polygon(P([(214, 762), (270, 688), (326, 762), (300, 762), (270, 722), (240, 762)]), fill=s['a'])
     d.polygon(P([(222, 786), (270, 736), (318, 786), (296, 786), (270, 760), (244, 786)]), fill=s['c'])
-    for y in (424,):
+    for y in ((424,) if n == 1 else ()):
         d.rectangle([22 * K, y * K, 494 * K, (y + 10) * K], fill=s['c'])
         d.rectangle([22 * K, (y + 3) * K, 494 * K, (y + 7) * K], fill=s['deep'])
     text(270, 836, 'KEEP THE FIRE' if n == 1 else 'WIND THE HOUR', 13, s['c'])

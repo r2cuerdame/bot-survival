@@ -4,28 +4,28 @@ export const PX = 2;
 const COMMON = ['fixed', 'common', 'wall'];
 const SET = ['stage', 'drum', 'lit', 'set'];
 
-async function image(name) {
+async function image(name, art) {
   const res = await fetch(`art/${name}.webp`);
   if (!res.ok) throw new Error(`art ${name} ${res.status}`);
-  return createImageBitmap(await res.blob());
+  const bmp = await createImageBitmap(await res.blob());
+  art.done += 1;
+  return bmp;
 }
 
 export function createArt() {
-  const art = { common: null, sets: {}, pending: {}, version: 0, errors: 0 };
+  const art = { common: null, sets: {}, pending: {}, done: 0, total: COMMON.length + SET.length, errors: 0 };
   const retry = (load, wait = 600) => load().catch(() => {
     art.errors += 1;
     return new Promise((r) => setTimeout(r, wait)).then(() => retry(load, Math.min(8000, wait * 2)));
   });
   const common = retry(async () => {
-    const [fixed, sheet, wall] = await Promise.all(COMMON.map(image));
+    const [fixed, sheet, wall] = await Promise.all(COMMON.map((k) => image(k, art)));
     art.common = { fixed, sheet, wall };
-    art.version += 1;
   });
   art.loadSet = (n) => {
     art.pending[n] ??= retry(async () => {
-      const [stage, drum, lit, sheet] = await Promise.all(SET.map((k) => image(k + n)));
+      const [stage, drum, lit, sheet] = await Promise.all(SET.map((k) => image(k + n, art)));
       art.sets[n] = { n, stage, drum, lit, sheet };
-      art.version += 1;
     });
     return art.pending[n];
   };

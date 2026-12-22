@@ -30,7 +30,7 @@ def common(T):
     def job(name, box, anchor, fn, floor=0, opaque=False, samples=64):
         out.append(dict(name=name, box=box, anchor=anchor, fn=fn, floor=floor, opaque=opaque, samples=samples))
     job('fixed', (0, 0, 540, 960), (0, 0), lambda: P.fixed(T), None, samples=128)
-    job('wall', (0, 0, 540, 860), (0, 0), P.shutter_wall, None, samples=96)
+    job('wall', (0, 0, 540, 920), (0, 0), P.shutter_wall, None, samples=96)
     for d in range(10):
         job(f'digit{d}', (300, 250, 360, 330), (330, 292), lambda d=d: P.digit(330, 292, d), 11.6)
     for side in 'LR':

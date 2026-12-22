@@ -619,11 +619,11 @@ def shutter_wall():
     D = mat('iron')
     for s in (0, 1):
         x0 = s * 270
-        box(x0 + 0.5, -10, x0 + 269.5, 900, -6, 0, D, 1.5)
+        box(x0 + 0.5, -10, x0 + 269.5, 940, -6, 0, D, 1.5)
         for k in range(12):
             a = x0 + 10 + k * 21
-            box(a, 14, a + 15, 860, -1, 5, I, 3)
-        for y in (6, 150, 420, 640, 790):
+            box(a, 14, a + 15, 930, -1, 5, I, 3)
+        for y in (6, 150, 420, 640, 790, 894):
             box(x0 + 3, y, x0 + 267, y + 18, 3, 9, mat('steelDark'), 1.6)
             for k in range(9):
                 screw(x0 + 14 + k * 30, y + 9, 9, 3, rot=k + y)

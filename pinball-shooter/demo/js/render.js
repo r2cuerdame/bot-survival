@@ -9,7 +9,7 @@ const DRUM = { x: 70, y: 120, w: 400, h: 240, turn: 1.05 };
 const INSERTS = [[192, 706], [244, 718], [296, 718], [348, 706]];
 const GRATES = [[12, 26, 52, 70], [12, 138, 52, 70], [336, 26, 52, 70], [336, 138, 52, 70]];
 const LIT = { x: 160, y: 680 };
-const WALL_H = 860;
+const WALL_H = 920;
 const DONE = { S0: 0, S1: 0, 'S1>S2': 1, S2: 1, 'S2>S3': 2, S3: 2, 'S3>S4': 3, S4: 3, S5: 4 };
 const SEG = [[0, 0, 1, 0], [1, 0, 1, 1], [1, 1, 1, 2], [0, 2, 1, 2], [0, 1, 0, 2], [0, 0, 0, 1], [0, 1, 1, 1]];
 const DIGIT = { 1: [1, 2], 2: [0, 1, 6, 4, 3] };
@@ -77,20 +77,47 @@ export function createRenderer(canvas) {
   const art = createArt();
   const parts = createParts(g, art);
   const shade = shadeStrip();
-  const cache = document.createElement('canvas');
-  const cg = cache.getContext('2d');
-  let key = '';
+  const bases = {};
+  const warmed = new Set();
 
   function base(set, view) {
     const w = Math.round(W * view.scale), h = Math.round(H * view.scale);
-    const k = `${set.n}:${w}x${h}:${!!art.common}`;
-    if (k === key) return;
-    key = k;
-    cache.width = w;
-    cache.height = h;
+    const have = bases[set.n];
+    if (have && have.width === w && have.height === h) return have;
+    const cv = have || document.createElement('canvas');
+    cv.width = w;
+    cv.height = h;
+    const cg = cv.getContext('2d');
     cg.imageSmoothingQuality = 'high';
     cg.drawImage(set.stage, 0, 0, w, h);
     cg.drawImage(art.common.fixed, 0, 0, w, h);
+    bases[set.n] = cv;
+    return cv;
+  }
+
+  function warm(view) {
+    const all = [art.common, ...Object.values(art.sets)].flatMap((s) => Object.values(s).filter((v) => v instanceof ImageBitmap));
+    const next = all.find((im) => !warmed.has(im));
+    if (next) {
+      warmed.add(next);
+      g.drawImage(next, 0, 0, 8, 8);
+      return;
+    }
+    const cold = Object.values(art.sets).find((s) => !bases[s.n]);
+    if (cold) g.drawImage(base(cold, view), 0, 0, 8, 8);
+  }
+
+  function loading(view) {
+    g.setTransform(view.scale, 0, 0, view.scale, view.ox, view.oy);
+    g.fillStyle = '#C89B3C';
+    g.font = '900 22px Impact, "Arial Narrow", sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('PINBALL SHOOTER', W / 2, 380);
+    g.fillStyle = '#2A2F37';
+    g.fillRect(W / 2 - 90, 404, 180, 6);
+    g.fillStyle = '#C89B3C';
+    g.fillRect(W / 2 - 90, 404, 180 * Math.min(1, art.done / art.total), 6);
   }
 
   function drum(set, pos, t) {
@@ -158,11 +185,11 @@ export function createRenderer(canvas) {
     const want = st.set + 1;
     if (!art.sets[want]) art.loadSet(want);
     const set = art.sets[want] || art.sets[1];
-    if (!set || !art.common) return;
+    if (!set || !art.common) return loading(view);
     if (st.state === 'S2' || want === 2) art.loadSet(3 - want);
     parts.use(set);
-    base(set, view);
-    g.drawImage(cache, view.ox, view.oy);
+    warm(view);
+    g.drawImage(base(set, view), view.ox, view.oy);
     g.setTransform(view.scale, 0, 0, view.scale, view.ox, view.oy);
     const p = st.state.includes('>') ? Math.min(1, (t - st.drumAt) / DRUM.turn) : 0;
     drum(set, st.drum + p * p * (3 - 2 * p), t);
