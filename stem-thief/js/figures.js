@@ -11,14 +11,6 @@ function mesh(geo, mat, x = 0, y = 0, z = 0, cast = true) {
   return m;
 }
 
-function core(color, glowSprite) {
-  const g = new THREE.Group();
-  const gem = mesh(new THREE.OctahedronGeometry(0.2, 0), std(color, { emissive: color, emissiveIntensity: 1.6, roughness: 0.2 }));
-  const halo = glowSprite(color, 1.7, 0.8);
-  g.add(gem, halo);
-  return { g, gem, halo };
-}
-
 function lightCone(color) {
   const m = new THREE.Mesh(
     new THREE.CylinderGeometry(0.25, 1.05, 3.2, 28, 1, true),
@@ -36,95 +28,214 @@ function lightCone(color) {
   return m;
 }
 
-export function makeMachine(kind, color, glowSprite) {
+export function makeOrgan(color, glowSprite) {
   const group = new THREE.Group();
   const glowMat = std(color, { emissive: color, emissiveIntensity: 1 });
   const wood = std(0x54263a, { roughness: 0.5 });
   const brass = BRASS();
-  const moving = [];
-  let top = 1.55;
-  if (kind === 'drums') {
-    group.add(mesh(new THREE.CylinderGeometry(0.56, 0.44, 0.62, 28), std(0xa8432f, { roughness: 0.35, metalness: 0.4 }), 0, 0.42, 0));
-    group.add(mesh(new THREE.TorusGeometry(0.56, 0.045, 10, 36).rotateX(Math.PI / 2), brass, 0, 0.73, 0));
-    group.add(mesh(new THREE.TorusGeometry(0.46, 0.04, 10, 36).rotateX(Math.PI / 2), brass, 0, 0.14, 0));
-    const skin = mesh(new THREE.CylinderGeometry(0.53, 0.53, 0.03, 28), std(0xffe6c2, { emissive: color, emissiveIntensity: 0.4 }), 0, 0.75, 0);
-    group.add(skin);
-    moving.push({ skin });
-    for (const s of [-1, 1]) {
-      const arm = new THREE.Group();
-      arm.position.set(s * 0.52, 1.15, -0.3);
-      const rod = mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.62, 8).rotateX(Math.PI / 2), brass, 0, 0, 0.3);
-      const head = mesh(new THREE.SphereGeometry(0.11, 14, 10), std(0xf3d9b0), 0, 0, 0.6);
-      arm.add(rod, head);
-      arm.rotation.y = -s * 0.5;
-      group.add(arm, mesh(new THREE.CylinderGeometry(0.03, 0.05, 1.15, 8), brass, s * 0.52, 0.58, -0.3));
-      moving.push({ arm, s });
-    }
-    top = 1.75;
-  } else if (kind === 'bass') {
-    group.add(mesh(new THREE.BoxGeometry(0.86, 0.42, 0.86), wood, 0, 0.21, 0));
-    group.add(mesh(new THREE.BoxGeometry(0.92, 0.06, 0.92), brass, 0, 0.43, 0));
-    const disc = mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.04, 28), std(0x100b1c, { roughness: 0.25 }), 0, 0.49, 0);
-    const tag = mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.05, 18), glowMat, 0, 0.5, 0);
-    group.add(disc, tag);
-    const pts = [];
-    for (let i = 0; i <= 14; i += 1) {
-      const t = i / 14;
-      pts.push(new THREE.Vector2(0.05 + 0.5 * t ** 2.6, t * 0.95));
-    }
-    const horn = mesh(new THREE.LatheGeometry(pts, 32), std(0xe0a349, { roughness: 0.25, metalness: 0.7, side: THREE.DoubleSide, emissive: 0x51172c }), -0.22, 0.75, -0.15);
-    horn.rotation.set(0.75, 0, -0.85);
-    const mouth = glowSprite(color, 1.1, 0.7);
-    mouth.position.set(0.4, 1.35, 0.35);
-    group.add(horn, mouth, mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.4, 8), brass, -0.24, 0.62, -0.18));
-    moving.push({ horn, mouth, disc });
-    top = 1.95;
-  } else {
-    group.add(mesh(new THREE.BoxGeometry(1.7, 0.34, 0.8), wood, 0, 0.17, 0));
-    group.add(mesh(new THREE.BoxGeometry(1.76, 0.06, 0.86), brass, 0, 0.36, 0));
-    for (let i = 0; i < 9; i += 1) {
-      const h = 0.45 + 0.55 * Math.sin(((i + 1) / 10) * Math.PI);
-      const x = (i - 4) * 0.18;
-      const pipe = mesh(new THREE.CylinderGeometry(0.07, 0.07, h, 12), brass, x, 0.38 + h / 2, -0.12);
-      const cap = mesh(new THREE.SphereGeometry(0.075, 12, 8), glowMat, x, 0.42 + h, -0.12);
-      group.add(pipe, cap);
-      moving.push({ cap, y: 0.42 + h, i });
-    }
-    top = 1.95;
+  group.add(mesh(new THREE.BoxGeometry(1.7, 0.34, 0.8), wood, 0, 0.17, 0));
+  group.add(mesh(new THREE.BoxGeometry(1.76, 0.06, 0.86), brass, 0, 0.36, 0));
+  const caps = [];
+  for (let i = 0; i < 9; i += 1) {
+    const h = 0.45 + 0.55 * Math.sin(((i + 1) / 10) * Math.PI);
+    const x = (i - 4) * 0.18;
+    const cap = mesh(new THREE.SphereGeometry(0.085, 12, 8), glowMat, x, 0.42 + h, -0.12);
+    group.add(mesh(new THREE.CylinderGeometry(0.07, 0.07, h, 12), brass, x, 0.38 + h / 2, -0.12), cap);
+    caps.push({ cap, y: 0.42 + h, i });
   }
-  const c = core(color, glowSprite);
-  c.g.position.y = top;
+  const halo = glowSprite(color, 3, 0.4);
+  halo.position.set(0, 1, 0.3);
+  group.add(halo);
+  return {
+    group,
+    update(beat, loud) {
+      const hit = loud ? (1 - (beat % 1)) ** 3 : 0;
+      glowMat.emissiveIntensity = loud ? 0.6 + 1.6 * hit : 0.05;
+      halo.material.opacity = loud ? 0.3 + hit * 0.4 : 0;
+      for (const c of caps) c.cap.position.y = c.y + (loud ? 0.18 * Math.max(0, Math.sin((beat * 2 - c.i * 0.45) * Math.PI)) : 0);
+    },
+  };
+}
+
+const ITEMS = {
+  clock(g, color) {
+    const wood = std(0x9a4a2a, { roughness: 0.4, emissive: 0x2a1006 });
+    const brass = BRASS();
+    g.add(mesh(new THREE.BoxGeometry(0.5, 0.42, 0.24), wood, 0, 0.27, 0));
+    g.add(mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.24, 24, 1, false, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2).rotateZ(Math.PI), wood, 0, 0.48, 0));
+    g.add(mesh(new THREE.BoxGeometry(0.62, 0.07, 0.32), brass, 0, 0.04, 0));
+    g.add(mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.03, 24).rotateX(Math.PI / 2), std(0xfff0cf, { emissive: color, emissiveIntensity: 0.35 }), 0, 0.46, 0.13));
+    const hands = [0.15, 0.1].map((l) => {
+      const h = mesh(new THREE.BoxGeometry(0.03, l, 0.015).translate(0, l / 2, 0), std(0x1c1020), 0, 0.46, 0.155);
+      g.add(h);
+      return h;
+    });
+    const bells = [-1, 1].map((s) => {
+      const b = mesh(new THREE.SphereGeometry(0.1, 14, 8, 0, 6.3, 0, 1.6), brass, s * 0.15, 0.7, 0);
+      b.rotation.z = -s * 0.4;
+      g.add(b);
+      return b;
+    });
+    return (now) => {
+      const tick = Math.floor(now);
+      const f = Math.min(1, (now % 1) * 8);
+      hands[0].rotation.z = -(tick + f) * 0.52;
+      hands[1].rotation.z = -now * 0.05 - 1;
+      g.rotation.z = (tick % 2 ? 1 : -1) * 0.09 * (2 * f - 1);
+      for (const b of bells) b.scale.setScalar(1 + 0.12 * (1 - f));
+    };
+  },
+  glasses(g, color) {
+    const brass = BRASS();
+    g.add(mesh(new THREE.CylinderGeometry(0.36, 0.3, 0.05, 28), brass, 0, 0.05, 0));
+    const pts = [[0.1, 0], [0.1, 0.02], [0.018, 0.04], [0.018, 0.2], [0.09, 0.27], [0.12, 0.36], [0.1, 0.46]].map(([x, y]) => new THREE.Vector2(x, y));
+    const geo = new THREE.LatheGeometry(pts, 18);
+    const glass = std(0xc8fbff, { roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.72, side: THREE.DoubleSide, emissive: color, emissiveIntensity: 0.45 });
+    const wine = std(0xff5a7a, { emissive: 0x9a1230, emissiveIntensity: 0.8 });
+    const cups = [[-0.17, 0.08], [0.17, 0.08], [0, -0.17]].map(([x, z], i) => {
+      const c = new THREE.Group();
+      c.position.set(x, 0.07, z);
+      c.add(mesh(geo, glass), mesh(new THREE.CylinderGeometry(0.105, 0.085, 0.07, 16), i === 1 ? std(0xffd56a, { emissive: 0x8a5a10 }) : wine, 0, 0.31, 0, false));
+      g.add(c);
+      return c;
+    });
+    return (now, shake) => cups.forEach((c, i) => {
+      c.rotation.z = Math.sin(now * 23 + i * 2) * 0.16 * shake;
+      c.rotation.x = Math.sin(now * 19 + i * 3) * 0.12 * shake;
+    });
+  },
+  cage(g, color) {
+    const brass = BRASS();
+    g.add(mesh(new THREE.CylinderGeometry(0.3, 0.32, 0.08, 24), brass, 0, 0.05, 0));
+    const wire = new THREE.TorusGeometry(0.28, 0.014, 6, 28, Math.PI);
+    for (let i = 0; i < 5; i += 1) {
+      const w = mesh(wire, brass, 0, 0.36, 0);
+      w.rotation.y = (i / 5) * Math.PI;
+      g.add(w);
+    }
+    for (let i = 0; i < 10; i += 1) {
+      const a = (i / 10) * Math.PI * 2;
+      g.add(mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.3, 5), brass, Math.cos(a) * 0.28, 0.22, Math.sin(a) * 0.28));
+    }
+    g.add(mesh(new THREE.TorusGeometry(0.06, 0.018, 8, 16), brass, 0, 0.71, 0));
+    const bird = new THREE.Group();
+    const feather = std(color, { emissive: color, emissiveIntensity: 0.55 });
+    const beak = mesh(new THREE.ConeGeometry(0.04, 0.1, 8).rotateX(Math.PI / 2), std(0xff8a2a, { emissive: 0x6a2a00 }), 0, 0.16, 0.13);
+    const wings = [-1, 1].map((s) => {
+      const w = mesh(new THREE.SphereGeometry(0.075, 10, 8), feather, s * 0.11, 0.05, -0.02);
+      w.scale.set(0.45, 1, 1.3);
+      return w;
+    });
+    bird.add(mesh(new THREE.SphereGeometry(0.12, 14, 10), feather, 0, 0.05, 0), mesh(new THREE.SphereGeometry(0.085, 14, 10), feather, 0, 0.17, 0.04), beak, ...wings);
+    for (const s of [-1, 1]) bird.add(mesh(new THREE.SphereGeometry(0.018, 6, 6), std(0x140c26), s * 0.05, 0.19, 0.11));
+    bird.position.y = 0.2;
+    g.add(bird);
+    return (now, shake) => {
+      const hop = Math.max(0, Math.sin(now * 5)) ** 6 + shake * Math.abs(Math.sin(now * 17));
+      bird.position.y = 0.2 + hop * 0.08;
+      bird.rotation.y = Math.sin(now * 1.7) * 0.7;
+      wings.forEach((w, i) => {
+        w.rotation.z = (i ? 1 : -1) * hop * 0.9;
+      });
+      beak.scale.y = 1 + hop * 0.8;
+    };
+  },
+  musicbox(g, color) {
+    const wood = std(0x7a1f4a, { roughness: 0.4, emissive: 0x2a0818 });
+    const brass = BRASS();
+    g.add(mesh(new THREE.BoxGeometry(0.56, 0.26, 0.42), wood, 0, 0.17, 0));
+    g.add(mesh(new THREE.BoxGeometry(0.6, 0.05, 0.46), brass, 0, 0.31, 0));
+    const lid = mesh(new THREE.BoxGeometry(0.56, 0.05, 0.42).translate(0, 0, 0.21), wood, 0, 0.33, -0.23);
+    lid.rotation.x = -1.95;
+    g.add(lid);
+    const dancer = new THREE.Group();
+    const pink = std(0xffd0e0, { emissive: color, emissiveIntensity: 0.6 });
+    dancer.add(mesh(new THREE.ConeGeometry(0.15, 0.09, 18), pink, 0, 0.13, 0), mesh(new THREE.CapsuleGeometry(0.035, 0.1, 4, 10), pink, 0, 0.21, 0), mesh(new THREE.SphereGeometry(0.05, 12, 8), std(0xfff1dc, { emissive: 0x5a4a30 }), 0, 0.33, 0), mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.12, 6), brass, 0, 0.05, 0));
+    dancer.position.y = 0.33;
+    const crank = new THREE.Group();
+    crank.position.set(0.32, 0.18, 0);
+    crank.add(mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.12, 6).rotateZ(Math.PI / 2), brass, 0, 0, 0), mesh(new THREE.BoxGeometry(0.03, 0.16, 0.03), brass, 0.06, 0.07, 0), mesh(new THREE.SphereGeometry(0.04, 10, 8), std(0xfff1dc), 0.09, 0.15, 0));
+    g.add(dancer, crank);
+    return (now, shake, phase) => {
+      const speed = phase === 'ring' ? 7 : phase === 'wind' ? 0 : 1.2;
+      dancer.rotation.y += speed * 0.016;
+      crank.rotation.x += (phase === 'wind' ? -16 : phase === 'ring' ? 6 : 0.6) * 0.016;
+      dancer.position.y = 0.33 + (phase === 'ring' ? Math.abs(Math.sin(now * 7)) * 0.07 : 0);
+      g.rotation.z = phase === 'wind' ? Math.sin(now * 45) * 0.06 : 0;
+    };
+  },
+};
+
+export function makeItem(kind, color) {
+  const group = new THREE.Group();
+  return { group, update: ITEMS[kind](group, color) };
+}
+
+export function makeStand(kind, color, glowSprite) {
+  const group = new THREE.Group();
+  const brass = BRASS();
+  group.add(mesh(new THREE.BoxGeometry(0.86, 0.14, 0.86), std(0x2d1a45), 0, 0.07, 0));
+  group.add(mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.42, 20), std(0x7a2a50, { roughness: 0.5 }), 0, 0.34, 0));
+  group.add(mesh(new THREE.CylinderGeometry(0.43, 0.4, 0.07, 24), brass, 0, 0.58, 0));
+  const item = makeItem(kind, color);
+  item.group.scale.setScalar(1.25);
+  item.group.position.y = 0.61;
   const cone = lightCone(color);
-  group.add(c.g, cone);
+  cone.position.y = 2;
+  const halo = glowSprite(color, 2.1, 0.5);
+  halo.position.y = 1;
+  group.add(item.group, cone, halo);
   let alive = 1;
   return {
     group,
-    top,
-    core: c,
-    update(beat, on, loud, dt, now, pull) {
+    update(on, dt, now, pull) {
       alive += ((on ? 1 : 0) - alive) * Math.min(1, dt * 5);
-      const f = beat % 1;
-      const hit = on && loud ? (1 - f) ** 3 : 0;
-      c.g.visible = on;
-      c.gem.rotation.y = now * 1.6;
-      c.g.position.y = top + Math.sin(now * 2) * 0.05 - pull * 0.35;
-      c.g.position.x = pull ? Math.sin(now * 55) * 0.03 * pull : 0;
-      c.g.scale.setScalar(1 + hit * 0.25 + pull * 0.3);
-      cone.material.uniforms.uA.value = alive * (0.13 + 0.12 * hit + pull * 0.35);
-      glowMat.emissiveIntensity = alive * (0.5 + 1.6 * hit);
-      for (const m of moving) {
-        if (m.arm) {
-          const phase = (beat * 0.5 + (m.s > 0 ? 0.5 : 0)) % 1;
-          m.arm.rotation.x = on && loud ? 0.5 - Math.min(1, Math.abs(phase - 0.0) * 3) * 0.95 : -0.35;
-        }
-        if (m.skin) m.skin.material.emissiveIntensity = alive * (0.2 + hit * 1.2);
-        if (m.horn) {
-          m.horn.scale.setScalar(1 + hit * 0.16);
-          m.mouth.material.opacity = alive * (0.25 + hit * 0.7);
-          if (on && loud) m.disc.rotation.y -= dt * 3;
-        }
-        if (m.cap) m.cap.position.y = m.y + (on && loud ? 0.16 * Math.max(0, Math.sin((beat * 2 - m.i * 0.45) * Math.PI)) : 0);
-      }
+      item.group.visible = on;
+      item.group.position.y = 0.61 + pull * 0.25;
+      item.group.position.x = Math.sin(now * 55) * 0.03 * pull;
+      item.update(now, pull, 'rest');
+      cone.material.uniforms.uA.value = alive * (0.24 + 0.05 * Math.sin(now * 2.4) + pull * 0.35);
+      halo.material.opacity = alive * (0.4 + 0.12 * Math.sin(now * 2.4) + pull * 0.3);
+    },
+  };
+}
+
+function drape(from, span) {
+  const n = 40;
+  const pos = [];
+  const idx = [];
+  for (let i = 0; i <= n; i += 1) {
+    const a = from + (i / n) * span;
+    const r = 0.47 + Math.sin(a * 15) * 0.03;
+    for (const y of [0.02, 1.05]) pos.push(Math.sin(a) * r * (y > 1 ? 0.97 : 1.03), y, Math.cos(a) * r * (y > 1 ? 0.97 : 1.03));
+    if (i < n) idx.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+export function makeHide(glowSprite) {
+  const group = new THREE.Group();
+  const red = std(0xb3243f, { roughness: 0.85, side: THREE.DoubleSide, emissive: 0x3a0814 });
+  const brass = BRASS();
+  const back = mesh(drape(0.95, Math.PI * 2 - 1.9), red);
+  const front = mesh(drape(-0.95, 1.9), red);
+  const rail = mesh(new THREE.TorusGeometry(0.47, 0.035, 10, 36).rotateX(Math.PI / 2), brass, 0, 1.07, 0);
+  const mat = mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.02, 28), std(0x3f6bb0, { emissive: 0x1a3a78, emissiveIntensity: 0.9 }), 0, 0.012, 0, false);
+  const halo = glowSprite(0x6fa8ff, 1.5, 0.35);
+  halo.position.y = 0.25;
+  group.add(back, front, rail, mat, halo);
+  let shut = 0;
+  return {
+    group,
+    update(inside, dt, now) {
+      shut += ((inside ? 1 : 0) - shut) * Math.min(1, dt * 11);
+      front.rotation.y = (1 - shut) * 2.4;
+      front.scale.setScalar(0.94 + shut * 0.07);
+      halo.material.opacity = (1 - shut) * (0.32 + 0.1 * Math.sin(now * 2));
     },
   };
 }
@@ -188,12 +299,14 @@ export function makeThief(colors, glowSprite) {
   const knot = mesh(new THREE.ConeGeometry(0.07, 0.13, 10), std(0xb07a45), 0, 0.18, 0);
   bag.add(sack, knot);
   const loot = {};
-  for (const s of Object.keys(colors)) {
-    if (s === 'train' || s === 'danger') continue;
-    const o = glowSprite(colors[s], 0.62, 0.95);
-    o.visible = false;
-    bag.add(o);
-    loot[s] = o;
+  const seats = { clock: [-0.17, 0.3, -0.02], glasses: [0.17, 0.3, -0.02], cage: [-0.05, 0.42, -0.22], musicbox: [0.13, 0.2, -0.3] };
+  for (const s of Object.keys(seats)) {
+    const it = makeItem(s, colors[s]);
+    it.group.scale.setScalar(0.62);
+    it.group.position.set(...seats[s]);
+    it.group.visible = false;
+    bag.add(it.group);
+    loot[s] = it;
   }
   rig.add(body, head, tail, bag, ...feet, ...arms);
   const lamp = new THREE.PointLight(0xffe2b0, 1.1, 2.6, 1.6);
@@ -215,11 +328,12 @@ export function makeThief(colors, glowSprite) {
       let d = Math.atan2(Math.sin(angle - rig.rotation.y), Math.cos(angle - rig.rotation.y));
       rig.rotation.y += d * Math.min(1, dt * (caught || home ? 7 : 20));
       const go = mode === 'play' && p.moving;
+      const quick = p.gait === 'fast' ? 1 : 0.45;
       lean += ((go ? 1 : 0) - lean) * Math.min(1, dt * 14);
       const w = p.walk * 5.2;
       const beatBob = Math.abs(Math.sin(sim.beat * Math.PI)) * (home ? 0.14 : 0.025);
-      rig.position.y = lean * Math.abs(Math.sin(w)) * 0.09 + beatBob;
-      rig.rotation.x = lean * 0.16;
+      rig.position.y = lean * Math.abs(Math.sin(w)) * 0.09 * quick + beatBob;
+      rig.rotation.x = lean * (p.gait === 'fast' ? 0.2 : 0.05);
       rig.scale.set(1.18 + lean * 0.03 * Math.sin(w * 2), 1.18 - (go ? 0 : 0.03 * Math.sin(now * 3)), 1.18);
       feet.forEach((f, i) => {
         const a = Math.sin(w + i * Math.PI) * lean;
@@ -241,14 +355,19 @@ export function makeThief(colors, glowSprite) {
       if (blink < -0.1) blink = 1.5 + Math.random() * 3;
       const wide = caught ? 1.5 : 1;
       eyes.forEach((e, i) => e.scale.set(i % 2 ? 1 : wide, blink < 0 && !caught ? 0.1 : i % 2 ? 1 : wide, i % 2 ? 2.4 * (wide - 1) + 1 : wide));
-      const n = sim.stolen.length;
-      sack.scale.setScalar(0.85 + n * 0.22);
-      knot.position.y = 0.15 + n * 0.035;
-      sim.stolen.forEach((s, i) => {
-        const a = now * 1.8 + (i * 6.283) / Math.max(1, n);
-        loot[s].position.set(Math.cos(a) * 0.19, 0.12 + Math.sin(a * 1.3) * 0.08, Math.sin(a) * 0.12 - 0.04);
-      });
-      for (const s of Object.keys(loot)) loot[s].visible = sim.stolen.includes(s);
+      const held = title ? Object.keys(loot) : sim.stolen;
+      const n = held.length;
+      sack.scale.setScalar(0.85 + n * 0.16);
+      knot.position.y = 0.15 + n * 0.03;
+      knot.visible = !n;
+      const shake = !go ? (title ? 0.3 : 0.05) : p.gait === 'fast' ? 1 : 0.35;
+      for (const s of Object.keys(loot)) {
+        loot[s].group.visible = held.includes(s);
+        if (loot[s].group.visible) loot[s].update(now, shake, title ? 'rest' : sim.box);
+      }
+      bag.rotation.z = Math.sin(w) * 0.12 * lean;
+      const low = p.hidden && mode === 'play' ? 0.86 : 1;
+      rig.scale.multiplyScalar(low);
     },
   };
 }
@@ -300,7 +419,7 @@ export function makeGuard(glowSprite) {
       group.position.set(g.x, 0, g.z);
       rig.rotation.y = g.angle;
       const asleep = g.mode === 'asleep';
-      const alert = g.mode === 'search' || g.ear > 0.4;
+      const alert = g.mode === 'search' || g.ear > 0.3;
       arm.rotation.z = asleep ? 0.5 : alert ? Math.sin(beat * Math.PI * 2) * 0.55 : Math.sin(beat * Math.PI) * 0.42;
       perk += ((alert ? 1 : 0) - perk) * Math.min(1, dt * 12);
       ears.forEach((e, i) => e.scale.setScalar(1 + perk * 0.65 + (i ? 1 : -1) * perk * 0.1 * Math.sin(now * 30)));

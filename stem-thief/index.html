@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#07061a">
-<title>STEM THIEF</title>
+<title>STEM THIEF : 시끄러운 보물</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23140c26'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23ffa63d' stroke-width='4'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23f3dfb4'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -17,8 +17,8 @@
 <section id="title" class="sheet">
   <h1><span>STEM</span><span>THIEF</span></h1>
   <div class="foot">
-    <p class="lead">음악이 울릴 때만 걸어라</p>
-    <p>악기를 훔칠수록 노래가 비고,<br>발소리를 가려 줄 소리도 사라진다.</p>
+    <p class="lead">훔친 물건이 소리를 낸다</p>
+    <p>많이 들수록 내 소리가 커지고,<br>경비는 그 소리를 듣고 온다.</p>
     <button id="start" class="ticket">잠입 시작</button>
   </div>
 </section>
@@ -36,14 +36,14 @@
 <section id="home" class="sheet">
   <div class="prize">
     <canvas id="disc" width="360" height="360"></canvas>
-    <p class="score"><b id="count">0</b><span>/ 3</span></p>
+    <p class="score"><b id="count">0</b><span>/ 4</span></p>
   </div>
   <div class="foot">
-    <p class="lead">오늘 밤 훔친 곡 <em id="fresh">새 기록</em></p>
+    <p class="lead">오늘 밤 훔친 물건 <em id="fresh">새 기록</em></p>
     <p id="line"></p>
     <dl>
       <div><dt>걸린 시간</dt><dd id="time"></dd></div>
-      <div><dt>들린 발소리</dt><dd id="heard"></dd></div>
+      <div><dt>소리를 들킨 횟수</dt><dd id="heard"></dd></div>
       <div><dt>최고 기록</dt><dd id="best"></dd></div>
     </dl>
     <button id="again" class="ticket">한 번 더 훔치기</button>

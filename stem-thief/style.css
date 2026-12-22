@@ -38,10 +38,10 @@ button { font: inherit; border: 0; color: inherit; background: none; cursor: poi
 .knob { position: fixed; right: 12px; top: calc(var(--safe-top) + 19px); width: 48px; height: 48px; border-radius: 50%; background: radial-gradient(circle at 38% 30%, #ffe0a0, #b8752f 60%, #5e3416); box-shadow: 0 4px 10px rgba(0, 0, 0, .55), inset 0 0 0 5px rgba(26, 15, 44, .85); display: none; align-items: center; justify-content: center; gap: 5px; }
 .knob.on { display: flex; }
 .knob i { width: 5px; height: 15px; background: #2a1030; }
-.prize { position: relative; }
+.prize { position: relative; margin-right: min(20vw, 84px); }
 .prize canvas { width: min(56vw, 30vh); height: min(56vw, 30vh); display: block; filter: drop-shadow(0 14px 26px rgba(0, 0, 0, .7)); }
-.score { position: absolute; right: -14px; bottom: -10px; font: 400 26px/1 Limelight, serif; color: var(--brass); text-shadow: 0 3px 0 #3d1424, 0 6px 16px #000; }
-.score b { font-weight: 400; font-size: min(21vw, 11vh); color: #fff3d2; margin-right: 4px; }
+.score { position: absolute; left: calc(100% - 6px); bottom: -4px; white-space: nowrap; font: 400 26px/1 Limelight, serif; color: var(--brass); text-shadow: 0 3px 0 #3d1424, 0 6px 16px #000; }
+.score b { font-weight: 400; font-size: min(17vw, 9vh); color: #fff3d2; margin-right: 4px; }
 dl { width: 100%; }
 dl div { display: flex; justify-content: space-between; padding: 5px 2px; border-bottom: 1px dotted rgba(244, 200, 115, .35); font-size: 15px; }
 dt { color: #b9a6cf; }
