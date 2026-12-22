@@ -8,6 +8,7 @@ const N = Number(process.argv[2] || 1000);
 const SHIFT = 3;
 const CAP = Number(process.env.CAP || 1800);
 const only = process.argv[3];
+const runs = (name) => (name === 'ordinary' && !only ? N * 8 : N);
 const PART = process.env.PART?.split('/').map(Number);
 const RULE = JSON.parse(process.env.RULE || '{}');
 const SCREENS = screensFor(SHIFT), L = arrange(SCREENS.length);
@@ -179,8 +180,8 @@ if (PART) for (const name of names) {
   raw[name] = { loose, caught, saved, win, stuck, kicks, wrong, sent, done, door, lost, wall };
 }
 if (PART) { process.stdout.write(JSON.stringify({ raw, all })); process.exit(0); }
-const file = fileURLToPath(import.meta.url), split = 4, queue = names.flatMap((name) => Array.from({ length: split }, (_, i) => [name, i]));
-const one = ([name, i]) => new Promise((ok, no) => { const c = spawn(process.execPath, [file, String(N), name], { env: { ...process.env, PART: `${i}/${split}` } }); let s = ''; c.stdout.on('data', (d) => { s += d; }); c.stderr.pipe(process.stderr); c.on('close', (code) => (code ? no(new Error(`${name} ${i} exit ${code}`)) : ok(JSON.parse(s)))); });
+const file = fileURLToPath(import.meta.url), queue = names.flatMap((name) => { const split = 4 * runs(name) / N; return Array.from({ length: split }, (_, i) => [name, i, split]); });
+const one = ([name, i, split]) => new Promise((ok, no) => { const c = spawn(process.execPath, [file, String(runs(name)), name], { env: { ...process.env, PART: `${i}/${split}` } }); let s = ''; c.stdout.on('data', (d) => { s += d; }); c.stderr.pipe(process.stderr); c.on('close', (code) => (code ? no(new Error(`${name} ${i} exit ${code}`)) : ok(JSON.parse(s)))); });
 const LOW = ['soon', 'back', 'seen', 'warn', 'plain'], got = [];
 await Promise.all(Array.from({ length: Math.max(2, Math.floor(cpus().length / 2)) }, async () => { while (queue.length) got.push(await one(queue.shift())); }));
 for (const g of got) {
@@ -191,9 +192,9 @@ for (const g of got) {
   for (const [name, r] of Object.entries(g.raw)) { const t = (raw[name] ||= { loose: 0, caught: 0, saved: 0, win: 0, stuck: 0, kicks: 0, wrong: 0, sent: 0, done: 0, door: 0, lost: [], wall: [] }); for (const [k, v] of Object.entries(r)) t[k] = Array.isArray(v) ? t[k].concat(v) : t[k] + v; }
 }
 for (const name of names) {
-  const { loose, caught, saved, win, stuck, kicks, wrong, sent, done, door, lost, wall } = raw[name];
+  const { loose, caught, saved, win, stuck, kicks, wrong, sent, done, door, lost, wall } = raw[name], G = runs(name);
   const mid = (a) => (a.length ? +a.sort((x, y) => x - y)[a.length >> 1].toFixed(1) : null);
-  table[name] = { win: +(100 * win / N).toFixed(1), caught: loose ? +(100 * caught / loose).toFixed(1) : null, savedWin: +(100 * saved / N).toFixed(1), stuck, real: +(sent / N).toFixed(1), atDoor: +(door / N).toFixed(2), kicks: +(kicks / N).toFixed(1), wrong: +(wrong / N).toFixed(1), jobs: +(done / N).toFixed(1), lostAt: mid(lost), wonAt: mid(wall) };
+  table[name] = { shifts: G, win: +(100 * win / G).toFixed(1), caught: loose ? +(100 * caught / loose).toFixed(1) : null, savedWin: +(100 * saved / G).toFixed(1), stuck, real: +(sent / G).toFixed(1), atDoor: +(door / G).toFixed(2), kicks: +(kicks / G).toFixed(1), wrong: +(wrong / G).toFixed(1), jobs: +(done / G).toFixed(1), lostAt: mid(lost), wonAt: mid(wall) };
 }
 console.table(table);
 console.log(`exits ${all.exits}, started and finished unseen ${all.hidden}, least time left after eyes came back ${all.back.toFixed(2)}s, least visible time on the last leg ${all.seen.toFixed(2)}s, left while the player was on another screen ${all.elsewhere}, least time from door sound to exit ${all.warn.toFixed(2)}s`);
