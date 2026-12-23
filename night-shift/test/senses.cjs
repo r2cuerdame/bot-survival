@@ -82,6 +82,27 @@ let browser;
       }
       info.aim = got;
     },
+    async guise() {
+      const S = (f, a) => p.evaluate(f, a), got = {};
+      await quiet(); await S(() => { const s = window.__p.state().shift; s.night.splice(0, 99); s.fold = s.night; });
+      await zoom(1); await at(...await zone('hall', 'boxes')); await until((q) => q.nudge); await p.waitForTimeout(1300); await S(() => { window.__p.state().shift.mend = 0.05; }); await p.waitForFunction(() => window.__p.state().shift.lift?.t > 1.4, null, { timeout: 9000 });
+      await put(1, 'raccoon', 'cross', 3); await S(() => { const s = window.__p.state().shift; s.lift.dur = 1e6; window.__aim = []; window.__kick = s.kick; s.prod = () => false; s.kick = (a) => { window.__aim.push(`${a ?? 'none'}${[[0, 0], [0.006, 0], [-0.006, 0], [0, 0.008], [0, -0.008]].every(([u, v]) => window.__front(window.__pt[0] + u, window.__pt[1] + v)) ? '' : '-edge'}`); return null; }; });
+      await S(async () => {
+        const T = await import('three'), set = window.__p.sets[1], ray = new T.Raycaster(), seen = (o) => !o || (o.visible && seen(o.parent)), top = (o) => { while (o.parent && o.parent !== set.scene) o = o.parent; return o; };
+        window.__front = (x, y) => { const near = set.scene.children.filter((o) => o.visible && !o.isLight && !window.__was.has(o)); ray.setFromCamera(new T.Vector2(x * 2 - 1, 1 - y * 2), set.camera); if (!ray.intersectObjects(near, true).some((h) => seen(h.object))) return false; const h = ray.intersectObject(set.scene, true).find((h) => seen(h.object)); return !!h && near.includes(top(h.object)); };
+      });
+      const r0 = await rect('big'); let last = null;
+      for (const q of [0.42, 0.58, 0.7, 0.86]) {
+        const pin = (guise) => S(([q, guise]) => { clearInterval(window.__pin); const a = window.__p.state().shift.crew.find((x) => x.who === 'raccoon'), f = () => Object.assign(a, { p: q, stage: 0, stops: [{ p: q, hold: 1e9 }], guise, flip: null, dur: 1e9, seen: 0, mask: 0, big: 0, stare: 0, t: 0 }); f(); window.__pin = setInterval(f, 4); }, [q, guise]);
+        await pin(false); await p.waitForTimeout(150); await S(() => { window.__was = new Set(window.__p.sets[1].scene.children.filter((o) => o.visible)); }); await pin(true); await p.waitForTimeout(150);
+        const pts = await S(() => { const out = []; for (let y = 0.02; y < 1; y += 0.025) for (let x = 0.02; x < 1; x += 0.025) if (window.__front(x, y)) out.push([x, y]); return out;
+        }), r = await rect('big');
+        await S(() => { window.__aim.length = 0; }); let foul = null; for (const [x, y] of pts) { const k = await S((pt) => { window.__pt = pt; return window.__aim.length; }, [x, y]); await at(r.x + r.w * x, r.y + r.h * y); await p.waitForTimeout(16); if ((await S((k) => window.__aim[k], k)) === 'raccoon') foul = [x, y]; }
+        if (foul) last = foul; const n = await S(() => window.__aim.reduce((m, a) => ({ ...m, [a]: (m[a] || 0) + 1 }), {})); got[q] = { pts: pts.length, ...n }; ok[`guise_${q}`] = !n.sheep && n.raccoon > 10; await snap(`guise-${q}`);
+      }
+      if (last) { const b = await read(); await S(() => { window.__p.state().shift.kick = window.__kick; }); await at(r0.x + r0.w * last[0], r0.y + r0.h * last[1]); const q = await until((q) => q.kicks > b.kicks || q.wrong > b.wrong); got.real = q.kicks > b.kicks ? 'kick' : 'wrong'; } ok.guiseReal = got.real === 'kick';
+      info.guise = got;
+    },
     async snack() {
       await quiet(); await p.evaluate(() => { const s = window.__p.sound; window.__s = []; for (const k of ['sip', 'bite', 'crumb']) { const f = s[k]; s[k] = (...a) => { window.__s.push([k, performance.now()]); return f(...a); }; } const x = window.__p.state().shift; x.side = x.chair = 1; }); await until((s) => s.view === null && s.lock <= 0); await p.waitForTimeout(500);
       const heard = () => p.evaluate(() => window.__s.splice(0)), desk = async (k) => { const r = await rect(k); await at(r.x + r.w * (k === 'mug' ? 0.15 : 0.5), r.y + r.h / 2); return p.evaluate(() => performance.now()); }, got = {};

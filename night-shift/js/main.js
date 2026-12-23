@@ -820,6 +820,8 @@ function aimAt(p) {
   if (!shift.crew.some((a) => a.task)) return null;
   const { camera } = viewAt(shift.view); sight.setFromCamera(poked.set((p.x - L.big.x) / L.big.w * 2 - 1, 1 - (p.y - L.big.y) / L.big.h * 2), camera);
   const all = bodiesAt(p, null, 9).map(({ who, gap }) => { const { root } = cast[who]; return { who, gap, seen: sight.intersectObject(root, true).find((h) => drawn(h.object))?.distance ?? 1e3, far: root.position.distanceTo(camera.position) }; });
+  const i = placeOf(shift.view), coat = costumes[CAMS[i]]?.root, sly = shift.crew.find((a) => a.at === i && a.guise && a.who === 'raccoon' && a.state === 'cross');
+  if (sly && coat) { const hit = sight.intersectObject(coat, true).find((h) => drawn(h.object)); if (hit) all.push({ who: sly.who, gap: 9, seen: hit.distance, far: 0 }); }
   return all.filter((a) => a.seen < 1e3 || a.gap < 1).sort((a, b) => a.seen - b.seen || a.far - b.far)[0]?.who ?? null;
 }
 const ringing = () => shift.job?.kind === 'phone' && shift.job.step === 'ring';
