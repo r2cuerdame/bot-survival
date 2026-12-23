@@ -2,7 +2,7 @@ import { emit, targetContact } from './physics.js';
 
 export const TOWER = {
   roof: [[22, 190], [110, 84], [270, 36], [430, 84], [518, 190]],
-  shaft: { x0: 22, x1: 66, doorTop: 500, doorBottom: 560, base: 575 },
+  shaft: { x0: 22, x1: 66, doorTop: 484, doorBottom: 566, base: 581 },
   floor: { L: [74, 297], R: [422, 336], thick: 8, hang: 1.46 },
   stairs: {
     x0: 430, wallEnd: 522,
