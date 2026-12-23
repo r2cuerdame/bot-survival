@@ -170,7 +170,7 @@ export function createTake(rings, { graze = GRAZE } = {}) {
         if (x.k >= Math.min(now + n - 1.5, m.k + n * 99)) break;
         if (i < next && !(g.phase === 'dead' && x.k === g.failK)) continue;
         if (rings[x.ring].bars !== g.bars) break;
-        if (met.has(x.k) && now > x.k + 0.3) continue;
+        if (met.has(x.k) && now > x.k + 0.41) continue;
         g.spikes.set(x.slot, { slot: x.slot, k: x.k, born: -99, at: Math.max(origin - 9, at(x.k - n + 1.5)), deg: x.deg });
       }
     }
@@ -187,7 +187,7 @@ export function createTake(rings, { graze = GRAZE } = {}) {
     g.taps.push(origin + ms / 1000);
     if (g.taps.length > 24) g.taps.shift();
     const k = Math.round(ms / STEP);
-    const err = ms - k * STEP;
+    const err = Math.round(ms - k * STEP);
     const slot = mod(g.s0 + k - map.parts[part].k);
     const thorn = near.get(k);
     if (thorn && !met.has(k) && Math.abs(err) <= WIDE) {
