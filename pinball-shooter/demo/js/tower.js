@@ -19,7 +19,7 @@ export const TOWER = {
 };
 
 const CAR = { up: TOWER.floor.L[1] - 3, down: TOWER.shaft.doorBottom, tilt: 6, speed: 230, slow: 160, wait: 0.12, stay: 0.8, throws: [[430, -383], [1000, -400], [300, -550], [400, -400], [430, -383]] };
-const FOLD = { speed: 0.8, wedge: 0.75 };
+const FOLD = { speed: 0.8, wedge: 0.6 };
 
 function buildCar() {
   const S = TOWER.shaft;
