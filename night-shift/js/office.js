@@ -120,20 +120,30 @@ export function makeOffice() {
   const cable = mat('#0f0d11', { roughness: 0.7 });
   for (let i = 0; i < 5; i++) { const x = -1.6 + i * 0.8; put(scene, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(x, 1.2, -0.42), new THREE.Vector3(x + 0.2, -0.6, -0.36), new THREE.Vector3(x - 0.12, -2.4, -0.38)]), 20, 0.028, 6), cable); }
 
-  const wallClock = group(scene, 0, 0, 0), digits = document.createElement('canvas'); digits.width = 310; digits.height = 100;
+  const wallClock = group(scene, 0, 0, 0), digits = document.createElement('canvas'); digits.width = 620; digits.height = 200;
   const face = new THREE.CanvasTexture(digits); face.colorSpace = THREE.SRGBColorSpace; face.anisotropy = 4;
   soft(wallClock, 1, 0.34, 0.08, 0.03, mat('#3d3743', { roughness: 0.55, metalness: 0.2 }), 0, 0, -0.045); soft(wallClock, 0.4, 0.12, 0.42, 0.02, mat('#24212a', { roughness: 0.7 }), 0, 0.09, -0.29);
   const plateGlass = put(wallClock, new THREE.PlaneGeometry(0.94, 0.28), new THREE.MeshBasicMaterial({ map: face, toneMapped: false }), 0, 0, 0); plateGlass.castShadow = false;
   let told = null;
-  function tell(text) {
-    if (told === text) return;
-    told = text; const g = digits.getContext('2d');
-    g.shadowBlur = 0; g.fillStyle = '#120b0c'; g.fillRect(0, 0, 310, 100);
-    g.font = '78px Jua'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = 'rgba(255,120,60,.8)'; g.shadowBlur = 16; g.fillStyle = '#ff9f6b'; if (text) g.fillText(text, 155, 55);
+  function tell(text, next = text, roll = 0) {
+    const key = `${text}${next}${roll}`;
+    if (told === key) return;
+    told = key; const g = digits.getContext('2d');
+    g.setTransform(2, 0, 0, 2, 0, 0); g.shadowBlur = 0; g.fillStyle = '#120b0c'; g.fillRect(0, 0, 310, 100);
+    g.font = '78px Jua'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = 'rgba(255,120,60,.8)'; g.shadowBlur = 16; g.fillStyle = '#ff9f6b'; [...text].forEach((c, i) => { const x = 155 + (i - 2) * 50 + (i < 2 ? -4 : i > 2 ? 4 : 0), same = c === next[i]; if (c !== ' ') g.fillText(c, x, 55 - (same ? 0 : roll * 100)); if (!same) g.fillText(next[i], x, 155 - roll * 100); });
     face.needsUpdate = true;
   }
   tell('');
   const clockGlow = (k) => { plateGlass.material.color.setScalar(k); };
+
+  const sun = new THREE.DirectionalLight('#ffbd80', 0); sun.position.set(3.4, 3.2, 5); scene.add(sun);
+  const sky = new THREE.HemisphereLight('#ffe0ba', '#5a4038', 0); scene.add(sky);
+  const blinds = put(scene, new THREE.PlaneGeometry(4.4, 6.4), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { k: { value: 0 } },
+    vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: 'precision mediump float; varying vec2 v; uniform float k; void main(){ vec2 p=vec2(v.x,v.y-(1.-v.x)*.16+(1.-k)*.12); float s=fract(p.y*15.); float bar=smoothstep(.1,.24,s)*(1.-smoothstep(.72,.86,s)); float win=smoothstep(.06,.12,v.x)*(1.-smoothstep(.88,.94,v.x))*smoothstep(.12,.18,p.y)*(1.-smoothstep(.84,.9,p.y))*(1.-(smoothstep(.485,.495,v.x)-smoothstep(.505,.515,v.x))); gl_FragColor=vec4(vec3(1.,.62,.32)*bar*win*k*.5,1.); }'
+  }), 0, 0.9, -0.47); blinds.castShadow = false; blinds.visible = false;
+  const morning = (k) => { sun.intensity = 1.7 * k; sky.intensity = 1.5 * k; blinds.visible = k > 0.003; blinds.material.uniforms.k.value = k; };
 
   const guard = makeGuard();
   scene.add(guard.root);
@@ -245,7 +255,7 @@ export function makeOffice() {
     reach.root.position.set(camera.position.x + 0.3 - hit * 0.07, camera.position.y - 0.1 - (1 - up) * 0.9 + hit * 0.15, 0.5 - hit * 0.27);
     reach.root.rotation.set(-0.12 - hit * 0.42, 0, 0.36); reach.curl(0.55);
   }
-  const expose = (on) => { flare.visible = on; bites.forEach((o) => { o.visible = on; }); crumbs.forEach((o) => { o.visible = on; }); if (!on) serve(); reach.root.visible = on; veil.visible = on; };
+  const expose = (on) => { flare.visible = on; bites.forEach((o) => { o.visible = on; }); crumbs.forEach((o) => { o.visible = on; }); if (!on) serve(); reach.root.visible = on; veil.visible = on; blinds.visible = on; };
 
-  return { scene, camera, frames, guard, build, aim, turn, narrow, dark, tell, clockGlow, wallClock, mood, touch, fiddle, refill, eaten: () => eaten, deskY, pull, rap, expose, size, seat, sitter, ringing, wash, top, phone };
+  return { scene, camera, frames, guard, build, aim, turn, narrow, dark, tell, clockGlow, morning, wallClock, mood, touch, fiddle, refill, eaten: () => eaten, deskY, pull, rap, expose, size, seat, sitter, ringing, wash, top, phone };
 }
