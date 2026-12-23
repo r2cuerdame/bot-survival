@@ -122,12 +122,13 @@ let browser;
     }
     const see = {};
     for (const e of lead.values()) if (e.ahead < 0.15 && e.on) (see[e.bars] ??= []).push(e.last + e.ahead * (30 / 108) - e.on);
+    L.see = see;
     const M = L.music, bad = [];
     for (let i = 1; i < M.length; i++) for (const n of ['bars', 'key', 'bass', 'voice', 'chord', 'heat']) if (M[i].t - M[i - 1].t < 0.3 && M[i][n] !== M[i - 1][n] && M[i].s16 !== 0) bad.push([n, M[i].s16, M[i].part]);
     const step = M.slice(1).map((m, i) => m.t - M[i].t).filter((d) => d < 0.3 && Math.abs(d - 15 / 108) > 1e-6).length;
     return { drops: L.drops.map((d) => d.join('/')).join(' '), falls: s.stats.falls, back: L.back.slice(0, 5), taps: L.taps, late: Math.max(...L.jitter, 0), musicPeak: +L.peak.toFixed(2), p50: +g[g.length >> 1].toFixed(1), p95: +g[(g.length * 0.95) | 0].toFixed(1), max: +g[g.length - 1].toFixed(1), over50: w.length, seeMin: Object.fromEntries(Object.entries(see).map(([k, x]) => [k, +Math.min(...x).toFixed(2)])), clearance: pass.filter((x) => x[1] > 0).length + '/' + pass.length, wordOverThorn: hid.join('/'), hintOnGround: `${L.hint[0]}/${L.hint[1]}`, hintOffScreen: L.hint[2], ringCutPx: +L.cut.toFixed(1), musicSteps: M.length, musicMidBar: bad.length ? bad.slice(0, 4) : 0, offGrid: step, moods: [...new Set(M.map((m) => `${m.bars}${m.key[1]}${m.bass}${m.voice}`))].join(' '), mode: window.__p.mode() };
   });
-  if (measure) fs.writeFileSync(measure, JSON.stringify(await p.evaluate(() => ({ flow: window.__log.flow, gaps: window.__log.gaps }))));
+  if (measure) fs.writeFileSync(measure, JSON.stringify(await p.evaluate(() => ({ flow: window.__log.flow, gaps: window.__log.gaps, see: window.__log.see }))));
   let again = null;
   if (r.mode === 'result') { await p.touchscreen.tap(W / 2, H * 0.6); await p.waitForTimeout(400); again = (await st()).mode; }
   console.log(`${W}x${H} ${mode} each ${each}`, JSON.stringify(r), 'replay', again, 'errors', errs.length, errs.slice(0, 3).join(' | '));
