@@ -11,3 +11,4 @@
 - [1스테이지 시각·아날로그 기믹·물리 검증 상세 명세 (`doc/stage1_visual_mechanical_spec.md`)](doc/stage1_visual_mechanical_spec.md) — 통로 여유폭 규격, 고정 원근 스팀펑크 재질, 공사장 철제 가벽 상태 기계, 1만 회 스트레스 테스트 명세
 - [1스테이지 소리 시안 A·B·C (`doc/sound_draft.md`)](doc/sound_draft.md) — `claude` 청음 페이지 `sound-draft/index.html`, 렌더·검사 스크립트 `sound-draft/tools/`
 - [플레이 데모 (`doc/demo.md`)](doc/demo.md) — `claude` 웹 캔버스 데모 `demo/index.html`, 물리 스윕 `node demo/test/physics.mjs`
+- [변신판 (`doc/transform.md`)](doc/transform.md) — `claude` 판이 플레이 중에 성문 ↔ 협곡으로 변하는 회색 상자 후보 `demo/morph.html`
