@@ -794,7 +794,7 @@ function hud() {
 }
 
 const spotted = new THREE.Vector3();
-function bodiesAt(p, prop = null) {
+function bodiesAt(p, prop = null, reach = 1) {
   const i = placeOf(shift.view), set = viewAt(shift.view), n = shift.nudge;
   const gap = (a) => {
     if (a.at !== i || a.guise || !['cross', 'back', 'mop'].includes(a.state)) return 9;
@@ -804,13 +804,20 @@ function bodiesAt(p, prop = null) {
     const far = SENSES.come[set.id], at = out && far && a.p < far[0] ? far[1] : a.p;
     set.place(at, spotted); const hand = set.pokes?.loose && spill.hand(shift, a.who, CAMS[i]); if (hand) toil(set.pokes.loose, hand, spotted, folk(set, i)); const low = spotted.clone().project(set.camera); spotted.y += 1.5; spotted.project(set.camera);
     const u = (p.x - L.big.x) / L.big.w * 2 - 1, v = 1 - (p.y - L.big.y) / L.big.h * 2, wide = Math.abs(spotted.y - low.y) * 0.3;
-    return v > low.y - 0.04 && v < spotted.y + 0.04 ? Math.abs(u - spotted.x) / wide : 9;
+    return v > low.y - 0.04 && v < spotted.y + 0.04 ? Math.min(8, Math.abs(u - spotted.x) / wide) : 8;
   };
-  return shift.crew.map((a) => ({ who: a.who, gap: gap(a) })).filter((a) => a.gap < 1).sort((a, b) => a.gap - b.gap);
+  return shift.crew.map((a) => ({ who: a.who, gap: gap(a) })).filter((a) => a.gap < reach).sort((a, b) => a.gap - b.gap);
 }
 
 const plainAt = (p, prop) => bodiesAt(p, prop).length > 0;
-const aimAt = (p) => (shift.crew.some((a) => a.task) ? bodiesAt(p)[0]?.who ?? null : null);
+const sight = new THREE.Raycaster(), poked = new THREE.Vector2();
+const drawn = (o) => !o || (o.visible && drawn(o.parent));
+function aimAt(p) {
+  if (!shift.crew.some((a) => a.task)) return null;
+  const { camera } = viewAt(shift.view); sight.setFromCamera(poked.set((p.x - L.big.x) / L.big.w * 2 - 1, 1 - (p.y - L.big.y) / L.big.h * 2), camera);
+  const all = bodiesAt(p, null, 9).map(({ who, gap }) => { const { root } = cast[who]; return { who, gap, seen: sight.intersectObject(root, true).find((h) => drawn(h.object))?.distance ?? 1e3, far: root.position.distanceTo(camera.position) }; });
+  return all.filter((a) => a.seen < 1e3 || a.gap < 1).sort((a, b) => a.seen - b.seen || a.far - b.far)[0]?.who ?? null;
+}
 const ringing = () => shift.job?.kind === 'phone' && shift.job.step === 'ring';
 function spotOf(p) {
   const j = shift.job;

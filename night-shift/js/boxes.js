@@ -11,7 +11,7 @@ export const BOXES = {
   ],
   fall: { last: 1.15, lag: [0.3, 0.16, 0.08, 0], time: [0.3, 0.5, 0.6, 0.62], hop: [0, 0.1, 0.22, 0.3] },
   drop: 0.34, late: 0.17,
-  lift: { come: 0.12, go: 0.9, high: 0.22, stand: [0.3, 0, 0.42], pile: [0.1, 0, 0.52], aside: [0.85, 0, 0.28], near: 0.66, clear: 0.4, linger: 0.9, leave: 0.6 },
+  lift: { come: 0.12, go: 0.9, high: 0.22, stand: [0.3, 0, 0.42], pile: [0.1, 0, 0.52], aside: [0.85, 0, 0.28], near: 0.66, clear: 0.4, settle: 0.6 },
   shake: 0.5
 };
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
@@ -19,28 +19,30 @@ const ease = (x) => { const u = clamp(x); return u * u * (3 - 2 * u); };
 const { sin, PI, abs } = Math;
 
 export function makeSpill() {
-  let owner = null, was = 'up', nudge = null, seen = 0, fall = null, rattle = null, lifted = 0, drop = null, stay = null;
+  let owner = null, was = 'up', nudge = null, seen = 0, fall = null, rattle = null, lifted = 0, drop = null, stay = null, spot = null, here = false;
+  const reach = () => (here ? ease(lifted / BOXES.lift.come) : 1);
   return {
     watch(shift, dt) {
-      const state = shift.props?.[BOXES.prop] ?? 'up', n = shift.nudge?.prop === BOXES.prop ? shift.nudge : null, lift = shift.lift?.prop === BOXES.prop ? shift.lift : null;
-      if (shift !== owner) { owner = shift; was = state; nudge = n; seen = n?.t ?? 0; fall = rattle = drop = stay = null; lifted = 0; }
+      const state = shift.props?.[BOXES.prop] ?? 'up', n = shift.nudge?.prop === BOXES.prop ? shift.nudge : null, lift = shift.lift?.prop === BOXES.prop ? shift.lift : null, sheep = shift.crew.find((a) => a.who === 'sheep');
+      if (shift !== owner) { owner = shift; was = state; nudge = n; seen = n?.t ?? 0; fall = rattle = drop = stay = null; lifted = 0; spot = sheep?.at; here = false; }
       if (fall !== null && (fall += dt) > BOXES.fall.last) fall = null;
       if (rattle !== null && (rattle += dt) > BOXES.shake) rattle = null;
       if (drop && (drop.t += dt) > BOXES.drop) drop = null;
-      if (stay && (stay.t += dt) > BOXES.lift.linger + BOXES.lift.leave) stay = null;
+      if (stay) { stay.t += dt; if (!sheep?.task) stay = null; }
       if (n && (n !== nudge || n.t < seen)) { if (n.fell) { fall = n.t; drop = null; } else rattle = n.t; }
       nudge = n; seen = n?.t ?? 0;
-      if (was === 'lifting' && state === 'down' && !n?.fell) { drop = { from: lifted, t: -BOXES.late }; stay = { t: 0 }; }
-      if (state === 'lifting') { fall = drop = stay = null; if (lift) lifted = clamp(lift.t / lift.dur); } else if (was === 'lifting' && state === 'up') stay = { t: BOXES.lift.linger };
+      if (was === 'lifting' && state === 'down' && !n?.fell) { drop = { from: lifted, t: -BOXES.late }; stay = { t: 0, k: reach() }; }
+      if (state === 'lifting' && was !== 'lifting') here = !!sheep && spot === sheep.at;
+      if (state === 'lifting') { fall = drop = stay = null; if (lift) lifted = clamp(lift.t / lift.dur); } else if (was === 'lifting' && state === 'up') stay = { t: 0, k: 1 };
       if (state === 'up') fall = drop = null;
-      was = state;
+      was = state; spot = sheep?.at;
     },
     get state() { return was; },
     get fall() { return fall; }, get rattle() { return rattle; }, get drop() { return drop; }, get lifted() { return lifted; },
     hand(shift, who, id) {
       if (who !== 'sheep' || id !== BOXES.id || shift !== owner) return null;
-      if (was === 'lifting') { const { come, go } = BOXES.lift; return { k: ease(lifted / come), work: lifted > come && lifted < go, u: lifted }; }
-      return stay ? { k: 1 - ease((stay.t - BOXES.lift.linger) / BOXES.lift.leave), work: false, u: 1, hit: stay.t < BOXES.lift.linger } : null;
+      if (was === 'lifting') { const { come, go } = BOXES.lift; return { k: reach(), work: lifted > come && lifted < go, u: lifted }; }
+      return stay ? { k: stay.k + (1 - stay.k) * ease(stay.t / BOXES.lift.settle), work: false, u: 1 } : null;
     }
   };
 }
