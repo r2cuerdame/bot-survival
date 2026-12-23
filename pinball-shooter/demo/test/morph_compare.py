@@ -12,7 +12,7 @@ ZONES = {'low': lambda x, y: y >= 560, 'left': lambda x, y: 310 <= y < 560 and x
 NAME = {'A': 'A 성문', 'B': 'B 협곡'}
 COLOR = {'wingL': '#8a94a3', 'wingR': '#8a94a3', 'deck': '#6f7a8a', 'topDoor': '#a7afba', 'spine': '#59636f'}
 heads = lambda w: 'down' if w[1] > 0.7 else 'right' if w[0] > 0.7 else 'left' if w[0] < -0.7 else 'up'
-fig, axes = plt.subplots(1, 2, figsize=(11, 10))
+fig, axes = plt.subplots(1, 2, figsize=(11, 10.6))
 stat, cells = {}, {}
 for ax, k in zip(axes, 'AB'):
     d = data[k]
@@ -44,5 +44,5 @@ overlap = sum(min(cells['A'][c] / na, cells['B'][c] / nb) for c in keys)
 fa, fb = stat['A'].pop('first'), stat['B'].pop('first')
 both = [(a, b) for a, b in zip(fa, fb) if a or b]
 print(json.dumps({'path_overlap': round(overlap, 3), 'first_foe_same': sum(a == b for a, b in both), 'first_foe_of': len(both), **stat}, ensure_ascii=False, indent=1))
-fig.tight_layout()
+fig.subplots_adjust(left=0.01, right=0.99, top=0.93, bottom=0.01, wspace=0.02)
 fig.savefig(png, dpi=95)

@@ -55,18 +55,32 @@ function playRun(seed) {
   tally.pinchHolds += sim.morph.pinches;
 }
 
+function reach(m, b, since) {
+  const [l, r] = tips(m), low = Math.max(l[1], r[1]);
+  if (b.y > low + 24) return true;
+  if (gap(m) < 20) return false;
+  if (m.g.L >= 1 && m.g.R >= 1) return true;
+  const u = Math.max(l[0], Math.min(r[0], b.x)), far = Math.hypot(b.x - u, b.y - low);
+  return far < (m.want === 'B' ? Math.min(1, since) * 1500 : 24);
+}
+
 function dropRun(seed) {
   const r = rng(seed), from = seed % 2 ? 'A' : 'B', sim = createMorph({ shape: from }), mem = { px: null, still: 0 };
   sim.ball.mode = 'held';
   startMorph(sim);
   const at = 0.8 + r() * 2.6;
-  while (sim.t < at && sim.morph.state !== 'rest') step(sim);
+  let opened = null;
+  while (sim.t < at && sim.morph.state !== 'rest') {
+    step(sim);
+    if (sim.morph.want === 'B' && opened === null && gap(sim.morph) > 18) opened = sim.t;
+  }
   const m = sim.morph, b = sim.ball;
   let ok = false;
+  b.mode = 'field';
   for (let k = 0; k < 60 && !ok; k++) {
-    Object.assign(b, { x: 32 + r() * 476, y: 60 + r() * 740 });
+    Object.assign(b, { x: 32 + r() * 476, y: 60 + r() * 700 });
     if (behind(m, b)) continue;
-    if (gap(m) < 60 && b.y < Math.max(...tips(m).map((t) => t[1])) + 12) continue;
+    if (!reach(m, b, sim.t - opened)) continue;
     if (b.y < 320 && (m.g.top < 1 || Math.hypot(b.x - 270, Math.min(0, b.y - 250)) > 143)) continue;
     if (b.y > 540 && b.x > 420) continue;
     cull(sim);

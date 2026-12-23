@@ -29,7 +29,7 @@ export const FRAME = {
 
 export const TIME = { warn: 0.8, top: 0.7, spine: 0.7, block: 1.15 };
 const REACH = 40, RESCUE = 0.6;
-const PINCH = { slack: 0.3, wait: 0.2, back: 0.35, snap: 1.7 };
+const PINCH = { slack: 0.3, wait: 0.2, back: 0.35, snap: 1.7, pad: 2 };
 
 function nearest(b, s) {
   const dx = s.bx - s.ax, dy = s.by - s.ay;
@@ -37,8 +37,8 @@ function nearest(b, s) {
   return [s.ax + dx * u, s.ay + dy * u];
 }
 
-export function relax(sim, b, rounds = 12) {
-  const p = { x: b.x, y: b.y, r: b.r };
+export function relax(sim, b, pad = 0, rounds = 12) {
+  const p = { x: b.x, y: b.y, r: b.r + pad };
   let worst = 0;
   for (let k = 0; k < rounds; k++) {
     worst = 0;
@@ -136,11 +136,12 @@ export function behind(mo, b) {
     if (p.group !== 'L' && p.group !== 'R') return false;
     const c = Math.cos(p.pose.a), s = Math.sin(p.pose.a), dx = b.x - p.pose.x, dy = b.y - p.pose.y;
     const x = (c * dx + s * dy) * p.side, y = -s * dx + c * dy;
-    return x > -20 && x < (p.piece === 'deck' ? BLOCK.deck : BLOCK.wing) && y < -BLOCK.thick + 2;
+    if (p.piece !== 'deck') return x > -20 && x < BLOCK.wing && y < 2 - BLOCK.thick;
+    return x > 0 && x < BLOCK.deck && y < 2 - BLOCK.thick * Math.min(1, x / BLOCK.notch);
   });
 }
 
-function goals(mo, b) {
+function goals(sim, mo, b) {
   const { g } = mo, live = b.mode === 'field';
   if (mo.want === 'B') {
     const up = g.top >= 1;
@@ -149,10 +150,12 @@ function goals(mo, b) {
   const free = g.spine <= 0, shut = g.L <= 0 && g.R <= 0, open = gap(mo) > 15;
   const low = Math.max(...tips(mo).map((t) => t[1]));
   const ahead = b.y + Math.min(0, b.vy) * 0.05;
+  const was = mo.closing;
   if (!open) mo.closing = true;
   else if (!live) mo.closing = true;
   else if (mo.closing) mo.closing = ahead > low + 24;
   else mo.closing = g.L >= 1 && g.R >= 1 && ahead > 610;
+  if (was !== mo.closing) mo.turnAt = sim.t;
   const to = mo.closing ? 0 : 1;
   return { S: 0, L: free ? to : g.L, R: free ? to : g.R, T: shut ? 0 : g.top };
 }
@@ -166,7 +169,7 @@ function moveGroup(sim, mo, id, goal, dt) {
   if (sim.t < h.back) dir = -h.dir;
   const was = mo.g[k];
   const swing = id === 'L' || id === 'R', back = sim.t < h.back;
-  const rate = RATE[id] * (back ? 0.6 : swing && mo.want === 'A' && gap(mo) > 15 ? PINCH.snap : 1);
+  const rate = RATE[id] * (back ? 0.6 : swing && gap(mo) > 15 ? PINCH.snap : 1);
   const raw = was + dir * rate * dt;
   const next = back ? Math.max(0, Math.min(1, raw)) : dir > 0 ? Math.min(goal, raw) : dir < 0 ? Math.max(goal, raw) : was;
   if (next === was) {
@@ -176,8 +179,8 @@ function moveGroup(sim, mo, id, goal, dt) {
   mo.g[k] = next;
   const old = parts.map((p) => p.pose);
   for (const p of parts) setPart(p, poseOf(p.id, p.side, mo.g), dt);
-  if (b.mode !== 'field' || !parts.some((p) => p.all.some((t) => t.solid && targetContact(t, b).depth > 0))) return;
-  if (relax(sim, b).worst < PINCH.slack) { h.since = null; return; }
+  if (b.mode !== 'field' || !parts.some((p) => p.all.some((t) => t.solid && targetContact(t, b).depth > -PINCH.pad))) return;
+  if (relax(sim, b, PINCH.pad).worst < PINCH.slack) { h.since = null; return; }
   mo.g[k] = was;
   parts.forEach((p, i) => { p.pose = old[i]; setPart(p, old[i], 0); });
   mo.pinches += 1;
@@ -198,7 +201,7 @@ function tick(sim, mo, dt) {
     emit(sim, 'morph.move', mo.next);
   }
   mo.spine.group = mo.g.spine > 0 || mo.g.top >= 1 ? 'S' : 'T';
-  const go = mo.state === 'move' ? goals(mo, sim.ball) : { L: mo.g.L, R: mo.g.R, S: mo.g.spine, T: mo.g.top };
+  const go = mo.state === 'move' ? goals(sim, mo, sim.ball) : { L: mo.g.L, R: mo.g.R, S: mo.g.spine, T: mo.g.top };
   for (const id of ['T', 'L', 'R', 'S']) moveGroup(sim, mo, id, go[id], dt);
   cull(sim);
   if (!behind(mo, sim.ball)) mo.lostAt = sim.t;
@@ -237,6 +240,11 @@ export function createMorph(opts = {}) {
   for (const p of mo.parts) setPart(p, p.pose, 0);
   sim.movers = { targets, tick: (s, dt) => tick(s, mo, dt) };
   sim.targets.push(...targets);
+  sim.tickers.push((s) => {
+    if (mo.state !== 'move' || s.ball.mode !== 'field') return;
+    const e = relax(s, s.ball);
+    if (e.worst < PINCH.slack) Object.assign(s.ball, { x: e.x, y: e.y });
+  });
   return sim;
 }
 
