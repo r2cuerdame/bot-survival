@@ -61,6 +61,8 @@ export const RULES = {
   ice: null,
   hear: null,
   wool: null,
+  senses: null,
+  ways: null,
   chance: { warn: 1.2, pass: 1.1, grip: 0.4, quiet: 0.45, scene: 3.2, gone: 0.2, skip: 0.35 }
 };
 
@@ -86,6 +88,11 @@ export const WOOL = { night: GLOOM, first: [14, 26], gap: [26, 34], early: 0.3, 
 export const STRONG = { ...LAMP, drain: 20, after: 15, cover: 8, total: 8 };
 export const MODES = { a: {}, b: { lamp: STRONG, gloom: GLOOM, ice: ICE }, c: { lamp: STRONG, gloom: GLOOM, ice: ICE, hear: HEAR } };
 export const choiceFor = (mode) => ({ shift: TRIAL, twice: false, team: ['rabbit', 'raccoon', 'giraffe'], star: null, kinds: [], sheep: true, ease: { jobs: [], dwellFrom: 3.1, dwellTo: 2.8, absorbed: 10, pauses: 1, lamp: LAMP, wool: WOOL, ...MODES[mode] } });
+export const SENSES = { ear: true, prop: true, stay: false, restack: false, cost: 30, dur: 2, keep: 3, rest: 3, busy: 3, hold: 4, lag: 0.26, out: 2.38, sneeze: 1.76, duck: 1.72, spur: 4, speed: 1.35, early: 2 };
+export const DEEP = { rooms: [1, 5], from: 8, lead: [0, 2], lag: [3, 6], off: [14, 20], on: [4, 6], warn: 0.8 };
+const FLOCK = { ...WOOL, night: DEEP, first: [2, 8], gap: [9, 14] };
+export const KNOCKS = { hall: ['boxes', 'bucket'], laundry: ['basket', 'washer'] };
+export const senseFor = (night = 4, extra = {}) => ({ shift: TRIAL, twice: false, team: ['rabbit', 'raccoon'], star: null, kinds: [], sheep: true, ease: { jobs: [], dwellFrom: 2.5, dwellTo: 2.2, absorbed: 10, pauses: 1, ways: [[1, 5], [1, 3], [2], [1, 5], [4, 3]], lamp: STRONG, wool: FLOCK, gloom: DEEP, ice: ICE, senses: { ...SENSES, ...extra } } });
 const HIDE = { raccoon: spotAt, leopard: seatAt, chameleon: blendAt };
 
 const PATHS = {
@@ -120,7 +127,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
   const R = { ...RULES, ...ease, ...rules };
   const rnd = random(seed), fleece = random(seed ^ 0x2545f491), roll = (who) => (R.wool && who === 'sheep' ? fleece() : rnd());
   const count = monitorsFor(shift);
-  const routes = PATHS[count];
+  const routes = R.ways || PATHS[count];
   const screens = screensFor(shift, twice);
   const hides = cover || arrange(screens.length).cover;
   const eyes = Array.from({ length: count }, (_, p) => screens.map((s, i) => (s.place === p ? i : -1)).filter((i) => i >= 0));
@@ -136,10 +143,10 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     kicks: 0, wrong: 0, looked: Array(count).fill(0), loss: null, turns: 0, moves: 0, sent: 0, stayed: 0,
     plan: [], chore: 26 + rnd() * 8, noise: mix(...R.noise, rnd()),
     job: null, jobs: [], lit: 99, chance: null, chanced: !R.chance, saved: 0,
-    lamp: false, hear: false, heard: 0, listened: 0, beamed: false, used: { lamp: 0, kick: 0, pass: 0, hear: 0, spared: 0, sheep: 0 }, night: [], fold: [], power: 100, spare: 99, tripped: false, trips: 0, burned: 0, dim: 0, dusk: 0,
+    lamp: false, hear: false, heard: 0, listened: 0, beamed: false, used: { lamp: 0, kick: 0, pass: 0, hear: 0, spared: 0, sheep: 0, scan: 0, prod: 0 }, scan: null, nudge: null, rests: {}, night: [], fold: [], power: 100, spare: 99, tripped: false, trips: 0, burned: 0, dim: 0, dusk: 0,
     events: [],
     cams: Array.from({ length: count }, () => ({ dark: 0, blip: 0, crackle: 0 })),
-    crew: crew.map((who, i) => ({ who, slot: i, state: 'idle', at: 0, p: 0, t: 0, dur: 0, route: null, leg: 0, last: false, kind: null, turn: -1, rest: 0, act: roll(who) < 0.5 ? 0 : 1, actLeft: 3 + roll(who) * 5, trail: [], stops: [], stage: 0, move: null, leaving: false, stare: 0, guise: false, flip: null, lid: 0, big: 0, mask: 0, shut: false, dimmed: -1, here: 0, chore: {}, ice: null, iced: false }))
+    crew: crew.map((who, i) => ({ who, slot: i, state: 'idle', at: 0, p: 0, t: 0, dur: 0, route: null, leg: 0, last: false, kind: null, turn: -1, rest: 0, act: roll(who) < 0.5 ? 0 : 1, actLeft: 3 + roll(who) * 5, trail: [], stops: [], stage: 0, move: null, leaving: false, stare: 0, guise: false, flip: null, lid: 0, big: 0, mask: 0, shut: false, dimmed: -1, here: 0, chore: {}, ice: null, iced: false, stun: 0, spur: 0 }))
   };
   const order = kinds || ['screen', 'power', 'phone'].map((k) => [rnd(), k]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   S.jobs = R.jobs.map(([from, to], i) => ({ kind: order[i % order.length], at: mix(from, to, rnd()) }));
@@ -167,12 +174,13 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
   S.blind = (p) => {
     if (S.away() || S.lit <= eyes[p][0]) return 'forced';
     if ((S.want !== null && screens[S.want].place === p) || (S.facing(p) && S.zoomLeft > 0)) return 'forced';
-    if (S.hear || S.cams[p].dark > 0 || (S.view !== null && !S.facing(p))) return 'other';
+    if (S.hear || (S.scanning() && S.scan.cam === null) || S.cams[p].dark > 0 || (S.view !== null && !S.facing(p))) return 'other';
     if (S.view === null && (eyes[p].every((i) => S.hides(i)) || S.lock > R.leave - R.leaveStatic)) return 'other';
     return '';
   };
   const blip = (i) => { S.cams[i].blip = R.blip; };
   const fits = (a, p) => R.disguise && a.state === 'cross' && !!HIDE[a.who]?.(CAMS[a.at], p);
+  S.scanning = () => !!S.scan && !S.scan.done;
   S.lampOn = (p) => S.lamp && S.facing(p);
   S.gloomy = (p) => S.night.some((n) => n.cam === p && S.time >= n.from && S.time < n.to);
   S.hush = (p) => !!R.wool && !S.lampOn(p) && S.fold.some((n) => n.cam === p && S.time >= n.from && S.time < n.to);
@@ -225,7 +233,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     if (a.state !== 'idle' || a.rest > 0) return;
     if (R.solo && S.crew.some((x) => x.who !== 'sheep' && x.state !== 'idle')) return;
     S.plan.shift();
-    Object.assign(a, { kind: e.kind, route: e.route, turn: e.turn ?? -1, leg: 0, trail: [], move: null, leaving: false, big: 0, mask: 0, shut: false, dimmed: -1, here: 0, chore: {}, ice: null, iced: false });
+    Object.assign(a, { kind: e.kind, route: e.route, turn: e.turn ?? -1, leg: 0, trail: [], move: null, leaving: false, big: 0, mask: 0, shut: false, dimmed: -1, here: 0, chore: {}, ice: null, iced: false, stun: 0, spur: 0 });
     set(a, 'hint', R.hint);
     blip(0);
     emit('hint', { who: a.who, to: a.route[0] });
@@ -248,7 +256,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     emit('enter', { who: a.who, cam: to });
   }
 
-  function leaveTo(a, state, dur) { a.from = a.at; if (a.at >= 0) mask(a); a.at = -1; a.move = null; a.guise = false; a.flip = null; a.ice = null; set(a, state, dur); }
+  function leaveTo(a, state, dur) { a.from = a.at; if (a.at >= 0) mask(a); a.at = -1; a.move = null; a.guise = false; a.flip = null; a.ice = null; a.stun = 0; set(a, state, dur); }
 
   function moveTo(a, to) {
     const jump = !S.watched(a.at);
@@ -303,7 +311,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     S.chanced = true;
     S.chance = { step: 'warn', t: 0, wall: 0, a, who: a.who, cam: a.at, from: rnd() < 0.5 ? -1 : 1, side: S.side, tap: -9, tried: false, hit: false };
     Object.assign(S, { beamed: false, view: null, want: null, zoomLeft: 0, lock: 0, busy: false, leaving: false, side: 0 });
-    dark(); S.listen(false); a.ice = null;
+    dark(); S.listen(false); S.scan = null; S.nudge = null; a.ice = null;
     set(a, 'gone');
     emit('loose', { who: a.who, cam: a.at, from: S.chance.from });
   }
@@ -406,6 +414,8 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     const dark = a.at >= 0 && S.cams[a.at].dark > 0;
     if (dark && a.state !== 'kicked' && (S.wrong < R.patience || (a.last && a.state === 'cross' && a.stage >= a.stops.length - 1))) { a.blinded = a.shut = true; a.dimmed = a.at; if (a.ice) chill(a, dt); return; }
     a.rest = Math.max(0, a.rest - dt);
+    if (a.stun > 0) { a.stun = Math.max(0, a.stun - dt); if (['cross', 'back', 'mop'].includes(a.state)) { if (a.last && S.blind(a.at)) a.blinded = true; return; } }
+    if (a.spur > 0) { a.spur = Math.max(0, a.spur - dt); if (!a.leaving && ['hint', 'gap', 'cross'].includes(a.state)) dt *= R.senses.speed; }
     if (a.state === 'cross' || a.state === 'back') {
       if (R.ice && chill(a, dt)) return;
       if (a.ice && !(a.leaving && (a.halt > 0 || a.pauses))) dt *= R.ice.speed;
@@ -490,7 +500,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     return spare.length ? spare[Math.floor(rnd() * spare.length)] : { type: 'quiet' };
   };
 
-  S.still = () => !S.hear && S.view === null && S.want === null && S.lock <= 0 && settled();
+  S.still = () => !S.hear && !S.scanning() && S.view === null && S.want === null && S.lock <= 0 && settled();
 
   S.look = (i) => {
     if (S.over || S.chance || !screens[i] || S.away() || !S.still()) return false;
@@ -509,7 +519,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
   };
 
   const dark = () => { if (!S.lamp) return; S.lamp = false; S.spare = 0; emit('lampoff'); };
-  S.lampable = () => !!R.lamp && !S.over && !S.chance && !S.away() && !S.tripped && S.view !== null && S.zoomLeft <= 0 && !S.leaving && S.cams[screens[S.view].place].dark <= 0;
+  S.lampable = () => !!R.lamp && !S.scanning() && !S.over && !S.chance && !S.away() && !S.tripped && S.view !== null && S.zoomLeft <= 0 && !S.leaving && S.cams[screens[S.view].place].dark <= 0;
   S.shine = (on) => {
     if (!on) { dark(); return false; }
     if (S.lamp || !S.lampable()) return false;
@@ -527,6 +537,51 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     return true;
   };
 
+  S.scanable = () => !!R.senses?.ear && !S.over && !S.chance && !S.job && !S.tripped && !S.lamp && !S.scanning() && S.power >= R.senses.cost && S.want === null && S.lock <= 0 && S.zoomLeft <= 0 && !S.leaving && (S.view === null ? settled() : S.cams[screens[S.view].place].dark <= 0);
+  const voices = (cam) => S.crew.filter((a) => a.at > 0 && (cam === null || a.at === cam) && ['cross', 'back', 'mop'].includes(a.state)).map((a) => ({ cam: a.at, who: a.who, way: 0 }));
+  S.listenIn = () => {
+    if (S.scanning()) { S.scan = null; S.spare = 0; emit('unscan'); return false; }
+    if (!S.scanable()) return false;
+    const cam = S.view === null ? null : screens[S.view].place;
+    S.scan = { t: 0, dur: R.senses.dur, done: false, cam, hear: voices(cam) }; S.used.scan++;
+    emit('scan', { cam });
+    return true;
+  };
+
+  const stirUp = (cam) => {
+    const near = S.crew.filter((a) => a.who !== 'sheep' && a.at !== cam && ['hint', 'gap', 'cross'].includes(a.state)).sort((a, b) => b.leg - a.leg || b.p - a.p)[0];
+    if (near) near.spur = R.senses.spur; else if (S.plan[0]) S.plan[0].at = Math.max(S.time, S.plan[0].at - R.senses.early);
+  };
+  S.prodable = (prop) => !!R.senses?.prop && !S.over && !S.chance && !S.away() && !S.tripped && !S.lamp && !S.scanning() && S.view !== null && S.zoomLeft <= 0 && S.lock <= 0 && !S.leaving && !S.broken(S.view) && S.cams[screens[S.view].place].dark <= 0 && !!KNOCKS[CAMS[screens[S.view].place]]?.includes(prop) && !S.rests[prop] && !(S.nudge && S.nudge.t < R.senses.busy);
+  S.prod = (prop) => {
+    if (!S.prodable(prop)) return false;
+    const cam = screens[S.view].place, acts = {}, E = R.senses;
+    for (const a of S.on(cam)) {
+      const act = { cross: 'out', mop: 'sneeze', back: 'duck' }[a.state];
+      if (!act) continue;
+      acts[a.who] = act; a.stun = E.lag + E[act]; a.ice = null;
+      if (act === 'out') { a.guise = false; a.flip = null; }
+    }
+    S.nudge = { cam, prop, t: 0, acts }; S.rests[prop] = { t: 0, dur: E.rest }; S.used.prod++;
+    stirUp(cam);
+    emit('prod', { cam, prop, acts });
+    return true;
+  };
+
+  function sense(dt) {
+    const E = R.senses, c = S.scan, n = S.nudge;
+    if (c) {
+      c.t += dt;
+      if (!c.done) {
+        S.power = Math.max(0, S.power - E.cost / E.dur * Math.min(dt, Math.max(0, E.dur - c.t + dt))); S.spare = 0;
+        c.hear = voices(c.cam);
+        if (c.t >= c.dur) { c.done = true; emit('heard', { cam: c.cam, hear: c.hear }); }
+      } else if (c.t >= c.dur + E.keep) S.scan = null;
+    }
+    if (n && (n.t += dt) >= E.hold) S.nudge = null;
+    for (const [k, v] of Object.entries(S.rests)) if ((v.t += dt) >= v.dur) delete S.rests[k];
+  }
+
   function burn(dt) {
     const { regen, rest, low, crit } = R.lamp, was = S.power;
     if (S.lamp && !S.lampable()) dark();
@@ -536,22 +591,22 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
       if (was > low && S.power <= low) emit('low'); else if (was > crit && S.power <= crit) emit('crit');
       if (S.power <= 0) { dark(); S.listen(false); S.tripped = true; }
     } else if (S.job?.kind === 'power') { S.dim += dt; S.dusk += dt; }
-    else if (!S.tripped) { S.spare += dt; if (S.spare > rest) S.power = Math.min(100, S.power + regen * dt); }
+    else if (!S.tripped && !S.scanning()) { S.spare += dt; if (S.spare > rest) S.power = Math.min(100, S.power + regen * dt); }
   }
 
   S.back = () => {
-    if (S.over || S.view === null) return false;
+    if (S.over || S.view === null || S.scanning()) return false;
     dark();
     if (S.lock > 0) { S.leaving = true; return true; }
     emit('back', { screen: S.view });
     if (S.beamed) S.used[S.crew.some((a) => a.who === 'sheep' && a.at === screens[S.view].place && a.iced) ? 'spared' : 'pass']++;
     S.beamed = false;
-    S.view = null; S.zoomLeft = 0; S.lock = R.leave; S.leaving = false;
+    S.scan = null; S.view = null; S.zoomLeft = 0; S.lock = R.leave; S.leaving = false;
     return true;
   };
 
   S.kick = () => {
-    if (S.over || S.lock > 0 || S.view === null || S.zoomLeft > 0 || S.away() || S.lamp) return null;
+    if (S.over || S.lock > 0 || S.view === null || S.zoomLeft > 0 || S.away() || S.lamp || S.scanning()) return null;
     const screen = S.view, i = screens[screen].place;
     if (S.cams[i].dark > 0) return null;
     if (S.broken(screen)) {
@@ -567,7 +622,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     const runner = here.filter((a) => a.state === 'cross').sort((a, b) => b.p - a.p)[0];
     if (runner) {
       runner.hitAt = runner.p; runner.move = null; runner.leaving = false; runner.kind = null;
-      runner.dizzy = !!runner.ice; runner.flip = null; runner.ice = null;
+      runner.dizzy = !!runner.ice; runner.flip = null; runner.ice = null; runner.stun = 0;
       if (S.beamed) S.used.kick++;
       S.beamed = false;
       set(runner, 'kicked', R.kickHit + 1.6);
@@ -677,7 +732,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     if (S.chance) { pursue(dt); return; }
     if (S.want !== null) {
       S.wait -= dt;
-      if (S.wait <= 0) { S.view = S.want; S.want = null; S.zoomLeft = R.zoom; S.looked[screens[S.view].place]++; emit('zoom', { cam: screens[S.view].place, screen: S.view }); }
+      if (S.wait <= 0) { S.view = S.want; S.want = null; S.scan = null; S.zoomLeft = R.zoom; S.looked[screens[S.view].place]++; emit('zoom', { cam: screens[S.view].place, screen: S.view }); }
     }
     S.stayed = S.view === null ? 0 : S.stayed + dt;
     if (S.zoomLeft > 0) S.zoomLeft = Math.max(0, S.zoomLeft - dt);
@@ -687,6 +742,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
       if (!S.lock && S.leaving) S.back();
     }
     S.cams.forEach((c, i) => { c.blip = Math.max(0, c.blip - dt); c.crackle = Math.max(0, c.crackle - dt); if (c.dark > 0) { c.dark = Math.max(0, c.dark - dt); if (!c.dark) emit('signal', { cam: i }); } });
+    if (R.senses) sense(dt);
     if (R.lamp) burn(dt);
     work(dt);
     if (S.time >= R.length) { if (S.job?.kind !== 'power') { S.over = 'clear'; emit('clear'); } return; }
