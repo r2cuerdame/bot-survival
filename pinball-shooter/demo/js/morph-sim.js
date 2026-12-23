@@ -29,7 +29,7 @@ export const FRAME = {
 
 export const TIME = { warn: 0.8, top: 0.7, spine: 0.7, block: 1.15 };
 const REACH = 40, RESCUE = 0.6;
-const PINCH = { slack: 0.3, wait: 0.2, back: 0.35, snap: 1.7, pad: 2 };
+const PINCH = { slack: 0.3, wait: 0.2, back: 0.35, clear: 0.85, snap: 1.7, pad: 2 };
 
 function nearest(b, s) {
   const dx = s.bx - s.ax, dy = s.by - s.ay;
@@ -179,15 +179,16 @@ function moveGroup(sim, mo, id, goal, dt) {
   mo.g[k] = next;
   const old = parts.map((p) => p.pose);
   for (const p of parts) setPart(p, poseOf(p.id, p.side, mo.g), dt);
-  if (b.mode !== 'field' || !parts.some((p) => p.all.some((t) => t.solid && targetContact(t, b).depth > -PINCH.pad))) return;
-  if (relax(sim, b, PINCH.pad).worst < PINCH.slack) { h.since = null; return; }
+  const pad = back ? 0 : PINCH.pad;
+  if (b.mode !== 'field' || !parts.some((p) => p.all.some((t) => t.solid && targetContact(t, b).depth > -pad))) return;
+  if (relax(sim, b, pad).worst < PINCH.slack) { h.since = null; return; }
   mo.g[k] = was;
   parts.forEach((p, i) => { p.pose = old[i]; setPart(p, old[i], 0); });
   mo.pinches += 1;
   h.since ??= sim.t;
   if (sim.t >= h.back && sim.t - h.since > PINCH.wait) {
     h.dir = dir;
-    h.back = sim.t + PINCH.back;
+    h.back = sim.t + (id === 'L' || id === 'R' ? PINCH.clear : PINCH.back);
     h.since = null;
   }
 }
@@ -242,8 +243,8 @@ export function createMorph(opts = {}) {
   sim.targets.push(...targets);
   sim.tickers.push((s) => {
     if (mo.state !== 'move' || s.ball.mode !== 'field') return;
-    const e = relax(s, s.ball);
-    if (e.worst < PINCH.slack) Object.assign(s.ball, { x: e.x, y: e.y });
+    const e = relax(s, s.ball, 0, 80);
+    if (e.worst < 1) Object.assign(s.ball, { x: e.x, y: e.y });
   });
   return sim;
 }

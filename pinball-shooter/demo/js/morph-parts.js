@@ -1,7 +1,7 @@
 import { W } from './table.js';
 
-export const BLOCK = { thick: 94, wing: 130, deck: 117.5, gateY: 400, drop: 160, notch: 44 };
-export const ARCH2 = { cx: 270, cy: 250, r: 154, wall: 14, foot: 310, parts: 9 };
+export const BLOCK = { thick: 94, wing: 130, deck: 117.5, gateY: 400, drop: 132, notch: 44 };
+export const ARCH2 = { cx: 270, cy: 250, r: 154, wall: 14, foot: 282, parts: 9 };
 export const SPINE = { half: 140, w: 20, tip: 26, park: { x: 270, y: 150 }, up: { x: 270, y: 165 }, down: { x: 270, y: 415 } };
 export const FOE = { base: 20, face: 9, deep: 27 };
 export const SHAPES = { A: 'gate', B: 'canyon' };
