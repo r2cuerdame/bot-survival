@@ -1,4 +1,5 @@
 import { AIR, SLOT, BAR, GOAL, STEPS, worth } from './core.js';
+import { paintDisc, dots, radius } from './disc.js';
 import { near, far, mix, growth, smooth, wrap, brake } from './view.js';
 
 export const INK = '#3b1d3f';
@@ -332,7 +333,63 @@ export function createStage(canvas) {
     return p;
   }
 
+  const turnOf = (map, k) => {
+    const m = map.parts.find((q) => k >= q.k && k < q.k + q.len) || map.parts[0];
+    return { ring: Math.min(m.ring, map.count - 1), turn: (k - m.k) / (m.bars * BAR) };
+  };
+
+  function disc(s) {
+    const G = s.game.state;
+    const n = G.rings.length;
+    G.map.count = n;
+    const done = G.show === 'full' ? n : G.show === 'raw' ? 0 : s.game.needle(s.t);
+    paintDisc(ctx, v.cx, v.cy, v.R, v.rot, G, {
+      done,
+      kick: s.kick,
+      marks: G.show ? null : G.marks.map((m) => turnOf(G.map, m.k)),
+      crack: G.phase === 'dead' && !G.show ? turnOf(G.map, G.failK).turn : null,
+    });
+    const q = G.show ? s.game.needle(s.t) : done;
+    if (q >= n) return;
+    const y = v.cy - radius(q, n) * v.R;
+    ctx.lineCap = 'round';
+    for (const [c, w] of [[INK, 5], [PAPER, 2.2]]) {
+      ctx.strokeStyle = c;
+      ctx.lineWidth = w * v.u;
+      ctx.beginPath();
+      ctx.moveTo(v.cx, v.cy - v.R - 2 * v.u);
+      ctx.lineTo(v.cx, y);
+      ctx.stroke();
+    }
+    ctx.fillStyle = CORAL;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2 * v.u;
+    ctx.beginPath();
+    ctx.arc(v.cx, y, (5 + s.kick * 1.5) * v.u, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  function grooves(s) {
+    const rings = s.game.state.rings;
+    if (!rings || !rings.length) return;
+    const lo = Math.min(v.R * 0.36, 40 * v.u) * 1.15 + 8 * v.u;
+    const hi = v.R - 20 * v.u;
+    if (hi - lo < 6 * v.u) return;
+    const wide = Math.min(15 * v.u, (hi - lo) / rings.length);
+    ctx.save();
+    ctx.translate(v.cx, v.cy);
+    ctx.rotate(v.rot);
+    const pop = clamp((s.now - (s.pressed || 0)) / 0.5);
+    dots(ctx, rings, lo, wide, (i) => {
+      const hot = i === rings.length - 1 ? 1 - pop : 0;
+      return { line: hot ? PAPER : 'rgba(255,226,190,.34)', thin: Math.max(0.6, wide * (0.09 + hot * 0.4)), fat: Math.max(1.2, wide * (0.42 + hot * 0.5)), note: hot > 0.4 ? PAPER : [SUN, '#ff8a70', '#7fe0d0'][rings[i].voice] };
+    });
+    ctx.restore();
+  }
+
   function planet(s) {
+    if (s.game.state.take) return disc(s);
     const u = v.u;
     const lid = -6 * u;
     ctx.fillStyle = 'rgba(59,29,63,.2)';
@@ -426,6 +483,7 @@ export function createStage(canvas) {
       }
     }
     ctx.restore();
+    grooves(s);
     garden(s);
   }
 
@@ -455,6 +513,7 @@ export function createStage(canvas) {
 
   function heart(s) {
     const G = s.game.state;
+    if (G.take) return;
     const r = Math.min(v.R * 0.36, 40 * v.u);
     const w = r * 0.3;
     v.heart = Math.min(v.cy, v.H - r - w * 0.5 - 19 * v.u);
@@ -754,6 +813,10 @@ export function createStage(canvas) {
     soil(s);
     turn(s);
     backdrop(s, now);
+    if (s.still) {
+      paintDisc(ctx, v.cx, v.cy, v.R, s.still.spin, s.still.rec, { kick: s.kick, crack: s.still.crack });
+      return;
+    }
     ctx.save();
     const calm = 0.4;
     v.jolt = s.shake > 0 ? [(rnd() - 0.5) * s.shake * 14 * v.u * calm, (rnd() - 0.5) * s.shake * 14 * v.u * calm] : [0, 0];
@@ -794,7 +857,7 @@ export function createStage(canvas) {
 
     sinks = sinks.filter((q) => now - q.t < 0.2);
     for (const q of sinks) thorn(q.slot + OFF, 1 - (now - q.t) / 0.25, 0, false, false, (now - q.t) / 0.2);
-    if (G.phase === 'run' || G.phase === 'dead') {
+    if ((G.phase === 'run' || G.phase === 'dead' || (G.take && G.phase === 'drop')) && !G.show) {
       const k = game.phaseAt(t);
       for (const sp of G.spikes.values()) {
         const grow = back((t - sp.at - 0.04) / 0.22);
@@ -870,6 +933,68 @@ export function createStage(canvas) {
     }
   }
 
+  function pill(text, x, y, size, fill, ink = PAPER) {
+    ctx.save();
+    ctx.font = `${size}px Jua`;
+    const w = ctx.measureText(text).width + size * 1.7;
+    const h = size * 2;
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.roundRect(x - w / 2 - 2.5, y - h / 2 - 2.5, w + 5, h + 9, h / 2 + 3);
+    ctx.fill();
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.roundRect(x - w / 2, y - h / 2, w, h, h / 2);
+    ctx.fill();
+    ctx.restore();
+    word(text, x, y, size, ink, { shadow: ink === PAPER });
+    return { x: x - w / 2 - 4, y: y - h / 2 - 4, w: w + 8, h: h + 12 };
+  }
+
+  function mini(rec, x, y, r, spin, o = {}) {
+    if (o.plank) {
+      ctx.fillStyle = INK;
+      ctx.beginPath();
+      ctx.roundRect(x - r * 1.55, y + r * 0.92, r * 3.1, r * 0.36, r * 0.1);
+      ctx.fill();
+      ctx.fillStyle = SOIL[1];
+      ctx.beginPath();
+      ctx.roundRect(x - r * 1.5, y + r * 0.96, r * 3, r * 0.24, r * 0.08);
+      ctx.fill();
+    }
+    paintDisc(ctx, x, y, r, spin, rec, { kick: 0, crack: o.crack });
+    return { x: x - r - 4, y: y - r - 4, w: r * 2 + 8, h: r * 2 + 12 };
+  }
+
+  function lives(left, all, y) {
+    for (let i = 0; i < all; i++) {
+      const x = v.W / 2 + (i - (all - 1) / 2) * 26;
+      const on = i < left;
+      ctx.fillStyle = on ? '#2a1535' : 'rgba(59,29,63,.25)';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, 9, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+      if (on) {
+        ctx.fillStyle = SUN;
+        ctx.beginPath();
+        ctx.arc(x, y, 3.4, 0, TAU);
+        ctx.fill();
+      } else {
+        ctx.strokeStyle = CORAL;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(x - 7, y - 6);
+        ctx.lineTo(x - 1, y + 1);
+        ctx.lineTo(x + 1, y - 2);
+        ctx.lineTo(x + 7, y + 6);
+        ctx.stroke();
+      }
+    }
+  }
+
   function icon(kind, x, y, on) {
     ctx.save();
     ctx.translate(x, y);
@@ -901,6 +1026,13 @@ export function createStage(canvas) {
         ctx.lineTo(10, -10);
         ctx.stroke();
       }
+    } else if (kind === 'back') {
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(3.5, -8);
+      ctx.lineTo(-5, 0);
+      ctx.lineTo(3.5, 8);
+      ctx.stroke();
     } else {
       ctx.beginPath();
       ctx.moveTo(-7, 9);
@@ -954,6 +1086,9 @@ export function createStage(canvas) {
     tally,
     word,
     icon,
+    pill,
+    mini,
+    lives,
     hand,
     clearParts() {
       parts = [];

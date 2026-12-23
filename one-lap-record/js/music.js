@@ -217,6 +217,7 @@ export function createMusic(audio, bank) {
   let game = null;
   let out = null;
   let duck = null;
+  let thin = null;
   let live = [];
   let log = null;
   const ctx = () => audio.context;
@@ -343,6 +344,84 @@ export function createMusic(audio, bank) {
     }
   }
 
+  function stack(w, slot, chord) {
+    const rings = game.state.rings;
+    const upto = w.part.rest ? w.part.ring : w.ring;
+    const got = new Map();
+    for (let i = upto - 1, age = 0; i >= 0; i--, age++) {
+      const r = rings[i];
+      const hit = r.notes.find(([q]) => q === slot % (r.bars * BAR));
+      if (!hit) continue;
+      const note = noteAt(chord, hit[1]);
+      if (!got.has(note) && got.size < 4) got.set(note, { voice: r.voice, gain: Math.max(0.13, 0.36 * Math.pow(0.84, age)) });
+    }
+    return got;
+  }
+
+  function stepTake(t) {
+    const w = game.where(t);
+    const S = game.state;
+    const mood = S.rings[w.ring];
+    const i = Math.round((w.k < 0 ? w.k : w.at) * 2);
+    const s16 = ((i % 16) + 16) % 16;
+    const beat = i % 2 === 0;
+    const quarter = s16 % 4 === 0;
+    const chord = chordAt(mood.key, w.part.bars, Math.floor(i / 16));
+    const raw = line.how === 'raw';
+    const bus = raw ? thin : out;
+    if (log) log.push({ t, s16, k: w.k, ring: w.ring, rest: w.part.rest, chord });
+    if (w.k < -0.01) {
+      if (raw) return;
+      if (quarter) play('kick', t, 0.8);
+      if (s16 % 4 === 2) play('hat', t, 0.35);
+      if (i >= -4) play('snare', t, 0.12 + 0.05 * (i + 4));
+      return;
+    }
+    if (w.over) {
+      if (!raw) {
+        play('kick', t, 0.9);
+        play('crash', t, 0.5);
+        pad(chord, t, 0.36, 12);
+      }
+      line = null;
+      return;
+    }
+    const full = (w.ring + 1) / S.rings.length;
+    if (beat) {
+      const slot = i / 2;
+      const under = stack(w, slot, chord);
+      const own = w.part.rest ? null : mood.notes.find(([q]) => q === slot);
+      if (own) {
+        const n = noteAt(chord, own[1]);
+        under.delete(n);
+        if (line.how === 'rec') play('sing' + n, t, 0.5);
+        else play((raw ? `soil${mood.voice}_` : 'lead') + n, t, raw ? 0.8 : 0.72, bus);
+      }
+      for (const [n, v] of under) {
+        play(`soil${v.voice}_${n}`, t, v.gain * (raw ? 1.6 : 1), bus);
+        if (w.part.rest && !raw) play('lead' + n, t, v.gain * 1.1);
+      }
+    }
+    if (raw) return;
+    if (quarter) {
+      play('kick', t, w.part.rest ? 0.92 : 0.8);
+      pump(t);
+    }
+    if (s16 % 4 === 2) play(w.part.rest ? 'open' : 'hat', t, w.part.rest ? 0.26 : 0.32);
+    if (w.part.rest) {
+      if (i === 0) play('crash', t, 0.42);
+      if (!quarter) play('bass' + chord, t, s16 % 4 === 2 ? 0.58 : 0.4, duck);
+      if (s16 === 0) pad(chord, t, 0.44, 8);
+      if (s16 % 2 === 1) play('hat', t, 0.18);
+    } else {
+      if (BASS[mood.bass].includes(s16)) play('bass' + chord, t, 0.48, duck);
+      if (s16 % 2 === 1 && full > 0.45) play('hat', t, 0.15);
+      if (full > 0.7 && (s16 === 6 || s16 === 12)) play('stab' + chord, t, 0.6, duck);
+      if (w.part.bars === 4 && s16 === 0) pad(chord, t, 0.12 + 0.1 * full, 8);
+    }
+    if (s16 % 8 === 4 && (w.ring > 0 || w.part.rest)) play('clap', t, 0.4);
+  }
+
   const noteNow = (slot, t) => {
     const w = game.where(t);
     return noteAt(chordAt(w.mood.key, w.bars, Math.floor(slot / BAR)), game.deg(slot));
@@ -353,7 +432,7 @@ export function createMusic(audio, bank) {
       log = [];
       return log;
     },
-    start(g, t0, leadSlots) {
+    start(g, t0, leadSlots, how = '') {
       game = g;
       if (!out) {
         out = ctx().createGain();
@@ -361,19 +440,23 @@ export function createMusic(audio, bank) {
         duck.connect(out);
         out.connect(audio.bus('music'));
       }
+      if (how === 'raw' && !thin) {
+        thin = filt(ctx(), 'lowpass', 1500, 0.5);
+        thin.connect(out);
+      }
       const now = ctx().currentTime;
       out.gain.cancelScheduledValues(now);
       out.gain.setValueAtTime(0.8, now);
       duck.gain.cancelScheduledValues(now);
       duck.gain.setValueAtTime(1, now);
-      line = { t0, i: -leadSlots * 2 };
+      line = { t0, i: -leadSlots * 2, how };
     },
     tick() {
       const now = ctx().currentTime;
       while (line) {
         const t = line.t0 + (line.i * SLOT) / 2;
         if (t > now + 0.14) return;
-        if (t > now - 0.03) step(t);
+        if (t > now - 0.03) (line.how ? stepTake : step)(t);
         if (line) line.i++;
       }
     },
@@ -386,6 +469,17 @@ export function createMusic(audio, bank) {
       play(`soil${game.state.mood.voice}_${noteNow(slot, t)}`, t, 0.6, out, { rate: layer > 1 ? 2 : 1 });
       play('lead' + noteNow(slot, t), t, 0.75);
       play('bell' + noteNow(slot, t), t, 0.8);
+    },
+    pressed(ring, k, deg, t) {
+      if (!out) return;
+      const w = game.where(game.state.origin + k * SLOT + 1e-4);
+      const n = noteAt(chordAt(game.state.rings[ring].key, w.part.bars, Math.floor(w.at / BAR)), deg);
+      play('heap', t, 0.45);
+      play('lead' + n, t, 0.8);
+      play('bell' + n, t, 0.75);
+    },
+    scrape(t) {
+      if (out) play('open', t, 0.9, out, { rate: 0.45 });
     },
     lead(slot, t) {
       if (out) play('lead' + noteNow(slot, t), t, 0.6);

@@ -4,6 +4,7 @@ export const RULES = 1;
 export const REST = 16;
 export const LONG = 22;
 export const PACK = 6;
+export const SIGHT = 7;
 export const FORGIVE = 3;
 export const GRAZE = 0.12;
 const STEP = SLOT * 1000;
@@ -89,12 +90,6 @@ export function createTake(rings, { graze = GRAZE } = {}) {
   const WIDE = Math.max(REACH, graze) * 1000;
   const after = Math.max(FLY / 2, WIDE + 1);
 
-  const reach = () => {
-    let k = 0;
-    for (const m of map.parts) if (!m.rest) k = m.k;
-    return k;
-  };
-
   function enter(i) {
     part = i;
     const m = map.parts[i];
@@ -160,20 +155,28 @@ export function createTake(rings, { graze = GRAZE } = {}) {
         emit('done', { t: origin + turn / 1000 });
       }
     }
-    const now = ms / STEP;
+    show(ms / STEP);
+  }
+
+  function show(now) {
     g.spikes = new Map();
-    if (g.phase === 'run' || g.phase === 'dead') {
-      const n = g.bars * BAR;
-      const m = map.parts[part];
-      for (let i = Math.max(0, next - 2); i < map.thorns.length; i++) {
-        const x = map.thorns[i];
-        if (x.k >= Math.min(now + n - 1.5, m.k + n * 99)) break;
-        if (i < next && !(g.phase === 'dead' && x.k === g.failK)) continue;
-        if (rings[x.ring].bars !== g.bars) break;
-        if (met.has(x.k) && now > x.k + 0.41) continue;
-        g.spikes.set(x.slot, { slot: x.slot, k: x.k, born: -99, at: Math.max(origin - 9, at(x.k - n + 1.5)), deg: x.deg });
-      }
+    const m = map.parts[part];
+    const early = m.rest && !m.final && now - m.k > SIGHT;
+    if (g.phase !== 'run' && g.phase !== 'dead' && !early) return;
+    const n = g.bars * BAR;
+    for (let i = Math.max(0, next - 2); i < map.thorns.length; i++) {
+      const x = map.thorns[i];
+      if (x.k >= now + n - 1.5 || rings[x.ring].bars !== g.bars) break;
+      if (i < next && !(g.phase === 'dead' && x.k === g.failK)) continue;
+      if (met.has(x.k) && now > x.k + 0.41) continue;
+      const born = Math.max(x.k - n + 1.5, early || m.k <= x.k - x.slot ? restOf(x.ring) : -99);
+      g.spikes.set(x.slot, { slot: x.slot, k: x.k, born: -99, at: at(born), deg: x.deg });
     }
+  }
+
+  function restOf(ring) {
+    const q = map.parts.find((m) => m.rest && !m.final && m.ring === ring);
+    return q ? q.k + SIGHT : -99;
   }
 
   function tap(t) {
@@ -221,7 +224,11 @@ export function createTake(rings, { graze = GRAZE } = {}) {
     phaseAt: (t) => (t - g.t0) / SLOT,
     whole: (t) => (t - origin) / SLOT,
     progress: (t) => Math.max(0, Math.min(1, (t - origin) / SLOT / map.end)),
-    lastRing: reach,
+    needle(t) {
+      const k = Math.min(map.end, Math.max(0, ((g.phase === 'dead' ? g.deadAt : t) - origin) / SLOT));
+      const m = map.parts.find((q) => k < q.k + q.len) || map.parts[map.parts.length - 1];
+      return m.rest ? m.ring : m.ring + (k - m.k) / m.len;
+    },
     layer: () => 0,
     deg: (slot) => g.spikes.get(slot)?.deg ?? 0,
     height(t) {

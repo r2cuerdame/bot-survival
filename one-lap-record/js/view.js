@@ -23,6 +23,10 @@ export function near(W, H, N) {
 
 export function far(W, H, N, scene) {
   const own = near(W, H, N);
+  if (scene === 'disc') {
+    const D = Math.min(W * 0.36, H * 0.205);
+    return { cx: W / 2, cy: H * 0.49, R: D, u: own.u * Math.pow(D / own.R, FIRM) };
+  }
   const R = scene === 'title' ? Math.min(W * 0.27, H * 0.145) : scene === 'result' ? Math.min(W * 0.32, H * 0.17) : Math.min(W * 0.33, H * 0.19);
   const cy = H * (scene === 'title' ? 0.6 : scene === 'result' ? 0.52 : 0.55);
   return { cx: W / 2, cy, R, u: own.u * Math.pow(R / own.R, FIRM) };

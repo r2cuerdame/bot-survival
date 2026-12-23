@@ -1,12 +1,13 @@
 import { createAudio, createHaptics, createCalibration, tap as tick, hit, miss, clear, warm } from '../../shared-audio/js/index.js';
 import { createGame, SLOT, AIR } from './core.js';
 import { bake, createMusic } from './music.js';
+import { createTake, press as fold, record as wrap, verify, load, perfect, FORGIVE } from './take.js';
 import { createStage, PAPER, CORAL, SUN, INK, SOIL, OFF } from './draw.js';
 
 const canvas = document.getElementById('stage');
 const stage = createStage(canvas);
-const audio = createAudio({ theme: 'paper', musicDb: -3, sfxDb: -4, uiDb: -10, latencyKey: 'oneLapGrow.latency' });
-const buzz = createHaptics({ storageKey: 'oneLapGrow.haptics' });
+const audio = createAudio({ theme: 'paper', musicDb: -3, sfxDb: -4, uiDb: -10, latencyKey: 'oneLapRecord.latency' });
+const buzz = createHaptics({ storageKey: 'oneLapRecord.haptics' });
 const game = createGame();
 const demo = createGame();
 const sec = () => performance.now() / 1000;
@@ -20,17 +21,193 @@ let demoAt = 0;
 let demoDone = new Set();
 let restartAt = 0;
 let resultAt = 0;
-let startedAt = 0;
 let taught = 0;
 let cal = null;
 let pops = [];
 let banner = null;
 let reason = '';
 let lastFrame = sec();
-const saved = Number(localStorage.getItem('oneLapGrow.best') ?? 0);
-let record = Number.isFinite(saved) ? saved : 0;
+const SAVE = 'oneLapRecord.v1';
+const SPIN = 0.7;
+let take = null;
+let player = null;
+let feed = [];
+let back = 'title';
+let zones = [];
+let fresh = false;
+let keep = load0();
 
 const view = { game: demo, t: 0, now: 0, dt: 0, sky: 0, prev: 0, mix: 1, turn: 0, party: 0, kick: 0, shake: 0, flash: 0, hurt: -1, smile: 0, auto: undefined };
+
+function load0() {
+  try {
+    const x = JSON.parse(localStorage.getItem(SAVE) || '{}');
+    const one = (q) => (q ? load(JSON.stringify(q)) : null);
+    const shelf = one(x.shelf);
+    return { shelf: shelf?.proven ? shelf : null, desk: one(x.desk) };
+  } catch (e) {
+    return { shelf: null, desk: null };
+  }
+}
+
+function store() {
+  const slim = (r) => r && { rules: r.rules, title: r.title, rings: r.rings, take: r.take, fail: r.fail ?? null };
+  try {
+    localStorage.setItem(SAVE, JSON.stringify({ shelf: slim(keep.shelf), desk: slim(keep.desk) }));
+  } catch (e) {}
+}
+
+const crackOf = (rec) => {
+  if (!rec || rec.proven || rec.fail === null || rec.fail === undefined) return null;
+  const { parts } = createTake(rec.rings).state.map;
+  const m = parts.find((q) => rec.fail >= q.k && rec.fail < q.k + q.len) || parts[0];
+  return (rec.fail - m.k) / (m.bars * 8);
+};
+
+function show(rec) {
+  view.still = { rec, spin: 0, crack: crackOf(rec) };
+}
+
+function toDesk() {
+  music.stop();
+  mode = 'desk';
+  resultAt = sec();
+  stage.clearParts();
+  pops = [];
+  banner = null;
+  view.party = 0;
+  show(keep.desk);
+  sky(4);
+}
+
+function toTitle() {
+  music.stop();
+  mode = 'title';
+  view.still = null;
+  stage.clearParts();
+  pops = [];
+  banner = null;
+  demo.state.phase = 'idle';
+  sky(0);
+}
+
+function cut(lead) {
+  view.still = null;
+  take = createTake(keep.desk.rings);
+  const t0 = audio.now() + 0.12 + lead * SLOT;
+  view.game = take;
+  view.hurt = -1;
+  view.party = 0;
+  reason = '';
+  banner = null;
+  pops = [];
+  stage.clearParts();
+  take.start(t0);
+  music.start(take, t0, lead, 'rec');
+  mode = 'rec';
+  sky(1);
+}
+
+function listen(rec) {
+  back = mode;
+  music.stop(0.05);
+  view.still = null;
+  player = createTake(rec.rings);
+  player.state.show = rec.proven ? 'full' : 'raw';
+  player.rec = rec;
+  const t0 = audio.now() + 0.35;
+  player.start(t0);
+  feed = [...(rec.proven ? rec.take : perfect(rec.rings))];
+  view.game = player;
+  view.party = 0;
+  pops = [];
+  banner = null;
+  stage.clearParts();
+  music.start(player, t0, 0, rec.proven ? 'full' : 'raw');
+  mode = 'listen';
+  sky(rec.proven ? 3 : 4);
+}
+
+function unlisten() {
+  music.stop();
+  player = null;
+  if (back === 'pass') {
+    mode = 'pass';
+    show(keep.desk);
+    sky(4);
+  } else if (back === 'desk') toDesk();
+  else toTitle();
+}
+
+function onTake(e) {
+  const at = (k) => take.state.s0 + k - (take.state.t0 - take.state.origin) / SLOT;
+  if (e.type === 'clear') {
+    stage.sink(e.slot, sec());
+    stage.burst(at(e.k) + OFF, 4, 8, [SUN, PAPER], 0.6, 3);
+    return;
+  }
+  if (e.type === 'scratch') {
+    view.shake = 0.6;
+    music.scrape(audio.now());
+    buzz.pulse('miss');
+    pop(e.kind === 'graze' ? '스쳤다!' : '흠집!', CORAL, 22);
+    return;
+  }
+  if (e.type === 'drop') {
+    view.party = 1;
+    view.flash = e.final ? 1 : 0.6;
+    say(e.final ? '다 새겼다!' : '쌓인다!', 1.7);
+    buzz.pulse('clear');
+    sky(e.final ? 3 : skyFor(e.bars) || 2);
+    return;
+  }
+  if (e.type === 'dead') {
+    const due = take.state.origin + e.k * SLOT;
+    const near = take.state.taps.map((t) => t - due).sort((a, b) => Math.abs(a) - Math.abs(b))[0];
+    reason = e.why === 'scratch' ? '흠집이 너무 많아' : near === undefined || Math.abs(near) > SLOT * 0.9 ? '여긴 뛰어야 해' : near < 0 ? '조금 빨랐어' : '조금 늦었어';
+    view.hurt = e.slot;
+    view.shake = 1;
+    pops = [];
+    stage.burst(at(e.k) + OFF, 12, 14, [CORAL, PAPER, INK], 1.1);
+    music.stop(0.08);
+    miss(audio);
+    buzz.pulse('miss');
+    keep.desk.fail = Math.max(0, e.k);
+    keep.desk.take = null;
+    store();
+    restartAt = sec() + 0.6;
+    return;
+  }
+  if (e.type === 'done') {
+    const rec = wrap(keep.desk.rings, [...take.state.log]);
+    rec.fail = null;
+    rec.proven = verify(rec);
+    if (!rec.proven) {
+      toDesk();
+      return;
+    }
+    keep.desk = rec;
+    fresh = !keep.shelf;
+    if (fresh) {
+      keep.shelf = rec;
+      keep.desk = null;
+    }
+    store();
+    if (fresh) keep.desk = rec;
+    clear(audio, { stars: 3, at: audio.now() + 0.1 });
+    mode = 'pass';
+    resultAt = sec();
+    show(rec);
+    sky(4);
+  }
+}
+
+function settleShelf(put) {
+  if (put) keep.shelf = keep.desk;
+  if (put || fresh) keep.desk = null;
+  store();
+  toTitle();
+}
 
 function heard() {
   const p = sec();
@@ -59,6 +236,7 @@ function say(text, keep = 1.5, color = SUN) {
 function begin(lead, first) {
   const t0 = audio.now() + 0.12 + lead * SLOT;
   view.game = game;
+  view.still = null;
   view.hurt = -1;
   view.auto = undefined;
   view.party = 0;
@@ -71,7 +249,6 @@ function begin(lead, first) {
 }
 
 function newRun() {
-  startedAt = sec();
   taught = 0;
   banner = null;
   stage.clearParts();
@@ -99,6 +276,7 @@ function onEvent(e, loud) {
     view.party = 1;
     sky(e.final ? 3 : skyFor(e.bars));
     if (loud) {
+      view.pressed = sec() + 0.25;
       view.flash = e.bars !== e.from || e.final ? 1 : 0.2 + 0.06 * Math.min(8, e.n);
       say(e.final ? '다 자랐다!' : e.bars !== e.from ? '행성이 커졌다!' : e.n >= 5 ? '우르르!' : e.n >= 3 ? '쿵!' : '톡!', 1.7);
       buzz.pulse('clear');
@@ -122,17 +300,10 @@ function onEvent(e, loud) {
     return;
   }
   if (e.type === 'done' && loud) {
-    clear(audio, { stars: 3, at: audio.now() + 0.25 });
-    mode = 'result';
-    resultAt = sec();
-    view.took = resultAt - startedAt;
-    sky(4);
-    if (!record || view.took < record) {
-      record = view.took;
-      try {
-        localStorage.setItem('oneLapGrow.best', String(record));
-      } catch (err) {}
-    }
+    clear(audio, { stars: 2, at: audio.now() + 0.25 });
+    keep.desk = { ...wrap(fold(game.state.rings)), fail: null, proven: false };
+    store();
+    toDesk();
   }
 }
 
@@ -148,6 +319,11 @@ function jumped(r, loud) {
       stage.burst(here + 0.3, 40, 12, undefined, 1.1);
     } else tick(audio, { strong: true });
     buzz.pulse('tap');
+    return;
+  }
+  if (r.kind === 'packed') {
+    tick(audio);
+    pop('이 마디는 꽉 찼어', SUN, 19);
     return;
   }
   if (r.kind === 'plant') {
@@ -170,15 +346,30 @@ function jumped(r, loud) {
   buzz.pulse('tap');
 }
 
+function cutJump(r) {
+  if (!r) return;
+  stage.burst(stage.v.pos, 0, 5, [PAPER, SUN], 0.45, 2.4);
+  if (r.kind === 'free') {
+    tick(audio, { strong: true });
+    buzz.pulse('tap');
+  } else if (r.kind === 'clear') {
+    hit(audio, { grade: r.grade, step: Math.min(12, Math.floor((12 * take.state.cleared) / take.total)) });
+    music.pressed(r.ring, r.k, r.deg, audio.now());
+    buzz.pulse(r.grade === 'perfect' ? 'perfect' : 'hit');
+    view.smile = sec() + 0.35;
+    if (r.grade === 'perfect') pop('딱!', PAPER, 21);
+  } else tick(audio);
+}
+
 const layout = () => ({ buzz: [stage.v.W - 34, 36], cal: [34, 36] });
-const scene = () => (mode === 'play' || mode === 'result' ? mode : 'title');
+const scene = () => ({ play: 'play', rec: 'play', listen: 'disc', desk: 'disc', pass: 'disc' })[mode] || 'title';
 const inside = (x, y, p) => Math.hypot(x - p[0], y - p[1]) < 28;
 
 function press(x, y, stamp) {
   if (mode === 'load') return;
   if (audio.context && audio.context.state !== 'running') audio.unlock();
   const L = layout();
-  if (x !== null && (mode === 'title' || mode === 'result') && inside(x, y, L.buzz)) {
+  if (x !== null && mode === 'title' && inside(x, y, L.buzz)) {
     buzz.toggle();
     buzz.pulse('hit');
     tick(audio, { ui: true });
@@ -191,16 +382,32 @@ function press(x, y, stamp) {
     mode = 'cal';
     return;
   }
+  if (x !== null) for (const z of zones) if (x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h) {
+    tick(audio, { ui: true, strong: true });
+    buzz.pulse('tap');
+    z.go();
+    return;
+  }
+  if (mode === 'listen') {
+    unlisten();
+    return;
+  }
+  if (mode === 'desk') {
+    if (x === null) cut(8);
+    return;
+  }
+  if (mode === 'pass') {
+    if (x === null && sec() - resultAt > 1.2) settleShelf(false);
+    return;
+  }
   if (mode === 'title') {
     tick(audio, { ui: true, strong: true });
     buzz.pulse('tap');
     newRun();
     return;
   }
-  if (mode === 'result') {
-    if (sec() - resultAt < 1.2) return;
-    music.stop();
-    newRun();
+  if (mode === 'rec' && take.state.phase === 'dead') {
+    if (restartAt && sec() >= restartAt) cut(4);
     return;
   }
   if (mode === 'cal') {
@@ -214,9 +421,9 @@ function press(x, y, stamp) {
     buzz.pulse('tap');
     return;
   }
-  if (game.state.phase === 'dead') return;
   const lag = stamp ? Math.min(0.1, Math.max(0, (performance.now() - stamp) / 1000)) : 0;
-  jumped(game.tap(heard() - lag), true);
+  if (mode === 'rec') cutJump(take.tap(heard() - lag));
+  else if (mode === 'play' && game.state.phase !== 'dead') jumped(game.tap(heard() - lag), true);
 }
 
 function demoStep(t) {
@@ -266,7 +473,12 @@ function coach(t, mid, W, H) {
   } else text(s.rounds.length === 0 ? '한 바퀴 뒤에 돌아와' : '더 심을까, 다 넘을까?');
 }
 
-const clock = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
+function cutCoach(t, mid, W, H) {
+  const s = take.state;
+  const k = take.whole(t);
+  if (s.phase !== 'run' || k > 7) return;
+  stage.word(k < 0 ? '내가 만든 코스야, 한 번에!' : '가시마다 톡!', mid, H * 0.93, Math.min(W * 0.058, 23), PAPER);
+}
 
 function frame() {
   const now = sec();
@@ -281,9 +493,22 @@ function frame() {
     t = now;
     view.game = demo;
     demoStep(t);
+  } else if (mode === 'desk' || mode === 'pass') {
+    t = now;
+    view.still.spin += dt * SPIN;
   } else {
     t = heard();
     music.tick();
+    if (mode === 'rec') for (const e of take.advance(t)) {
+      onTake(e);
+      if (mode !== 'rec') break;
+    }
+    if (mode === 'listen') {
+      while (feed.length && player.state.origin + feed[0] / 1000 <= t) player.tap(player.state.origin + feed.shift() / 1000);
+      player.advance(t);
+      view.party = player.state.phase === 'drop' ? 1 : view.party;
+      if (player.state.phase === 'done' && t > player.state.plan.next + 1.6) unlisten();
+    }
     if (mode === 'play') {
       for (const e of game.advance(t)) onEvent(e, true);
       if (restartAt && now >= restartAt) {
@@ -304,6 +529,7 @@ function frame() {
   view.turn += dt * (0.05 + view.party * 0.9);
   view.shake = Math.max(0, view.shake - dt * 3.4);
   view.flash = Math.max(0, view.flash - dt * 3.2);
+  zones = [];
   stage.look(scene());
   stage.render(view);
   const { u, cx, cy, R } = stage.v;
@@ -323,14 +549,76 @@ function frame() {
     [...'한바퀴'].forEach((ch, i) => {
       stage.word(ch, mid + [-1.18, 0.12, 1.12][i] * big, y + Math.sin(now * 2.6 + i) * big * 0.05, big, [PAPER, SUN, CORAL][i], { rot: [-0.09, 0.05, 0.1][i] });
     });
-    stage.word('넘은 가시가 내 땅이 돼요', mid, Math.max(H * 0.25, y + big * 0.78), Math.min(W * 0.052, 21), PAPER);
+    stage.word('뛴 자리가 레코드가 돼요', mid, Math.max(H * 0.25, y + big * 0.78), Math.min(W * 0.052, 21), PAPER);
     if (mode === 'title') {
-      stage.word('탭해서 행성 키우기', mid, H * 0.875, Math.min(W * 0.075, 30), PAPER, { scale: 1 + view.kick * 0.05 });
-      if (record) stage.word(`가장 빠른 기록 ${clock(record)}`, mid, H * 0.93, Math.min(W * 0.045, 17), SUN);
+      const own = [keep.shelf && { rec: keep.shelf, plank: true, go: () => listen(keep.shelf) }, keep.desk && { rec: keep.desk, plank: false, go: () => (keep.desk.proven ? listen(keep.desk) : toDesk()) }].filter(Boolean);
+      stage.word('탭해서 새 판 만들기', mid, H * (own.length ? 0.785 : 0.875), Math.min(W * 0.075, 30), PAPER, { scale: 1 + view.kick * 0.05 });
+      const r0 = Math.min(W * 0.1, H * 0.062);
+      own.forEach((o, i) => {
+        const x = mid + (i - (own.length - 1) / 2) * r0 * 3.8;
+        zones.push({ ...stage.mini(o.rec, x, H * 0.892, r0, o.rec.proven ? now * SPIN : 0, { plank: o.plank, crack: crackOf(o.rec) }), go: o.go });
+      });
       const L = layout();
       stage.icon('buzz', ...L.buzz, buzz.enabled);
       stage.icon('cal', ...L.cal, true);
     } else stage.word('토끼 깨우는 중', mid, H * 0.875, Math.min(W * 0.06, 24), PAPER, { alpha: 0.6 + 0.4 * Math.sin(now * 5) });
+  }
+
+  if (mode === 'desk') {
+    const rec = keep.desk;
+    const q = now - resultAt;
+    const size = Math.min(W * 0.11, 44, H * 0.075);
+    const fell = rec.fail !== null;
+    stage.word(rec.proven ? '완성 레코드' : fell ? '아직 시험판' : '내 코스 완성!', mid, Math.max(H * 0.13, 82), size, PAPER, { scale: Math.min(1, 0.4 + q * 4) });
+    stage.word(rec.proven ? '판을 톡 누르면 들려요' : '한 번에 다 넘으면 레코드가 돼요', mid, Math.max(H * 0.13, 82) + size * 1.05, Math.min(W * 0.05, 20), SUN);
+    zones.push({ x: cx - R, y: cy - R, w: R * 2, h: R * 2, go: () => listen(rec) });
+    stage.word('판을 톡, 들어 보기', mid, Math.min(H * 0.755, cy + R + 28), Math.min(W * 0.046, 18), PAPER);
+    zones.push({ ...stage.pill(fell ? '다시 녹음' : '한 번에 녹음', mid, H * 0.86, Math.min(W * 0.075, 30), CORAL), go: () => cut(8) });
+    stage.icon('back', 34, 36, true);
+    zones.push({ x: 6, y: 8, w: 56, h: 56, go: toTitle });
+  }
+
+  if (mode === 'pass') {
+    const q = now - resultAt;
+    const size = Math.min(W * 0.125, 50, H * 0.08);
+    const n = take.state.scratches;
+    stage.word('레코드 완성!', mid, Math.max(H * 0.13, 80), size, SUN, { scale: Math.min(1, q * 4), rot: -0.03 });
+    stage.word(n ? `흠집 ${n}개, 그래도 내 판` : '흠집 하나 없는 판', mid, Math.max(H * 0.13, 80) + size * 1.05, Math.min(W * 0.052, 21), PAPER);
+    zones.push({ x: cx - R, y: cy - R, w: R * 2, h: R * 2, go: () => listen(keep.desk) });
+    stage.word('판을 톡, 들어 보기', mid, Math.min(H * 0.755, cy + R + 28), Math.min(W * 0.046, 18), PAPER);
+    const z = Math.min(W * 0.062, 25);
+    if (q > 0.6) {
+      if (fresh) zones.push({ ...stage.pill('꽂이에 꽂았어요', mid, H * 0.86, z, '#2f9e6e'), go: () => settleShelf(false) });
+      else {
+        zones.push({ ...stage.pill('이 판으로 바꾸기', mid, H * 0.835, z, CORAL), go: () => settleShelf(true) });
+        zones.push({ ...stage.pill('꽂아 둔 판 그대로', mid, H * 0.93, z * 0.8, '#7a3f7d'), go: () => settleShelf(false) });
+      }
+    }
+  }
+
+  if (mode === 'listen') {
+    const ok = player.rec.proven;
+    stage.word(ok ? '완성 레코드' : '시험판', mid, Math.max(H * 0.13, 82), Math.min(W * 0.1, 40), ok ? SUN : PAPER);
+    stage.word('탭해서 그만 듣기', mid, H * 0.9, Math.min(W * 0.052, 21), PAPER);
+  }
+
+  if (mode === 'rec') {
+    const st = take.state;
+    stage.lives(FORGIVE - Math.min(FORGIVE, st.scratches), FORGIVE, 40);
+    const top = Math.max(H * 0.155, 84);
+    if (st.phase === 'dead') {
+      stage.word(reason, mid, top, Math.min(W * 0.1, 40), PAPER, { rot: -0.04 });
+      stage.word(`${Math.floor(100 * take.progress(st.deadAt))}%까지 새겼어`, mid, top + Math.min(W * 0.1, 40) * 1.05, Math.min(W * 0.055, 22), SUN);
+      if (now >= restartAt) {
+        stage.word('탭해서 다시', mid, H * 0.875, Math.min(W * 0.08, 32), PAPER, { scale: 1 + 0.04 * Math.sin(now * 6) });
+        stage.icon('back', 34, 36, true);
+        zones.push({ x: 6, y: 8, w: 56, h: 56, go: toDesk });
+      }
+    } else if (banner && now - banner.t < banner.keep) {
+      const q = now - banner.t;
+      stage.word(banner.text, mid, top, Math.min((W * 0.92) / Math.max(4, banner.text.length), H * 0.09, 76), banner.color, { scale: Math.min(1, q * 6) * (1 + Math.max(0, 0.25 - q) * 1.4), rot: -0.05, alpha: Math.min(1, (banner.keep - q) * 4) });
+    }
+    cutCoach(t, mid, W, H);
   }
 
   if (mode === 'play') {
@@ -343,23 +631,6 @@ function frame() {
       stage.word(banner.text, mid, top, Math.min((W * 0.92) / Math.max(4, banner.text.length), H * 0.09, 76), banner.color, { scale: z, rot: -0.05, alpha: Math.min(1, (banner.keep - q) * 4) });
     }
     coach(t, mid, W, H);
-  }
-
-  if (mode === 'result') {
-    const q = now - resultAt;
-    const st = s.stats;
-    const e = Math.min(1, q / 0.6);
-    stage.word('내 행성', mid, Math.max(H * 0.11, 78), Math.min(W * 0.15, 60), PAPER, { scale: Math.min(1, q * 4) });
-    stage.word('울퉁불퉁한 만큼 네가 뛴 자리', mid, Math.max(H * 0.195, 124), Math.min(W * 0.052, 21), SUN, { alpha: e });
-    const y = H * 0.8;
-    const n = Math.min(W * 0.115, 46);
-    [[clock(view.took * e), '걸린 시간', PAPER], [String(Math.round(st.best * e)), '한 번에 정리', SUN], [String(Math.round(st.falls * e)), '무너진 횟수', CORAL]].forEach(([big, small, color], i) => {
-      const x = mid + (i - 1) * Math.min(W * 0.31, 150);
-      stage.word(big, x, y, n, color);
-      stage.word(small, x, y + n * 0.85, n * 0.36, PAPER);
-    });
-    if (q > 1.2) stage.word('탭해서 새 행성', mid, H * 0.945, Math.min(W * 0.065, 26), PAPER, { scale: 1 + 0.03 * Math.sin(now * 6) });
-    stage.icon('buzz', ...layout().buzz, buzz.enabled);
   }
 
   if (mode === 'cal') {
@@ -399,6 +670,6 @@ async function boot() {
   audio.prepare();
   music = createMusic(audio, bank);
   mode = 'title';
-  globalThis.__oneLapGrowProbe?.({ stage, game, audio, music, view, heard, press, bank, mode: () => mode });
+  globalThis.__oneLapRecordProbe?.({ stage, game, audio, music, view, heard, press, bank, mode: () => mode, take: () => take, keep: () => keep, zones: () => zones });
 }
 boot();
