@@ -70,13 +70,14 @@ async function run() {
     let barStart = null, chart = new Set(), last = -1, rng = 99;
     let forcedBuildMiss = false;
     const seenGrowth = new Set();
+    const growthBounds = new Map();
     const metrics = { buildTaps: 0, maxBuildLateness: 0, maxTakeLateness: 0 };
     while (Date.now() < buildDeadline) {
       const now = await page.evaluate(() => {
         const p = window.gameProbe, g = p.game, t = p.heard(), k = Math.round(g.phaseAt(t));
         return { mode: p.mode(), phase: g.state.phase, k, t0: g.state.t0, count: g.slots(), bars: g.state.bars,
           due: g.duty(k), until: (g.slotTime(k) - t) * 1000, n: g.state.rounds.length, plan: !!g.state.plan,
-          from: g.state.plan?.from, to: g.state.plan?.bars, displaySlots: p.stage.v.N,
+          from: g.state.plan?.from, to: g.state.plan?.bars, displaySlots: p.stage.v.N, step: g.phaseAt(p.view.t),
           anchor: p.stage.v.low && [p.stage.v.low.x, p.stage.v.low.y, p.stage.v.u] };
       });
       if (now.mode === 'desk') break;
@@ -84,9 +85,23 @@ async function run() {
         assert.ok(now.anchor, 'low camera stays active during growth');
         assert.ok(Math.abs(now.anchor[0] - W * 0.27) < 0.01 && Math.abs(now.anchor[1] - H * 0.57) < 0.01);
         const progress = (now.displaySlots / 8 - now.from) / (now.to - now.from);
-        const moment = progress <= 0 ? 'before' : progress >= 1 ? 'after' : progress >= 0.35 && progress <= 0.65 ? 'during' : null;
+        const moment = now.step >= 1.85 && progress < 0.04 ? 'before' : progress >= 1 && now.step < 10 ? 'after' : progress >= 0.35 && progress <= 0.65 ? 'during' : null;
         const name = 'growth-' + now.from + '-' + now.to + '-' + moment;
         if (moment && !seenGrowth.has(name)) {
+          const bounds = await page.evaluate(() => {
+            const { v, spot } = window.gameProbe.stage;
+            const turns = Array.from({ length: 96 }, (_, i) => i / 96);
+            const points = turns.map((turn) => spot(turn * v.N, 0));
+            const flat = turns.map((turn) => v.low.at(turn * 2 * Math.PI));
+            const edges = (list) => {
+              const x = list.map((point) => point[0]), y = list.map((point) => point[1]);
+              return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)];
+            };
+            return { rim: edges(points), flat: edges(flat) };
+          });
+          assert.ok(bounds.rim.every((edge, i) => edge >= 8 && edge <= (i % 2 ? H : W) - 8), name + ' whole rim in frame: ' + bounds.rim.join(', '));
+          growthBounds.set(name, bounds.flat);
+          console.log(name, bounds.rim.map((edge) => edge.toFixed(1)).join(' '));
           seenGrowth.add(name);
           await shot(name);
         }
@@ -125,6 +140,12 @@ async function run() {
     }
     await mode('desk');
     assert.equal(seenGrowth.size, 6, 'both growths rendered before, during, and after expansion');
+    for (const ring of ['1-2', '2-4']) {
+      const stages = ['before', 'during', 'after'].map((moment) => growthBounds.get('growth-' + ring + '-' + moment));
+      for (let i = 1; i < stages.length; i++) {
+        assert.ok(stages[i].every((edge, side) => side < 2 ? edge < stages[i - 1][side] : edge > stages[i - 1][side]), ring + ' grows toward all four screen edges');
+      }
+    }
     const initial = (await saved()).desk;
     assert.ok(!initial.take && initial.rings.length >= 3 && metrics.buildTaps > 30);
     assert.deepEqual([...new Set(initial.rings.map((r) => r.bars))], [1, 2, 4]);

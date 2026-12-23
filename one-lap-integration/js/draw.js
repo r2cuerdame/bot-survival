@@ -188,7 +188,8 @@ export function createStage(canvas) {
     if (!cam || cam.scene !== v.scene || v.N < cam.N) cam = { scene: v.scene, from: cam ? { cx: v.cx, cy: v.cy, R: v.R, u: v.u } : to, at: s.now };
     cam.N = v.N;
     Object.assign(v, mix(cam.from, to, smooth((s.now - cam.at) / 0.5)));
-    v.low = v.scene === 'play' && v.lowEnabled ? lowLens(v.W, v.H, v.N) : null;
+    const overview = p && p.from !== p.bars ? go.wide : 0;
+    v.low = v.scene === 'play' && v.lowEnabled ? lowLens(v.W, v.H, v.N, overview) : null;
     if (v.low) v.u = v.low.u;
   }
 
