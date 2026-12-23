@@ -1,0 +1,58 @@
+<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><body style="margin:0"><canvas id="c" width="700" height="525"></canvas>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { makeSet } from '../js/world.js';
+import { makeAnimal, poseAnimal } from '../js/cast.js';
+import { RULES } from '../js/core.js';
+import { PLAN } from '../js/plan.js';
+import { clutter } from '../js/clutter.js';
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+r.shadowMap.enabled = true; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 2.1;
+const W = 280, H = 210, rt = new THREE.WebGLRenderTarget(W, H), buf = new Uint8Array(W * H * 4);
+const cast = Object.fromEntries(['rabbit', 'raccoon', 'giraffe'].map((k) => [k, makeAnimal(k)]));
+const red = new THREE.MeshBasicMaterial({ color: '#ff0000', fog: false, toneMapped: false }), black = new THREE.MeshBasicMaterial({ color: '#000000', fog: false, side: THREE.DoubleSide });
+window.cover = (id, eye = 'A') => {
+  const set = makeSet(id).use(eye), P = new THREE.Vector3(), lines = [], shots = {}, N = 40;
+  const count = (animal, solid) => {
+    const back = [], bg = set.scene.background, fog = set.scene.fog;
+    set.scene.traverse((o) => { if (!o.isMesh) return; back.push([o, o.material, o.visible]); let a = false; for (let q = o; q; q = q.parent) if (q === animal.root) a = true; o.material = a ? red : black; if (!a && !solid) o.visible = false; });
+    set.scene.background = new THREE.Color(0); set.scene.fog = null; const sh = r.shadowMap.enabled; r.shadowMap.enabled = false;
+    r.setRenderTarget(rt); r.render(set.scene, set.camera); r.readRenderTargetPixels(rt, 0, 0, W, H, buf); r.setRenderTarget(null);
+    r.shadowMap.enabled = sh; set.scene.background = bg; set.scene.fog = fog; back.forEach(([o, m, v]) => { o.material = m; o.visible = v; });
+    let n = 0; for (let i = 0; i < buf.length; i += 4) if (buf[i] > 128) n++; return n;
+  };
+  const place = (m, p, pose) => { set.place(p, m.root.position); m.root.scale.setScalar(set.crawl ? 0.98 : 1.32); m.root.rotation.y = set.heading(p); poseAnimal(m, { mode: set.crawl ? 'crawl' : pose, t: p * 9 }); };
+  if (!set.curve) { const calls = () => { r.setRenderTarget(rt); r.info.autoReset = false; r.info.reset(); r.render(set.scene, set.camera); const n = r.info.render.calls; r.info.autoReset = true; r.setRenderTarget(null); return n; }; calls(); const fused = calls(); set.scene.remove(set.props); const raw = clutter(set.scene, id, false); calls(); const loose = calls(); set.scene.remove(raw); set.scene.add(set.props); r.setSize(700, 525, false); r.render(set.scene, set.camera); return { lines, shots: { empty: r.domElement.toDataURL() }, sum: { hidden: 0, touch: 0, calls: `${loose} > ${fused}` } }; }
+  let total = 0, n = 0, closed = 0, worst = 99; const ears = [], bulk = [];
+  for (const [who, m] of Object.entries(cast)) {
+    set.scene.add(m.root); const row = [], area = [];
+    for (let i = 0; i <= N; i++) { place(m, i / N, 'sneak'); const all = count(m, false), see = count(m, true); row.push(all < 60 ? null : 1 - see / all); area.push(see / W / H * 100); }
+    set.scene.remove(m.root);
+    const known = row.filter((x) => x !== null); total += known.reduce((a, b) => a + b, 0); n += known.length; closed += known.filter((x) => x >= 0.5).length;
+    const free = PLAN[id].open ?? PLAN[id].stops.at(-1)[0], at = (p) => row[Math.round(p * N)];
+    const seen = row.slice(Math.round(free * N)).filter((x) => x !== null && x < 0.35).length / (N * (1 - free)) * (PLAN[id].open ? RULES.walkOut : 0);
+    worst = Math.min(worst, (at(free) === null || at(free) < 0.35 ? (PLAN[id].open ? RULES.open : RULES.dwellTo * 0.85) : 0) + seen);
+    lines.push(who.padEnd(8) + row.map((x) => (x === null ? '.' : Math.min(9, Math.floor(x * 10)))).join('') + ` mean ${Math.round(known.reduce((a, b) => a + b, 0) / known.length * 100)}%`);
+    ears.push([...PLAN[id].stops.map(([p]) => p), ...(PLAN[id].open ? [PLAN[id].open] : [])].map((p) => { const x = at(p); return x === null ? '-' : Math.round(x * 100); }).join('/'));
+    bulk.push([...PLAN[id].stops.map(([p]) => p), ...(PLAN[id].open ? [PLAN[id].open] : [])].map((p) => area[Math.round(p * N)].toFixed(1)).join('/'));
+  }
+  let touch = 0; const ray = new THREE.Raycaster(), dir = new THREE.Vector3(); const hits = [];
+  set.scene.updateMatrixWorld(true);
+  for (let i = 1; i < N; i++) { set.place(i / N, P); for (const y of set.crawl ? [0.3] : [0.35, 0.9]) for (let a = 0; a < 8; a++) { ray.set(new THREE.Vector3(P.x, y, P.z), dir.set(Math.cos(a * Math.PI / 4), 0, Math.sin(a * Math.PI / 4))); ray.far = set.crawl ? 0.16 : 0.24; if (set.props && ray.intersectObject(set.props, true).some((h) => h.object.name !== 'loose')) { touch++; hits.push(i / N + '@' + ray.intersectObject(set.props, true)[0].object.material.color.getHexString() + '/' + P.toArray().map((v) => v.toFixed(2))); break; } } }
+  if (hits.length) lines.push('touch at ' + [...new Set(hits)].join(' '));
+  let pane = null;
+  if (set.glass) {
+    const lit = set.glass.group.children[0], back = [];
+    const pass = (solid) => { set.scene.traverse((o) => { if (!o.isMesh) return; back.push([o, o.material, o.visible]); o.material = o === lit ? red : black; let mine = false; for (let q = o; q; q = q.parent) if (q === set.glass.group) mine = true; if (o !== lit && (!solid || mine)) o.visible = false; }); const bg = set.scene.background, fog = set.scene.fog; set.scene.background = new THREE.Color(0); set.scene.fog = null; r.setRenderTarget(rt); r.render(set.scene, set.camera); r.readRenderTargetPixels(rt, 0, 0, W, H, buf); r.setRenderTarget(null); set.scene.background = bg; set.scene.fog = fog; back.splice(0).forEach(([o, m, v]) => { o.material = m; o.visible = v; }); let k = 0; for (let i = 0; i < buf.length; i += 4) if (buf[i] > 128) k++; return k; };
+    const all = pass(false), see = pass(true); pane = all ? `${Math.round(see / all * 100)}% of ${(all / W / H * 100).toFixed(1)}%` : 'off screen';
+  }
+  const calls = () => { r.setRenderTarget(rt); r.info.autoReset = false; r.info.reset(); r.render(set.scene, set.camera); const n = r.info.render.calls; r.info.autoReset = true; r.setRenderTarget(null); return n; };
+  const fused = calls(); let loose = fused; if (set.props) { set.scene.remove(set.props); const raw = clutter(set.scene, id, false); calls(); loose = calls(); set.scene.remove(raw); set.scene.add(set.props); }
+  r.setSize(700, 525, false);
+  const m = cast.rabbit, k = cast.raccoon; set.tick(1.3, 0);
+  r.render(set.scene, set.camera); shots.empty = r.domElement.toDataURL();
+  set.scene.add(m.root); for (const [name, p] of [['z', PLAN[id].stops[0][0]], ['a', PLAN[id].stops[1][0]], ['b', PLAN[id].stops[2][0]], ['c', PLAN[id].open ?? PLAN[id].stops[3][0]]]) { place(m, p, 'hide'); r.render(set.scene, set.camera); shots[name] = r.domElement.toDataURL(); } set.scene.remove(m.root);
+  return { lines, shots, sum: { hidden: Math.round(total / n * 100), pathOverHalf: Math.round(closed / n * 100), lastClear: +worst.toFixed(1), atStops: ears.join(' '), bodyAtStops: bulk.join(' '), touch, window: pane, calls: `${loose} > ${fused}` } };
+};
+</script>

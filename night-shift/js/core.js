@@ -1,36 +1,66 @@
 import { arrange } from './layout.js';
+import { PLAN } from './plan.js';
+import { spotAt } from './disguise.js';
+import { seatAt, lidAt } from './lurk.js';
+import { blendAt } from './blend.js';
 
 export const RULES = {
-  length: 60,
-  slide: 0.6,
-  lean: 0.28,
-  zoom: 0.34,
-  leave: 0.32,
+  length: 90,
+  slide: 1.0,
+  lean: 0.7,
+  zoom: 0.9,
+  static: 0.8,
+  leave: 0.8,
+  leaveStatic: 0.4,
   kickHit: 1.0,
   kickWrong: 1.3,
   dark: 3,
-  rest: 3.4,
-  first: 3.2,
-  together: 2,
-  gapFrom: 4.6,
-  gapTo: 2.5,
-  hint: 2.2,
-  blindFrom: 1.7,
-  blindTo: 1.1,
-  crossFrom: 5.2,
-  crossTo: 3.6,
-  lastExtra: 0.9,
-  turn: 0.3,
-  chores: 7,
-  bold: 1.7,
-  late: 2.4,
-  hold: 0.5,
+  rest: 5,
+  first: 9,
+  lastReal: 45,
+  reals: [4, 4],
+  feints: [2, 3],
+  tail: [66, 74],
+  noise: [8, 13],
+  hint: 3.4,
+  gap: [1.8, 2.6],
+  dwellFrom: 2.7,
+  dwellTo: 2.4,
+  turned: 2.4,
+  blip: 0.45,
+  disguise: true,
+  settle: 0.7,
+  worth: 1.2,
+  still: 2.6,
+  slow: 0.35,
+  creep: 4.5,
+  open: 3.3,
+  walkOut: 3.4,
+  mercy: 2.5,
+  after: 3.05,
+  stay: 10,
   glimpse: 1.5,
-  stir: 0.14
+  mop: 11,
+  hold: 0.5,
+  patience: 4,
+  knocks: 3,
+  knock: 0.42,
+  turnAway: 1.6,
+  lever: 2,
+  relight: 0.24,
+  pick: 0.9,
+  talk: 5.6,
+  jobs: [[20, 27], [44, 52], [66, 73]],
+  jobsUntil: 82,
+  chance: { warn: 1.2, pass: 1.1, grip: 0.4, quiet: 0.45, scene: 3.2, gone: 0.2, skip: 0.35 }
 };
 
 export const CAMS = ['room', 'hall', 'vent', 'door', 'kitchen', 'laundry', 'stairs', 'storage', 'fence'];
-export const RUNNERS = ['rabbit', 'raccoon', 'giraffe'];
+export const RUNNERS = ['rabbit', 'raccoon', 'giraffe', 'leopard', 'chameleon'];
+export const TEAMS = [['rabbit', 'raccoon', 'giraffe'], ['rabbit', 'raccoon', 'giraffe', 'leopard'], ['raccoon', 'giraffe', 'leopard', 'chameleon']];
+export const STARS = [null, 'leopard', 'chameleon'];
+export const teamFor = (stage) => (stage === 'all' ? { team: RUNNERS, star: null } : { team: TEAMS[Math.min(stage, TEAMS.length - 1)], star: STARS[Math.min(stage, STARS.length - 1)], ease: stage ? { dwellFrom: 3.0, dwellTo: 2.7 } : {} });
+const HIDE = { raccoon: spotAt, leopard: seatAt, chameleon: blendAt };
 
 const PATHS = {
   4: [[1, 3], [2]],
@@ -40,9 +70,15 @@ const PATHS = {
   8: [[1, 3], [7, 2], [4, 3], [1, 5], [6, 2], [4, 7, 5]],
   9: [[1, 3, 8], [7, 2], [4, 3, 8], [1, 5], [6, 2], [4, 7, 5], [6, 8]]
 };
-export const HASTE = { 2: 0.04, 3: 0.08, 4: 0.04, 5: 0.17, 6: 0.24 };
+const STOPS = Object.fromEntries(CAMS.map((id) => [id, PLAN[id]]));
+const last = (route) => route[route.length - 1];
 export const LAST = 7;
 export const monitorsFor = (shift) => Math.min(9, shift + 3);
+const TWICE = { 6: ['hall', 'door', 'laundry'] };
+export const screensFor = (shift) => {
+  const count = monitorsFor(shift), twice = TWICE[count] || [];
+  return CAMS.slice(0, count).flatMap((id, place) => (twice.includes(id) ? [{ place, eye: 'A' }, { place, eye: 'B' }] : [{ place, eye: 'A' }]));
+};
 
 export function random(seed) {
   let a = seed >>> 0;
@@ -54,81 +90,247 @@ export function random(seed) {
   };
 }
 
-export function createShift({ seed = 1, shift = 1, rules = {}, cover } = {}) {
-  const haste = HASTE[shift] || 0;
-  const gap = 1 - haste;
-  const walk = 1 - haste * 0.6;
-  const R = { ...RULES, gapFrom: RULES.gapFrom * gap, gapTo: RULES.gapTo * gap, crossFrom: RULES.crossFrom * walk, crossTo: RULES.crossTo * walk, ...rules };
+export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUNNERS, star = null, ease = {} } = {}) {
+  const R = { ...RULES, ...ease, ...rules };
   const rnd = random(seed);
   const count = monitorsFor(shift);
   const routes = PATHS[count];
-  const hides = cover || arrange(count).cover;
+  const screens = screensFor(shift);
+  const hides = cover || arrange(screens.length).cover;
+  const eyes = Array.from({ length: count }, (_, p) => screens.map((s, i) => (s.place === p ? i : -1)).filter((i) => i >= 0));
   const mix = (a, b, k) => a + (b - a) * k;
-  const crew = [...RUNNERS, 'sheep'];
+  const crew = [...team, 'sheep'];
 
   const S = {
-    R, shift, count, routes,
+    R, shift, count, routes, screens, eyes,
     time: 0, wall: 0,
     view: null, want: null, wait: 0, zoomLeft: 0, lock: 0,
     side: rnd() < 0.5 ? -1 : 1, chair: 0,
-    bold: false, over: null, out: null,
-    kicks: 0, wrong: 0, turns: 0, sways: 0, sent: 0,
-    next: R.first, chore: 8 + rnd() * 4,
+    busy: false, over: null, out: null, done: 0,
+    kicks: 0, wrong: 0, turns: 0, sways: 0, sent: 0, stayed: 0,
+    plan: [], chore: 26 + rnd() * 8, noise: mix(...R.noise, rnd()),
+    job: null, jobs: [], lit: 99, chance: null, chanced: !R.chance, saved: 0,
     events: [],
-    cams: Array.from({ length: count }, () => ({ dark: 0 })),
-    crew: crew.map((who, i) => ({ who, slot: i, state: 'idle', at: 0, p: 0, t: 0, dur: 0, route: null, leg: 0, last: false, turnAt: 0, rest: 0, act: rnd() < 0.5 ? 0 : 1, actLeft: 3 + rnd() * 5, trail: [] }))
+    cams: Array.from({ length: count }, () => ({ dark: 0, blip: 0, crackle: 0 })),
+    crew: crew.map((who, i) => ({ who, slot: i, state: 'idle', at: 0, p: 0, t: 0, dur: 0, route: null, leg: 0, last: false, kind: null, turn: -1, rest: 0, act: rnd() < 0.5 ? 0 : 1, actLeft: 3 + rnd() * 5, trail: [], stops: [], stage: 0, move: null, leaving: false, stare: 0, guise: false, flip: null, lid: 0 }))
   };
+  const kinds = ['screen', 'power', 'phone'].map((k) => [rnd(), k]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  S.jobs = R.jobs.map(([from, to], i) => ({ kind: kinds[i % 3], at: mix(from, to, rnd()) }));
   S.chair = S.side;
 
   const emit = (type, extra) => S.events.push({ type, ...extra });
   const set = (a, state, dur = 0) => { a.state = state; a.t = 0; a.dur = dur; };
-  const pace = () => Math.min(R.late, Math.max(S.time, S.wall * 0.8) / R.length);
-  const outside = (a) => a.who !== 'sheep' && ['hint', 'gap', 'cross', 'back', 'home'].includes(a.state);
+  const pace = () => Math.min(1, S.time / R.length);
   const settled = () => Math.abs(S.chair - S.side) < 0.001;
   S.hides = (i, side = S.chair) => (side < -0.35 && hides[-1].includes(i)) || (side > 0.35 && hides[1].includes(i));
   S.on = (i) => S.crew.filter((a) => a.at === i && a.state !== 'gap' && a.state !== 'home');
-  S.moving = (i) => i > 0 && S.crew.some((a) => a.at === i && ['cross', 'back', 'mop'].includes(a.state));
+  S.away = () => !!S.job && (S.job.kind === 'power' || (S.job.kind === 'phone' && S.job.step !== 'ring'));
+  S.broken = (i) => S.job?.kind === 'screen' && S.job.screen === i;
+  S.failing = (p) => eyes[p].some(S.broken);
+  S.facing = (p) => S.view !== null && screens[S.view].place === p;
+  S.watched = (p) => S.facing(p) && S.zoomLeft <= 0;
+  S.veil = (a, eye = 'A') => { let best = 0, near = 9; for (const [i, [p, v]] of (STOPS[CAMS[a.at]]?.stops || []).entries()) if (Math.abs(p - a.p) < near) { near = Math.abs(p - a.p); best = eye === 'B' ? STOPS[CAMS[a.at]].far[i] : v; } return near < 0.06 ? best : 0; };
+  S.echo = (i) => S.crew.find((a) => a.at > 0 && a.state === 'cross' && STOPS[CAMS[a.at]].pair?.cam === CAMS[i] && S.veil(a) >= 0.5);
+  S.blind = (p) => {
+    if (S.away() || S.lit <= eyes[p][0]) return 'forced';
+    if ((S.want !== null && screens[S.want].place === p) || (S.facing(p) && S.zoomLeft > 0)) return 'forced';
+    if (S.cams[p].dark > 0 || (S.view !== null && !S.facing(p))) return 'other';
+    if (S.view === null && (eyes[p].every((i) => S.hides(i)) || S.lock > R.leave - R.leaveStatic)) return 'other';
+    return '';
+  };
+  const blip = (i) => { S.cams[i].blip = R.blip; };
+  const fits = (a, p) => R.disguise && a.state === 'cross' && !!HIDE[a.who]?.(CAMS[a.at], p);
+  S.shown = (a) => a.who !== 'leopard' || !a.guise || lidAt(a.lid) > 0.5;
+  const mask = (a) => { blip(a.at); S.cams[a.at].crackle = R.blip; };
+  const change = (a, to) => { a.flip = { to, t: 0 }; mask(a); emit('guise', { who: a.who, cam: a.at, to, near: S.watched(a.at) }); };
+  const dwell = () => mix(R.dwellFrom, R.dwellTo, pace()) * (0.85 + rnd() * 0.3);
+  const between = () => mix(...R.gap, rnd());
+
+  function draft() {
+    const some = ([a, b]) => a + Math.floor(rnd() * (b - a + 1));
+    const n = some(R.reals), m = some(R.feints), list = [];
+    let prev = 0;
+    for (let i = 0; i < n; i++) {
+      const open = routes.filter((r) => last(r) !== prev), route = i ? open[Math.floor(rnd() * open.length)] : routes[0];
+      prev = last(route);
+      list.push({ kind: 'real', at: mix(R.first, R.lastReal, i / (n - 1)) + (i ? (rnd() - 0.5) * 4 : 0), route });
+    }
+    const slots = list.slice(1).map((e, i) => (e.at + list[i].at) / 2).map((at) => [rnd(), at]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+    [mix(...R.tail, rnd()), ...slots].slice(0, m).forEach((at, i) => list.push({ kind: i && rnd() < 0.35 ? 'peek' : 'feint', at, route: [routes[Math.floor(rnd() * routes.length)][0]], turn: rnd() < 0.5 ? 0 : 1 }));
+    list.sort((a, b) => a.at - b.at);
+    const order = team.map((w) => [w === star ? -1 : rnd(), w]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+    list.forEach((e, i) => { e.who = order[i % order.length]; });
+    return list;
+  }
+  S.plan = draft();
+  S.script = S.plan.slice();
 
   function direct(dt) {
-    S.next -= dt;
-    if (S.next > 0) return;
-    const k = pace();
-    const limit = S.sent < 2 ? 1 : R.together + (S.count >= 7 || S.wrong >= 2 ? 1 : 0);
-    const free = S.crew.filter((a) => a.who !== 'sheep' && a.state === 'idle' && a.rest <= 0);
-    if (!free.length || S.crew.filter(outside).length >= limit || S.cams[0].dark > 0) { S.next = 0.3; return; }
-    const a = free[Math.floor(rnd() * free.length)];
-    const taken = S.crew.filter(outside).map((x) => x.route);
-    const open = routes.filter((r) => !taken.includes(r));
-    if (!open.length) { S.next = 0.3; return; }
-    a.route = S.sent === 0 ? routes[0] : open[Math.floor(rnd() * open.length)];
-    a.leg = 0;
-    a.trail = [];
-    a.turnAt = S.sent >= 2 && rnd() < R.turn ? 0.4 + rnd() * 0.25 : 0;
+    S.noise -= dt;
+    if (S.noise <= 0) {
+      S.noise = mix(...R.noise, rnd());
+      const calm = S.cams.map((_, i) => i).filter((i) => i > 0 && !S.facing(i) && S.cams[i].dark <= 0 && !S.failing(i) && !S.on(i).length);
+      if (calm.length && !S.away()) { const cam = calm[Math.floor(rnd() * calm.length)]; blip(cam); emit('noise', { cam }); }
+    }
+    const e = S.plan[0];
+    if (!e || S.time < e.at || S.cams[0].dark > 0) return;
+    const a = S.crew.find((x) => x.who === e.who);
+    if (a.state !== 'idle' || a.rest > 0) return;
+    S.plan.shift();
+    Object.assign(a, { kind: e.kind, route: e.route, turn: e.turn ?? -1, leg: 0, trail: [], move: null, leaving: false });
     set(a, 'hint', R.hint);
+    blip(0);
     emit('hint', { who: a.who, to: a.route[0] });
-    S.sent++;
-    S.next = Math.max(1.4, mix(R.gapFrom, R.gapTo, k)) * (0.8 + rnd() * 0.4);
+    if (e.kind === 'real') S.sent++;
   }
 
   function enter(a) {
-    a.at = a.route[a.leg];
-    a.last = a.leg === a.route.length - 1;
-    a.p = 0;
-    a.held = 0;
-    a.seen = 0;
-    set(a, 'cross', mix(R.crossFrom, R.crossTo, Math.min(1.4, pace())) + (a.last ? R.lastExtra : 0));
-    a.trail.push({ cam: a.at, time: S.time });
-    emit('enter', { who: a.who, cam: a.at });
+    const to = a.route[a.leg];
+    if (S.crew.some((b) => b !== a && b.at === to && b.who !== 'sheep')) { a.t = a.dur - 0.4; return; }
+    a.at = to;
+    a.last = a.kind === 'real' && a.leg === a.route.length - 1;
+    const here = STOPS[CAMS[to]];
+    a.stops = here.stops.map(([p]) => ({ p, hold: dwell() }));
+    if (a.last) a.stops.push({ p: here.open, hold: R.open });
+    Object.assign(a, { p: a.stops[0].p, stage: 0, move: null, leaving: false, stare: 0, seen: 0, held: 0, halt: 0, mercy: R.mercy, blinded: false, flip: null });
+    set(a, 'cross', a.stops.reduce((k, x) => k + x.hold, 0));
+    a.guise = !S.facing(to) && fits(a, a.p);
+    a.trail.push({ cam: to, time: S.time });
+    mask(a);
+    emit('enter', { who: a.who, cam: to });
   }
 
-  function leaveTo(a, state, dur) { a.from = a.at; a.at = -1; set(a, state, dur); }
+  function leaveTo(a, state, dur) { a.from = a.at; if (a.at >= 0) mask(a); a.at = -1; a.move = null; a.guise = false; a.flip = null; set(a, state, dur); }
 
-  function step(a, raw) {
-    let dt = raw;
+  function moveTo(a, to) {
+    const jump = !S.watched(a.at);
+    a.move = { from: a.p, to, t: 0, dur: jump ? R.blip : R.creep, jump };
+    a.stare = 0;
+    if (jump) mask(a);
+    emit('move', { who: a.who, cam: a.at, near: !jump });
+  }
+
+  function glide(a, dt) {
+    const m = a.move;
+    m.t += dt;
+    a.p = m.jump ? (m.t >= m.dur / 2 ? m.to : m.from) : mix(m.from, m.to, Math.min(1, m.t / m.dur));
+    if (m.jump && a.p === m.to) a.guise = fits(a, m.to);
+    if (m.t < m.dur) return;
+    a.p = m.to; a.move = null; a.t = 0;
+    if (a.state === 'cross' && a.last && a.stage === a.stops.length - 1) { if (HIDE[a.who] && R.disguise) a.seen = 0; emit('latch', { who: a.who, cam: a.at }); }
+  }
+
+  const remains = (a) => a.leaving ? (1 - a.p) / (1 - STOPS[CAMS[a.at]].open) * R.walkOut : 99;
+
+  function walkOut(a, dt, blind) {
+    if (blind === 'forced') return;
+    if (a.halt > 0) { a.halt -= dt; return; }
+    const left = remains(a);
+    if (left <= 0.4 && (a.seen < R.glimpse || (blind && a.mercy > 0))) {
+      a.mercy -= dt;
+      if (S.view === null && eyes[a.at].every((i) => S.hides(i))) a.held += dt;
+      return;
+    }
+    const open = STOPS[CAMS[a.at]].open;
+    a.p += dt * (S.watched(a.at) ? R.slow : 1) * (1 - open) / R.walkOut;
+    if (a.p < 1) return;
+    a.p = 1;
+    if (!S.chanced) { if (S.view === null || S.lock <= 0) loosen(a); return; }
+    set(a, 'gone'); S.over = 'out'; S.out = a; emit('gone', { who: a.who, cam: a.at });
+  }
+
+  function loosen(a) {
+    S.chanced = true;
+    S.chance = { step: 'warn', t: 0, wall: 0, a, who: a.who, cam: a.at, from: rnd() < 0.5 ? -1 : 1, side: S.side, tap: -9, tried: false, hit: false };
+    Object.assign(S, { view: null, want: null, zoomLeft: 0, lock: 0, busy: false, stayed: 0, side: 0 });
+    set(a, 'gone');
+    emit('loose', { who: a.who, cam: a.at, from: S.chance.from });
+  }
+
+  function pursue(dt) {
+    const c = S.chance, { warn, pass, gone, scene } = R.chance;
+    c.t += dt; c.wall += dt;
+    if (c.step === 'warn' && c.t >= warn) { c.step = 'pass'; c.t -= warn; emit('dash', { who: c.who, from: c.from }); }
+    else if (c.step === 'pass' && c.t >= pass + gone) { S.chance = null; S.side = c.side; S.over = 'out'; S.out = c.a; S.out.tried = true; emit('gone', { who: c.who, cam: c.cam }); }
+    else if (c.step === 'scene' && c.t >= scene) settle();
+  }
+
+  function settle() {
+    const { a, side } = S.chance;
+    S.chance = null; S.saved++; S.side = side; S.lock = 0.3;
+    Object.assign(a, { at: 0, p: 0, route: null, kind: null, move: null, leaving: false, guise: false, flip: null, last: false, rest: R.rest });
+    set(a, 'idle');
+    blip(0);
+    S.crew.forEach((b) => { if (b.leaving) b.halt = Math.max(b.halt, R.after - remains(b)); });
+    emit('returned', { who: a.who });
+  }
+
+  S.grab = () => {
+    const c = S.chance;
+    if (!c || c.step === 'scene') return false;
+    const { pass, grip, quiet } = R.chance, quick = c.wall - c.tap < quiet;
+    c.tap = c.wall;
+    if (c.step === 'warn' || quick || c.tried || c.t > pass) return false;
+    c.tried = true;
+    c.hit = Math.abs(c.t - pass / 2) <= grip / 2;
+    c.at = c.t / pass;
+    if (c.hit) { c.step = 'scene'; c.t = 0; }
+    emit(c.hit ? 'caught' : 'missed', { who: c.who, late: c.at > 0.5 });
+    return c.hit;
+  };
+
+  S.skip = () => { const c = S.chance; if (c?.step !== 'scene' || c.t < R.chance.skip) return false; settle(); return true; };
+
+  S.flee = (who) => {
+    if (S.over || S.chance) return false;
+    const a = S.crew.find((x) => x.who === who), route = routes[0];
+    S.chanced = false; S.plan = S.plan.filter((e) => e.who !== who || e.at > S.time + 8);
+    Object.assign(a, { at: last(route), p: 1, route, leg: route.length - 1, last: true, kind: 'real', trail: route.map((cam) => ({ cam, time: S.time })), move: null, leaving: true, guise: false, flip: null });
+    loosen(a);
+    return true;
+  };
+
+  function step(a, dt) {
     const dark = a.at >= 0 && S.cams[a.at].dark > 0;
-    if (dark && a.state !== 'kicked') return;
+    if (dark && a.state !== 'kicked' && (S.wrong < R.patience || (a.last && a.state === 'cross' && a.stage >= a.stops.length - 1))) { a.blinded = true; return; }
     a.rest = Math.max(0, a.rest - dt);
-    if (a.state === 'cross') dt *= (S.bold ? R.bold : 1) * (1 + Math.min(4, S.wrong) * R.stir);
+    if (a.state === 'cross' || a.state === 'back') {
+      const watched = S.watched(a.at), blind = S.blind(a.at);
+      a.lid = a.guise ? a.lid + dt : 0;
+      if (a.last) {
+        if (!blind && !a.flip && (!a.guise || watched) && S.shown(a) && S.cams[a.at].crackle <= 0) a.seen += dt;
+        if (a.blinded && !blind && a.leaving) a.halt = Math.max(a.halt, R.after - remains(a));
+        a.blinded = !!blind;
+      }
+      if (a.flip) {
+        a.flip.t += dt;
+        if (!watched) a.t += dt;
+        if (a.flip.t >= R.blip / 2) a.guise = a.flip.to;
+        if (a.flip.t >= R.blip) a.flip = null;
+        return;
+      }
+      if (a.move) { glide(a, dt); return; }
+      if (a.leaving) { walkOut(a, dt, blind); return; }
+      if (watched) a.stare += dt;
+      a.t += dt * (watched ? (a.stare < R.still ? 0 : R.slow) : 1);
+      if (a.state === 'back') {
+        if (a.t < R.turned) return;
+        if (a.stage > 0) moveTo(a, a.stops[--a.stage].p); else leaveTo(a, 'home', 1.2);
+        return;
+      }
+      const left = a.stops[a.stage].hold + (a.last && S.failing(a.at) ? 2 : 0) - a.t;
+      if (left > 0) {
+        if (!a.guise && !S.facing(a.at) && a.t > R.settle && left > R.worth && fits(a, a.p)) change(a, true);
+        return;
+      }
+      const goes = a.turn === a.stage || (a.stage < a.stops.length - 1 ? watched : a.last && blind !== 'forced');
+      if (a.guise && goes) { change(a, false); return; }
+      if (a.turn === a.stage) { a.turn = -1; a.t = 0; a.state = 'back'; a.stare = 0; S.turns++; emit('turn', { who: a.who, cam: a.at }); }
+      else if (a.stage < a.stops.length - 1) moveTo(a, a.stops[++a.stage].p);
+      else if (!a.last) { a.leg++; leaveTo(a, 'gap', between()); }
+      else if (blind !== 'forced') { a.leaving = true; emit('creak', { who: a.who, cam: a.at }); }
+      return;
+    }
     a.t += dt;
     if (a.state === 'idle') {
       a.actLeft -= dt;
@@ -140,31 +342,32 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover } = {}) {
           leaveTo(a, 'gap', 1.4);
         }
       }
-    } else if (a.state === 'hint' && a.t >= a.dur) leaveTo(a, 'gap', mix(R.blindFrom, R.blindTo, Math.min(1, pace())) * (0.85 + rnd() * 0.3));
-    else if (a.state === 'gap' && a.t >= a.dur) {
-      if (a.who === 'sheep') { a.at = a.route[0]; a.p = 0; set(a, 'mop', R.chores + rnd() * 3); emit('enter', { who: 'sheep', cam: a.at }); } else enter(a);
-    } else if (a.state === 'home' && a.t >= a.dur) { a.at = 0; a.route = null; set(a, 'idle'); a.rest = Math.max(a.rest, 1.5); }
+    } else if (a.state === 'hint' && a.t >= a.dur) {
+      if (a.kind === 'peek') { blip(0); a.route = null; a.rest = 2; set(a, 'idle'); emit('turn', { who: a.who, cam: 0 }); } else leaveTo(a, 'gap', between());
+    } else if (a.state === 'gap' && a.t >= a.dur) {
+      if (a.who === 'sheep') { a.at = a.route[0]; a.p = 0; set(a, 'mop', R.mop + rnd() * 4); emit('enter', { who: 'sheep', cam: a.at }); } else enter(a);
+    } else if (a.state === 'home' && a.t >= a.dur) { a.at = 0; a.route = null; set(a, 'idle'); a.rest = Math.max(a.rest, 1.5); blip(0); }
     else if (a.state === 'mop') {
       const inn = Math.min(1, a.t / 2.4);
       const out = Math.max(0, (a.t - a.dur + 2.4) / 2.4);
       a.p = 0.5 * (inn - out);
-      if (a.t >= a.dur) { leaveTo(a, 'home', 1.4); S.chore = 6 + rnd() * 5; }
-    } else if (a.state === 'cross') {
-      const goal = a.p + dt / a.dur;
-      const veiled = S.view === null && S.hides(a.at);
-      if (!veiled) a.seen += raw;
-      if (a.last && veiled && goal > R.hold) { a.held += raw; return; }
-      if (a.last && goal >= 1 && a.seen < R.glimpse) return;
-      a.p = goal;
-      if (a.turnAt && a.p >= a.turnAt) { a.turnAt = 0; S.turns++; set(a, 'back', a.dur * 0.62); emit('turn', { who: a.who, cam: a.at }); }
-      else if (a.p >= 1) {
-        a.p = 1;
-        if (!a.last) { a.leg++; leaveTo(a, 'gap', mix(R.blindFrom, R.blindTo, Math.min(1, pace())) * (0.85 + rnd() * 0.3)); return; }
-        set(a, 'gone'); S.over = 'out'; S.out = a; emit('gone', { who: a.who, cam: a.at });
-      }
-    } else if (a.state === 'back') { a.p -= dt / a.dur; if (a.p <= 0) { a.p = 0; leaveTo(a, 'home', 1.2); } }
-    else if (a.state === 'kicked' && a.t >= a.dur) { a.at = 0; a.route = null; set(a, 'idle'); a.rest = R.rest; emit('landed', { who: a.who }); }
+      if (a.t >= a.dur) { leaveTo(a, 'home', 1.4); S.chore = 24 + rnd() * 12; }
+    } else if (a.state === 'kicked' && a.t >= a.dur) { a.at = 0; a.guise = false; a.route = null; set(a, 'idle'); a.rest = R.rest; emit('landed', { who: a.who }); }
   }
+
+  S.clue = () => {
+    const goal = (e) => last(e.route), reals = S.plan.filter((e) => e.kind === 'real');
+    const out = S.crew.filter((a) => a.kind === 'real' && ['hint', 'gap', 'cross'].includes(a.state));
+    const used = [...reals, ...out].map(goal);
+    const all = [];
+    if (reals.length) all.push({ type: 'next', who: reals[0].who, cam: goal(reals[0]) });
+    const spare = [];
+    [...new Set(routes.map(last))].filter((c) => !used.includes(c)).forEach((cam) => spare.push({ type: 'free', cam }));
+    team.filter((w) => S.plan.some((e) => e.who === w && e.kind === 'feint') && !reals.some((e) => e.who === w) && !out.some((a) => a.who === w)).forEach((who) => spare.push({ type: 'fake', who }));
+    if (all.length && (!spare.length || rnd() < 0.6)) return all[0];
+    if (!spare.length && out.length) return { type: 'next', who: out[0].who, cam: goal(out[0]) };
+    return spare.length ? spare[Math.floor(rnd() * spare.length)] : { type: 'quiet' };
+  };
 
   const steer = (i) => {
     const heading = S.hides(i, S.side) ? -S.side : S.side;
@@ -176,43 +379,120 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover } = {}) {
   };
 
   S.look = (i) => {
-    if (S.over || S.lock > 0 || S.view !== null || !S.cams[i]) return false;
+    if (S.over || S.chance || S.lock > 0 || S.view !== null || !screens[i] || S.away()) return false;
     if (S.want === i) return false;
     const swapped = S.want !== null;
     const slid = steer(i);
-    emit('look', { cam: i, slid, swapped });
+    emit('look', { cam: screens[i].place, screen: i, slid, swapped });
     return true;
   };
 
   S.back = () => {
     if (S.over || S.lock > 0 || S.view === null) return false;
-    emit('back', { cam: S.view });
-    S.view = null; S.zoomLeft = 0; S.lock = R.leave;
+    emit('back', { screen: S.view });
+    S.view = null; S.zoomLeft = 0; S.lock = R.leave; S.stayed = 0;
     return true;
   };
 
   S.kick = () => {
-    if (S.over || S.lock > 0 || S.view === null || S.zoomLeft > 0) return null;
-    const i = S.view;
+    if (S.over || S.lock > 0 || S.view === null || S.zoomLeft > 0 || S.away()) return null;
+    const screen = S.view, i = screens[screen].place;
     if (S.cams[i].dark > 0) return null;
+    if (S.broken(screen)) {
+      S.job.knocks++;
+      S.lock = R.knock;
+      S.busy = true;
+      const fixed = S.job.knocks >= R.knocks;
+      emit('knock', { cam: i, screen, n: S.job.knocks, fixed });
+      if (fixed) finishJob();
+      return 'knock';
+    }
     const here = S.on(i);
     const runner = here.filter((a) => a.state === 'cross').sort((a, b) => b.p - a.p)[0];
     if (runner) {
-      const left = (1 - runner.p) * runner.dur;
-      runner.hitAt = runner.p;
+      runner.hitAt = runner.p; runner.move = null; runner.leaving = false; runner.kind = null;
+      runner.flip = null;
       set(runner, 'kicked', R.kickHit + 1.6);
       S.lock = R.kickHit; S.kicks++;
-      emit('kick', { cam: i, who: runner.who, left });
+      emit('kick', { cam: i, screen, who: runner.who, guise: runner.guise });
       return 'hit';
     }
     if (here.some((a) => a.state === 'kicked')) return null;
     const victim = here.find((a) => a.state === 'back') || here.find((a) => a.state === 'mop') || (i === 0 ? here.find((a) => a.state === 'hint') || here[0] : null);
     S.lock = R.kickWrong; S.wrong++;
-    S.next = Math.min(S.next, R.kickWrong + 0.4);
     S.cams[i].dark = R.dark + R.kickWrong;
-    emit('wrong', { cam: i, who: victim?.who || null, why: !victim ? 'empty' : i === 0 ? 'room' : victim.state });
+    emit('wrong', { cam: i, screen, who: victim?.who || null, why: !victim ? (S.echo(i) ? 'echo' : 'empty') : i === 0 ? 'room' : victim.state });
     return 'wrong';
   };
+
+  function finishJob() {
+    const kind = S.job.kind;
+    S.job = null; S.done++;
+    emit('done', { kind });
+  }
+
+  S.start = (kind) => {
+    if (S.job || S.over) return false;
+    if (kind === 'screen') {
+      const calm = screens.map((_, i) => i).filter((i) => { const { place } = screens[i]; return place > 0 && i !== S.view && i !== S.want && S.cams[place].dark <= 0 && !S.crew.some((a) => a.at === place); });
+      if (!calm.length) return false;
+      const screen = calm[Math.floor(rnd() * calm.length)];
+      S.job = { kind, screen, cam: screens[screen].place, knocks: 0, t: 0 };
+    } else if (kind === 'power') {
+      S.job = { kind, step: 'off', t: 0, grip: false, held: 0 };
+      S.lit = 0; S.view = null; S.want = null; S.zoomLeft = 0; S.lock = 0;
+    } else {
+      S.job = { kind, step: 'ring', t: 0 };
+    }
+    emit('job', { kind, cam: S.job.cam, screen: S.job.screen });
+    return true;
+  };
+
+  S.act = () => {
+    const j = S.job;
+    if (S.over || S.chance || !j || S.lock > 0 || S.view !== null || S.want !== null) return false;
+    if (j.kind === 'power' && j.step === 'off') { j.step = 'turn'; j.t = 0; emit('turnaway', { kind: j.kind }); return true; }
+    if (j.kind === 'phone' && j.step === 'ring') { j.step = 'pick'; j.t = 0; j.from = S.side; S.side = 0.5; emit('pick'); return true; }
+    return false;
+  };
+
+  S.grip = (on) => {
+    const j = S.job;
+    if (j?.kind !== 'power' || j.step !== 'at' || j.grip === on) return;
+    j.grip = on;
+    emit(on ? 'grip' : 'slip');
+  };
+
+  function work(dt) {
+    const j = S.job;
+    if (!j) {
+      const next = S.jobs[0];
+      if (!next || S.time < next.at) return;
+      if (S.time > R.jobsUntil) { S.jobs = []; return; }
+      if (S.lock > 0 || S.zoomLeft > 0 || S.want !== null || S.cams.some((c) => c.dark > 0) || S.crew.some((a) => a.last && a.state === 'cross')) return;
+      if (S.crew.some((a) => a.who !== 'sheep' && a.state === 'gap' && a.kind === 'real' && a.leg === a.route.length - 1)) return;
+      if (S.start(next.kind)) S.jobs.shift();
+      return;
+    }
+    j.t += dt;
+    if (j.kind === 'power') {
+      if (j.step === 'turn' && j.t >= R.turnAway) { j.step = 'at'; j.t = 0; emit('arrive'); }
+      else if (j.step === 'at') {
+        j.held = j.grip ? j.held + dt : Math.max(0, j.held - dt * 2.5);
+        if (j.held >= R.lever) { j.step = 'back'; j.t = 0; emit('power'); }
+      } else if (j.step === 'back' && j.t >= R.turnAway) { j.step = 'light'; j.t = 0; }
+      else if (j.step === 'light') {
+        const n = Math.min(screens.length, 1 + Math.floor(j.t / R.relight));
+        while (S.lit < n) emit('lit', { screen: S.lit++ });
+        if (j.t >= screens.length * R.relight) { S.lit = 99; finishJob(); }
+      }
+    } else if (j.kind === 'phone') {
+      if (j.step === 'ring' && S.side > 0 && S.view === null && S.want === null && S.lock <= 0) { S.side = -1; emit('sway', {}); }
+      else if (j.step === 'pick' && j.t >= R.pick) { j.step = 'talk'; j.t = 0; j.clue = S.clue(); emit('talk', { clue: j.clue }); }
+      else if (j.step === 'talk' && j.t >= R.talk) { j.step = 'down'; j.t = 0; S.side = j.from; emit('hang'); }
+      else if (j.step === 'down' && j.t >= R.pick) finishJob();
+    }
+  }
 
   S.update = (dt) => {
     if (S.over) return;
@@ -221,21 +501,24 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover } = {}) {
       const d = S.side - S.chair;
       S.chair = Math.abs(d) <= dt * 2 / R.slide ? S.side : S.chair + Math.sign(d) * dt * 2 / R.slide;
     }
+    if (S.chance) { pursue(dt); return; }
     if (S.want !== null) {
       S.wait -= dt;
-      if (S.wait <= 0 && settled()) { S.view = S.want; S.want = null; S.zoomLeft = R.zoom; emit('zoom', { cam: S.view }); }
+      if (S.wait <= 0 && settled()) { S.view = S.want; S.want = null; S.zoomLeft = R.zoom; S.stayed = 0; emit('zoom', { cam: screens[S.view].place, screen: S.view }); }
     }
     if (S.zoomLeft > 0) S.zoomLeft = Math.max(0, S.zoomLeft - dt);
+    else if (S.view !== null && S.lock <= 0 && !S.broken(S.view)) { S.stayed += dt; if (S.stayed >= R.stay) S.back(); }
     if (S.lock > 0) {
       S.lock = Math.max(0, S.lock - dt);
-      if (!S.lock && S.view !== null) { emit('back', { cam: S.view }); S.view = null; }
+      if (!S.lock && S.busy) S.busy = false;
+      else if (!S.lock && S.view !== null) { emit('back', { screen: S.view }); S.view = null; S.lock = R.leave; S.stayed = 0; }
     }
-    S.cams.forEach((c, i) => { if (c.dark > 0) { c.dark = Math.max(0, c.dark - dt); if (!c.dark) emit('signal', { cam: i }); } });
-    S.bold = S.cams.filter((c) => c.dark > 0).length >= 2;
-    for (const a of S.crew) { step(a, dt); if (S.over) return; }
+    S.cams.forEach((c, i) => { c.blip = Math.max(0, c.blip - dt); c.crackle = Math.max(0, c.crackle - dt); if (c.dark > 0) { c.dark = Math.max(0, c.dark - dt); if (!c.dark) emit('signal', { cam: i }); } });
+    work(dt);
+    for (const a of S.crew) { step(a, dt); if (S.over || S.chance) return; }
     const stuck = S.crew.find((a) => a.held > 0.35 && a.state === 'cross');
-    if (stuck && settled() && S.want === null && S.view === null && S.lock <= 0) { stuck.held = -1; S.side = -S.side; S.sways++; emit('sway', { cam: stuck.at }); }
-    if (S.cams.every((c) => c.dark <= 0)) S.time += dt;
+    if (stuck && !S.away() && settled() && S.want === null && S.view === null && S.lock <= 0) { stuck.held = -1; S.side = -S.side; S.sways++; emit('sway', { cam: stuck.at }); }
+    if (S.cams.every((c) => c.dark <= 0) && S.job?.kind !== 'power') S.time += dt;
     direct(dt);
     if (S.time >= R.length) { S.time = R.length; S.over = 'clear'; emit('clear'); }
   };

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { rosette } from './lurker.js';
 import { mat, ball, pill, rod, box, soft, cone, ring, group, picture, put, speckle } from './stuff.js';
 
 const { sin, cos, PI, max, min, abs } = Math;
@@ -97,6 +98,28 @@ const BUILD = {
     a.eyes = eyes(h, 0.15, 0.11, 0.125, 0.062, plain);
     a.ears = [-1, 1].map((s) => { const e = group(h, s * 0.18, 0.17, -0.04); ball(e, 0.1, plain, s * 0.07, 0, 0, 1, 0.45, 0.4); return e; });
   },
+  leopard(a) {
+    const coat = new THREE.MeshStandardMaterial({ map: rosette(), roughness: 1 }), pale = mat('#d9c7a0', { fur: true }), dark = mat('#2a1a10', { fur: true });
+    a.skin(coat, pale, '415');
+    const h = a.head;
+    ball(h, 0.26, coat, 0, 0.17, 0, 1.08, 0.92, 0.95);
+    ball(h, 0.13, pale, 0, 0.07, 0.2, 1.15, 0.75, 0.9); ball(h, 0.04, mat('#5a2f2a', { roughness: 0.4 }), 0, 0.12, 0.31, 1.3, 0.8, 0.8);
+    a.eyes = eyes(h, 0.21, 0.19, 0.115, 0.064, coat);
+    a.ears = [-1, 1].map((s) => { const e = group(h, s * 0.18, 0.37, -0.03); ball(e, 0.085, coat, 0, 0, 0, 1, 1, 0.5); ball(e, 0.05, dark, 0, 0, 0.03, 1, 1, 0.4); return e; });
+    a.tail = group(a.body, 0, 0.1, -0.2);
+    for (let i = 0; i < 10; i++) ball(a.tail, 0.06 - i * 0.0015, i > 7 || i % 3 === 2 ? dark : coat, 0, 0.02 + i * i * 0.0065, -0.06 - i * 0.055 + i * i * 0.0022);
+  },
+  chameleon(a) {
+    const scale = new THREE.MeshStandardMaterial({ map: picture(256, 256, (g, w, h) => { g.fillStyle = '#6f8f4e'; g.fillRect(0, 0, w, h); for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? '#587a3e' : '#8aa75c'; g.fillRect(i * w / 9, 0, w / 18, h); } speckle(g, w, h, 2600, 0.16); }), roughness: 0.9 }), dark = mat('#4c6a3a', { fur: true }), white = mat('#e8dcae', { roughness: 0.3, emissive: '#cfc48c', emissiveIntensity: 0.6 }), black = mat('#0c0a0e', { roughness: 0.1 });
+    a.skin(scale, dark, '523');
+    const h = a.head; a.bare = new Set();
+    ball(h, 0.25, scale, 0, 0.16, 0.02, 0.9, 0.86, 1.1); ball(h, 0.14, scale, 0, 0.08, 0.23, 1.05, 0.66, 1);
+    cone(h, 0.18, 0.36, dark, 0, 0.41, -0.12, -0.5).scale.z = 0.55;
+    a.eyes = [-1, 1].map((s) => { const e = group(h, s * 0.19, 0.22, 0.13); e.rotation.y = s * 0.42; ball(e, 0.112, dark); const pupil = group(e), cap = ball(e, 0.08, dark, 0, 0.034, 0.055, 1, 0.8, 1); a.bare.add(ball(pupil, 0.073, white, 0, 0, 0.066)); a.bare.add(ball(pupil, 0.034, black, 0, 0, 0.117)); return { pupil, cap, r: 0.073 }; });
+    a.tail = group(a.body, 0, 0.08, -0.18); const roll = group(a.tail); roll.rotation.y = 0.25;
+    const curl = [new THREE.Vector3(0, 0, 0.04)]; for (let i = 0; i <= 40; i++) { const k = i / 40 * PI * 3.4 - 0.6, r = 0.24 * (1 - i / 46); curl.push(new THREE.Vector3(0, 0.02 + r * sin(k), -0.26 - r * cos(k))); }
+    put(roll, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(curl), 70, 0.052, 9), scale);
+  },
   sheep(a) {
     const wool = mat('#e9e3d6', { fur: true }), face = mat('#3a3238', { fur: true }), apron = mat('#5f8f86', { roughness: 0.95 });
     a.skin(wool, face, null);
@@ -159,27 +182,32 @@ export function poseAnimal(a, { mode, t, phase = 0, act = 0, look = 0 }) {
   } else if (mode === 'stare') {
     head.rotation.x = 0.04;
   } else if (mode === 'hint') {
-    lean.rotation.x = 0.22; lean.rotation.z = sin(t * 9) * 0.03;
-    head.rotation.y = sin(t * 3.4) * 1.0;
+    lean.rotation.x = 0.22; lean.rotation.z = sin(t * 2.4) * 0.03;
+    head.rotation.y = sin(t * 1.2) * 1.0;
     arms.forEach((x, i) => { x.g.rotation.x = -1.1; x.g.rotation.z = (i ? -1 : 1) * 0.25; });
     if (giraffe) { neck.rotation.x = 0.5 + sin(t * 2) * 0.1; }
   } else if (mode === 'sneak' || mode === 'back') {
-    const w = t * (mode === 'sneak' ? 7.4 : 5.6) + phase;
+    const w = t * (mode === 'sneak' ? 3.6 : 3.1) + phase;
     legs.forEach((x, i) => { const k = sin(w + i * PI); x.g.rotation.x = k * 0.75; x.g.position.y = 0.36 + max(0, cos(w + i * PI)) * 0.07; });
     lean.position.y = 0.33 + abs(sin(w)) * 0.045;
     if (mode === 'sneak') {
       lean.rotation.x = 0.34;
       arms.forEach((x, i) => { x.g.rotation.x = -1.35 + sin(w + i * PI) * 0.18; x.g.rotation.z = (i ? 1 : -1) * 0.12; });
       neck.rotation.x = giraffe ? 0.62 : -0.1; head.rotation.x = giraffe ? -0.8 : -0.2;
-      head.rotation.y = sin(t * 2.3) * 0.65;
+      head.rotation.y = sin(t * 0.9) * 0.65;
     } else {
       lean.rotation.x = 0.12; head.rotation.x = 0.42; neck.rotation.x = giraffe ? 0.55 : 0.12;
       arms.forEach((x, i) => { x.g.rotation.x = sin(w + i * PI) * 0.3; });
     }
+  } else if (mode === 'hide') {
+    lean.rotation.x = 0.2; lean.position.y = 0.27; head.rotation.y = sin(t * 0.5) * 0.35; head.rotation.x = -0.12;
+    if (giraffe) { neck.rotation.x = 0.3; head.rotation.x = -0.3; }
+    arms.forEach((x, i) => { x.g.rotation.x = -1.2; x.g.rotation.z = (i ? -1 : 1) * 0.2; });
+    legs.forEach((x) => { x.g.rotation.x = 0.2; });
   } else if (mode === 'crawl') {
-    const w = t * 6.4 + phase;
+    const w = t * 3.0 + phase;
     lean.rotation.x = 1.25; lean.position.y = 0.27; lean.position.z = -0.1;
-    neck.rotation.x = giraffe ? -0.15 : -0.5; head.rotation.x = -0.65; head.rotation.y = sin(t * 2.6) * 0.45;
+    neck.rotation.x = giraffe ? -0.15 : -0.5; head.rotation.x = -0.65; head.rotation.y = sin(t * 1.0) * 0.45;
     arms.forEach((x, i) => { x.g.rotation.x = -1.35 + sin(w + i * PI) * 0.55; });
     legs.forEach((x, i) => { x.g.rotation.x = 1.15 + sin(w + i * PI) * 0.35; x.g.position.y = 0.2; });
   } else if (mode === 'mop') {
@@ -190,17 +218,32 @@ export function poseAnimal(a, { mode, t, phase = 0, act = 0, look = 0 }) {
     arms.forEach((x, i) => { x.g.rotation.x = -2.4 + sin(t * 26 + i * 2) * 0.6; x.g.rotation.z = (i ? 1 : -1) * 0.9; });
     legs.forEach((x, i) => { x.g.rotation.x = sin(t * 24 + i * 2.4) * 0.9; });
     head.rotation.x = -0.4;
+  } else if (mode === 'dash') {
+    const w = t * 13;
+    legs.forEach((x, i) => { x.g.rotation.x = sin(w + i * PI) * 1.05; x.g.position.y = 0.36 + max(0, cos(w + i * PI)) * 0.09; });
+    lean.rotation.x = 0.3; lean.position.y = 0.35 + abs(sin(w)) * 0.03;
+    arms.forEach((x, i) => { x.g.rotation.x = -1.3 + sin(w + i * PI) * 0.25; });
+    neck.rotation.x = giraffe ? 0.12 : -0.05; head.rotation.x = giraffe ? -0.3 : -0.2;
+  } else if (mode === 'hang') {
+    const w = sin(t * 9);
+    lean.rotation.x = -0.12; head.rotation.x = 0.3; head.rotation.y = 0.35; if (giraffe) neck.rotation.x = 0.1;
+    arms.forEach((x, i) => { x.g.rotation.x = -0.5 + w * 0.2; x.g.rotation.z = (i ? -1 : 1) * 0.1; });
+    legs.forEach((x, i) => { x.g.rotation.x = -0.75 + sin(t * 9 + i * 0.7) * 0.25; });
+  } else if (mode === 'flail') {
+    arms.forEach((x, i) => { x.g.rotation.x = -1.5 + sin(t * 22 + i * PI) * 0.7; x.g.rotation.z = (i ? 1 : -1) * 0.5; });
+    legs.forEach((x, i) => { x.g.rotation.x = sin(t * 26 + i * PI) * 0.95; });
+    lean.rotation.x = 0.12; head.rotation.x = -0.25; head.rotation.y = 0.5; if (giraffe) neck.rotation.x = 0.2;
   } else if (mode === 'dazed') {
     lean.rotation.z = sin(t * 4) * 0.13; lean.position.y = 0.2; head.rotation.z = sin(t * 4 + 1) * 0.25;
     legs.forEach((x) => { x.g.rotation.x = -1.45; x.g.position.y = 0.16; });
     a.stars.rotation.y = t * 4; a.stars.position.y = giraffe ? 1.7 : 1.15;
   }
   if (a.mop) a.mop.visible = mode !== 'fly';
-  a.ears.forEach((e, i) => { const side = i ? 1 : -1; e.rotation.x = mode === 'sneak' ? 0.35 + sin(t * 9 + i) * 0.08 : sin(t * 2 + i) * 0.07; if (a.who === 'rabbit') e.rotation.z = -side * (0.14 + (i ? 0.22 : 0)); });
-  if (a.tail) a.tail.rotation.y = sin(t * 3) * 0.35;
+  a.ears.forEach((e, i) => { const side = i ? 1 : -1; e.rotation.x = mode === 'sneak' ? 0.35 + sin(t * 2.6 + i) * 0.08 : sin(t * 2 + i) * 0.07; if (a.who === 'rabbit') e.rotation.z = -side * (0.14 + (i ? 0.22 : 0)); });
+  if (a.tail) a.tail.rotation.set(mode === 'dash' || mode === 'flail' ? -1.12 : 0, mode === 'dash' || mode === 'flail' ? 0 : sin(t * 3) * 0.35, 0);
   const shut = (t + a.blink * 3) % (a.blink + 2.2) < 0.13 || mode === 'dazed';
-  const wide = mode === 'fly' || mode === 'sneak' || mode === 'crawl';
-  a.eyes.forEach((e) => { e.cap.rotation.x = shut ? 1.1 : wide ? -0.7 : 0.12; e.pupil.rotation.y = mode === 'sneak' ? sin(t * 4.6) * 0.5 : mode === 'stare' || mode === 'plea' ? 0 : s * 0.2; });
+  const wide = mode === 'fly' || mode === 'dash' || mode === 'flail' || mode === 'sneak' || mode === 'crawl';
+  a.eyes.forEach((e) => { e.cap.rotation.x = shut ? 1.1 : wide ? -0.7 : 0.12; e.pupil.rotation.y = mode === 'sneak' ? sin(t * 1.4) * 0.5 : mode === 'stare' || mode === 'plea' ? 0 : s * 0.2; });
 }
 
 export function makeBoot() {
@@ -222,7 +265,21 @@ function makeHand(parent, side, skin) {
   soft(hand, 0.2, 0.21, 0.09, 0.04, skin, 0, -0.12, 0);
   [[-0.098, 0.1, 0], [-0.034, 0.14, 0.02], [0.034, 0.15, 0.025], [0.098, 0.12, 0.01]].forEach(([x, len, drop]) => pill(hand, 0.027, len, skin, -x * side, -0.29 - drop, 0, 0, 0, -x * side * 1.75));
   pill(hand, 0.031, 0.1, skin, side * 0.135, -0.14, 0, 0, 0, side * 0.75);
+  const fingers = hand.children.slice(1, 5), rest = fingers.map((f) => f.position.clone());
+  hand.userData.curl = (k) => fingers.forEach((f, i) => { const a = k * 2.35, d = rest[i].y + 0.215; f.rotation.x = -a; f.position.y = -0.215 + d * cos(a); f.position.z = -d * sin(a) + 0.05 * k; });
   return hand;
+}
+
+export function makeReach() {
+  const root = new THREE.Group();
+  const cloth = mat('#141c2c', { roughness: 1 }), skin = new THREE.MeshStandardMaterial({ color: '#5a4236', roughness: 0.9 });
+  const turned = group(root); turned.rotation.x = PI;
+  const wrist = group(turned, 0, 0.4, 0);
+  const palm = makeHand(wrist, 1, skin);
+  pill(turned, 0.085, 0.16, skin, 0, 0.02, 0); pill(turned, 0.135, 1.5, cloth, 0, 0.95, 0.0); ring(turned, 0.125, 0.03, mat('#1a2438'), 0, 0.14, 0, PI / 2);
+  root.traverse((o) => { o.castShadow = false; });
+  const fingers = palm.children.slice(1, 5), rest = fingers.map((f) => f.position.clone());
+  return { root, curl(k) { fingers.forEach((f, i) => { f.rotation.x = k * 1.25; f.position.z = rest[i].z - k * 0.06; f.position.y = rest[i].y + k * 0.05; }); } };
 }
 
 export const BACK = { w: 1.12, top: 0.0 };
@@ -243,10 +300,18 @@ export function makeGuard() {
   for (let i = 0; i < 5; i++) { const a = i / 5 * PI * 2; box(root, 0.09, 0.07, 0.78, steel, sin(a) * 0.36, -2.8, cos(a) * 0.36 - 0.1, 0, a, 0); ball(root, 0.08, seam, sin(a) * 0.74, -2.88, cos(a) * 0.74 - 0.1); }
 
   const man = group(spin);
+  const trouser = mat('#1b2436', { roughness: 0.95 }), shoe = mat('#120e10', { roughness: 0.4 });
+  const legs = [-1, 1].map((s) => {
+    const leg = group(spin, s * 0.21, 0, 0);
+    pill(leg, 0.185, 0.62, trouser, 0, -1.6, -0.52, PI / 2, 0, 0);
+    ball(leg, 0.18, trouser, 0, -1.62, -0.92);
+    pill(leg, 0.135, 0.72, trouser, 0, -2.08, -0.96, 0.05, 0, 0);
+    ball(leg, 0.13, shoe, 0, -2.58, -1.06, 0.95, 0.62, 1.75);
+    return leg;
+  });
   const shoulders = ball(man, 0.5, cloth, 0, -0.52, -0.08, 1.42, 0.56, 0.62);
   ball(man, 0.52, cloth, 0, -1.0, -0.12, 1.0, 1.1, 0.62);
-  rod(man, 0.13, 0.16, 0.26, skin, 0, -0.2, -0.06);
-  ring(man, 0.17, 0.055, cloth, 0, -0.27, -0.06, PI / 2);
+  const nape = [rod(man, 0.13, 0.16, 0.26, skin, 0, -0.2, -0.06), ring(man, 0.17, 0.055, cloth, 0, -0.27, -0.06, PI / 2)];
   const head = group(man, 0, 0.08, -0.06);
   ball(head, 0.265, skin, 0, 0, 0, 0.95, 1.1, 1);
   ball(head, 0.275, hair, 0, 0.0, 0.03, 0.97, 1.0, 0.95);
@@ -301,13 +366,16 @@ export function makeGuard() {
   const palms = [makeHand(wrist, -1, glove), makeHand(fore, 1, glove)];
   const shade = (k) => glove.color.setRGB(...['r', 'g', 'b'].map((c) => skin.color[c] * (DUSK[c] / skin.color[c]) ** k));
 
-  return { root, shade, spin, man, head, arm, fore, phone, left, wrist, palms, whiskers, shoulders };
+  return { root, shade, spin, man, legs, face, head, nape, arm, fore, phone, left, wrist, palms, whiskers, shoulders };
 }
 
 const LIFT = 2.18;
 const DUSK = new THREE.Color().setRGB(0.108, 0.0836, 0.0675);
 const REST = { arm: [-0.137, 0.419], fore: [0.992, -0.512], hand: [0.626, -3.281, -0.417] };
 const mix = (a, b, k) => a + (b - a) * k;
+
+export const TURN = 4.4;
+export const spinAt = (t) => { const u = clamp(t / TURN); return u * u * (3 - 2 * u); };
 
 export function poseGuard(g, { t, lean = 0, call = 0, raise = 0, turn = 0, fear = 0 }) {
   const down = clamp(turn / 0.36), rest = down * down * (3 - 2 * down);
@@ -324,6 +392,7 @@ export function poseGuard(g, { t, lean = 0, call = 0, raise = 0, turn = 0, fear 
   g.palms[1].rotation.set(hand[0] * rest, mix((call - 1) * PI, hand[1], rest), hand[2] * rest);
   const grown = clamp((turn - 0.42) / 0.16);
   g.whiskers.forEach((w) => { w.visible = grown > 0; w.scale.x = max(0.02, grown); });
+  g.palms[1].userData.curl(clamp((call - 0.5) * 2) * (1 - rest));
   g.phone.visible = call > 0.25;
-  g.phone.rotation.z = -0.35;
+  g.phone.rotation.z = -0.85;
 }

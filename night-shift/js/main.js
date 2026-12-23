@@ -1,38 +1,58 @@
 import * as THREE from 'three';
-import { createShift, monitorsFor, CAMS, LAST } from './core.js';
+import { createShift, monitorsFor, screensFor, teamFor, STARS, CAMS, LAST } from './core.js';
 import { arrange, W } from './layout.js';
 import { makeOffice, FAR } from './office.js';
 import { makeSet, NAMES } from './world.js';
-import { makeAnimal, poseAnimal, makeBoot } from './cast.js';
+import { makeAnimal, poseAnimal, makeBoot, spinAt } from './cast.js';
 import { createSound } from './sound.js';
-import { picture } from './stuff.js';
+import { makeCostume } from './costume.js';
+import { DISGUISE, spotAt } from './disguise.js';
+import { seatAt, lidAt } from './lurk.js';
+import { makeLurker } from './lurker.js';
+import { blendAt } from './blend.js';
+import { makeCamo } from './camo.js';
+import { makeChase, BEAT } from './chase.js';
+import { picture, aside } from './stuff.js';
 import { dress, mudBoot, LINES, PLEA_FROM, MUD_FROM } from './clues.js';
 
 const query = new URLSearchParams(location.search);
 const QA = query.get('qa') === '1';
 const SEED = query.get('seed');
+const STAGE = QA && query.get('stage') ? (query.get('stage') === 'all' ? 'all' : Number(query.get('stage'))) : null;
 const $ = (id) => document.getElementById(id);
 const box = $('frame');
 const canvas = $('stage');
-const ui = Object.fromEntries(['clock', 'tip', 'pow', 'say', 'card', 'again', 'title', 'qa', 'shade', 'last', 'lead', 'go'].map((k) => [k, $(k)]));
+const ui = Object.fromEntries(['clock', 'tip', 'pow', 'say', 'card', 'again', 'title', 'qa', 'shade', 'last', 'lead', 'go', 'blink'].map((k) => [k, $(k)]));
 const sound = createSound();
-const KEY = 'nightShift3d.save';
-const save = { kicks: 0, tries: 0, clears: 0, night: 1 };
+const KEY = 'nightShiftSlow.save';
+const NIGHT = 3;
+const save = { caught: 0, kicks: 0, tries: 0, clears: 0, night: NIGHT };
 try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { save.kicks = 0; }
-save.night = Math.max(1, Math.min(LAST, Math.floor(Number(save.night)) || 1));
+save.night = NIGHT;
+save.stage ??= Math.min(save.clears, 1);
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { return; } };
 
-const WHO = { rabbit: '토끼가', raccoon: '너구리가', giraffe: '기린이', sheep: '양이' };
+const WHO = { rabbit: '토끼가', raccoon: '너구리가', giraffe: '기린이', leopard: '표범이', chameleon: '카멜레온이', sheep: '양이' };
 const WAY = { hall: '복도로', kitchen: '주방으로', stairs: '계단으로', storage: '창고로', vent: '환풍구로', door: '뒷문으로', laundry: '세탁물 통로로', fence: '담장을 넘어' };
 const CALLS = {
-  first: ['오늘부터 나오는 분이죠?', '애들이 방에서 나오면 발로 차 넣으세요.', '한 마리도 나가면 안 됩니다.'],
+  first: ['오늘부터 나오는 분이죠?', '애들이 방에서 나오면 발로 차 넣으세요.', '너구리는 물건인 척해요. 꼬리를 보세요.', '불이 나가면 왼쪽 두꺼비집이에요.', '놓친 애는 등 뒤로 지나가요. 그때 톡 잡으세요.', '한 마리도 나가면 안 됩니다.'],
+  mid: ['지금 화면 보고 있죠?', '방금 문소리 안 났어요?', '여보세요? 여보세요?'],
   again: ['어제 일은 못 본 걸로 할게요.', '한 마리도 나가면 안 됩니다.'],
-  done: ['고생했어요. 다들 방에 있네요.', '내일은 모니터를 한 대 더 달아 둘게요.'],
+  done: ['고생했어요. 다들 방에 있네요.', '내일도 그 자리로 오세요.'],
   full: ['고생했어요. 다들 방에 있네요.', '내일은 더 달 모니터가 없어요.'],
   ...LINES,
+  leopard: ['어제 일은 못 본 걸로 할게요.', '표범은 어두운 데 앉아 있어요. 눈빛을 보세요.', '한 마리도 나가면 안 됩니다.'],
+  chameleon: ['어제 일은 못 본 걸로 할게요.', '카멜레온은 벽 무늬로 숨어요. 눈을 보세요.', '한 마리도 나가면 안 됩니다.'],
   final: ['오늘은 전화할 일이 없을 거예요.']
 };
-const WRONG = { mop: '청소하던 양이었다', back: '돌아가는 중이었다', room: '방에 잘 있었다', empty: '허공을 찼다', hint: '아직 안 나갔다' };
+const WRONG = { mop: '청소하던 양이었다', back: '돌아가는 중이었다', room: '방에 잘 있었다', empty: '허공을 찼다', echo: '여긴 그림자만 비쳤다', hint: '아직 안 나갔다' };
+
+const HINT = {
+  next: (c) => `${WHO[c.who]} 아까부터 ${NAMES[CAMS[c.cam]]} 쪽을 봐요.`,
+  free: (c) => `${NAMES[CAMS[c.cam]]} 쪽은 잠갔어요. 거긴 아무도 못 나가요.`,
+  fake: (c) => `${WHO[c.who]} 나와도 그냥 두세요. 금방 들어가요.`,
+  quiet: () => '이제 나갈 애는 없어요. 시계만 보세요.'
+};
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true;
@@ -44,6 +64,9 @@ const target = (w, h) => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFlo
 const office = makeOffice();
 const sets = CAMS.map(() => null);
 const setAt = (i) => (sets[i] ||= makeSet(CAMS[i]));
+let screens = screensFor(NIGHT);
+const placeOf = (i) => screens[i].place;
+const viewAt = (i) => setAt(placeOf(i)).use(screens[i].eye);
 const small = CAMS.map(() => null);
 const smallAt = (i) => (small[i] ||= target(300, 225));
 const large = target(756, 567);
@@ -51,22 +74,39 @@ large.samples = 4;
 const mirror = [target(560, 420), target(560, 420)];
 const spare = target(300, 225);
 const mirrorCam = new THREE.PerspectiveCamera(33, 4 / 3, 0.1, 40);
-const tag = (id, i) => picture(320, 240, (g) => {
+const tag = (id, i, eye) => picture(320, 240, (g) => {
   g.font = '23px Jua'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(0,0,0,.55)';
-  const s = `${i + 1} ${NAMES[id] || id}`; const w = g.measureText(s).width;
+  const s = `${i + 1}${eye === 'B' ? '-B' : ''} ${NAMES[id] || id}`; const w = g.measureText(s).width;
   g.beginPath(); g.roundRect(12, 12, w + 18, 32, 6); g.fill(); g.fillStyle = '#eafff2'; g.fillText(s, 21, 29);
   g.beginPath(); g.arc(296, 28, 6, 0, 7); g.fillStyle = '#ff5147'; g.fill();
 }, null, false);
-const labels = CAMS.map(tag);
+const named = new Map();
+const labelAt = ({ place, eye }) => { const k = `${place}${eye}`; if (!named.has(k)) named.set(k, tag(CAMS[place], place, eye)); return named.get(k); };
 const tenth = tag('감시실', 9);
-const cast = { rabbit: makeAnimal('rabbit'), raccoon: makeAnimal('raccoon'), giraffe: makeAnimal('giraffe'), sheep: makeAnimal('sheep') };
+const cast = { rabbit: makeAnimal('rabbit'), raccoon: makeAnimal('raccoon'), giraffe: makeAnimal('giraffe'), leopard: aside(() => makeAnimal('leopard')), chameleon: aside(() => makeAnimal('chameleon')), sheep: makeAnimal('sheep') };
 const boot = makeBoot();
+const chase = makeChase(office);
+const lurker = aside(() => makeLurker());
+const camo = makeCamo(renderer);
+let veiled = null;
+const costumes = {};
+const costumeAt = (id) => {
+  if (!DISGUISE[id]) return null;
+  if (!costumes[id]) { costumes[id] = makeCostume(DISGUISE[id].as, DISGUISE[id].size); setAt(CAMS.indexOf(id)).scene.add(costumes[id].root); }
+  return costumes[id];
+};
+const TWITCH = [0.7, 2.5, 4.0, 6.3, 8.2], WAG = 0.55;
+const twitch = (a, t) => {
+  const seen = (gaze[a.who] || 0) * 2.8, from = shift.watched(a.at) ? seen - (TWITCH.filter((x) => x <= seen).pop() ?? 99) : -1;
+  return from >= 0 && from < WAG ? from / WAG : 0;
+};
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const ease = (x) => { const u = clamp(x); return u * u * (3 - 2 * u); };
 let L = arrange(4);
 let shift = null;
 let night = 1;
+let level = 0;
 let mode = 'title';
 let clock = 0;
 let since = 0;
@@ -88,19 +128,34 @@ let tallyFor = -1;
 let warmed = false;
 let added = null;
 let mirrored = false;
+let side = 0;
+let lift = 0;
+let gaze = {};
+const peep = { x: 0, y: 0, tx: 0, ty: 0 };
+let knockAt = -9;
+let knockEnd = -9;
+let lever = 0;
+let litAt = [];
+let hush = 0;
+let pace = 0;
+let cues = 0;
+let spill = 0;
+let turnOf = 0;
+let rung = -1;
 
 function layout() {
   const vw = innerWidth, vh = innerHeight;
   const ratio = clamp(vh / vw, 1.72, 2.3);
   const cw = Math.min(vw, vh / ratio);
-  L = arrange(monitorsFor(night), Math.round(W * ratio));
+  screens = screensFor(night);
+  L = arrange(screens.length, Math.round(W * ratio));
   box.style.width = `${cw}px`; box.style.height = `${cw * ratio}px`;
   box.style.setProperty('--u', `${cw / W}px`);
   renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
   renderer.setSize(cw, cw * ratio, false);
   office.size(L);
-  office.build(L, L.mon.map((_, i) => smallAt(i).texture), labels);
-  L.mon.forEach((_, i) => dress(setAt(i), night));
+  office.build(L, L.mon.map((_, i) => smallAt(i).texture), screens.map(labelAt));
+  for (let i = 0; i < monitorsFor(night); i++) dress(setAt(i), night);
   mudBoot(boot, night);
   const y = (L.H / 2 - L.base) / 100;
   mirrorCam.position.set(0.0, y * 0.5 + 1.5, 9.2); mirrorCam.lookAt(0, y * 0.5 + 0.1, 2);
@@ -111,19 +166,19 @@ function layout() {
 
 const show = (el, on, html) => { el.hidden = !on; if (on && html !== undefined && el.dataset.v !== html) { el.dataset.v = html; el.innerHTML = html; } };
 
-function fresh(n) {
-  night = n;
+function fresh(n, stage = STAGE ?? save.stage) {
+  night = n; level = stage;
   const rules = n >= LAST ? { length: 13 } : {};
-  shift = createShift({ seed: SEED ? Number(SEED) + save.tries : (Math.random() * 1e9) | 0, shift: n, rules, cover: arrange(monitorsFor(n)).cover });
+  shift = createShift({ seed: SEED ? Number(SEED) + save.tries : (Math.random() * 1e9) | 0, shift: n, rules, cover: arrange(screensFor(n).length).cover, ...teamFor(n >= LAST ? 0 : stage) });
   chairGoal = shift.side;
-  impact = null; foley = {}; zoomK = 0; zoomOn = null; turn = 0; raise = 0; ending = null; wrongWhy = ''; added = null;
+  impact = null; foley = {}; zoomK = 0; zoomOn = null; side = 0; lift = 0; gaze = {}; lever = 0; litAt = []; knockAt = knockEnd = -9; turn = 0; raise = 0; ending = null; wrongWhy = ''; added = null;
   layout();
 }
 
-function home(n = save.night) {
+function home(n = NIGHT) {
   fresh(n); mode = 'title'; since = 0;
-  ui.lead.textContent = n > 1 ? `${n}번째 근무, 모니터 ${monitorsFor(n)}대` : '한 마리도 내보내지 말 것';
-  ui.go.textContent = n > 1 ? '이어서 근무' : '근무 시작';
+  ui.lead.textContent = '한 마리도 내보내지 말 것';
+  ui.go.textContent = '근무 시작';
 }
 
 const jobs = [];
@@ -151,46 +206,96 @@ function phoneCall(lines, then) { mode = 'call'; since = 0; call = { lines, i: -
 function begin(n) {
   save.tries++; store();
   fresh(n); prepare(n);
-  sound.stop();
-  if (monitorsFor(n) > monitorsFor(n - 1) && n > 1) added = { cam: monitorsFor(n) - 1, at: -1 };
-  phoneCall(n >= LAST ? CALLS.final : n > 1 ? CALLS[n] : save.tries > 1 ? CALLS.again : CALLS.first, play);
+  sound.start();
+  phoneCall(n >= LAST ? CALLS.final : CALLS[STARS[STAGE ?? save.stage]] || (save.tries > 1 ? CALLS.again : CALLS.first), play);
 }
 function play() { connect(); mode = 'play'; since = 0; call = null; shift.chair = chair; shift.side = chairGoal = chair < 0 ? -1 : 1; sound.start(); }
-function retry() { save.tries++; store(); fresh(night); chairGoal = chair < 0 ? -1 : 1; play(); sound.back(); }
+function retry() { save.tries++; store(); fresh(night, level); chairGoal = chair < 0 ? -1 : 1; play(); sound.back(); }
 
 function fall() { mode = 'ending'; Object.assign(ending, { step: 'fall', t: 0 }); sound.drone(14); if (chair < 1) { chairGoal = 1; sound.slide(); } }
 
 function finish() {
   since = 0; impact = null; sound.stop();
   if (shift.over === 'clear') {
-    save.clears++;
-    const current = night === save.night;
-    if (current && night < LAST) save.night++;
+    save.clears++; if (night < LAST) save.stage++;
     store();
-    if (night >= LAST) { ending = { current }; fall(); return; }
+    if (night >= LAST) { ending = {}; fall(); return; }
     sound.clear(); zoomOn = null; mode = 'wait';
-  } else { mode = 'out'; zoomOn = shift.out.at; zoomK = Math.max(zoomK, 0.01); sound.gone(); store(); }
+  } else { mode = 'out'; if (!shift.facing(shift.out.at)) zoomOn = shift.eyes[shift.out.at][0]; zoomK = Math.max(zoomK, 0.01); sound.gone(); store(); }
 }
 
 function handle(e) {
   if (e.type === 'look') { sound.touch(); if (e.slid) sound.slide(); else sound.creak(); }
-  else if (e.type === 'zoom') { sound.look(e.cam); zoomOn = e.cam; }
+  else if (e.type === 'zoom') { sound.look(e.cam); zoomOn = e.screen; }
   else if (e.type === 'back') { sound.back(); impact = null; wrongWhy = ''; }
   else if (e.type === 'signal') sound.signal(e.cam);
   else if (e.type === 'sway') sound.slide();
+  else if (e.type === 'knock') { knockAt = clock; if (e.fixed) knockEnd = clock + 0.12; sound.knock(e.fixed); }
+  else if (e.type === 'job') { sound.job(e.kind, e.screen === undefined ? 0 : panAt(e.screen)); if (e.kind === 'power') { zoomOn = null; impact = null; litAt = []; } }
+  else if (e.type === 'loose') { impact = null; wrongWhy = ''; pace = 0; cues = 0; sound.hush(0.2); sound.spill(e.from * 0.8); }
+  else if (e.type === 'caught') sound.caught(e.who === 'raccoon');
+  else if (e.type === 'missed') sound.whiff();
+  else if (e.type === 'returned') { save.caught++; store(); zoomOn = null; zoomK = 0; sound.hush(1); }
+  else if (e.type === 'turnaway') { sound.chair(); sound.slide(); }
+  else if (e.type === 'pick') { sound.slide(); sound.pick(); const m = L.mon[4]; peep.x = peep.tx = 0; peep.y = peep.ty = 1 - (m.y + m.h / 2) / L.H * 2; }
+  else if (e.type === 'grip') sound.grip();
+  else if (e.type === 'power') sound.power();
+  else if (e.type === 'lit') { litAt[e.screen] = clock; sound.lit(e.screen, panAt(e.screen)); }
+  else if (e.type === 'talk') { call = { line: CALLS.mid[Math.floor(shift.wall * 7) % CALLS.mid.length], clue: HINT[e.clue.type](e.clue) }; sound.murmur(call.line.length); }
+  else if (e.type === 'hang') sound.hang();
+  else if (e.type === 'move') { const near = shift.watched(e.cam); sound.rustle(CAMS[e.cam], panOf(e.cam), near, muffled()); sound.step(e.who, CAMS[e.cam], panOf(e.cam), near, muffled()); }
+  else if (e.type === 'noise' || (e.type === 'enter' && e.who !== 'sheep')) sound.rustle(CAMS[e.cam], panOf(e.cam), false, muffled());
+  else if (e.type === 'guise') sound.rustle(CAMS[e.cam], panOf(e.cam), e.near, muffled());
+  else if (e.type === 'latch') sound.latch(panOf(e.cam), shift.facing(e.cam), muffled());
+  else if (e.type === 'creak') sound.hinge(panOf(e.cam), shift.facing(e.cam), muffled());
   else if (e.type === 'kick' || e.type === 'wrong') {
-    impact = { cam: e.cam, hit: e.type === 'kick', who: e.who, at: clock, u: -1, done: false };
+    impact = { cam: e.cam, screen: e.screen, hit: e.type === 'kick', guise: !!e.guise, who: e.who, at: clock, u: -1, done: false };
     if (e.type === 'wrong') wrongWhy = WRONG[e.why] || '';
     sound.swing();
   }
 }
 
+const muffled = () => (shift.job?.kind === 'phone' && shift.job.step === 'ring' ? 0.35 : 1);
 const P = new THREE.Vector3(), Q = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), X = new THREE.Vector3(), M = new THREE.Matrix4();
 const HIP = new THREE.Vector3(0.55, -2.2, -0.35);
-const DOORWAY = new THREE.Vector3(1.8, 0, -1.95), DUCT = new THREE.Vector3(-0.35, 0, -1.95);
+const DOORWAY = new THREE.Vector3(1.8, 0, -1.95), DUCT = new THREE.Vector3(-0.35, 0, -1.95), ASIDE = { raccoon: new THREE.Vector3(-0.6, 0, -0.3), giraffe: new THREE.Vector3(0.35, 0, -1.7), rabbit: new THREE.Vector3(2.6, 0, -1.0), leopard: new THREE.Vector3(-0.6, 0, -0.6), chameleon: new THREE.Vector3(-0.6, 0, -0.2) };
 
 function seatAnimal(i, a, t) {
   const set = setAt(i), m = cast[a.who], root = m.root;
+  const waiting = a.state === 'kicked' && impact && impact.cam === i && impact.who === a.who && impact.u < 0;
+  const den = a.who === 'leopard' && seatAt(CAMS[i], a.state === 'kicked' ? a.hitAt : a.p);
+  if (a.guise && den && (waiting || a.state === 'cross')) {
+    const [, , at, tone, size] = den, eye = set.camera.position;
+    [root, lurker.root].forEach((o) => { if (o.parent !== set.scene) set.scene.add(o); });
+    root.position.set(...at); root.visible = false;
+    lurker.root.position.copy(root.position); lurker.root.scale.setScalar(set.crawl ? 0.98 : 1.32); lurker.root.rotation.y = Math.atan2(eye.x - at[0], eye.z - at[2]);
+    lurker.look(waiting ? 1 : lidAt(a.lid), tone[set.camera === set.eyes.A.camera ? 0 : 1] ?? tone[0], size); lurker.root.visible = true;
+    return;
+  }
+  if (a.who === 'chameleon') {
+    const on = a.guise && (waiting || a.state === 'cross');
+    camo.wear(m, on);
+    if (on) {
+      const p = waiting ? a.hitAt : a.p, eye = set.camera.position, k = waiting ? 0 : twitch(a, t), off = blendAt(CAMS[i], p)?.[2];
+      if (root.parent !== set.scene) set.scene.add(root);
+      set.place(p, root.position); if (off) root.position.add(X.set(...off));
+      root.visible = true; root.scale.setScalar(set.crawl ? 0.98 : 1.32); root.rotation.set(0, Math.atan2(eye.x - root.position.x, eye.z - root.position.z), 0);
+      poseAnimal(m, { mode: set.crawl ? 'crawl' : 'hide', t: 0 }); m.head.rotation.y = 0;
+      m.eyes.forEach((e, n) => { e.cap.rotation.x = -0.7; e.pupil.rotation.set(Math.sin(k * Math.PI) * (n ? 0.5 : -0.4), Math.sin(k * Math.PI * 2) * (n ? 0.8 : -0.8), 0); });
+      camo.ripple(Math.sin(k * Math.PI), t); veiled = a;
+      return;
+    }
+  }
+  if (a.guise && a.who === 'raccoon' && (waiting || a.state === 'cross')) {
+    const c = costumeAt(CAMS[i]), p = waiting ? a.hitAt : a.p, eye = set.eyes.A.camera.position;
+    if (root.parent !== set.scene) set.scene.add(root);
+    set.place(p, root.position); root.visible = false;
+    const [, , side = 1, lift, off, tilt] = spotAt(CAMS[i], p) || []; if (off) root.position.add(X.set(...off));
+    c.root.position.copy(root.position); c.root.rotation.y = Math.atan2(eye.x - root.position.x, eye.z - root.position.z);
+    c.pose(side, waiting ? 0 : twitch(a, t), lift, tilt); c.root.visible = true;
+    return;
+  }
+  if (waiting && root.parent === set.scene) { root.visible = true; return; }
   if (root.parent !== set.scene) set.scene.add(root);
   root.visible = true; root.scale.setScalar(set.crawl ? 0.98 : i ? 1.32 : 1.2); root.rotation.set(0, 0, 0);
   const phase = a.slot * 1.9;
@@ -198,6 +303,7 @@ function seatAnimal(i, a, t) {
   if (flying && impact.hit) {
     const u = clamp(impact.u / 0.85), from = a.hitAt ?? a.p;
     set.place(from, P); set.place(Math.max(0, from - 0.7), Q);
+    const off = impact.guise && (a.who === 'raccoon' ? spotAt(CAMS[i], from)?.[4] : a.who === 'chameleon' && blendAt(CAMS[i], from)?.[2]); if (off) P.add(X.set(...off)); if (impact.guise && den) P.set(...den[2]);
     root.position.lerpVectors(P, Q, ease(u) * 0.9 + u * 0.1); root.position.y += Math.sin(u * Math.PI) * (set.crawl ? 0.25 : 1.05);
     root.rotation.set(-u * 9, set.heading(from) + u * 5, u * 3);
     const q = u < 0.13 ? 1 - Math.sin(u / 0.13 * Math.PI) * 0.35 : 1; root.scale.y *= q;
@@ -206,14 +312,15 @@ function seatAnimal(i, a, t) {
   }
   if (a.state === 'kicked') { root.visible = false; return; }
   if (i === 0) {
-    const s = set.slots[a.slot];
+    const s = set.slots[a.who];
     root.position.copy(s);
+    const c = mode === 'play' && shift.chance?.step === 'scene' ? shift.chance : null;
+    if (c && ASIDE[a.who]) root.position.lerp(ASIDE[a.who], ease((c.t - 0.2) / 0.7) * (1 - ease((c.t - BEAT.far[1]) / 0.4)));
     let face = Math.atan2(set.camera.position.x - s.x, set.camera.position.z - s.z) + Math.sin(t * 0.35 + phase) * 0.7;
     let pose = 'idle';
     if (a.state === 'hint') {
       const to = shift.crew.includes(a) && CAMS[a.route[0]] === 'vent' ? DUCT : DOORWAY;
-      const k = ease(a.t / a.dur * 1.25);
-      root.position.lerpVectors(s, to, k); face = Math.atan2(to.x - s.x, to.z - s.z) * 1; pose = k < 0.95 ? 'sneak' : 'hint';
+      if (a.t > shift.R.blip / 2) { root.position.copy(to); face = to === DUCT ? Math.PI : Math.PI * 0.86; pose = 'hint'; }
     } else if (a.state === 'idle' && a.rest > 2) pose = 'dazed';
     if (pose === 'idle' && a.act && night >= PLEA_FROM && a.who !== 'sheep') { pose = 'plea'; face = Math.atan2(set.camera.position.x - s.x, set.camera.position.z - s.z); }
     root.rotation.y = face;
@@ -221,7 +328,9 @@ function seatAnimal(i, a, t) {
     return;
   }
   set.place(a.p, root.position);
-  let head = set.heading(a.p), pose = set.crawl ? 'crawl' : 'sneak';
+  const walking = a.state === 'gone' || (a.leaving && !(a.halt > 0)) || (a.move && !a.move.jump);
+  const still = ['cross', 'back'].includes(a.state) && !walking;
+  let head = set.heading(a.p), pose = set.crawl ? 'crawl' : walking ? 'sneak' : a.last && a.stage === a.stops.length - 1 ? 'hint' : 'hide';
   if (a.state === 'back') { head += Math.PI; if (!set.crawl) pose = 'back'; }
   if (a.state === 'mop') {
     const leaving = a.t > a.dur - 2.4;
@@ -230,7 +339,14 @@ function seatAnimal(i, a, t) {
   }
   if (a.state === 'gone') root.visible = a.p < 1;
   root.rotation.y = head;
-  if (flying) hop(root, m, t); else poseAnimal(m, { mode: pose, t: t + phase, act: a.act });
+  if (flying) { hop(root, m, t); return; }
+  const slow = ['crawl', 'back'].includes(pose) && still;
+  poseAnimal(m, { mode: pose, t: slow ? phase + 0.6 + Math.sin(t * 0.6) * 0.05 : walking ? t * 0.62 + phase : t + phase, act: a.act });
+  const k = ease(gaze[a.who] || 0);
+  if (k > 0 && still && a.state === 'cross' && !set.crawl) {
+    const to = Math.atan2(set.camera.position.x - root.position.x, set.camera.position.z - root.position.z) - head;
+    m.head.rotation.y += (clamp(Math.atan2(Math.sin(to), Math.cos(to)), -1.45, 1.45) - m.head.rotation.y) * k;
+  }
 }
 
 function hop(root, m, t) {
@@ -240,12 +356,12 @@ function hop(root, m, t) {
 }
 
 function placeBoot(i) {
-  const set = setAt(i);
-  if (!impact || impact.cam !== i) { boot.visible = false; set.punch(0); return; }
+  const set = viewAt(i), p = placeOf(i);
+  if (!impact || impact.screen !== i) { boot.visible = false; set.punch(0); return; }
   const k = (clock - impact.at) / 0.62;
   if (boot.parent !== set.camera) set.camera.add(boot);
   const m = impact.who && cast[impact.who].root;
-  if (impact.world === undefined) { P.set(0, 0, 0); if (m && m.parent === set.scene) P.copy(m.position); else if (i) set.place(0.5, P); else P.set(0.3, 0, 0); P.y += set.crawl ? 0.35 : 0.6; impact.world = P.clone(); }
+  if (impact.world === undefined) { P.set(0, 0, 0); if (m && m.parent === set.scene) P.copy(m.position); else if (p) set.place(0.5, P); else P.set(0.3, 0, 0); P.y += set.crawl ? 0.35 : 0.6; impact.world = P.clone(); }
   set.punch(ease((clock - impact.at) / 0.17) * (1 - ease((clock - impact.at - 0.55) / 0.35)), impact.world);
   if (k > 1.15) { boot.visible = false; return; }
   boot.visible = true;
@@ -256,26 +372,37 @@ function placeBoot(i) {
   boot.quaternion.setFromRotationMatrix(M.makeBasis(X, Y, Z));
 }
 
-function renderFeed(i, rt) {
-  const set = setAt(i);
+const shown = {};
+function renderFeed(screen, rt) {
+  const set = viewAt(screen), i = placeOf(screen);
   Object.values(cast).forEach((m) => { if (m.root.parent === set.scene) m.root.visible = false; });
+  if (costumes[set.id]) costumes[set.id].root.visible = false;
+  lurker.root.visible = false; veiled = null;
   let open = 0;
-  if (mode === 'out' && i === zoomOn) {
+  const c = mode === 'play' ? shift.chance : null;
+  if (mode === 'out' && screen === zoomOn) {
     const t = Math.max(0, since - 0.9) % 3.6, p = 0.4 + clamp(t / 2.7) * 0.6;
-    seatAnimal(i, { who: shift.out.who, slot: 0, state: p >= 1 ? 'gone' : 'cross', p, t: 1, dur: 5 }, clock * 1.3);
+    seatAnimal(i, { who: shift.out.who, slot: 0, state: p >= 1 ? 'gone' : 'cross', leaving: true, p, t: 1, dur: 5 }, clock * 1.3);
     open = clamp((p - 0.72) / 0.16);
   } else {
     for (const a of shift.crew) {
       if (a.at !== i || a.state === 'gap' || a.state === 'home') continue;
       seatAnimal(i, a, clock);
-      if (a.state === 'cross' && a.last) open = Math.max(open, clamp((a.p - 0.72) / 0.16));
+      if (a.state === 'cross' && a.last) open = Math.max(open, a.leaving ? 0.12 + clamp((a.p - set.open) / 0.1) * 0.88 : a.stage === a.stops.length - 1 ? 0.12 : 0);
       if (i === 0 && a.state === 'hint' && CAMS[a.route[0]] !== 'vent') open = Math.max(open, clamp(a.t / a.dur * 2.4 - 1.2));
     }
-    if (i === 0) open = Math.max(open, shift.crew.some((a) => a.state === 'gap' && a.from === 0 && CAMS[a.route[a.leg]] !== 'vent') ? 0.7 : 0);
+    if (i === 0 && c?.step === 'scene' && c.t > BEAT.door[0]) open = chase.shove(set, cast[c.who], c.who, c.t, clock);
+    else if (i === 0) open = Math.max(open, shift.crew.some((a) => a.state === 'gap' && a.from === 0 && CAMS[a.route[a.leg]] !== 'vent') ? 0.7 : 0);
   }
-  placeBoot(i);
+  set.glass?.show(mode === 'play' && !shift.cams[i].dark ? shift.echo(i)?.who : null, clock, Math.min(0.2, clock - (shown[i] || 0))); shown[i] = clock;
+  placeBoot(screen);
+  if (i === 0 && c?.step === 'scene' && zoomOn === 0) { set.punch(1.25, P.set(1.72, 1.12, -1.9)); set.camera.fov = 29; set.camera.updateProjectionMatrix(); }
   if (i === 0 && tallyFor !== save.kicks) paintTally(set);
   set.tick(clock + i * 1.7, open);
+  if (veiled) {
+    const beside = shift.crew.some((b) => b !== veiled && b.at === i && !['gap', 'home'].includes(b.state)), dusky = !!set.glass && Object.values(set.glass.shades).some((m) => m.visible);
+    camo.copy(rt, set, [cast.chameleon.root, boot], shift, `${veiled.p} ${open}`, beside || dusky);
+  }
   renderer.setRenderTarget(rt); renderer.render(set.scene, set.camera); renderer.setRenderTarget(null);
 }
 
@@ -294,16 +421,17 @@ const WATCHERS = ['rabbit', 'giraffe', 'raccoon', 'sheep'];
 const WAKE = [5, 1, 7, 3, 0, 8, 2, 6];
 const woken = (i) => ending && ending.step === 'stare' ? clamp((ending.t - 0.9 - WAKE.indexOf(i) * 0.17) / 0.22) : ending?.step === 'black' ? 1 : 0;
 function renderWatcher(i, rehearse) {
-  const set = setAt(i), who = WATCHERS[i % 4], m = cast[who];
+  const set = viewAt(i), who = WATCHERS[i % 4], m = cast[who];
   Object.values(cast).forEach((x) => { if (x.root.parent === set.scene || x.root.parent === set.camera) x.root.visible = false; });
-  boot.visible = false;
+  if (costumes[set.id]) costumes[set.id].root.visible = false;
+  lurker.root.visible = false; boot.visible = false;
   set.camera.add(m.root);
   m.root.visible = true; m.root.scale.setScalar(1); m.root.rotation.set(0, 0, 0);
   m.root.position.set(0, who === 'giraffe' ? -1.82 : who === 'rabbit' ? -1.28 : -1.1, -1.12);
   poseAnimal(m, { mode: 'stare', t: clock });
-  set.punch(0); set.tick(clock + i * 1.7, 0);
+  set.punch(0); set.tick(clock + i * 1.7, 0); if (set.props) set.props.visible = false;
   renderer.setRenderTarget(rehearse ? spare : smallAt(i)); renderer.render(set.scene, set.camera); renderer.setRenderTarget(null);
-  m.root.visible = false;
+  m.root.visible = false; if (set.props) set.props.visible = true;
 }
 
 const dusk = () => ending?.step === 'raise' ? 1 : ending?.step === 'turn' ? 1 - ease((turn - 0.3) / 0.3) : 0;
@@ -323,9 +451,14 @@ function renderMirror(rehearse) {
 
 function drivePlay(dt) {
   if (hold > 0) { hold -= dt; return; }
+  const c = shift.chance;
   shift.update(dt);
   shift.take().forEach(handle);
   chair = shift.chair; chairGoal = shift.side;
+  if (c && shift.chance) { driveChance(c); return; }
+  const j = shift.job;
+  if (j?.kind === 'phone' && j.step === 'ring' && Math.floor(j.t / 2.2) !== rung) { rung = Math.floor(j.t / 2.2); sound.ring(); }
+  if (j?.kind !== 'phone') rung = -1;
   if (impact) {
     const p = clock - impact.at, before = impact.u;
     impact.u = p - 0.17;
@@ -334,20 +467,38 @@ function drivePlay(dt) {
   }
   for (const a of shift.crew) {
     if (!['cross', 'back', 'mop'].includes(a.state) || shift.cams[a.at].dark > 0 || clock < (foley[a.who] || 0)) continue;
-    foley[a.who] = clock + (a.who === 'sheep' ? 0.62 : a.state === 'cross' ? 0.42 : 0.56);
-    sound.foley(a.who, panOf(a.at), shift.view === a.at, CAMS[a.at] === 'vent');
+    if (a.state !== 'mop' && !(a.leaving && !(a.halt > 0)) && !(a.move && !a.move.jump)) continue;
+    foley[a.who] = clock + (a.who === 'sheep' ? 1.1 : a.state === 'cross' ? 1.35 : 1.4) * (0.92 + Math.random() * 0.16);
+    sound.foley(a.who, panOf(a.at), shift.facing(a.at), CAMS[a.at] === 'vent', muffled());
   }
-  sound.music.eerie = shift.crew.some((a) => a.state === 'cross' && a.last) ? 1 : 0;
+  for (const a of shift.crew) gaze[a.who] = a.at > 0 && a.state === 'cross' && shift.watched(a.at) ? (gaze[a.who] || 0) + dt / 2.8 : 0;
+  if (j?.kind === 'phone' && j.step === 'talk' && call && !call.told && j.t > 2.3) { call.told = true; sound.murmur(call.clue.length); }
+  if (!j && call) call = null;
   if (shift.over) finish();
 }
 
-const panOf = (i) => clamp((L.mon[i].x + L.mon[i].w / 2 - W / 2) / 190, -0.7, 0.7);
+const MARKS = [[BEAT.held, (c) => sound.drag(c.from * 0.7)], [BEAT.door[0], () => sound.hinge(0, true, 0.5)], [BEAT.shove[0] + 0.05, () => sound.whiff()], [BEAT.shut, () => sound.shut()], [BEAT.back[0], (c) => sound.drag(c.from * 0.7)], [BEAT.back[1] - 0.12, () => sound.creak()]];
+function driveChance(c) {
+  const { warn, pass } = shift.R.chance;
+  if (c.step === 'scene') {
+    while (cues < MARKS.length && c.t >= MARKS[cues][0]) MARKS[cues++][1](c);
+    const [a, b] = BEAT.near, [d, e] = BEAT.far; zoomOn = c.t >= a ? 0 : zoomOn; if (c.t >= a) zoomK = c.t < d ? clamp((c.t - a) / (b - a)) : 1 - clamp((c.t - d) / (e - d));
+    return;
+  }
+  const u = c.step === 'warn' ? -1 + c.t / warn : c.t / pass;
+  if (c.wall < pace || u > 1) return;
+  pace = c.wall + (u < 0 ? 0.23 : 0.14);
+  sound.near(c.who, u < 0 ? (1 + u) * 0.7 : 1 - Math.abs(u - 0.5), clamp(c.from * (u < 0 ? 0.95 : 1 - 2 * u), -0.95, 0.95));
+}
+
+const panOf = (p) => panAt(Math.max(0, screens.findIndex((s) => s.place === p)));
+const panAt = (i) => clamp((L.mon[i].x + L.mon[i].w / 2 - W / 2) / 190, -0.7, 0.7);
 
 function driveCall(dt) {
   const c = call; c.t += dt;
   if (c.step === 'ring') {
     if (Math.floor(c.t / 1.6) !== c.rung && (c.rung >= 0 || sound.audio.state === 'running' || c.t > 0.5)) { c.rung = Math.floor(c.t / 1.6); sound.ring(); }
-    if (c.t > 6.4) { c.step = 'hang'; c.t = 0; }
+    if (c.t > 8) { c.step = 'hang'; c.t = 0; }
   } else if (c.step === 'pick') { c.k = ease(c.t / 0.85); if (c.t > 0.85) nextLine(); }
   else if (c.step === 'talk') { c.k = 1; if (c.t > 1.0 + c.lines[c.i].length * 0.085) nextLine(); }
   else if (c.step === 'hang') { c.k = Math.min(c.k, 1 - ease(c.t / 0.6)); if (c.t > 0.65) c.then(); }
@@ -358,27 +509,32 @@ function driveEnding(dt) {
   const E = ending; E.t += dt;
   if (E.step === 'fall' && E.t > 3.1) { E.step = 'live'; E.t = 0; sound.signal(4); }
   if (E.step === 'raise') { raise = ease(E.t / 1.1); if (E.t > 1.9) { E.step = 'turn'; E.t = 0; sound.chair(); sound.drone(9); } }
-  if (E.step === 'turn') { raise = 1 - ease(E.t / 1.4); turn = ease((E.t - 0.4) / 4.4); if (E.t > 5) { E.step = 'stare'; E.t = 0; } }
-  if (E.step === 'stare' && E.t > 7.2) { E.step = 'black'; E.t = 0; if (E.current) { save.night = 1; store(); } }
+  if (E.step === 'turn') { raise = 1 - ease(E.t / 1.4); turn = spinAt(E.t - 0.4); if (E.t > 5) { E.step = 'stare'; E.t = 0; } }
+  if (E.step === 'stare' && E.t > 7.2) { E.step = 'black'; E.t = 0; }
 }
 
 function report() {
-  mode = 'clear'; since = 0; prepare(night + 1);
-  show(ui.card, true, `<h2 style="color:#3a2430">${night === 1 ? '첫' : `${night}번째`} 근무 끝</h2><p>제자리로 찬 횟수 <b>${shift.kicks}번</b></p><p>괜히 찬 횟수 ${shift.wrong}번</p>${monitorsFor(night + 1) > monitorsFor(night) ? `<p>내일 모니터 <b>${monitorsFor(night + 1)}대</b></p>` : ''}`);
+  mode = 'clear'; since = 0;
+show(ui.card, true, `<h2 style="color:#3a2430">근무 끝</h2><p>제자리로 찬 횟수 <b>${shift.kicks}번</b></p><p>괜히 찬 횟수 ${shift.wrong}번</p>`);
 }
 
 function hud() {
   const m = Math.floor(shift.time / shift.R.length * 360);
   const running = ['play', 'out', 'clear', 'wait'].includes(mode) || (mode === 'call' && since >= 0);
   show(ui.clock, running && mode !== 'ending', `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
-  ui.clock.classList.toggle('held', mode === 'play' && shift.cams.some((c) => c.dark > 0) && clock % 0.5 < 0.25);
+  ui.clock.classList.toggle('held', mode === 'play' && (shift.chance || shift.cams.some((c) => c.dark > 0)) && clock % 0.5 < 0.25);
   show(ui.title, mode === 'title');
   show(ui.qa, QA && mode === 'title');
   let tip = '';
   if (mode === 'play') {
-    if (shift.view === null) { if (save.clears === 0 && shift.kicks === 0 && since > 0.8) tip = '길목에 나온 애를 톡'; }
-    else if (impact) tip = !impact.hit && impact.u > 0.15 ? wrongWhy : '';
-    else if (!shift.zoomLeft) tip = save.clears === 0 && shift.kicks === 0 && shift.crew.some((a) => a.at === shift.view && a.state === 'cross') ? '지금 톡!' : '바깥을 누르면 뒤로';
+    const j = shift.job;
+    if (shift.chance) tip = '';
+    else if (j?.kind === 'power') tip = j.step === 'off' ? '정전이다. 톡 하면 두꺼비집으로' : j.step === 'at' ? '레버를 꾹 누르고 있기' : '';
+    else if (j?.kind === 'phone' && j.step !== 'ring') tip = '';
+    else if (shift.view === null) { if (j?.kind === 'phone') tip = '전화기를 톡'; else if (j?.kind === 'screen' && shift.want === null) tip = '지직거리는 화면을 톡'; else if (save.clears === 0 && shift.kicks === 0 && since > 0.8 && shift.crew.some((a) => a.state === 'cross')) tip = '길목에 나온 애를 톡'; }
+    else if (shift.broken(shift.view)) tip = shift.zoomLeft ? '' : `화면을 톡톡 ${Math.max(0, shift.R.knocks - j.knocks)}번`;
+    else if (impact) tip = impact.u > 0.15 ? impact.hit ? impact.guise ? { leopard: '표범이었다', chameleon: '카멜레온이었다' }[impact.who] || '너구리였다' : '' : wrongWhy : '';
+    else if (!shift.zoomLeft) tip = save.clears === 0 && shift.kicks === 0 && shift.crew.some((a) => shift.facing(a.at) && a.state === 'cross') ? '지금 톡!' : '바깥을 누르면 뒤로';
   }
   show(ui.tip, !!tip, tip);
   ui.tip.style.top = `calc(var(--u)*${mode === 'play' && shift.view === null ? L.H - 84 : L.big.y + L.big.h + 22})`;
@@ -386,15 +542,15 @@ function hud() {
   if (mode === 'call') {
     const c = call;
     show(ui.say, c.step !== 'hang' && c.step !== 'pick', c.step === 'ring' ? '전화가 온다<small>톡 하면 받기</small>' : `${c.lines[c.i] ?? ''}<small>톡 하면 넘기기</small>`);
-  } else show(ui.say, false);
+  } else show(ui.say, mode === 'play' && shift.job?.kind === 'phone' && shift.job.step === 'talk', call?.told ? call.clue : call?.line);
   if (mode === 'out') {
     const a = shift.out;
-    show(ui.card, since > 0.5, `<h2>${WHO[a.who]} 나갔다</h2><p>${[...a.trail.slice(0, -1).map((x) => `${NAMES[CAMS[x.cam]]} 지나`), WAY[CAMS[a.at]]].join(' ')} 탈출</p><p>${Math.ceil(shift.R.length - shift.time)}초만 더 버티면 퇴근이었다</p>`);
+    show(ui.card, since > 0.5, `<h2>${WHO[a.who]} 나갔다</h2><p>${[...a.trail.slice(0, -1).map((x) => `${NAMES[CAMS[x.cam]]} 지나`), WAY[CAMS[a.at]]].join(' ')} 탈출</p><p>${a.tried && !save.caught ? '의자 뒤를 지날 때 톡 하면 잡는다' : `${Math.ceil(shift.R.length - shift.time)}초만 더 버티면 퇴근이었다`}</p>`);
     ui.card.style.top = `calc(var(--u)*${L.big.y + L.big.h + 34})`;
     show(ui.again, since > 0.8, '다시 근무'); ui.again.style.top = `calc(var(--u)*${L.big.y + L.big.h + 190})`;
   } else if (mode === 'clear') {
     ui.card.style.top = `calc(var(--u)*${L.H * 0.3})`;
-    show(ui.again, since > 0.7, '다음 근무'); ui.again.style.top = `calc(var(--u)*${L.H * 0.3 + 206})`;
+    show(ui.again, since > 0.7, '다시 근무'); ui.again.style.top = `calc(var(--u)*${L.H * 0.3 + 206})`;
   } else { show(ui.card, false); show(ui.again, false); }
   const E = ending;
   ui.shade.style.opacity = E ? (E.step === 'black' ? 1 : E.step === 'stare' ? ease((E.t - 4.8) / 2.4) : 0) : 0;
@@ -403,18 +559,27 @@ function hud() {
 
 function press(p) {
   if (mode === 'title') { sound.touch(); begin(night); return; }
-  if (mode === 'call') { const c = call; if (c.t < 0.18 && c.step !== 'ring') return; sound.touch(); if (c.step === 'ring') { c.step = 'pick'; c.t = 0; chairGoal = 1; sound.slide(); sound.pick(); } else if (c.step === 'talk') nextLine(); return; }
+  if (mode === 'call') { const c = call; if (c.t < 0.18 && c.step !== 'ring') return; sound.touch(); if (c.step === 'ring') { c.step = 'pick'; c.t = 0; chairGoal = 0.5; sound.slide(); sound.pick(); } else if (c.step === 'talk') nextLine(); return; }
   if (mode === 'play') {
-    if (shift.view === null) {
+    const j = shift.job;
+    if (shift.chance) { if (shift.chance.step !== 'scene') shift.grab(); else if (save.caught) shift.skip(); }
+    else if (j?.kind === 'power' && j.step === 'off') shift.act();
+    else if (j?.kind === 'power' && j.step === 'at') shift.grip(true);
+    else if (shift.away()) { if (j.kind === 'phone') { peep.tx = clamp(p.x / W * 2 - 1, -0.7, 0.7); peep.ty = 1 - p.y / L.H * 2; } return; }
+    else if (shift.view === null) {
+      const f = L.phone;
+      if (j?.kind === 'phone' && p.x >= f.x && p.x <= f.x + f.w && p.y >= f.y && p.y <= f.y + f.h) shift.act();
+      else {
       const i = L.mon.findIndex((r) => p.x >= r.x - 7 && p.x <= r.x + r.w + 7 && p.y >= r.y - 9 && p.y <= r.y + r.h + 14);
       if (i >= 0) shift.look(i);
+      }
     } else if (p.x >= L.big.x - 8 && p.x <= L.big.x + L.big.w + 8 && p.y >= L.big.y - 8 && p.y <= L.big.y + L.big.h + 8) shift.kick();
     else shift.back();
     shift.take().forEach(handle);
     return;
   }
   if (mode === 'out' && since > 0.8) { retry(); return; }
-  if (mode === 'clear' && since > 0.7) { sound.touch(); begin(night + 1); return; }
+  if (mode === 'clear' && since > 0.7) { sound.touch(); begin(night); return; }
   if (mode === 'ending') {
     const E = ending, r = L.mon[4];
     if (E.step === 'live' && E.t > 0.8 && p.x > r.x - 20 && p.x < r.x + r.w + 20 && p.y > r.y - 20 && p.y < r.y + r.h + 20) { E.step = 'raise'; E.t = 0; sound.touch(); sound.creak(); }
@@ -426,10 +591,12 @@ box.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   if (!e.isPrimary) return;
   const chip = e.target.closest?.('#qa span');
-  if (chip) { sound.touch(); if (chip.dataset.n === 'end') { fresh(LAST); prepare(LAST); ending = {}; fall(); } else begin(Number(chip.dataset.n)); return; }
+  if (chip) { sound.touch(); if (chip.dataset.n === 'end') { fresh(LAST); prepare(LAST); ending = {}; fall(); } else { fresh(NIGHT, STAGE ?? { leopard: 1, chameleon: 2, chance: 'all' }[chip.dataset.n]); chairGoal = chair < 0 ? -1 : 1; play(); if (['raccoon', 'leopard', 'chameleon'].includes(chip.dataset.n)) { shift.jobs = []; shift.chore = 1e9; const e = shift.plan.find((x) => x.kind === 'real' && x.route.length > 1); Object.assign(e, { who: chip.dataset.n, at: 0.5 }); shift.plan = [e, ...shift.plan.filter((x) => x !== e && x.at > 30)]; } else if (chip.dataset.n === 'chance') { shift.jobs = []; shift.chore = 1e9; setTimeout(() => { if (mode === 'play') { shift.flee(['raccoon', 'rabbit', 'giraffe', 'leopard', 'chameleon'][turnOf++ % 5]); shift.take().forEach(handle); } }, 700); } else if (chip.dataset.n !== 'go') { shift.jobs = [{ kind: chip.dataset.n, at: 2 }]; } } return; }
   const b = box.getBoundingClientRect();
   press({ x: (e.clientX - b.left) / b.width * W, y: (e.clientY - b.top) / b.height * L.H });
 });
+const release = () => { if (mode === 'play') { shift.grip(false); shift.take().forEach(handle); } };
+['pointerup', 'pointercancel', 'blur'].forEach((n) => addEventListener(n, release));
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('resize', layout);
 const wake = () => { if (sound.audio.state !== 'running') sound.audio.unlock(); };
@@ -443,7 +610,22 @@ function drive(dt) {
   if (mode === 'title') shift.crew.forEach((a) => { a.t += dt; });
   if (mode !== 'play' && Math.abs(chair - chairGoal) > 0.001) { const d = chairGoal - chair, s = dt * 2 / 0.75; chair = Math.abs(d) <= s ? chairGoal : chair + Math.sign(d) * s; }
   const inView = mode === 'play' ? shift.view !== null : mode === 'out';
-  zoomK = clamp(zoomK + (inView ? dt / 0.34 : -dt / 0.32));
+  if (!(mode === 'play' && shift.chance?.step === 'scene')) zoomK = clamp(zoomK + (inView ? dt / shift.R.zoom : -dt / shift.R.leave));
+  const j = mode === 'play' ? shift.job : null;
+  const turned = j?.kind === 'power' && !['off', 'back', 'light'].includes(j.step);
+  side = clamp(side + (turned ? dt : -dt) / shift.R.turnAway);
+  lift = clamp(lift + (j?.kind === 'phone' && ['pick', 'talk'].includes(j.step) ? dt : -dt) / 0.85);
+  peep.x += (peep.tx - peep.x) * Math.min(1, dt * 2.6); peep.y += (peep.ty - peep.y) * Math.min(1, dt * 2.6);
+  lever += ((j?.kind === 'power' && (j.step === 'at' ? j.held / shift.R.lever : 1)) - lever) * Math.min(1, dt * 14);
+  hush = clamp(hush + (shift.lit < screens.length ? dt * 3 : -dt * 0.8));
+}
+
+function fuzz() {
+  if (mode !== 'play') return 0;
+  const { zoomLeft, lock, R } = shift;
+  if (shift.view !== null && zoomLeft > 0) { const u = R.zoom - zoomLeft, from = (R.zoom - R.static) / 2; return u > from && u < from + R.static ? 1 : 0; }
+  if (shift.view === null && !shift.away() && lock > R.leave - R.leaveStatic && zoomK > 0) return 1;
+  return 0;
 }
 
 function draw(dt) {
@@ -456,27 +638,40 @@ function draw(dt) {
   else if (!live) { const each = n > 6 ? 3 : 2; for (let j = 0; j < each; j++) { const i = (tick * each + j) % n; renderFeed(i, smallAt(i)); } }
   office.frames.forEach((f, i) => {
     let snow = 0, dim = 0;
-    const c = shift.cams[i];
-    if (mode === 'play' || mode === 'wait') { if (c.dark > 0 && !(impact && impact.cam === i && clock - impact.at < 0.95)) snow = 1; if (zoomOn === i && zoomK > 0 && zoomK < 0.5) snow = Math.max(snow, 0.25 * (1 - zoomK * 2)); }
+    const c = shift.cams[placeOf(i)];
+    if (mode === 'play' || mode === 'wait') { if (c.dark > 0 && !(impact && impact.screen === i && clock - impact.at < 0.95)) snow = 1; const f = fuzz(); if (f > 0) snow = Math.max(snow, f); if (shift.lit <= i) { snow = 0; dim = 1; } else if (clock - (litAt[i] ?? -9) < 0.5) snow = Math.max(snow, 1 - (clock - litAt[i]) / 0.5); if (c.crackle > 0) snow = Math.max(snow, Math.min(1, Math.sin(Math.PI * c.crackle / shift.R.blip) * 1.6)); if (c.blip > 0 && !(close && i === zoomOn)) snow = Math.max(snow, Math.min(1, Math.sin(Math.PI * c.blip / shift.R.blip) * 1.3) * 0.9); }
+    if (mode === 'play' && !(i === 0 && zoomOn === 0 && shift.chance?.step === 'scene')) dim = Math.max(dim, spill * 0.6);
     if (mode === 'out') { const t = Math.max(0, since - 0.9) % 3.6; if (i === zoomOn) snow = since < 0.9 ? 0.12 : t < 0.2 ? 0.8 : 0.03; else dim = 0.55; }
     if (mode === 'clear') dim = 0.35;
     if (mode === 'ending') { const E = ending; const at = 0.4 + ((i * 5) % 9) * 0.25; if (E.step === 'fall') { snow = clamp((E.t - at) / 0.12); dim = i === 4 ? 0 : clamp((E.t - at - 0.6) / 0.4) * 0.93; } else { snow = i === 4 ? clamp(1 - E.t / 0.7) * (E.step === 'live' ? 1 : 0) : 1; dim = i === 4 ? 0 : 0.93; if (i !== 4 && woken(i) > 0) { snow = 1 - woken(i); dim = 0; } } }
     if (added && added.cam === i) snow = added.at < 0 ? 1 : Math.max(snow, clamp(1 - (clock - added.at) / 0.4));
+    const crack = mode === 'play' && shift.broken(i) ? (shift.crew.some((a) => a.at === placeOf(i) && a.last && a.stage === a.stops.length - 1) ? 0.4 : 1) : mode === 'play' && zoomOn === i && clock < knockEnd ? 1 : 0;
+    f.u.glitch.value += (crack * (clock - knockAt < 0.14 ? 0.35 : 1) - f.u.glitch.value) * Math.min(1, dt * 9);
     f.u.snow.value = snow; f.u.dim.value = dim;
-    f.led.material.emissiveIntensity = snow > 0.5 ? 0 : 2;
+    f.led.material.emissiveIntensity = snow > 0.5 || dim > 0.95 ? 0 : 2;
   });
   const jolt = shake > 0 ? [Math.sin(clock * 90) * 0.05 * shake * zoomK, Math.cos(clock * 77) * 0.04 * shake * zoomK] : [0, 0];
   office.aim(zoomOn, k, jolt);
+  const s1 = ease((side * shift.R.turnAway - 0.8) / (shift.R.turnAway - 0.8));
+  office.turn(s1);
+  office.narrow(mode === 'play' ? ease(lift) : 0, peep.x, peep.y, clock);
+  ui.blink.style.opacity = side > 0 && side < 1 ? Math.min(1, Math.sin(Math.PI * clamp((side - 0.6) / 0.34)) * 1.7) : 0;
+  office.dark(hush, clock);
+  office.pull(lever, mode === 'play' && !!shift.job?.grip, clock);
+  office.rap((clock - knockAt) / 0.4, k, zoomOn !== null && mode === 'play' && (shift.broken(zoomOn) || clock - knockAt < 0.6) ? 1 : 0, dt);
   if (mode === 'ending' && (ending.step === 'turn' || ending.step === 'stare')) { const q = ease(ending.step === 'stare' ? 1 : ending.t / 5); const g = office.guard.root.position; office.camera.position.x += (g.x - office.camera.position.x) * q * 0.62; office.camera.position.y += (g.y + 0.15 - office.camera.position.y) * q * 0.5; office.camera.position.z = FAR - q * 1.3; }
   const moving = shift.want !== null && mode === 'play';
   const leanTo = moving ? (L.mon[shift.want].x + L.mon[shift.want].w / 2 < W / 2 ? 1 : -1) : 0;
   leaning += (leanTo - leaning) * Math.min(1, dt * 7);
   const drift = clamp(chairGoal - chair, -1, 1);
-  office.seat(chair + leaning * 0.05, L, zoomK, { t: clock, lean: leaning + drift * 0.8, call: call?.k || 0, raise, turn, fear: turn });
-  office.ringing(clock, mode === 'call' && call.step === 'ring', !!call && call.k > 0.25);
-  office.wash.intensity = 15 + Math.sin(clock * 9) * 0.6;
+  office.seat(chair + leaning * 0.05, L, zoomK, { t: clock, lean: leaning + drift * 0.8, call: call?.k || ease(lift), raise, turn: turn || spinAt(side * shift.R.turnAway), fear: turn || Math.min(1, side * 4) });
+  office.ringing(clock, (mode === 'call' && call.step === 'ring') || (mode === 'play' && shift.job?.kind === 'phone' && shift.job.step === 'ring' && !shift.chance), (!!call && call.k > 0.25) || lift > 0.25);
+
+  spill = chase.draw(renderer, L, mode === 'play' ? shift.chance : null, shift.R.chance, clock); office.spill(spill);
   if (live) { renderMirror(); if (woken(WAKE[0]) > 0 || (ending.step === 'stare' && ending.t > 0.4)) for (let j = 0; j < 2; j++) renderWatcher(WAKE[(tick * 2 + j) % 8]); }
   office.guard.shade(dusk());
+  office.guard.face.visible = mode === 'ending'; office.guard.palms.forEach((p) => { p.visible = mode !== 'out'; });
+  if (side > 0.74) office.guard.root.visible = false;
   renderer.render(office.scene, office.camera);
 }
 let leaning = 0;
@@ -491,18 +686,21 @@ function frame(now) {
 }
 
 function warm() {
-  Object.values(cast).forEach((m, k) => { m.stars.visible = true; setAt(k % L.mon.length).scene.add(m.root); });
-  L.mon.forEach((_, i) => { if (i) setAt(i).camera.add(boot); boot.visible = true; renderer.setRenderTarget(smallAt(i)); renderer.render(setAt(i).scene, setAt(i).camera); });
+  Object.values(cast).forEach((m, k) => { m.stars.visible = true; setAt(k % monitorsFor(night)).scene.add(m.root); });
+  camo.wear(cast.chameleon, true);
+  L.mon.forEach((_, i) => { const set = viewAt(i); if (set.glass) set.glass.shades.rabbit.visible = true; set.scene.add(lurker.root); lurker.look(1); lurker.root.visible = true; const c = costumeAt(set.id); if (c) c.root.visible = true; if (i) set.camera.add(boot); boot.visible = true; renderer.setRenderTarget(smallAt(i)); renderer.render(set.scene, set.camera); });
   renderer.setRenderTarget(large); renderer.render(setAt(0).scene, setAt(0).camera); renderer.setRenderTarget(null);
-  office.guard.phone.visible = true; renderer.compile(office.scene, office.camera);
+  sets.forEach((set) => set?.glass && Object.values(set.glass.shades).forEach((m) => renderer.initTexture(m.material.map)));
+  chase.warm(setAt(0)); renderer.setRenderTarget(smallAt(0)); renderer.render(setAt(0).scene, viewAt(0).camera); renderer.setRenderTarget(null); chase.warm(); chase.prime(renderer);
+  office.guard.phone.visible = true; office.expose(true); renderer.compile(office.scene, office.camera); renderer.render(office.scene, office.camera); office.expose(false); chase.hide();
   warmed = true;
 }
 
-if (QA) ui.qa.innerHTML = [1, 2, 3, 4, 5, 6, 7].map((n) => `<span data-n="${n}">${monitorsFor(n)}대${n === 7 ? '+' : ''}</span>`).join('') + '<span data-n="end">엔딩</span>';
+if (QA) ui.qa.innerHTML = [['go', '바로'], ['screen', '고장'], ['power', '정전'], ['phone', '전화'], ['raccoon', '너구리'], ['leopard', '표범'], ['chameleon', '카멜레온'], ['chance', '기회'], ['end', '엔딩']].map(([n, t]) => `<span data-n="${n}">${t}</span>`).join('');
 document.fonts.load('20px Jua', '야간').finally(() => {
-  home(QA && query.get('shift') ? clamp(Math.floor(Number(query.get('shift'))) || 1, 1, LAST) : save.night);
+  home();
   chair = chairGoal;
   warm();
   requestAnimationFrame(frame);
-  window.__nightShiftProbe?.({ sets, sound, renderer, office, layout: () => L, state: () => ({ mode, night, shift, ending, since, impact, call, zoomK, chair, warmed }) });
+  window.__nightShiftProbe?.({ sets, sound, renderer, office, chase, layout: () => L, state: () => ({ mode, night, shift, ending, since, impact, call, zoomK, chair, warmed, side, lift, turn }) });
 });
