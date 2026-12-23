@@ -813,7 +813,8 @@ function warm() {
 }
 
 if (QA) ui.qa.innerHTML = [['n1', '근무1'], ['n2', '근무2'], ['n3', '근무3'], ['go', '바로'], ['screen', '고장'], ['power', '정전'], ['phone', '전화'], ['raccoon', '너구리'], ['leopard', '표범'], ['chameleon', '카멜레온'], ['chance', '기회'], ['six', '06시'], ['end', '엔딩']].map(([n, t]) => `<span data-n="${n}">${t}</span>`).join('');
-document.fonts.load('20px Jua', '야간').finally(() => {
+const MAP_WAIT = 4000;
+Promise.allSettled([document.fonts.load('20px Jua', '야간'), Promise.race([office.map.print(), new Promise((go) => setTimeout(go, MAP_WAIT))])]).then(() => {
   tenth = tag('감시실', 9); home();
   chair = chairGoal;
   warm();
