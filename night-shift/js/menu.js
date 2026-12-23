@@ -11,8 +11,8 @@ export function makeMenu({ box, sound, state, start, pick, erase, retune }) {
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(options)); } catch { return; } };
   const pair = (kind, list, now) => `<div class="pair">${list.map(([v, t]) => `<button data-set="${kind}:${v}" aria-pressed="${v === now}">${t}</button>`).join('')}</div>`;
   function paint() {
-    const { count, best, night } = state();
-    const cards = Array.from({ length: count }, (_, i) => i + 1).map((n) => { const shut = n > best + 1, done = n <= best; return `<button data-day="${n}" class="${done ? 'done' : ''}${n === night ? ' on' : ''}" ${shut ? 'disabled' : ''} aria-label="${say(`근무 ${n}`)}${shut ? ` ${say('잠김')}` : ''}"><b>${n}</b><i>${shut ? '<svg viewBox="0 0 16 18"><path d="M4 8V5.5a4 4 0 0 1 8 0V8" fill="none" stroke="currentColor" stroke-width="2"/><rect x="2" y="8" width="12" height="9" rx="2" fill="currentColor"/></svg>' : done ? '06:00' : '00:00'}</i></button>`; }).join('');
+    const { count, best, night, modes, mode } = state();
+    const cards = Array.from({ length: count }, (_, i) => i + 1).map((n) => { const shut = n > best + 1, done = n <= best; return `<button data-day="${n}" class="${done ? 'done' : ''}${n === night ? ' on' : ''}" ${shut ? 'disabled' : ''} aria-label="${say(`근무 ${n}`)}${shut ? ` ${say('잠김')}` : ''}"><b>${n}</b><i>${shut ? '<svg viewBox="0 0 16 18"><path d="M4 8V5.5a4 4 0 0 1 8 0V8" fill="none" stroke="currentColor" stroke-width="2"/><rect x="2" y="8" width="12" height="9" rx="2" fill="currentColor"/></svg>' : done ? '06:00' : '00:00'}</i></button>`; }).join('') + (modes || []).map((m) => `<button data-mode="${m.id}" class="mode${m.id === mode ? ' on' : ''}" aria-pressed="${m.id === mode}"><b>${say(m.name)}</b><span>${say(m.title)}<small>${say(m.line)}</small></span>${m.done ? '<i>06:00</i>' : ''}</button>`).join('');
     const body = page === 'options'
       ? `<h2>${say('옵션')}</h2><h3>언어 / Language</h3>${pair('lang', [['ko', '한국어'], ['en', 'English']], options.lang)}<h3>${say('소리')}</h3>${pair('sound', [['off', say('끔')], ['low', say('작게')], ['on', say('보통')]], options.sound)}${sound.buzz.supported ? `<h3>${say('진동')}</h3>${pair('buzz', [['off', say('끔')], ['on', say('켬')]], sound.buzz.enabled ? 'on' : 'off')}` : ''}<h3>${say('기록')}</h3><button class="line" data-page="erase">${say('처음부터 다시')}</button><button class="shut" data-page="">${say('닫기')}</button>`
       : page === 'erase'
@@ -41,6 +41,7 @@ export function makeMenu({ box, sound, state, start, pick, erase, retune }) {
     sound.touch();
     if (b.id === 'open') turn('options');
     else if (b.id === 'leave') { since = performance.now(); state().home(); }
+    else if (b.dataset.mode) state().choose(b.dataset.mode);
     else if (b.dataset.day) pick(+b.dataset.day);
     else if (b.dataset.page !== undefined) turn(b.dataset.page);
     else if (b.dataset.set) {

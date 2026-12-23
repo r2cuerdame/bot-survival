@@ -15,7 +15,7 @@ const SCREEN = {
   fragmentShader: `
     precision highp float;
     varying vec2 vUv;
-    uniform sampler2D feed, label; uniform float time, snow, dim, lines, gain, linear, id, glitch;
+    uniform sampler2D feed, label; uniform float time, snow, dim, lines, gain, linear, id, glitch, ear, wave;
     float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
     vec3 tone(vec3 c){ c=1.-exp(-c*gain); return pow(c,vec3(.4545)); }
     void main(){
@@ -36,9 +36,17 @@ const SCREEN = {
       a*=.90+.10*sin(uv.y*lines*3.14159);
       float roll=fract(uv.y*.5+time*.09); a+=smoothstep(.97,1.,roll)*.05;
       a*=1.-.86*pow(clamp(length(q*vec2(.76,.82)),0.,1.),2.4);
+      a*=1.-.95*ear;
       vec4 t=texture2D(label,uv); a=mix(a,t.rgb,t.a*(1.-snow*.7)); a*=rimmed;
       a+=vec3(.10,.13,.13)*smoothstep(.75,.0,length((vUv-vec2(.26,.95))*vec2(1.1,3.2)))*.55;
-      a*=1.-dim; a=clamp(a,0.,1.);
+      a*=1.-dim;
+      if(ear>.01){
+        vec2 m=min(vUv,1.-vUv)*vec2(1.333,1.); float side=step(m.x,m.y), along=mix(vUv.x*1.333,vUv.y,side), d=min(m.x,m.y);
+        float buzz=sin(along*46.+time*31.)*.5+sin(along*83.-time*47.)*.32+sin(along*21.+time*19.)*.4;
+        float at=.085+wave*.042*buzz, line=smoothstep(.012+.010*wave,.002,abs(d-at));
+        a+=vec3(.62,1.,.80)*line*ear*(.16+1.1*wave)+vec3(.20,.42,.32)*smoothstep(.16,.0,abs(d-.085))*wave*ear*.55;
+      }
+      a=clamp(a,0.,1.);
       if(linear>.5) a=pow(a,vec3(2.2));
       gl_FragColor=vec4(a,1.);
     }`
@@ -186,7 +194,7 @@ export function makeOffice() {
       put(node, new THREE.BoxGeometry(w + 0.17, h + 0.19, 0.3), casing, 0, -0.012, -0.2);
       put(node, new THREE.BoxGeometry(w + 0.05, h + 0.05, 0.04), inner, 0, 0, -0.04);
       const led = ball(node, 0.018, new THREE.MeshStandardMaterial({ color: '#69ff9a', emissive: '#3dff7f', emissiveIntensity: 2 }), w / 2 - 0.02, -h / 2 - 0.052, -0.04);
-      const screen = put(node, new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({ ...SCREEN, uniforms: { feed: { value: feeds[i] }, label: { value: labels[i] }, time: { value: i * 3.1 }, snow: { value: 0 }, dim: { value: 0 }, lines: { value: 110 }, gain: { value: 2.1 }, linear: { value: 0 }, glitch: { value: 0 }, id: { value: i } } }), 0, 0, 0);
+      const screen = put(node, new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({ ...SCREEN, uniforms: { feed: { value: feeds[i] }, label: { value: labels[i] }, time: { value: i * 3.1 }, snow: { value: 0 }, dim: { value: 0 }, lines: { value: 110 }, gain: { value: 2.1 }, linear: { value: 0 }, glitch: { value: 0 }, ear: { value: 0 }, wave: { value: 0 }, id: { value: i } } }), 0, 0, 0);
       screen.castShadow = false;
       frames.push({ node, screen, led, u: screen.material.uniforms });
     });

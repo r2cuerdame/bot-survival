@@ -1,9 +1,10 @@
 import { say } from './lang.js';
 import * as THREE from 'three';
-import { mat, glow, box, soft, rod, ball, pill, ring, cone, put, group, picture, speckle, grime, rand } from './stuff.js';
+import { mat, glow, glow as glowing, box, soft, rod, ball, pill, ring, cone, put, group, picture, speckle, grime, rand } from './stuff.js';
 import { clutter } from './clutter.js';
 import { PLAN } from './plan.js';
 import { AMBIENT, sway, spin } from './ambient.js';
+import { gloomAt } from './gloom.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const { PI, sin, cos } = Math;
@@ -240,8 +241,9 @@ function pane(scene, id) {
   }
   const size = Math.min(w, h * 1.25);
   const shades = Object.fromEntries(['rabbit', 'raccoon', 'giraffe', 'leopard', 'chameleon'].map((who) => { const m = put(g, new THREE.PlaneGeometry(size, h), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, map: shade(who, PLAN[from].pair.part), depthWrite: false }), 0, 0, 0.008); m.castShadow = false; m.visible = false; return [who, m]; }));
+  const clear = lit.material.color.clone();
   return {
-    group: g, shades,
+    group: g, shades, fade(k) { lit.material.color.copy(clear).multiplyScalar(k); },
     show(who, t, dt) {
       for (const [k, m] of Object.entries(shades)) {
         m.material.opacity = Math.max(0, Math.min(0.92, m.material.opacity + (k === who ? dt * 0.9 : -dt * 1.6)));
@@ -269,8 +271,10 @@ export function makeSet(id) {
     return [k, { camera, fov: v.fov, light: v.light ?? 1, rest: camera.quaternion.clone() }];
   }));
   const beam = new THREE.SpotLight('#fff1cf', 0, 0, 0.36, 0.8, 1.4); scene.add(beam, beam.target);
-  const ray = new THREE.Vector3(), across = new THREE.Vector3(), home = { at: s.L.key.position.clone(), aim: s.L.key.target.position.clone(), tint: ['key', 'hemi', 'fill'].map((k) => s.L[k].color.clone()) }, BROWN = new THREE.Color('#ff5a14'), RAY = beam.color.clone();
+  const ray = new THREE.Vector3(), across = new THREE.Vector3(), home = { at: s.L.key.position.clone(), aim: s.L.key.target.position.clone(), tint: ['key', 'hemi', 'fill'].map((k) => s.L[k].color.clone()) }, BROWN = new THREE.Color('#ff5a14'), RAY = beam.color.clone(), NIGHT = new THREE.Color(), TUBE = glowing('#ffe9c4', 2.4);
   let { camera, fov: wide, rest, light } = eyes.A;
+  const green = s.L.sign.intensity, den = s.L.fill.position.clone(), post = s.L.sign.position.clone();
+  let murky = false;
   const toward = new THREE.Quaternion(), look = new THREE.Matrix4();
   const curve = s.path ? new THREE.CatmullRomCurve3(s.path, false, 'centripetal') : null;
   const swing = s.hinge ? s.hinge.rotation.y : 0, lamps = [s.L.hemi.intensity, s.L.fill.intensity];
@@ -286,6 +290,17 @@ export function makeSet(id) {
       const { key, hemi, fill } = s.L;
       key.intensity *= room; hemi.intensity = lamps[0] * light * (0.4 + 0.6 * room); fill.intensity = lamps[1] * light * room;
       [key, hemi, fill].forEach((l, n) => l.color.copy(home.tint[n]).lerp(BROWN, warm * (n ? 0.5 : 0.8))); key.position.copy(home.at); key.position.x += tilt * 0.9; key.target.position.copy(home.aim); key.target.position.x -= tilt * 0.9; key.target.updateMatrixWorld();
+    },
+    gloom(k, lit = 0) {
+      const g = gloomAt(id, k), { key, hemi, fill, sign } = s.L, to = (a, b) => a + (b - a) * k;
+      TUBE.emissiveIntensity = 2.4; if (!murky && !g) return;
+      murky = !!g; sign.intensity = green; sign.position.copy(post); fill.position.copy(den); beam.angle = 0.36; glass?.fade(1);
+      if (!g) return;
+      key.intensity *= to(1, g.key); hemi.intensity *= to(1, g.hemi); hemi.color.lerp(NIGHT.set(g.sky), k);
+      fill.position.lerp(ray.set(...g.fill.at), k); fill.intensity = to(fill.intensity, g.fill.power); fill.color.lerp(NIGHT.set(g.fill.tint), k);
+      if (g.bounce && lit > 0) { fill.position.lerp(ray.set(...g.bounce.at), lit * k); fill.intensity += (g.bounce.power - fill.intensity) * lit * k; fill.color.lerp(NIGHT.set(g.bounce.tint), lit * k); }
+      sign.intensity = green * to(1, g.sign.power); if (g.sign.at) sign.position.lerp(ray.set(...g.sign.at), k); TUBE.emissiveIntensity = 2.4 * to(1, g.tubes); glass?.fade(to(1, g.window));
+      beam.intensity *= to(1, g.beam.power); beam.angle = to(0.36, g.beam.angle);
     },
     place(p, out) { curve.getPointAt(Math.max(0, Math.min(1, p)), out); return out; },
     heading(p) { const t = curve.getTangentAt(Math.max(0.001, Math.min(0.999, p))); return Math.atan2(t.x, t.z); },

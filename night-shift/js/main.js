@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createShift, monitorsFor, screensFor, teamFor, nightFor, TRIAL, STARS, CAMS, LAST, LAST_DAY } from './core.js';
+import { createShift, monitorsFor, screensFor, teamFor, choiceFor, TRIAL, STARS, CAMS, LAST, LAST_DAY } from './core.js';
 import { arrange, W } from './layout.js';
 import { makeOffice, FAR } from './office.js';
 import { makeSet, NAMES, reletter } from './world.js';
@@ -20,6 +20,7 @@ import { hitAt, over, outline } from './reach.js';
 import { makeDawn } from './dawn.js';
 import { makeMenu } from './menu.js';
 import { say } from './lang.js';
+import { GLOOM, makeLump, gloomAt, jolted, sink, lift as rise } from './gloom.js';
 import { dress, mudBoot, LINES, PLEA_FROM, MUD_FROM } from './clues.js';
 
 const query = new URLSearchParams(location.search);
@@ -31,19 +32,26 @@ const box = $('frame');
 const canvas = $('stage');
 const ui = Object.fromEntries(['here', 'wide', 'lamp', 'fill', 'load', 'tip', 'pow', 'say', 'card', 'again', 'title', 'qa', 'shade', 'last', 'lead', 'go', 'blink', 'aim', 'safe', 'leave', 'night'].map((k) => [k, $(k)]));
 const sound = createSound();
-const KEY = 'nightShiftLight.save';
+const KEY = 'nightShiftChoice.save';
 const NIGHT = 3;
 const save = {};
-let lampRule = !(QA && query.get('lamp') === '0');
+const MODES = [
+  { id: 'a', name: '가', title: '지금 그대로', line: '모든 방이 밝다' },
+  { id: 'b', name: '나', title: '불 꺼지는 방', line: '조명을 비추면 얼어붙는다' },
+  { id: 'c', name: '다', title: '불 꺼지는 방 + 듣기', line: '움직이는 방이 들린다' }
+];
+const SEEDS = [1919, 4646, 3333, 1212, 5656, 4343, 3939, 4949];
+let version = MODES.some((m) => m.id === query.get('v')) ? query.get('v') : '';
 let trial = false;
 function recall() {
   Object.keys(save).forEach((k) => delete save[k]);
-  Object.assign(save, { caught: 0, kicks: 0, tries: 0, clears: 0, day: 1, told: {}, miss: { day: 0, n: 0, last: '' } });
+  Object.assign(save, { caught: 0, kicks: 0, tries: 0, clears: 0, day: 1, told: {}, runs: {}, cleared: {}, miss: { day: 0, n: 0, last: '' } });
   try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { save.kicks = 0; }
   save.night = NIGHT;
   if (!Number.isInteger(save.best)) save.best = Math.max(save.done ? 3 : 0, (Math.floor(save.day) || 1) - 1);
   save.best = clamp(save.best, 0, LAST_DAY);
-  save.day = TRIAL;
+  save.day = TRIAL; save.runs ||= {}; save.cleared ||= {};
+  version ||= MODES.some((m) => m.id === save.version) ? save.version : 'a';
   trial = false;
 }
 const store = () => { if (trial) return; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { return; } };
@@ -63,6 +71,9 @@ const CALLS = {
   day5: ['오늘부터 표범도 있어요.', '한 마리도 나가면 안 됩니다.'],
   leopard: ['오늘부터 표범도 있어요.', '한 마리도 나가면 안 됩니다.'],
   chameleon: ['오늘부터 카멜레온도 있어요.', '한 마리도 나가면 안 됩니다.'],
+  a: ['복도랑 세탁실도 다 밝아요.', '양은 차지 마세요.', '한 마리도 나가면 안 됩니다.'],
+  b: ['복도랑 세탁실 불이 자꾸 꺼져요.', '조명을 비추면 애들이 얼어붙어요.', '손을 떼고 바로 차세요.', '양은 차지 마세요.'],
+  c: ['복도랑 세탁실 불이 자꾸 꺼져요.', '조명을 비추면 얼어붙어요. 떼고 바로 차세요.', '전체보기에서 듣기를 누르면 움직이는 방이 들려요.', '양은 차지 마세요.'],
   final: ['오늘은 전화할 일이 없을 거예요.']
 };
 const WRONG = { mop: '청소하던 양이었다', back: '돌아가는 중이었다', room: '방에 잘 있었다', empty: '허공을 찼다', echo: '여긴 그림자만 비쳤다', hint: '아직 안 나갔다' };
@@ -108,6 +119,7 @@ const boot = makeBoot();
 const chase = makeChase(office);
 const dawn = makeDawn(office);
 const lurker = aside(() => makeLurker());
+const lump = aside(() => makeLump());
 const camo = makeCamo(renderer);
 let veiled = null;
 const costumes = {};
@@ -116,6 +128,19 @@ const costumeAt = (id) => {
   if (!costumes[id]) { costumes[id] = makeCostume(DISGUISE[id].as, DISGUISE[id].size); setAt(CAMS.indexOf(id)).scene.add(costumes[id].root); }
   return costumes[id];
 };
+const murkAt = (i) => (mode === 'play' ? (shift.murk?.(i) ?? 0) * (1 - (impact?.cam === i ? jolted(impact.u) : 0)) : 0);
+const coats = () => [...Object.values(cast).map((m) => m.root), ...Object.values(costumes).map((c) => c.clue)];
+const bows = {};
+const tuckAt = (i, a, on) => {
+  const goal = on && !a.ice && gloomAt(CAMS[i], murkAt(i)) ? murkAt(i) * (1 - (shift.facing(i) ? glare : 0)) : 0, b = (bows[a.who] ||= { k: 0, at: 0 }), dt = clock - b.at;
+  b.at = clock; b.k = dt > 0.5 ? goal : b.k + (goal - b.k) * Math.min(1, dt * GLOOM.tuck.speed);
+  return b.k < 0.001 ? 0 : b.k;
+};
+const nookAt = (i, a, p) => {
+  const off = a.who === 'raccoon' && spotAt(CAMS[i], p)?.[4];
+  return off && !(gloomAt(CAMS[i], 1) && shift.gloomy?.(i) && Math.hypot(...off) < GLOOM.lump.snug) ? off : null;
+};
+const mopTurn = (id, p) => (id === 'laundry' && p < 0.6 ? -0.7 : 0.5);
 const TWITCH = [0.7, 2.5, 4.0, 6.3, 8.2], WAG = 0.55;
 const twitch = (a, t) => {
   const seen = (gaze[a.who] || 0) * 2.8, from = shift.watched(a.at) ? seen - (TWITCH.filter((x) => x <= seen).pop() ?? 99) : -1;
@@ -173,6 +198,11 @@ let aimed = '';
 let nudge = 0;
 let coming = null;
 let homed = false;
+let ear = 0;
+let waves = [];
+let heard = [];
+let arm = null;
+let iced = {};
 
 function layout() {
   const vw = innerWidth, vh = innerHeight;
@@ -201,11 +231,11 @@ const after = (n) => (n === TRIAL ? n : Math.min(LAST_DAY, n + 1));
 const datePad = () => office.date(night, after(night));
 function fresh(n, stage = STAGE) {
   night = n; level = stage;
-  const rules = n >= LAST ? { length: 13 } : {}, kind = n < LAST && stage === null ? nightFor(n, lampRule) : teamFor(n >= LAST ? 0 : stage);
+  const rules = n >= LAST ? { length: 13 } : {}, kind = n < LAST && stage === null ? choiceFor(version) : teamFor(n >= LAST ? 0 : stage);
   hint = ''; office.refill(); office.map.drop(true); office.mood(level === null ? n : 0); datePad();
-  shift = createShift({ seed: SEED ? Number(SEED) + save.tries : (Math.random() * 1e9) | 0, shift: n, rules, cover: arrange(screensFor(n, stage !== null).length).cover, ...kind });
+  shift = createShift({ seed: SEED ? Number(SEED) : SEEDS[Math.max(0, (save.runs[version] || 1) - 1) % SEEDS.length], shift: n, rules, cover: arrange(screensFor(n, stage !== null).length).cover, ...kind });
   chairGoal = shift.side;
-  impact = null; foley = {}; zoomK = 0; zoomOn = null; side = 0; lift = 0; gaze = {}; lever = 0; litAt = []; knockAt = knockEnd = -9; turn = 0; raise = 0; ending = null; wrongWhy = ''; added = null; glare = 0; finger = null;
+  impact = null; foley = {}; zoomK = 0; zoomOn = null; side = 0; lift = 0; gaze = {}; lever = 0; litAt = []; knockAt = knockEnd = -9; turn = 0; raise = 0; ending = null; wrongWhy = ''; added = null; glare = 0; finger = null; ear = 0; waves = []; heard = []; arm = null; iced = {};
   layout();
 }
 
@@ -226,7 +256,7 @@ function retune() {
 }
 const menu = makeMenu({
   box, sound, retune, pick: (n) => home(n),
-  state: () => ({ count: 0, best: save.best, night, home }),
+  state: () => ({ count: 0, best: save.best, night, home, mode: version, modes: MODES.map((m) => ({ ...m, done: !!save.cleared[m.id] })), choose: (id) => { version = save.version = id; store(); home(); } }),
   start: () => { sound.touch(); begin(night); },
   erase: () => { try { localStorage.removeItem(KEY); } catch { save.kicks = 0; } recall(); store(); home(); }
 });
@@ -255,27 +285,27 @@ function phoneCall(lines, then) { mode = 'call'; since = 0; call = { lines, i: -
 
 function begin(n) {
   mode = 'shift'; since = 0; coming = { n, set: false };
-  ui.night.innerHTML = `<p>${say(level === null ? `근무 ${n}` : '근무 시작')}</p><b>00:00</b>`;
+  ui.night.innerHTML = `<p>${say(level === null ? MODES.find((m) => m.id === version).title : '근무 시작')}</p><b>00:00</b>`;
 }
 function driveShift() {
   const n = coming.n;
   if (!coming.set) {
     if (since < 0.3) return;
-    coming.set = true; save.tries++; store(); dawn.stop(); fresh(n); prepare(n); sound.start();
+    coming.set = true; save.tries++; save.runs[version] = (save.runs[version] || 0) + 1; store(); dawn.stop(); fresh(n); prepare(n); sound.start();
     return;
   }
   if (since < 1.75) return;
-  phoneCall(n >= LAST ? CALLS.final : level === null ? (n <= LAST_DAY && save.done ? CALLS.again : CALLS[`day${n}`]) : CALLS[STARS[level]] || CALLS.again, play);
+  phoneCall(n >= LAST ? CALLS.final : level === null ? CALLS[version] : CALLS[STARS[level]] || CALLS.again, play);
 }
 function play() { connect(); mode = 'play'; since = 0; call = null; shift.chair = chair; shift.side = chairGoal = chair < 0 ? -1 : 1; sound.start(); }
-function retry() { save.tries++; store(); fresh(night, level); chairGoal = chair < 0 ? -1 : 1; play(); sound.back(); }
+function retry() { save.tries++; save.runs[version] = (save.runs[version] || 0) + 1; store(); fresh(night, level); chairGoal = chair < 0 ? -1 : 1; play(); sound.back(); }
 
 function fall() { mode = 'ending'; Object.assign(ending, { step: 'fall', t: 0 }); sound.drone(14); if (chair < 1) { chairGoal = 1; sound.slide(); } }
 
 function finish() {
   since = 0; impact = null; sound.stop(); sound.whine(0);
   if (shift.over === 'clear') {
-    save.clears++; save.miss = { day: 0, n: 0, last: '' };
+    save.clears++; save.cleared[version] = 1; save.miss = { day: 0, n: 0, last: '' };
     if (level === null && night < LAST) { if (night === LAST_DAY) save.done = true; if (night !== TRIAL) save.best = Math.max(save.best, night); }
     store();
     if (night >= LAST) { ending = {}; fall(); return; }
@@ -291,10 +321,17 @@ function handle(e) {
   if (e.type === 'look') { sound.touch(); sound.creak(); }
   else if (e.type === 'sit') { sound.touch(); sound.slide(); if (!save.told.sit) { save.told.sit = 1; store(); } }
   else if (e.type === 'zoom') { sound.look(e.cam); zoomOn = e.screen; }
-  else if (e.type === 'back') { sound.back(); impact = null; wrongWhy = ''; }
+  else if (e.type === 'back') { sound.back(); impact = null; wrongWhy = ''; if (shift.used.spared && !save.told.sheep) { save.told.sheep = 1; store(); } }
   else if (e.type === 'lampon') sound.lampOn();
-  else if (e.type === 'lampoff') { sound.lampOff(); finger = null; if (!save.told.lamp && shift.burned > 1) { save.told.lamp = 1; store(); } }
-  else if (e.type === 'overload') { sound.whine(0); sound.clack(); flash = 1; if (!save.told.load) load = true; }
+  else if (e.type === 'hear') { sound.ear(true); heard = []; }
+  else if (e.type === 'deaf') { sound.ear(false); if (!save.told.ear && shift.listened > 1.5) { save.told.ear = 1; store(); } }
+  else if (e.type === 'flicker') sound.tick(panOf(e.cam) * (shift.facing(e.cam) ? 0 : 1));
+  else if (e.type === 'gloom') sound.blackout(panOf(e.cam));
+  else if (e.type === 'bright') sound.relit(panOf(e.cam));
+  else if (e.type === 'ice') sound.freeze();
+  else if (e.type === 'rush') sound.dart();
+  else if (e.type === 'lampoff') { sound.lampOff(); if (!save.told.lamp && shift.burned > 1) { save.told.lamp = 1; store(); } }
+  else if (e.type === 'overload') { arm = null; sound.whine(0); sound.clack(); flash = 1; if (!save.told.load) load = true; }
   else if (e.type === 'signal') sound.signal(e.cam);
   else if (e.type === 'knock') { knockAt = clock; if (e.fixed) knockEnd = clock + 0.12; sound.knock(e.fixed); }
   else if (e.type === 'job') { sound.job(e.kind, e.screen === undefined ? 0 : panAt(e.screen)); if (e.kind === 'power') { zoomOn = null; zoomK = 0; impact = null; litAt = []; } }
@@ -311,12 +348,14 @@ function handle(e) {
   else if (e.type === 'lit') { litAt[e.screen] = clock; sound.lit(e.screen, panAt(e.screen)); }
   else if (e.type === 'talk') { call = { line: CALLS.mid[Math.floor(shift.wall * 7) % CALLS.mid.length], clue: HINT[e.clue.type](e.clue) }; sound.murmur(call.line.length); }
   else if (e.type === 'hang') sound.hang();
+  else if (shift.hear && ['move', 'noise', 'enter', 'guise'].includes(e.type)) return;
   else if (e.type === 'move') { const near = shift.watched(e.cam); sound.rustle(CAMS[e.cam], panOf(e.cam), near, muffled()); sound.step(e.who, CAMS[e.cam], panOf(e.cam), near, muffled()); }
-  else if (e.type === 'noise' || (e.type === 'enter' && e.who !== 'sheep')) sound.rustle(CAMS[e.cam], panOf(e.cam), false, muffled());
+  else if (e.type === 'noise' || (e.type === 'enter' && (shift.R.wool || e.who !== 'sheep'))) sound.rustle(CAMS[e.cam], panOf(e.cam), false, muffled());
   else if (e.type === 'guise') sound.rustle(CAMS[e.cam], panOf(e.cam), e.near, muffled());
   else if (e.type === 'latch') sound.latch(panOf(e.cam), shift.facing(e.cam), muffled());
   else if (e.type === 'creak') sound.hinge(panOf(e.cam), shift.facing(e.cam), muffled());
   else if (e.type === 'kick' || e.type === 'wrong') {
+    if (e.type === 'kick' && shift.crew.find((a) => a.who === e.who).dizzy && !save.told.ice) save.told.ice = 1;
     impact = { cam: e.cam, screen: e.screen, hit: e.type === 'kick', guise: !!e.guise, who: e.who, at: clock, u: -1, done: false };
     if (e.type === 'wrong') wrongWhy = WRONG[e.why] || '';
     sound.swing();
@@ -354,13 +393,22 @@ function seatAnimal(i, a, t) {
       return;
     }
   }
+  if (!set.crawl && (waiting || ['cross', 'back', 'mop'].includes(a.state)) && (waiting ? bows[a.who]?.k ?? 0 : tuckAt(i, a, true)) > GLOOM.lump.until) {
+    const p = waiting ? a.hitAt : a.p, walking = !waiting && ((a.leaving && !(a.halt > 0)) || (a.move && !a.move.jump));
+    if (lump.root.parent !== set.scene) set.scene.add(lump.root);
+    set.place(p, lump.root.position); const off = a.guise && nookAt(i, a, p); if (off) lump.root.position.add(X.set(...off));
+    if (root.parent !== set.scene) set.scene.add(root); root.position.copy(lump.root.position);
+    lump.body.rotation.z = waiting ? 0 : walking ? Math.sin(t * 5) * GLOOM.lump.waddle : Math.sin(twitch(a, t) * Math.PI) * GLOOM.nod;
+    lump.root.visible = true; return;
+  }
   if (a.guise && a.who === 'raccoon' && (waiting || a.state === 'cross')) {
     const c = costumeAt(CAMS[i]), p = waiting ? a.hitAt : a.p, eye = set.eyes.A.camera.position;
     if (root.parent !== set.scene) set.scene.add(root);
     set.place(p, root.position); root.visible = false;
-    const [, , side = 1, lift, off, tilt] = spotAt(CAMS[i], p) || []; if (off) root.position.add(X.set(...off));
+    const [, , side = 1, lift, , tilt] = spotAt(CAMS[i], p) || [], off = nookAt(i, a, p); if (off) root.position.add(X.set(...off));
     c.root.position.copy(root.position); c.root.rotation.y = Math.atan2(eye.x - root.position.x, eye.z - root.position.z);
     c.pose(side, waiting ? 0 : twitch(a, t), lift, tilt); c.root.visible = true;
+    c.tuck(tuckAt(i, a, !waiting));
     return;
   }
   if (waiting && root.parent === set.scene) { root.visible = true; return; }
@@ -371,7 +419,7 @@ function seatAnimal(i, a, t) {
   if (flying && impact.hit) {
     const u = clamp(impact.u / 0.85), from = a.hitAt ?? a.p;
     set.place(from, P); set.place(Math.max(0, from - 0.7), Q);
-    const off = impact.guise && (a.who === 'raccoon' ? spotAt(CAMS[i], from)?.[4] : a.who === 'chameleon' && blendAt(CAMS[i], from)?.[2]); if (off) P.add(X.set(...off)); if (impact.guise && den) P.set(...den[2]);
+    const off = impact.guise && (a.who === 'raccoon' ? nookAt(i, a, from) : a.who === 'chameleon' && blendAt(CAMS[i], from)?.[2]); if (off) P.add(X.set(...off)); if (impact.guise && den) P.set(...den[2]);
     root.position.lerpVectors(P, Q, ease(u) * 0.9 + u * 0.1); root.position.y += Math.sin(u * Math.PI) * (set.crawl ? 0.25 : 1.05);
     root.rotation.set(-u * 9, set.heading(from) + u * 5, u * 3);
     const q = u < 0.13 ? 1 - Math.sin(u / 0.13 * Math.PI) * 0.35 : 1; root.scale.y *= q;
@@ -398,9 +446,11 @@ function seatAnimal(i, a, t) {
   set.place(a.p, root.position);
   const walking = a.state === 'gone' || (a.leaving && !(a.halt > 0)) || (a.move && !a.move.jump);
   const still = ['cross', 'back'].includes(a.state) && !walking;
+  const cold = shift.crew.includes(a) && shift.frozen(a), dart = a.ice?.step === 'rush';
   let head = set.heading(a.p), pose = set.crawl ? 'crawl' : walking ? 'sneak' : a.last && a.stage === a.stops.length - 1 ? 'hint' : 'hide';
   if (a.state === 'back') { head += Math.PI; if (!set.crawl) pose = 'back'; }
-  if (a.state === 'mop') {
+  if (a.state === 'mop' && shift.R.wool) { if (!walking) { pose = 'mop'; head = Math.atan2(set.camera.position.x - root.position.x, set.camera.position.z - root.position.z) + mopTurn(set.id, a.p); } }
+  else if (a.state === 'mop') {
     const leaving = a.t > a.dur - 2.4;
     if (a.t > 2.4 && !leaving) { pose = set.crawl ? 'idle' : 'mop'; head = Math.atan2(set.camera.position.x - root.position.x, set.camera.position.z - root.position.z) + 0.5; } else { pose = 'back'; if (leaving) head += Math.PI; }
     if (set.crawl) root.scale.multiplyScalar(0.95);
@@ -409,9 +459,12 @@ function seatAnimal(i, a, t) {
   root.rotation.y = head;
   if (flying) { hop(root, m, t); return; }
   const slow = ['crawl', 'back'].includes(pose) && still;
-  poseAnimal(m, { mode: pose, t: slow ? phase + 0.6 + Math.sin(t * 0.6) * 0.05 : walking ? t * 0.62 + phase : t + phase, act: a.act });
+  if (cold && a.state === 'cross' && !set.crawl) { const k = ease((clock - (iced[a.who] || clock)) / 0.09); poseAnimal(m, { mode: 'sneak', t: 0.44 }); m.lean.rotation.x = 0.34 - 0.26 * k; m.arms.forEach((x, i) => { x.g.rotation.x = -1.35 - 0.75 * k; x.g.rotation.z = (i ? 1 : -1) * (0.12 + 0.5 * k); }); m.legs[0].g.rotation.x = -0.95 * k; m.legs[0].g.position.y = 0.36 + 0.1 * k; root.position.y += Math.max(0, Math.sin(Math.min(1, (clock - (iced[a.who] || clock)) / 0.2) * Math.PI)) * 0.14; }
+  else poseAnimal(m, { mode: dart && !set.crawl ? 'sneak' : pose, t: dart ? t * 2.6 + phase : slow ? phase + 0.6 + Math.sin(t * 0.6) * 0.05 : walking ? t * 0.62 + phase : t + phase, act: a.act });
+  const bow = set.crawl ? 0 : tuckAt(i, a, still);
+  if (bow > 0) { if (a.who === 'giraffe') m.neck.rotation.x += GLOOM.tuck.neck * bow; if (a.who === 'rabbit') m.ears.forEach((e) => { e.rotation.x += GLOOM.tuck.ears * bow; }); }
   const k = ease(gaze[a.who] || 0);
-  if (k > 0 && still && a.state === 'cross' && !set.crawl) {
+  if (k > 0 && still && !dart && a.state === 'cross' && !set.crawl) {
     const to = Math.atan2(set.camera.position.x - root.position.x, set.camera.position.z - root.position.z) - head;
     m.head.rotation.y += (clamp(Math.atan2(Math.sin(to), Math.cos(to)), -1.45, 1.45) - m.head.rotation.y) * k;
   }
@@ -447,7 +500,7 @@ function renderFeed(screen, rt) {
   const set = viewAt(screen), i = placeOf(screen);
   Object.values(cast).forEach((m) => { if (m.root.parent === set.scene) m.root.visible = false; });
   if (costumes[set.id]) costumes[set.id].root.visible = false;
-  lurker.root.visible = false; veiled = null;
+  lurker.root.visible = lump.root.visible = false; veiled = null;
   let open = 0;
   const c = mode === 'play' ? shift.chance : null;
   if (mode === 'out' && screen === zoomOn) {
@@ -457,7 +510,8 @@ function renderFeed(screen, rt) {
   } else {
     for (const a of shift.crew) {
       if (a.at !== i || a.state === 'gap' || a.state === 'home') continue;
-      seatAnimal(i, a, clock);
+      if (!shift.frozen(a)) iced[a.who] = 0; else iced[a.who] ||= clock;
+      seatAnimal(i, a, iced[a.who] || clock);
       if (a.state === 'cross' && a.last) open = Math.max(open, a.leaving ? 0.12 + clamp((a.p - set.open) / 0.1) * 0.88 : a.stage === a.stops.length - 1 ? 0.12 : 0);
       if (i === 0 && a.state === 'hint' && CAMS[a.route[0]] !== 'vent') open = Math.max(open, clamp(a.t / a.dur * 2.4 - 1.2));
     }
@@ -472,13 +526,14 @@ function renderFeed(screen, rt) {
   const lit = mode === 'play' && shift.view === screen ? glare : 0;
   const beam = () => set.shine(lit * (0.45 + 0.55 * wear.now.room), wear.now.tilt, wear.now.warm);
   beam(); mark(lit);
-  set.sag(wear.now);
+  set.sag(wear.now); set.gloom(murkAt(i), lit);
   if (veiled) {
     set.shine(0);
     const beside = shift.crew.some((b) => b !== veiled && b.at === i && !['gap', 'home'].includes(b.state)), dusky = !!set.glass && Object.values(set.glass.shades).some((m) => m.visible);
     camo.copy(rt, set, [cast.chameleon.root, boot], shift, `${veiled.p} ${open}`, beside || dusky); beam();
   }
-  renderer.setRenderTarget(rt); renderer.render(set.scene, set.camera); renderer.setRenderTarget(null); mark(0);
+  sink(coats(), gloomAt(set.id, murkAt(i)) ? murkAt(i) * (1 - lit) : 0);
+  renderer.setRenderTarget(rt); renderer.render(set.scene, set.camera); renderer.setRenderTarget(null); rise(); mark(0);
 }
 
 const BEFORE = 17;
@@ -499,7 +554,7 @@ function renderWatcher(i, rehearse) {
   const set = viewAt(i), who = WATCHERS[i % 4], m = cast[who];
   Object.values(cast).forEach((x) => { if (x.root.parent === set.scene || x.root.parent === set.camera) x.root.visible = false; });
   if (costumes[set.id]) costumes[set.id].root.visible = false;
-  lurker.root.visible = false; boot.visible = false;
+  lurker.root.visible = lump.root.visible = boot.visible = false;
   set.camera.add(m.root);
   m.root.visible = true; m.root.scale.setScalar(1); m.root.rotation.set(0, 0, 0);
   m.root.position.set(0, who === 'giraffe' ? -1.82 : who === 'rabbit' ? -1.28 : -1.1, -1.12);
@@ -527,6 +582,7 @@ function renderMirror(rehearse) {
 function drivePlay(dt) {
   if (hold > 0) { hold -= dt; return; }
   const c = shift.chance;
+  if (arm) { if (arm.on === 'ear') { if (!shift.hear) shift.listen(true); } else if (shift.R.ice && !shift.lamp) shift.shine(true); }
   shift.update(dt);
   shift.take().forEach(handle);
   chair = shift.chair; chairGoal = shift.side;
@@ -541,13 +597,16 @@ function drivePlay(dt) {
     if (!impact.hit && p > 0.95 && !impact.done) { impact.done = true; sound.cut(impact.cam); }
     if (p > (impact.hit ? 1.05 : 1.3) && shift.lock <= 0) { impact = null; wrongWhy = ''; }
   }
+  screens.forEach((s, i) => { const on = shift.audible(s.place); if (on && !heard[i]) sound.overhear(CAMS[s.place], panAt(i)); heard[i] = on; });
   for (const a of shift.crew) {
+    if (shift.hear || shift.frozen(a)) continue;
     if (!['cross', 'back', 'mop'].includes(a.state) || shift.cams[a.at].dark > 0 || clock < (foley[a.who] || 0)) continue;
-    if (a.state !== 'mop' && !(a.leaving && !(a.halt > 0)) && !(a.move && !a.move.jump)) continue;
-    foley[a.who] = clock + (a.who === 'sheep' ? 1.1 : a.state === 'cross' ? 1.35 : 1.4) * (0.92 + Math.random() * 0.16);
-    sound.foley(a.who, panOf(a.at), shift.facing(a.at), CAMS[a.at] === 'vent', muffled());
+    if ((a.state !== 'mop' || shift.R.wool) && !(a.leaving && !(a.halt > 0)) && !(a.move && !a.move.jump)) continue;
+    const hush = shift.hush(a.at);
+    foley[a.who] = clock + (hush ? 1.38 : a.who === 'sheep' && !shift.R.wool ? 1.1 : a.state === 'cross' ? 1.35 : 1.4) * (0.92 + Math.random() * 0.16);
+    sound.foley(hush ? 'cloth' : a.who, panOf(a.at), shift.facing(a.at), CAMS[a.at] === 'vent', muffled());
   }
-  for (const a of shift.crew) gaze[a.who] = a.at > 0 && a.state === 'cross' && shift.watched(a.at) ? (gaze[a.who] || 0) + dt / 2.8 : 0;
+  for (const a of shift.crew) gaze[a.who] = a.at > 0 && (a.state === 'cross' || (shift.gloomy(a.at) && ['back', 'mop'].includes(a.state))) && shift.watched(a.at) ? (gaze[a.who] || 0) + (shift.frozen(a) ? 0 : dt / 2.8) : 0;
   if (j?.kind === 'phone' && j.step === 'talk' && call && !call.told && j.t > 2.3) { call.told = true; sound.murmur(call.clue.length); }
   if (!j && call) call = null;
   if (shift.over) finish();
@@ -589,9 +648,10 @@ function driveEnding(dt) {
   if (E.step === 'stare' && E.t > 7.2) { E.step = 'black'; E.t = 0; }
 }
 
+const tally = () => (QA ? `<table>${[['조명 켠 횟수', shift.used.lamp], ['비춘 뒤 찬 횟수', shift.used.kick], ['비춘 뒤 그냥 넘긴 횟수', shift.used.pass], ['비춘 뒤 넘긴 양', shift.used.spared], ['찬 양', shift.used.sheep], ['듣기 횟수', shift.used.hear]].map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table>` : '');
 function report() {
   mode = 'clear'; since = 0; if (level === null) prepare(after(night));
-show(ui.card, true, `<h2 style="color:#3a2430">${level === null ? `근무 ${night}` : '근무'} 끝</h2><p>제자리로 찬 횟수 <b>${shift.kicks}번</b></p><p>괜히 찬 횟수 ${shift.wrong}번</p>`);
+show(ui.card, true, `<h2 style="color:#3a2430">근무 끝</h2><p>제자리로 찬 횟수 <b>${shift.kicks}번</b></p><p>괜히 찬 횟수 ${shift.wrong}번</p>${tally()}`);
 }
 
 const SEAT_TIP = '의자를 톡 하면 자리를 옮겨요';
@@ -608,25 +668,30 @@ function hud() {
   if (mode === 'play') {
     const j = shift.job;
     const zoomed = shift.view !== null && !shift.chance;
-    const lampish = zoomed && !!shift.R.lamp && !shift.away();
+    const lampish = zoomed && !!shift.R.lamp && !shift.away(), earish = !!shift.R.hear && !zoomed && !shift.chance && !shift.job && shift.want === null;
     show(ui.wide, zoomed); ui.wide.classList.toggle('half', !!shift.R.lamp);
-    show(ui.lamp, lampish); show(ui.load, lampish && !shift.zoomLeft && !save.told.lamp && !!save.told.wide);
+    show(ui.lamp, lampish || earish); $('lampword').textContent = say(earish ? '듣기' : '조명'); show(ui.load, lampish && !shift.zoomLeft && !save.told.lamp && !!save.told.wide);
     if (lampish) { const s = strained(); ui.lamp.className = `${shift.lamp ? 'on ' : ''}${s > 1 ? 'crit' : s ? 'low' : ''}${shift.lampable() || shift.zoomLeft ? '' : ' off'}`; ui.fill.style.transform = `translateX(${(shift.power - 100).toFixed(1)}%)`; }
+    if (earish) { const s = strained(); ui.lamp.className = `ear ${shift.hear ? 'on ' : ''}${s > 1 ? 'crit' : s ? 'low' : ''}`; ui.fill.style.transform = `translateX(${(shift.power - 100).toFixed(1)}%)`; }
     ui.wide.classList.toggle('held', zoomed && shift.leaving);
     show(ui.here, zoomed && !shift.zoomLeft && !save.told.wide);
     if (shift.chance) tip = !save.told.chance && shift.chance.step !== 'scene' ? '지나갈 때 톡' : '';
     else if (j?.kind === 'power') tip = save.told.power ? '' : j.step === 'off' ? load ? '과부하로 차단기가 내려갔다<br>톡 하면 두꺼비집으로' : '톡 하면 두꺼비집으로' : j.step === 'at' ? '레버를 꾹 누르고 있기' : '';
     else if (j?.kind === 'phone' && j.step !== 'ring') tip = '';
-    else if (shift.view === null) { if (j?.kind === 'phone' && !save.told.phone) tip = '전화기를 톡'; else if (j?.kind === 'screen' && shift.want === null && !save.told.screen) tip = '지직거리는 화면을 톡'; else if (save.kicks === 0 && shift.want === null && since > 0.8 && shift.crew.some((a) => a.state === 'cross')) tip = '길목에 나온 애를 톡'; else if (seatTip()) tip = SEAT_TIP; }
+    else if (shift.hear) tip = shift.heard < shift.R.hear.rise ? '쉿' : save.told.ear ? '' : '떨리는 화면에 누가 있다';
+    else if (shift.view === null) { if (j?.kind === 'phone' && !save.told.phone) tip = '전화기를 톡'; else if (j?.kind === 'screen' && shift.want === null && !save.told.screen) tip = '지직거리는 화면을 톡'; else if (save.kicks === 0 && shift.want === null && since > 0.8 && shift.crew.some((a) => a.state === 'cross')) tip = '길목에 나온 애를 톡'; else if (earish && !save.told.ear && save.kicks > 0 && shift.still()) tip = '듣기를 누르고 있기'; else if (seatTip()) tip = SEAT_TIP; }
     else if (j?.kind === 'phone' && j.step === 'ring' && !impact && !save.told.phone) tip = '전화가 와요';
     else if (shift.broken(shift.view)) tip = shift.zoomLeft || save.told.screen ? '' : `화면을 톡톡 ${Math.max(0, shift.R.knocks - j.knocks)}번`;
     else if (impact) tip = impact.u > 0.15 ? impact.hit ? impact.guise ? { leopard: '표범이었다', chameleon: '카멜레온이었다' }[impact.who] || '너구리였다' : '' : wrongWhy : '';
+    else if (!shift.zoomLeft && !save.told.sheep && shift.crew.some((a) => a.who === 'sheep' && shift.facing(a.at) && a.ice)) tip = '양은 그냥 넘기기';
+    else if (!shift.zoomLeft && !save.told.ice && shift.crew.some((a) => a.who !== 'sheep' && shift.facing(a.at) && a.ice)) tip = shift.lamp ? '얼었다! 손을 떼고 차기' : '지금 톡!';
+    else if (!shift.zoomLeft && shift.R.ice && !save.told.ice && shift.gloomy(placeOf(shift.view)) && !shift.lamp) tip = '어두우면 조명을 꾹';
     else if (!shift.zoomLeft) tip = save.kicks === 0 && shift.crew.some((a) => shift.facing(a.at) && a.state === 'cross') ? '지금 톡!' : '';
   }
   if (mode !== 'play') { show(ui.lamp, false); show(ui.load, false); show(ui.wide, false); show(ui.here, false); }
   show(ui.tip, !!tip, tip);
   if (tip === SEAT_TIP && since - nudge > 7) { save.told.sit = 1; store(); } else if (tip !== SEAT_TIP) nudge = since;
-  ui.tip.style.top = `calc(var(--u)*${mode === 'play' && shift.view === null ? L.tip : L.big.y + L.big.h + 22})`;
+  ui.tip.style.top = `calc(var(--u)*${mode === 'play' && shift.view === null ? (shift.R.hear ? Math.min(L.tip, L.lamp.y - 72) : L.tip) : L.big.y + L.big.h + 22})`;
   show(ui.pow, !!impact && impact.hit && impact.u > 0 && impact.u < 0.5);
   if (mode === 'call') {
     const c = call;
@@ -634,12 +699,12 @@ function hud() {
   } else show(ui.say, mode === 'play' && shift.job?.kind === 'phone' && shift.job.step === 'talk', call?.told ? call.clue : call?.line);
   if (mode === 'out') {
     const a = shift.out;
-    show(ui.card, since > 0.5, `<h2>${WHO[a.who]} 나갔다</h2><p>${[...a.trail.slice(0, -1).map((x) => `${NAMES[CAMS[x.cam]]} 지나`), WAY[CAMS[a.at]]].join(' ')} 탈출</p>${hint ? `<p class="hint">${hint}</p>` : ''}`);
+    show(ui.card, since > 0.5, `<h2>${WHO[a.who]} 나갔다</h2><p>${[...a.trail.slice(0, -1).map((x) => `${NAMES[CAMS[x.cam]]} 지나`), WAY[CAMS[a.at]]].join(' ')} 탈출</p>${hint ? `<p class="hint">${hint}</p>` : ''}${tally()}`);
     ui.card.style.top = `calc(var(--u)*${L.big.y + L.big.h + 34})`;
     show(ui.again, since > 0.8, '다시 근무'); ui.again.style.top = `min(calc(var(--u)*${L.big.y + L.big.h + 34 + 14} + ${ui.card.offsetHeight}px), calc(var(--u)*${L.H - 66}))`;
   } else if (mode === 'clear') {
     ui.card.style.top = `calc(var(--u)*${L.H * 0.3})`;
-    show(ui.again, since > 0.7, level === null && save.day > night ? '다음 근무' : '한 번 더'); ui.again.style.top = `calc(var(--u)*${L.H * 0.3 + 206})`;
+    show(ui.again, since > 0.7, level === null && save.day > night ? '다음 근무' : '한 번 더'); ui.again.style.top = QA ? `calc(var(--u)*${L.H * 0.3 + 14} + ${ui.card.offsetHeight}px)` : `calc(var(--u)*${L.H * 0.3 + 206})`;
   } else { show(ui.card, false); show(ui.again, false); }
   show(ui.leave, !ui.again.hidden); ui.leave.style.top = ui.again.style.top;
   ui.night.style.opacity = mode === 'shift' ? ease(since / 0.26) : mode === 'call' && coming ? 1 - ease(since / 0.5) : 0;
@@ -656,6 +721,8 @@ function spotOf(p) {
   if (j?.kind === 'power' && j.step === 'at') return 'lever';
   if (shift.away()) return j.kind === 'phone' ? 'peep' : '';
   if (shift.view !== null) return over(L.big, p, 8) ? 'big' : shift.R.lamp && over(L.lamp, p, 8) ? 'lamp' : over(shift.R.lamp ? L.half : L.wide, p, 8) ? 'wide' : '';
+  if (shift.R.ice && !j && shift.want !== null && over(L.lamp, p, 8)) return 'lamp';
+  if (shift.R.hear && !j && over(L.lamp, p, 8)) return 'ear';
   if (office.map.up && over(L.held, p)) return 'paper';
   return hitAt(p, L, office.sitter(), ringing());
 }
@@ -667,7 +734,8 @@ const DO = {
   lever: () => shift.grip(true),
   peep: (p) => { peep.tx = clamp(p.x / W * 2 - 1, -0.7, 0.7); peep.ty = 1 - p.y / L.H * 2; },
   big: () => shift.kick(),
-  lamp: (p, id) => { if (shift.shine(true)) finger = id; },
+  lamp: (p, id) => { const lit = shift.shine(true); if (lit || shift.R.ice) { finger = id; arm = { on: 'lamp' }; } },
+  ear: (p, id) => { office.map.drop(); finger = id; arm = { on: 'ear' }; shift.listen(true); },
   wide: () => { if (shift.back()) { sound.touch(); if (!save.told.wide) { save.told.wide = 1; store(); } } },
   ring: () => shift.act(),
   body: () => shift.sit(),
@@ -722,8 +790,7 @@ box.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   if (!e.isPrimary || e.button) return;
   const chip = e.target.closest?.('#qa span');
-  if (chip?.dataset.n === 'lamp') { sound.touch(); lampRule = !lampRule; lampChip(); return; }
-  if (chip) { trial = true; sound.touch(); if (chip.dataset.n === 'end') { fresh(LAST); prepare(LAST); ending = {}; fall(); } else { const day = /^n(\d)$/.exec(chip.dataset.n)?.[1]; if (day) fresh(+day, null); else fresh(TRIAL, null); chairGoal = chair < 0 ? -1 : 1; play(); if (['raccoon', 'leopard', 'chameleon'].includes(chip.dataset.n)) { shift.jobs = []; shift.chore = 1e9; const e = shift.plan.find((x) => x.kind === 'real' && x.route.length > 1); Object.assign(e, { who: chip.dataset.n, at: 0.5 }); shift.plan = [e, ...shift.plan.filter((x) => x !== e && x.at > 30)]; } else if (chip.dataset.n === 'chance') { shift.jobs = []; shift.chore = 1e9; setTimeout(() => { if (mode === 'play') { shift.flee(['raccoon', 'rabbit', 'giraffe', 'leopard'][turnOf++ % 4]); shift.take().forEach(handle); } }, 700); } else if (chip.dataset.n === 'drain') shift.power = 40; else if (chip.dataset.n === 'six') { shift.plan = []; shift.jobs = []; shift.noise = shift.chore = 1e9; shift.time = shift.R.length - 3; } } return; }
+  if (chip) { trial = true; sound.touch(); if (chip.dataset.n === 'end') { fresh(LAST); prepare(LAST); ending = {}; fall(); } else { const day = /^n(\d)$/.exec(chip.dataset.n)?.[1]; if (day) fresh(+day, null); else fresh(TRIAL, null); chairGoal = chair < 0 ? -1 : 1; play(); if (['raccoon', 'leopard', 'chameleon'].includes(chip.dataset.n)) { shift.jobs = []; shift.chore = 1e9; const e = shift.plan.find((x) => x.kind === 'real' && x.route.length > 1); Object.assign(e, { who: chip.dataset.n, at: 0.5 }); shift.plan = [e, ...shift.plan.filter((x) => x !== e && x.at > 30)]; } else if (chip.dataset.n === 'chance') { shift.jobs = []; shift.chore = 1e9; setTimeout(() => { if (mode === 'play') { shift.flee(['raccoon', 'rabbit', 'giraffe', 'leopard'][turnOf++ % 4]); shift.take().forEach(handle); } }, 700); } else if (chip.dataset.n === 'drain') shift.power = 40; else if (chip.dataset.n === 'dark') shift.night.forEach((n) => { n.from = n.cam === 1 ? 1.2 : 1.8; n.to = 60; }); else if (chip.dataset.n === 'six') { shift.plan = []; shift.jobs = []; shift.noise = shift.chore = 1e9; shift.time = shift.R.length - 3; } } return; }
   const b = box.getBoundingClientRect();
   press({ x: (e.clientX - b.left) / b.width * W, y: (e.clientY - b.top) / b.height * L.H }, e.pointerId);
 });
@@ -732,10 +799,10 @@ box.addEventListener('pointerleave', () => { mouse = null; });
 box.addEventListener('pointermove', (e) => {
   if (finger === null || e.pointerId !== finger || mode !== 'play') return;
   const b = box.getBoundingClientRect();
-  if (!over(L.lamp, { x: (e.clientX - b.left) / b.width * W, y: (e.clientY - b.top) / b.height * L.H }, 18)) { shift.shine(false); shift.take().forEach(handle); }
+  if (!over(L.lamp, { x: (e.clientX - b.left) / b.width * W, y: (e.clientY - b.top) / b.height * L.H }, 18)) { arm = null; finger = null; shift.shine(false); shift.listen(false); shift.take().forEach(handle); }
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
-const release = () => { if (mode === 'play') { shift.grip(false); shift.shine(false); shift.take().forEach(handle); } };
+const release = () => { if (mode === 'play') { arm = null; finger = null; shift.grip(false); shift.shine(false); shift.listen(false); shift.take().forEach(handle); } };
 ['pointerup', 'pointercancel', 'blur'].forEach((n) => addEventListener(n, release));
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('resize', layout);
@@ -779,6 +846,7 @@ function draw(dt) {
   const n = office.frames.length, k = ease(zoomK);
   const close = zoomOn !== null && zoomK > 0;
   const live = mode === 'ending' && ending.step !== 'fall';
+  ear = clamp(ear + (mode === 'play' && shift.hear ? dt * 4 : -dt * 6));
   office.frames.forEach((f, i) => { f.u.feed.value = close && i === zoomOn ? large.texture : smallAt(i).texture; f.u.lines.value = close && i === zoomOn ? 110 + 70 * k : 110; f.u.time.value = clock + i * 3.1; });
   if (close) { renderFeed(zoomOn, large); if (tick % 2 === 0) { const i = (tick >> 1) % n; if (i !== zoomOn) renderFeed(i, smallAt(i)); } }
   else if (!live) { const each = n > 6 ? 3 : 2; for (let j = 0; j < each; j++) { const i = (tick * each + j) % n; renderFeed(i, smallAt(i)); } }
@@ -794,7 +862,9 @@ function draw(dt) {
     const crack = mode === 'play' && shift.broken(i) ? (shift.crew.some((a) => a.at === placeOf(i) && a.last && a.stage === a.stops.length - 1) ? 0.4 : 1) : mode === 'play' && zoomOn === i && clock < knockEnd ? 1 : 0;
     f.u.glitch.value += (crack * (clock - knockAt < 0.14 ? 0.35 : 1) - f.u.glitch.value) * Math.min(1, dt * 9);
     if (shift.lit > i) dim = Math.max(dim, wear.now.dim);
-    f.u.snow.value = snow; f.u.dim.value = dim;
+    const loud = mode === 'play' && shift.audible(placeOf(i)) ? 1 : 0; waves[i] = (waves[i] || 0) + (loud - (waves[i] || 0)) * Math.min(1, dt * (loud ? 26 : 3.2));
+    f.u.ear.value = ear; f.u.wave.value = waves[i];
+    f.u.snow.value = snow * (1 - ear); f.u.dim.value = dim;
     f.led.material.emissiveIntensity = snow > 0.5 || dim > 0.95 ? 0 : 2;
   });
   const jolt = shake > 0 ? [Math.sin(clock * 90) * 0.05 * shake * zoomK, Math.cos(clock * 77) * 0.04 * shake * zoomK] : [0, 0];
@@ -847,9 +917,7 @@ function warm() {
   warmed = true;
 }
 
-if (QA) ui.qa.innerHTML = [['n5', '바로 시작'], ['lamp', ''],  ['drain', '전력 40'], ['raccoon', '너구리'], ['leopard', '표범'], ['chance', '기회'], ['six', '06시']].map(([n, t]) => `<span data-n="${n}">${t}</span>`).join('');
-const lampChip = () => { const c = ui.qa.querySelector('[data-n="lamp"]'); if (c) c.textContent = lampRule ? '조명 있음' : '조명 없음'; };
-lampChip();
+if (QA) ui.qa.innerHTML = [['n5', '바로 시작'], ['dark', '바로 어둡게'], ['drain', '전력 40'], ['raccoon', '너구리'], ['chance', '기회'], ['six', '06시']].map(([n, t]) => `<span data-n="${n}">${t}</span>`).join('');
 const MAP_WAIT = 4000;
 Promise.allSettled([document.fonts.load('20px Jua', '야간'), Promise.race([office.map.print(), new Promise((go) => setTimeout(go, MAP_WAIT))])]).then(() => {
   tenth = tag('감시실', 9); home();
