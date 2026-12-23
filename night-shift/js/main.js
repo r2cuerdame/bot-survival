@@ -254,7 +254,7 @@ function fresh(n, stage = STAGE) {
 }
 
 function home(n) {
-  if (trial) recall();
+  if (trial) recall(); else if (mode === 'clear' && onward()) version = save.version;
   dawn.stop(); coming = null; sound.stop();
   fresh(n ?? TRIAL); mode = 'title'; since = 0;
   letter(); menu.paint();
@@ -272,7 +272,7 @@ const menu = makeMenu({
   box, sound, retune, pick: (n) => { version = save.version = `${n}`; store(); home(); },
   state: () => ({ count: LAST_STEP, best: save.best, night: +version, home }),
   start: () => { sound.touch(); begin(night); },
-  erase: () => { try { localStorage.removeItem(KEY); } catch { save.kicks = 0; } recall(); store(); home(); }
+  erase: () => { try { localStorage.removeItem(KEY); } catch { save.kicks = 0; } version = ''; recall(); store(); home(); }
 });
 
 const jobs = [];
@@ -321,6 +321,7 @@ function finish() {
   if (shift.over === 'clear') {
     save.clears++; save.cleared[version] = 1; save.miss = { day: 0, n: 0, last: '' };
     if (level === null && night < LAST) { if (night === LAST_DAY) save.done = true; save.best = Math.max(save.best, night === TRIAL ? +version : night); }
+    if (onward()) save.version = `${+version + 1}`;
     store();
     if (night >= LAST) { ending = {}; fall(); return; }
     mode = 'dawn'; homed = false; coming = null; dawn.start(onward());
@@ -885,7 +886,7 @@ function press(p, id = 0) {
     return;
   }
   if (mode === 'out' && since > 0.8) { retry(); return; }
-  if (mode === 'clear' && since > 0.7) { sound.touch(); if (onward()) { version = save.version = `${+version + 1}`; store(); } begin(night); return; }
+  if (mode === 'clear' && since > 0.7) { sound.touch(); if (onward()) version = save.version; begin(night); return; }
   if (mode === 'ending') {
     const E = ending, r = L.mon[4];
     if (E.step === 'live' && E.t > 0.8 && p.x > r.x - 20 && p.x < r.x + r.w + 20 && p.y > r.y - 20 && p.y < r.y + r.h + 20) { E.step = 'raise'; E.t = 0; sound.touch(); sound.creak(); }
