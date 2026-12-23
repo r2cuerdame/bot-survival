@@ -68,7 +68,24 @@ export function createSound() {
     hum.gain.cancelScheduledValues(t); hum.gain.setTargetAtTime(Math.max(0.0001, k), t, k ? 0.7 : 0.12);
   }
 
+  let strain = null;
+  function whine(k) {
+    if (!ready()) return;
+    const t = at();
+    if (!strain) {
+      if (k <= 0) return;
+      const c = audio.context, out = c.createGain(); out.gain.value = 0.0001; out.connect(audio.bus('sfx'));
+      [[240, 0.5, 'sawtooth'], [480, 0.24, 'square'], [1320, 0.1, 'triangle']].forEach(([f, g, type]) => { const o = c.createOscillator(), a = c.createGain(); o.type = type; o.frequency.value = f; a.gain.value = g; o.connect(a); a.connect(out); o.start(); });
+      strain = out;
+    }
+    strain.gain.cancelScheduledValues(t); strain.gain.setTargetAtTime(Math.max(0.0001, k * 0.09), t, 0.06);
+  }
+
   const api = {
+    whine,
+    lampOn() { buzz.pulse([10]); if (!ready()) return; const t = at(); air({ t, f: 2600, d: 0.03, g: 0.45, q: 2 }); tone({ t, f: 700, to: 980, d: 0.1, g: 0.06, type: 'triangle' }); },
+    lampOff() { if (!ready()) return; const t = at(); air({ t, f: 1700, d: 0.03, g: 0.3, q: 2 }); },
+    clack() { buzz.pulse([14]); if (!ready()) return; const t = at(); air({ t, f: 1500, to: 700, d: 0.045, g: 0.6, q: 1.6 }); tone({ t, f: 310, to: 170, d: 0.06, g: 0.2, type: 'triangle' }); },
     audio,
     buzz,
     foley(who, p, near, metal, k = 1) { if (!ready() || !FOLEY[who]) return; const t = at(), g = (near ? 0.85 : 0.5) * k; FOLEY[who](t, g, near ? 0 : p); if (metal) duct(t, g, near ? 0 : p); },

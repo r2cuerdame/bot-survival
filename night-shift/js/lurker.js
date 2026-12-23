@@ -8,6 +8,7 @@ export const rosette = () => picture(256, 256, (g, w, h) => {
   speckle(g, w, h, 2200, 0.12);
 });
 
+const SHINE = new THREE.Color('#fbffd8');
 export function makeLurker(map = rosette()) {
   const root = new THREE.Group(), m = new THREE.MeshStandardMaterial({ map, color: '#17151a', roughness: 1 }), body = group(root, 0, 0.2, 0);
   ball(body, 0.27, m, 0, 0.24, -0.12, 0.95, 1.05, 1.25); ball(body, 0.21, m, 0, 0.36, 0.12, 1.05, 1.1, 0.9);
@@ -19,5 +20,5 @@ export function makeLurker(map = rosette()) {
   const lit = new THREE.MeshBasicMaterial({ color: '#d9e06a' }), slit = new THREE.MeshBasicMaterial({ color: '#0a0906' });
   const eyes = [-1, 1].map((s) => { const e = group(head, s * 0.095, 0.085, 0.175); e.rotation.y = s * 0.28; ball(e, 0.052, lit, 0, 0, 0, 1.25, 0.82, 0.5); ball(e, 0.018, slit, 0, 0, 0.022, 0.8, 1.9, 0.6); return e; });
   root.traverse((o) => { o.castShadow = false; }); root.visible = false;
-  return { root, head, eyes, skin: m, look(open, tone = 1, size = 1) { m.color.set('#17151a').multiplyScalar(tone); eyes.forEach((e) => { e.visible = open > 0.02; e.scale.set(size, size * Math.max(0.05, open), size); }); } };
+  return { root, head, eyes, skin: m, look(open, tone = 1, size = 1, shine = 0) { lit.color.set('#d9e06a').lerp(SHINE, shine);  m.color.set('#17151a').multiplyScalar(tone); eyes.forEach((e) => { e.visible = open > 0.02; e.scale.set(size, size * Math.max(0.05, open), size); }); } };
 }

@@ -260,6 +260,8 @@ export function makeSet(id) {
     scene.add(camera); camera.updateMatrixWorld();
     return [k, { camera, fov: v.fov, light: v.light ?? 1, rest: camera.quaternion.clone() }];
   }));
+  const beam = new THREE.SpotLight('#fff1cf', 0, 0, 0.3, 0.55, 1.4); scene.add(beam, beam.target);
+  const ray = new THREE.Vector3();
   let { camera, fov: wide, rest, light } = eyes.A;
   const toward = new THREE.Quaternion(), look = new THREE.Matrix4();
   const curve = s.path ? new THREE.CatmullRomCurve3(s.path, false, 'centripetal') : null;
@@ -267,6 +269,12 @@ export function makeSet(id) {
   return {
     id, scene, eyes, get camera() { return camera; }, props, glass, open: PLAN[id]?.open, curve, slots: s.slots, lamp: s.L.key, get bright() { return s.L.power * light; }, crawl: !!s.crawl, tally: s.tally,
     use(k = 'A') { ({ camera, fov: wide, rest, light } = eyes[k] || eyes.A); s.L.hemi.intensity = lamps[0] * light; s.L.fill.intensity = lamps[1] * light; return this; },
+    shine(k) {
+      beam.intensity = k * 46;
+      if (k <= 0) return;
+      camera.getWorldDirection(ray); beam.position.copy(camera.position); beam.position.y += 0.35; beam.target.position.copy(camera.position).addScaledVector(ray, 5); beam.target.updateMatrixWorld();
+    },
+    sag(k) { s.L.key.intensity *= k; s.L.hemi.intensity = lamps[0] * light * (0.55 + 0.45 * k); },
     place(p, out) { curve.getPointAt(Math.max(0, Math.min(1, p)), out); return out; },
     heading(p) { const t = curve.getTangentAt(Math.max(0.001, Math.min(0.999, p))); return Math.atan2(t.x, t.z); },
     punch(k, spot) {
