@@ -12,7 +12,7 @@ const BELLS = { 'B2.bell1': 'bell.1', 'B2.bell2': 'bell.2' };
 const s01 = (jn, lo, hi) => Math.max(0, Math.min(1, (jn - lo) / (hi - lo)));
 
 export const SILENT = new Set([
-  'shot.spawn', 'boss.lift.nudge', 'waitTimeout', 'transitionLoss',
+  'shot.spawn', 'boss.lift.nudge', 'wheel.tick', 'waitTimeout', 'transitionLoss',
 ]);
 
 export function soundsFor(e, ctx = {}) {
@@ -86,16 +86,14 @@ export function soundsFor(e, ctx = {}) {
   if (ev === 'lift.up') return one('turntable.turn', { s: 1, rate: 0.78, jitter: 0, hap: [8, 120, 8, 120, 8, 120, 8, 120, 8] });
   if (ev === 'lift.arrive') return one('turntable.lock', { s: 0.9, rate: 0.8 });
   if (ev === 'lift.throw') return one('scoop.eject', { s: 1, hap: 16 });
-  if (ev === 'lift.down') return one('turntable.turn', { s: 0.6, rate: 0.55, jitter: 0 });
-  if (ev === 'lift.home') return one('turntable.lock', { s: 0.6, rate: 0.7 });
-  if (ev === 'wheel.tick') return one('led.hp.tick', { s: 0.35, rate: 0.6 });
+  if (ev === 'lift.down') return one(ev, { s: 0.8, jitter: 0 });
+  if (ev === 'lift.home') return one('turntable.lock', { s: 0.78, rate: 0.7 });
   if (ev === 'wheel.hit') {
     const s = 0.4 + 0.6 * s01(e.jn, 30, 1200);
     return [{ name: 'hand.hit', x, s, rate: 0.85, hap: 10 }, { name: 'hand.slip', x, s: s * 0.6, at: 0.03 }];
   }
   if (ev === 'floor.fold' || ev === 'floor.unfold') return [
-    { name: 'wall.roll.open', x: 248, x1: 100, dur: 1.2, s: 0.8, rate: 0.82, jitter: 0, hap: 25 },
-    { name: 'wall.roll.open', x: 248, x1: 400, dur: 1.2, s: 0.8, rate: 0.86, jitter: 0, twin: true },
+    { name: 'floor.fold', x: 248, s: 1, jitter: 0, hap: 25 },
   ];
   if (ev === 'floor.open' || ev === 'floor.shut') return [
     { name: 'shutter.drop.low', x: 100, s: 1, hap: 30 },
