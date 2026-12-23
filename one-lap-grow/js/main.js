@@ -248,9 +248,9 @@ function due(t) {
 
 function coach(t, mid, W, H) {
   const s = game.state;
-  const y = H * 0.93;
+  const y = s.bars > 1 ? Math.max(H * 0.125, 78) : H * 0.93;
   const size = Math.min(W * 0.058, 23);
-  const text = (x) => stage.word(x, s.bars === 4 ? W * 0.655 : mid, y, size, PAPER);
+  const text = (x) => stage.word(x, mid, y, size, PAPER);
   if (s.rounds.length > 2 || s.phase !== 'run') return;
   const k = game.phaseAt(t);
   if (s.plan) return;

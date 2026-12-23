@@ -457,12 +457,13 @@ export function createStage(canvas) {
     const G = s.game.state;
     const r = Math.min(v.R * 0.36, 40 * v.u);
     const w = r * 0.3;
+    v.heart = Math.min(v.cy, v.H - r - w * 0.5 - 19 * v.u);
     gauge += ((G.total || 0) - gauge) * Math.min(1, s.dt * 4);
     if (Math.abs((G.total || 0) - gauge) < 0.02) gauge = G.total || 0;
     const full = G.phase === 'done' || gauge >= GOAL;
     const q = share(Math.min(gauge, GOAL - 0.001));
     ctx.save();
-    ctx.translate(v.cx, v.cy);
+    ctx.translate(v.cx, v.heart);
     ctx.lineCap = 'butt';
     const arc = (a, b, color, width, alpha = 1) => {
       if (b - a < 0.002) return;

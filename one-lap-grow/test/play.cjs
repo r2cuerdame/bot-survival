@@ -1,7 +1,7 @@
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 const [W, H, mode = 'exact', out = '', url = ''] = process.argv.slice(2);
-const each = +(process.env.EACH || 5), measure = process.env.MEASURE, cap = +(process.env.CAP || (['exact', 'key'].includes(mode) ? 200 : 16)) * 1000;
+const each = +(process.env.EACH || 5), measure = process.env.MEASURE, cap = +(process.env.CAP || (['exact', 'key'].includes(mode) ? 200 : mode === 'slip' ? 45 : 16)) * 1000;
 const root = path.resolve(__dirname, '../..');
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 const shift = mode === 'late' ? 0.1 : mode === 'early' ? -0.1 : 0;
@@ -27,7 +27,7 @@ let browser;
   await shot('1-title');
   await p.evaluate(({ shift, each, mode }) => {
     const { game, heard, audio, stage, view, music } = window.__p;
-    const L = (window.__log = { gaps: [], drops: [], back: [], peak: 0, taps: 0, jitter: [], flow: [], rows: [], music: music.record() });
+    const L = (window.__log = { gaps: [], drops: [], back: [], peak: 0, taps: 0, jitter: [], flow: [], rows: [], cut: -999, hint: [0, 0, 0], music: music.record() });
     const an = audio.context.createAnalyser(); an.fftSize = 2048;
     audio.bus('music').connect(an);
     const buf = new Float32Array(2048), v = stage.v;
@@ -49,6 +49,14 @@ let browser;
       if (window.__p.mode() === 'play' && view.game === game && s.phase === 'run') {
         const k = game.phaseAt(view.t), n = game.slots();
         L.flow.push([view.t, s.spikes.size, s.cleared, s.bars, s.total, s.stats.falls]);
+        const ringR = Math.min(v.R * 0.36, 40 * v.u) * 1.15 + 15 * v.u;
+        L.cut = Math.max(L.cut, (v.heart ?? v.cy) + ringR - v.H);
+        for (const m of v.marks) if (m.text.length > 6) {
+          L.hint[1]++;
+          const x = Math.max(m.x - m.w / 2, Math.min(m.x + m.w / 2, v.cx)), y = Math.max(m.y - m.h / 2, Math.min(m.y + m.h / 2, v.cy));
+          if (Math.hypot(x - v.cx, y - v.cy) < v.R + 4 * v.u) L.hint[0]++;
+          if (m.x - m.w / 2 < 4 || m.x + m.w / 2 > v.W - 4) L.hint[2]++;
+        }
         const foot = v.R + stage.ground(v.pos) + (v.hop || 0);
         for (const q of s.spikes.values()) {
           const at = stage.spot(q.slot + 0.414, 14 * v.u), ahead = (((q.slot - s.s0 - k) % n) + n) % n;
@@ -75,6 +83,7 @@ let browser;
         if (q < 0 || seen.has(q)) continue;
         const duty = game.duty(q), want = mode === 'mash' || (q < game.slots() && plan.has(game.slotOf(q)) && !s.plan);
         if (!duty && !want) continue;
+        if (mode === 'slip' && duty && s.bars > 1 && s.cleared >= 2 && s.stats.falls < 1) { seen.add(q); continue; }
         const due = game.slotTime(q) + (duty ? shift : 0);
         if (t >= due) { seen.add(q); L.taps++; L.jitter.push(Math.round((t - due) * 1000)); press(); }
       }
@@ -83,7 +92,7 @@ let browser;
     ch.port1.onmessage = () => { pump(); setTimeout(() => ch.port2.postMessage(n++), 2); };
     ch.port2.postMessage(0);
   }, { shift, each, mode });
-  const st = () => p.evaluate(() => { const s = window.__p.game.state; return { phase: s.phase, bars: s.bars, n: s.rounds?.length, live: s.spikes?.size, done: s.cleared, k: s.t0 ? window.__p.game.phaseAt(window.__p.heard()) : 0, from: s.plan?.from, mode: window.__p.mode() }; });
+  const st = () => p.evaluate(() => { const s = window.__p.game.state; return { phase: s.phase, bars: s.bars, n: s.rounds?.length, live: s.spikes?.size, done: s.cleared, falls: s.stats?.falls, k: s.t0 ? window.__p.game.phaseAt(window.__p.heard()) : 0, from: s.plan?.from, mode: window.__p.mode() }; });
   if (mode === 'key') await p.keyboard.press('Space'); else await p.touchscreen.tap(W / 2, H * 0.6);
   const t0 = Date.now(), took = new Set();
   while (Date.now() - t0 < cap && !errs.length) {
@@ -92,7 +101,8 @@ let browser;
     if (s.phase === 'run' && s.live >= Math.min(each, 3) && s.done === 0) want = `2-planted-${s.bars}bar`;
     if (s.phase === 'run' && s.live >= 1 && s.done >= 2) want = `3-clearing-${s.bars}bar`;
     if (s.phase === 'drop') want = s.from !== s.bars ? (s.k > 7 ? `4-grown-${s.bars}bar` : s.k > 3 ? `4-growing-${s.bars}bar` : null) : s.k > 2 ? `4-drop-${s.bars}bar` : null;
-    if (s.phase === 'dead') want = '7-fall';
+    if (s.phase === 'dead') want = took.has('7-fall') ? '7-fall-later' : '7-fall';
+    if (s.phase === 'run' && s.falls && took.has('7-fall')) want = '8-again';
     if (want && out && !took.has(want)) { took.add(want); await shot(want); }
     if (s.mode === 'result') { await p.waitForTimeout(2000); await shot('6-result'); break; }
     await p.waitForTimeout(40);
@@ -107,7 +117,7 @@ let browser;
         if (!x[4]) e.on = null; else if (e.on === null) e.on = x[0];
         e.ahead = x[3]; e.last = x[0]; lead.set(id, e);
       }
-      if (x[3] < 3 && x[4]) { hid[1]++; hid[0] += x[9]; }
+      if (x[4]) { hid[1]++; hid[0] += x[9]; }
       if (x[5] < 0.03) pass.push([x[7], x[6]]);
     }
     const see = {};
@@ -115,7 +125,7 @@ let browser;
     const M = L.music, bad = [];
     for (let i = 1; i < M.length; i++) for (const n of ['bars', 'key', 'bass', 'voice', 'chord', 'heat']) if (M[i].t - M[i - 1].t < 0.3 && M[i][n] !== M[i - 1][n] && M[i].s16 !== 0) bad.push([n, M[i].s16, M[i].part]);
     const step = M.slice(1).map((m, i) => m.t - M[i].t).filter((d) => d < 0.3 && Math.abs(d - 15 / 108) > 1e-6).length;
-    return { drops: L.drops.map((d) => d.join('/')).join(' '), falls: s.stats.falls, back: L.back.slice(0, 5), taps: L.taps, late: Math.max(...L.jitter, 0), musicPeak: +L.peak.toFixed(2), p50: +g[g.length >> 1].toFixed(1), p95: +g[(g.length * 0.95) | 0].toFixed(1), max: +g[g.length - 1].toFixed(1), over50: w.length, seeMin: Object.fromEntries(Object.entries(see).map(([k, x]) => [k, +Math.min(...x).toFixed(2)])), clearance: pass.filter((x) => x[1] > 0).length + '/' + pass.length, wordOverThorn: hid.join('/'), musicSteps: M.length, musicMidBar: bad.length ? bad.slice(0, 4) : 0, offGrid: step, moods: [...new Set(M.map((m) => `${m.bars}${m.key[1]}${m.bass}${m.voice}`))].join(' '), mode: window.__p.mode() };
+    return { drops: L.drops.map((d) => d.join('/')).join(' '), falls: s.stats.falls, back: L.back.slice(0, 5), taps: L.taps, late: Math.max(...L.jitter, 0), musicPeak: +L.peak.toFixed(2), p50: +g[g.length >> 1].toFixed(1), p95: +g[(g.length * 0.95) | 0].toFixed(1), max: +g[g.length - 1].toFixed(1), over50: w.length, seeMin: Object.fromEntries(Object.entries(see).map(([k, x]) => [k, +Math.min(...x).toFixed(2)])), clearance: pass.filter((x) => x[1] > 0).length + '/' + pass.length, wordOverThorn: hid.join('/'), hintOnGround: `${L.hint[0]}/${L.hint[1]}`, hintOffScreen: L.hint[2], ringCutPx: +L.cut.toFixed(1), musicSteps: M.length, musicMidBar: bad.length ? bad.slice(0, 4) : 0, offGrid: step, moods: [...new Set(M.map((m) => `${m.bars}${m.key[1]}${m.bass}${m.voice}`))].join(' '), mode: window.__p.mode() };
   });
   if (measure) fs.writeFileSync(measure, JSON.stringify(await p.evaluate(() => ({ flow: window.__log.flow, gaps: window.__log.gaps }))));
   let again = null;
