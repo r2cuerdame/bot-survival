@@ -100,6 +100,7 @@ export function makeOffice() {
   const crumbs = [[-0.09, 0.05], [0.03, 0.12], [0.11, 0.02], [-0.02, -0.03], [0.06, 0.07], [-0.13, 0.1]].map(([x, z], n) => { const o = ball(plate, 0.016 + (n % 3) * 0.005, n % 2 ? icing : dough, x, 0.025, z, 1, 0.7, 1); o.castShadow = false; o.visible = false; return o; });
   const mist = picture(64, 64, (g) => { const f = g.createRadialGradient(32, 32, 2, 32, 32, 31); f.addColorStop(0, 'rgba(255,255,255,.9)'); f.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = f; g.fillRect(0, 0, 64, 64); });
   const steam = [0, 1, 2].map(() => { const o = put(mug, new THREE.PlaneGeometry(0.2, 0.34), new THREE.MeshBasicMaterial({ map: mist, transparent: true, opacity: 0, depthWrite: false }), 0, 0.5, 0); o.castShadow = false; o.receiveShadow = false; o.visible = false; return o; });
+  const flare = put(phone, new THREE.PlaneGeometry(2.5, 1.7), new THREE.MeshBasicMaterial({ map: mist, color: '#ff7a24', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }), 0.06, 0.2, 0.3); flare.castShadow = false; flare.receiveShadow = false; flare.visible = false;
   let eaten = 0;
   const touched = { mug: -9, donut: -9, phone: -9 };
   const refill = () => { eaten = 0; touched.mug = touched.donut = touched.phone = -9; serve(); };
@@ -195,10 +196,15 @@ export function makeOffice() {
     poseGuard(guard, o);
   }
 
-  function ringing(t, on, taken) {
+  const sitter = () => { const q = guard.root.position, u = 100 * FAR / (FAR - q.z); return { x: W / 2 + q.x * u, y: layout.H / 2 - q.y * u, u: 0.545 * u }; };
+
+  let glare = 0;
+  function ringing(t, on, taken, behind) {
     phone.rotation.z = on ? sin(t * 60) * 0.03 * (t % 1.6 < 0.9 ? 1 : 0) : 0;
     bulb.material.emissiveIntensity = on && t % 0.8 < 0.4 ? 5 : 0;
     handset.visible = !taken;
+    glare += ((on ? (t % 0.8 < 0.4 ? 1 : 0.25) * (0.25 + 0.75 * behind) : 0) - glare) * 0.3;
+    flare.visible = glare > 0.01; flare.material.opacity = glare * 0.62;
   }
 
   const power = { wash: wash.intensity, top: top.intensity, rim: rim.intensity, ceiling: ceiling.intensity, hemi: hemi.intensity };
@@ -235,7 +241,7 @@ export function makeOffice() {
     reach.root.position.set(camera.position.x + 0.3 - hit * 0.07, camera.position.y - 0.1 - (1 - up) * 0.9 + hit * 0.15, 0.5 - hit * 0.27);
     reach.root.rotation.set(-0.12 - hit * 0.42, 0, 0.36); reach.curl(0.55);
   }
-  const expose = (on) => { steam.forEach((o) => { o.visible = on; }); bites.forEach((o) => { o.visible = on; }); crumbs.forEach((o) => { o.visible = on; }); if (!on) serve(); reach.root.visible = on; veil.visible = on; };
+  const expose = (on) => { flare.visible = on; steam.forEach((o) => { o.visible = on; }); bites.forEach((o) => { o.visible = on; }); crumbs.forEach((o) => { o.visible = on; }); if (!on) serve(); reach.root.visible = on; veil.visible = on; };
 
-  return { scene, camera, frames, guard, build, aim, turn, narrow, dark, tell, clockGlow, wallClock, touch, fiddle, refill, eaten: () => eaten, deskY, pull, rap, expose, size, seat, ringing, wash, top, phone };
+  return { scene, camera, frames, guard, build, aim, turn, narrow, dark, tell, clockGlow, wallClock, touch, fiddle, refill, eaten: () => eaten, deskY, pull, rap, expose, size, seat, sitter, ringing, wash, top, phone };
 }

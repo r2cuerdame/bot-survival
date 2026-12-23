@@ -3,7 +3,7 @@ export const HEAD = { w: 62, over: 0.42 };
 
 const ROWS = { 4: [2, 2], 5: [1, 2, 2], 6: [2, 2, 2], 7: [1, 3, 3], 8: [2, 3, 3], 9: [3, 3, 3] };
 
-export function arrange(count, H = 844) {
+export function arrange(count, H = 844, safe = 0) {
   const rows = ROWS[count];
   const cols = Math.max(...rows);
   const slow = count === 6;
@@ -33,7 +33,8 @@ export function arrange(count, H = 844) {
   const room = mon[0].y - big.y * w / big.w - 7, high = Math.min(40, room - 2);
   const clock = room >= 22 ? { w: high * 3.1, h: high, y: room - high } : { w: 88, h: 32, y: mon[0].y + 6 };
   clock.x = room >= 22 ? W / 2 - clock.w / 2 : W - 8 - clock.w;
-  const wide = { x: W / 2 - 105, y: H - 92, w: 210, h: 60 };
+  const wide = { x: W / 2 - 105, y: Math.min(H - 92, H - safe - 68), w: 210, h: 60 };
+  const tip = H - safe - 44;
   const mug = { x: 0, y: base - 4, w: 54, h: 58 }, donut = { x: 54, y: base + 2, w: 56, h: 56 };
-  return { W, H, clock, wide, mug, donut, phone, mon, base, reach, head, hidden, cover, big };
+  return { W, H, clock, wide, tip, mug, donut, phone, mon, base, reach, head, hidden, cover, big };
 }
