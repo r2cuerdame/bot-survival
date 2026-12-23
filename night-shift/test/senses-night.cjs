@@ -12,7 +12,7 @@ let browser;
   const c = await browser.newContext({ viewport: { width: +W, height: +H }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, locale: 'ko-KR' }), p = await c.newPage(), cdp = await c.newCDPSession(p);
   p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => ['error', 'warning'].includes(m.type()) && errs.push(m.text())); p.on('response', (r) => r.status() >= 400 && errs.push(r.status() + ' ' + r.url()));
   await p.addInitScript(() => { window.__nightShiftProbe = (x) => { window.__p = x; }; });
-  await p.goto(url || `http://127.0.0.1:${srv.address().port}/night-shift/`); await p.waitForFunction(() => window.__p, null, { timeout: 30000 }); await p.waitForTimeout(500);
+  await p.goto((url || `http://127.0.0.1:${srv.address().port}/night-shift/`) + `?v=${v}`); await p.waitForFunction(() => window.__p, null, { timeout: 30000 }); await p.waitForTimeout(500);
   const send = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts }), at = async (x, y) => { await send('touchStart', [{ x, y }]); await send('touchEnd', []); };
   const rect = (k, i = 0) => p.evaluate(([k, i]) => { const l = window.__p.layout(), f = document.getElementById('frame').getBoundingClientRect(), z = f.width / l.W, r = k === 'mon' ? l.mon[i] : l[k]; return { x: f.left + r.x * z, y: f.top + r.y * z, w: r.w * z, h: r.h * z }; }, [k, i]);
   const mid = async (k, i) => { const r = await rect(k, i); return [r.x + r.w / 2, r.y + (k === 'mon' ? 14 : r.h / 2)]; }, tap = async (k, i) => at(...await mid(k, i));
@@ -23,7 +23,7 @@ let browser;
   const phone = async () => { if (!await until((s) => s.mode === 'call', 14000)) return false; await p.waitForTimeout(250); for (let i = 0; i < 60 && (await read()).mode === 'call'; i++) { await at(+W / 2, +H * 0.9); await p.waitForTimeout(210); } return true; };
   const go = await p.locator('#go').boundingBox(); await at(go.x + go.width / 2, go.y + go.height / 2); ok.call = await phone(); await until((s) => s.mode === 'play', 5000);
   await p.evaluate(() => { window.__gaps = []; window.__slow = []; let last = 0; const f = (t) => { if (last) { window.__gaps.push(t - last); if (t - last > 50) { const s = window.__p.state(); window.__slow.push(`${s.shift.time.toFixed(1)}=${Math.round(t - last)}`); } } last = t; requestAnimationFrame(f); }; requestAnimationFrame(f); });
-  const skip = new Map(), plan = ['prop', 'ear', 'lamp']; let turn = 0, sweep = Date.now() + 6000, idle = 0, rumour = null; const t0 = Date.now();
+  const kit = await p.evaluate(() => { const R = window.__p.state().shift.R; return { ear: R.senses.ear, prop: R.senses.prop, lamp: !!R.lamp }; }), wide = kit.ear ? 'third' : kit.lamp ? 'half' : 'wide', skip = new Map(), plan = ['prop', 'ear', 'lamp'].filter((k) => kit[k]); let turn = 0, sweep = Date.now() + 6000, idle = 0, rumour = null; const t0 = Date.now();
   while (Date.now() - t0 < 200000 && !errs.length) {
     const s = await read(), now = Date.now();
     if (s.mode === 'out') { info.tries++; info.lostAt = +s.time.toFixed(1); await p.waitForTimeout(1200); const b = await p.locator('#again').boundingBox(); await at(b.x + b.width / 2, b.y + b.height / 2); await until((q) => q.mode === 'play', 3000); continue; }
@@ -34,11 +34,11 @@ let browser;
       if (s.scan?.done && s.scan.cam === null && s.scan.hear.length) { const i = s.scan.hear.map((x) => x.cam).find((x) => (skip.get(x) || 0) < now && !s.dark[x]); if (i) rumour = [i, now]; }
       const lit = s.crew.find((a) => a.at > 0 && a.state === 'cross' && !s.gloom[a.at] && !s.dark[a.at]), want = lit ? lit.at : rumour && now - rumour[1] < 3500 && (skip.get(rumour[0]) || 0) < now && !s.dark[rumour[0]] ? rumour[0] : 0;
       if (want) { await p.waitForTimeout(250); await tap('mon', s.places.indexOf(want)); rumour = null; await until((q) => (q.view !== null && q.zoom <= 0) || q.mode !== 'play' || q.chance, 3000); }
-      else if (now > sweep && s.power > 60) { sweep = now + 8000; await tap('ear'); if (await until((q) => q.scan && !q.scan.done, 500)) info.ear++; }
+      else if (kit.ear && now > sweep && s.power > 60) { sweep = now + 8000; await tap('ear'); if (await until((q) => q.scan && !q.scan.done, 500)) info.ear++; }
     } else if (s.view !== null && s.zoom <= 0 && s.lock <= 0 && !(s.scan && !s.scan.done)) {
-      const cam = s.places[s.view], id = CAMS[cam], leave = async (ms) => { skip.set(cam, Date.now() + ms); await tap('third'); await until((q) => q.view === null, 1500); };
+      const cam = s.places[s.view], id = CAMS[cam], leave = async (ms) => { skip.set(cam, Date.now() + ms); await tap(wide); await until((q) => q.view === null, 1500); };
       if (!s.gloom[cam]) { const run = s.crew.find((a) => a.at === cam && a.state === 'cross'); if (run) { await p.waitForTimeout(200); await at(...await spot(run.who)); await p.waitForTimeout(150); idle = 0; } else if (++idle > 6) { idle = 0; await leave(1500); } await p.waitForTimeout(60); continue; }
-      let kind = plan[turn++ % 3], kick = null; const prop = KNOCK[id]?.find((k) => !s.rests.includes(k)), before = s;
+      let kind = plan[turn++ % plan.length], kick = null; const prop = kit.prop && KNOCK[id]?.find((k) => !s.rests.includes(k)), before = s;
       if (kind === 'lamp' && s.power < 40) kind = 'prop'; if (kind === 'ear' && s.power < 32) kind = 'prop'; if (kind === 'prop' && (!prop || s.nudge)) kind = s.power > 40 ? 'lamp' : 'none';
       if (kind === 'prop') { const z = zones[id][prop].zone, r = await rect('big'); await at(r.x + r.w * (z[0] + z[2]) / 2, r.y + r.h * (z[1] + z[3]) / 2); const n = await until((q) => q.nudge || q.wrong > before.wrong || q.kicks > before.kicks, 500); if (n?.nudge && n.nudge.prop === prop) { info.prop++; await p.waitForTimeout(700); kick = Object.keys(n.nudge.acts).find((w) => n.nudge.acts[w] === 'out') || ''; } else info.stray++; }
       else if (kind === 'ear') { await tap('ear'); const q = await until((x) => x.scan?.cam === cam && x.scan.done, 3200); if (q) { info.ear++; kick = q.scan.hear.find((x) => x.who !== 'sheep')?.who || ''; const a = q.crew.find((x) => x.who === kick); if (a && a.state !== 'cross') kick = ''; } }
@@ -50,7 +50,7 @@ let browser;
     await p.waitForTimeout(45);
   }
   const e = await read(); Object.assign(info, { time: +e.time.toFixed(1), kicks: e.kicks, wrong: e.wrong, trips: e.trips, used: e.used }); ok.rang = await phone(); ok.clear = !!await until((q) => q.mode === 'clear', 6000); await p.waitForTimeout(900); if (out) await p.screenshot({ path: path.join(out, `clear-${v}-${W}.png`) });
-  const save = await p.evaluate(() => JSON.parse(localStorage.getItem('nightShiftSenses.save') || '{}')); ok.saved = save.cleared?.[v] === 1; ok.used = info.ear > 0 && (!e.senses.prop || info.prop > 0); ok.stray = info.stray === 0;
+  const save = await p.evaluate(() => JSON.parse(localStorage.getItem('nightShiftSenses.save') || '{}')); ok.saved = save.cleared?.[v] === 1; ok.used = (!kit.ear || info.ear > 0) && (!kit.prop || info.prop > 0) && (!kit.lamp || info.lamp > 0 || kit.ear); ok.best = save.best === +v; ok.next = (await p.locator('#again').innerText()) === (+v < 4 ? '다음 근무' : '한 번 더'); ok.stray = info.stray === 0;
   const f = await p.evaluate(() => ({ max: +Math.max(...window.__gaps).toFixed(1), over50: window.__slow.length, slow: window.__slow.slice(0, 8).join(' ') })), bad = Object.keys(ok).filter((k) => !ok[k]), pass = !bad.length && !errs.length;
   console.log(pass ? 'PASS' : 'FAIL', v, `${W}x${H}`, bad.length ? 'BAD ' + bad.join() : '', JSON.stringify(info), JSON.stringify(f), errs.slice(0, 3).join(' | ')); clearTimeout(kill); await browser.close(); srv.close(); process.exit(pass ? 0 : 1);
 })().catch(async (e) => { console.log('FAIL', v, W, String(e).slice(0, 500)); await browser?.close(); process.exit(1); });

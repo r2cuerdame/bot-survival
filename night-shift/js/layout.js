@@ -2,7 +2,7 @@ export const W = 390;
 const LIP = 7 / (7 - 1.412);
 export const HEAD = { w: 62, over: 0.42 };
 
-const ROWS = { 4: [2, 2], 5: [1, 2, 2], 6: [2, 2, 2], 7: [1, 3, 3], 8: [2, 3, 3], 9: [3, 3, 3] };
+const ROWS = { 3: [1, 2], 4: [2, 2], 5: [1, 2, 2], 6: [2, 2, 2], 7: [1, 3, 3], 8: [2, 3, 3], 9: [3, 3, 3] };
 
 export function arrange(count, H = 844, safe = 0) {
   const rows = ROWS[count];

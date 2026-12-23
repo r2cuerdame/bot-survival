@@ -12,7 +12,7 @@ let browser;
   const c = await browser.newContext({ viewport: { width: +W, height: +H }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, locale: 'ko-KR' }), p = await c.newPage(), cdp = await c.newCDPSession(p);
   p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => ['error', 'warning'].includes(m.type()) && errs.push(m.text())); p.on('response', (r) => r.status() >= 400 && errs.push(r.status() + ' ' + r.url()));
   await p.addInitScript(() => { window.__nightShiftProbe = (x) => { window.__p = x; }; });
-  await p.goto((url || `http://127.0.0.1:${srv.address().port}/night-shift/`) + '?qa=1&seed=77'); await p.waitForFunction(() => window.__p, null, { timeout: 30000 }); await p.waitForTimeout(500);
+  await p.goto((url || `http://127.0.0.1:${srv.address().port}/night-shift/`) + '?v=4&qa=1&seed=77'); await p.waitForFunction(() => window.__p, null, { timeout: 30000 }); await p.waitForTimeout(500);
   const send = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts }), at = async (x, y, ms = 0) => { await send('touchStart', [{ x, y }]); if (ms) await p.waitForTimeout(ms); await send('touchEnd', []); };
   const rect = (k, i = 0) => p.evaluate(([k, i]) => { const l = window.__p.layout(), f = document.getElementById('frame').getBoundingClientRect(), z = f.width / l.W, r = k === 'mon' ? l.mon[i] : l[k]; return { x: f.left + r.x * z, y: f.top + r.y * z, w: r.w * z, h: r.h * z }; }, [k, i]);
   const tap = async (k, i, ms) => { const r = await rect(k, i); await at(r.x + r.w / 2, r.y + (k === 'mon' ? 14 : r.h / 2), ms); };

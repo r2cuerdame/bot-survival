@@ -1,4 +1,4 @@
-import { createShift, random, senseFor, screensFor, KNOCKS, CAMS } from '../js/core.js';
+import { createShift, random, senseFor, WATCH, KNOCKS, CAMS } from '../js/core.js';
 import { arrange } from '../js/layout.js';
 import { spawn } from 'node:child_process';
 import { cpus } from 'node:os';
@@ -39,7 +39,7 @@ const person = (o) => (r) => {
       if (target >= 0) { S.look(target); target = -1; return; }
       const fresh = heard && t - heard[1] < 3.2;
       if (o.sweep && !fresh && t > sweep && S.power > (o.tool === 'mix' ? 50 : 45) && S.scanable()) { S.listenIn(); sweep = t + o.sweep * (0.8 + r() * 0.4); return; }
-      const sure = fresh && heard[2], place = fresh && (sure || r() < G.ear) ? heard[0] : 1 + Math.floor(r() * (S.count - 1));
+      const sure = fresh && heard[2], place = fresh && (sure || r() < G.ear) ? heard[0] : WATCH[NIGHT][1 + Math.floor(r() * (WATCH[NIGHT].length - 1))];
       shift = t + 0.7 + r() * 0.6;
       if ((skip.get(place) || 0) > t || S.cams[place].dark > 0) return;
       const there = S.crew.find((a) => a.at === place && out(a)), dusk = S.gloomy(place);
@@ -80,7 +80,7 @@ const BOTS = {
   scanMash: blind((S, t, r) => { if (S.view !== null) { if (S.zoomLeft <= 0 && !S.scanning()) { if (S.on(S.screens[S.view].place).some((a) => a.state === 'cross')) S.kick(); S.back(); } } else if (S.scan?.done && S.scan.hear.length && S.still()) S.look(S.scan.hear[Math.floor(r() * S.scan.hear.length)].cam); else S.listenIn(); }),
   nothing: () => () => {}
 };
-const names = Object.keys(BOTS).filter((k) => !only || only.split(',').includes(k)), L = arrange(screensFor(5, false).length);
+const names = Object.keys(BOTS).filter((k) => !only || only.split(',').includes(k)), L = arrange(WATCH[NIGHT].length);
 const blank = () => ({ n: 0, win: 0, stuck: 0, kicks: 0, wrong: 0, sheep: 0, back: 0, empty: 0, scan: 0, prod: 0, lamp: 0, trips: 0, sent: 0, dimout: 0, loose: 0, wool: 0 });
 if (PART) {
   const T = blank(), name = names[0];

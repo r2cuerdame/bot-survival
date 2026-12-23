@@ -92,7 +92,16 @@ export const SENSES = { ear: true, prop: true, stay: true, restack: false, cost:
 export const DEEP = { rooms: [1, 5], from: 8, lead: [0, 2], lag: [3, 6], off: [14, 20], on: [4, 6], warn: 0.8 };
 const FLOCK = { ...WOOL, night: DEEP, first: [2, 8], gap: [9, 14] };
 export const KNOCKS = { hall: ['boxes', 'bucket'], laundry: ['basket', 'washer'] };
-export const senseFor = (night = 4, extra = {}) => ({ shift: TRIAL, twice: false, team: ['rabbit', 'raccoon'], star: null, kinds: [], sheep: true, ease: { jobs: [], dwellFrom: 2.5, dwellTo: 2.2, absorbed: 10, pauses: 1, ways: [[1, 5], [1, 3], [2], [1, 5], [4, 3]], lamp: STRONG, wool: FLOCK, gloom: DEEP, ice: ICE, senses: { ...SENSES, ...extra } } });
+export const WATCH = { 1: [0, 1, 3], 2: [0, 1, 2, 3], 3: [0, 1, 2, 3, 5], 4: [0, 1, 2, 3, 4, 5] };
+const QUIET = { ...SENSES, ear: false, prop: false, stay: false };
+const STEPS = {
+  1: { team: ['rabbit'], sheep: false, ease: { ways: [[1, 3]], solo: true, feints: [1, 1], lastReal: 56, noise: [1e9, 1e9], dark: 5, dwellFrom: 2.4, dwellTo: 2.2, after: 4.6, pauses: 2, senses: QUIET } },
+  2: { team: ['rabbit', 'raccoon'], sheep: false, ease: { ways: [[1, 3], [2]], reals: [5, 5], feints: [3, 3], first: 7, turned: 6, dark: 6, dwellFrom: 2.1, dwellTo: 1.8, pauses: 1, lamp: STRONG, gloom: { ...DEEP, rooms: [1] }, ice: ICE, senses: QUIET } },
+  3: { team: ['rabbit', 'raccoon'], sheep: true, ease: { ways: [[1, 3], [2], [1, 5]], dwellFrom: 2.6, dwellTo: 2.3, absorbed: 10, pauses: 1, lamp: STRONG, wool: FLOCK, gloom: DEEP, ice: ICE, senses: { ...SENSES, prop: false, stay: false } } },
+  4: { team: ['rabbit', 'raccoon'], sheep: true, ease: { ways: [[1, 5], [1, 3], [2], [1, 5], [4, 3]], dwellFrom: 2.5, dwellTo: 2.2, absorbed: 10, pauses: 1, lamp: STRONG, wool: FLOCK, gloom: DEEP, ice: ICE, senses: SENSES } }
+};
+export const LAST_STEP = 4;
+export const senseFor = (night = 4, extra = {}) => { const { ease, ...rest } = STEPS[night]; return { shift: TRIAL, twice: false, star: null, kinds: [], places: WATCH[night], ...rest, ease: { jobs: [], ...ease, senses: { ...ease.senses, ...extra } } }; };
 const HIDE = { raccoon: spotAt, leopard: seatAt, chameleon: blendAt };
 
 const PATHS = {
@@ -123,12 +132,12 @@ export function random(seed) {
   };
 }
 
-export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUNNERS, star = null, ease = {}, twice = true, kinds = null, sheep = true } = {}) {
+export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUNNERS, star = null, ease = {}, twice = true, kinds = null, sheep = true, places = null } = {}) {
   const R = { ...RULES, ...ease, ...rules };
   const rnd = random(seed), fleece = random(seed ^ 0x2545f491), roll = (who) => (R.wool && who === 'sheep' ? fleece() : rnd());
   const count = monitorsFor(shift);
   const routes = R.ways || PATHS[count];
-  const screens = screensFor(shift, twice);
+  const screens = places ? places.map((place) => ({ place, eye: 'A' })) : screensFor(shift, twice);
   const hides = cover || arrange(screens.length).cover;
   const eyes = Array.from({ length: count }, (_, p) => screens.map((s, i) => (s.place === p ? i : -1)).filter((i) => i >= 0));
   const mix = (a, b, k) => a + (b - a) * k;
@@ -207,7 +216,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     const n = some(R.reals), m = some(R.feints), list = [];
     let prev = 0;
     for (let i = 0; i < n; i++) {
-      const open = routes.filter((r) => last(r) !== prev), route = i ? open[Math.floor(rnd() * open.length)] : routes[0];
+      const free = routes.filter((r) => last(r) !== prev), open = free.length ? free : routes, route = i ? open[Math.floor(rnd() * open.length)] : routes[0];
       prev = last(route);
       list.push({ kind: 'real', at: mix(R.first, R.lastReal, i / (n - 1)) + (i ? (rnd() - 0.5) * 4 : 0), route });
     }
@@ -225,7 +234,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     S.noise -= dt;
     if (S.noise <= 0) {
       S.noise = mix(...R.noise, rnd());
-      const calm = S.cams.map((_, i) => i).filter((i) => i > 0 && !S.facing(i) && S.cams[i].dark <= 0 && !S.failing(i) && !S.on(i).length);
+      const calm = S.cams.map((_, i) => i).filter((i) => i > 0 && eyes[i].length && !S.facing(i) && S.cams[i].dark <= 0 && !S.failing(i) && !S.on(i).length);
       if (calm.length && !S.away()) { const cam = calm[Math.floor(rnd() * calm.length)]; blip(cam); emit('noise', { cam }); }
     }
     const e = S.plan[0];
