@@ -1,6 +1,6 @@
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
-const [W = '390', H = '844', parts = 'fresh,dawn,replay,options,reset,old,qa,english', out = '', url = ''] = process.argv.slice(2), root = path.resolve(__dirname, '../..');
+const [W = '390', H = '844', parts = 'fresh,dawn,replay,options,reset,old,qa,english,overlap,hidden', out = '', url = ''] = process.argv.slice(2), root = path.resolve(__dirname, '../..');
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' }, KEY = 'nightShiftSlow.save', OPT = 'nightShift.options';
 let browser;
 (async () => {
@@ -41,14 +41,15 @@ let browser;
     },
     async dawn() {
       await open(null); await begin(); await p.waitForTimeout(700); await meter(); await finish(); await until((s) => s.mode === 'dawn');
-      for (const t of [0.6, 1.5, 2.3, 2.85, 3.3, 4.3, 5.0, 5.6]) { await until((s) => s.dawn >= t || s.mode !== 'dawn'); await snap(`dawn-${t.toFixed(2)}`); if (t === 2.3) { await at(+W / 2, +H / 2); ok.firstNoSkip = (await read()).mode === 'dawn'; } }
-      await until((s) => s.mode === 'call'); info.dawn = await frames(); await p.waitForTimeout(500); await snap('dawn-call'); for (let i = 0; i < 40 && (await read()).mode === 'call'; i++) { await at(+W / 2, +H * 0.9); await p.waitForTimeout(210); }
+      await p.evaluate(() => { const { office } = window.__p, tell = office.tell, L = window.__told = []; office.tell = (a, b = a, k = 0) => { const d = window.__p.state().dawn; if (d >= 0 && L.at(-1)?.[0] !== a + b) L.push([a + b, +d.toFixed(2)]); tell(a, b, k); }; });
+      for (const t of [0.4, 1.4, 2.3, 2.5, 3.1, 3.9, 4.55, 4.85, 5.3, 6.2]) { await until((s) => s.dawn >= t || s.mode !== 'dawn'); await snap(`dawn-${t.toFixed(2)}`); if (t === 1.4) { await at(+W / 2, +H / 2); ok.firstNoSkip = (await read()).mode === 'dawn'; } }
+      await until((s) => s.mode === 'call'); info.dawn = await frames(); info.told = await p.evaluate(() => window.__told); ok.held = info.told.map((x) => x[0]).join() === '05:0005:00,05:0006:00,06:0006:00' && info.told[2][1] - info.told[0][1] > 2; ok.leaf = await p.evaluate(() => window.__p.office.pad.hinge.rotation.x < -5); await p.waitForTimeout(500); await snap('dawn-call'); for (let i = 0; i < 40 && (await read()).mode === 'call'; i++) { await at(+W / 2, +H * 0.9); await p.waitForTimeout(210); }
       await until((s) => s.mode === 'clear'); await p.waitForTimeout(900); await snap('clear'); await big('clearSize'); ok.unlocked = (await saved()).day === 2 && (await saved()).best === 1;
       await tap('#leave'); const s = await until((q) => q.mode === 'title'); ok.leave = s.night === 2; await p.waitForTimeout(300); await snap('menu-2'); ok.days2 = await days() === 'd o* x'; await p.reload(); await ready(); ok.reload = await days() === 'd o* x';
       await begin(); await clear(); await at(...await mid('#again')); const n = await until((q) => q.mode === 'call'); ok.next = n.night === 3;
     },
     async sound() {
-      await open(null, '?seed=7&qa=1'); await tap('#qa span[data-n="six"]'); await p.evaluate(() => { const { audio } = window.__p.sound, an = audio.context.createAnalyser(), buf = new Float32Array(an.fftSize = 2048); audio.bus('master').connect(an); window.__peak = {}; const go = () => { an.getFloatTimeDomainData(buf); const { mode, dawn } = window.__p.state(), k = mode === 'dawn' ? (dawn < 0.6 ? 'hush' : dawn < 2.6 ? 'ticks' : dawn < 3.2 ? 'roll' : 'chime') : mode; window.__peak[k] = Math.max(window.__peak[k] || 0, ...buf.map(Math.abs)); requestAnimationFrame(go); }; go(); });
+      await open(null, '?seed=7&qa=1'); await tap('#qa span[data-n="six"]'); await p.evaluate(() => { const { audio } = window.__p.sound, an = audio.context.createAnalyser(), buf = new Float32Array(an.fftSize = 2048); audio.bus('master').connect(an); window.__peak = {}; const go = () => { an.getFloatTimeDomainData(buf); const { mode, dawn } = window.__p.state(), k = mode === 'dawn' ? (dawn < 0.6 ? 'hush' : dawn < 2.35 ? 'ticks' : dawn < 3 ? 'roll' : dawn < 4.6 ? 'chime' : 'leaf') : mode; window.__peak[k] = Math.max(window.__peak[k] || 0, ...buf.map(Math.abs)); requestAnimationFrame(go); }; go(); });
       await until((s) => s.mode === 'dawn'); await until((s) => s.mode === 'call'); await p.waitForTimeout(500); info.peak = await p.evaluate(() => Object.fromEntries(Object.entries(window.__peak).map(([k, v]) => [k, +v.toFixed(3)]))); ok.sound = info.peak.chime > 0.05 && info.peak.chime < 0.9 && info.peak.ticks > 0.01;
     },
     async last() {
@@ -58,6 +59,20 @@ let browser;
     async power() {
       await open(null, '?seed=7&qa=1'); await tap('#qa span[data-n="power"]'); await p.evaluate(() => { window.__p.state().shift.plan = []; }); await p.waitForTimeout(2900); await at(+W / 2, +H * 0.4); await p.waitForTimeout(1300); await p.evaluate(() => { const s = window.__p.state().shift; s.time = s.R.length - 0.2; }); await until((s) => s.mode === 'dawn');
       for (const t of [0.5, 1.5, 3.4, 5.3]) { await until((s) => s.dawn >= t); await snap(`power-${t}`); } await until((s) => s.mode === 'call'); await p.waitForTimeout(600); await snap('power-call'); ok.power = true;
+    },
+    async overlap() {
+      const left = (n) => p.evaluate((n) => { const s = window.__p.state().shift; s.time = s.R.length - n; }, n), calm = () => p.evaluate(() => { const s = window.__p.state().shift; s.plan = []; s.jobs = []; s.noise = s.chore = 1e9; });
+      const home = async (k) => { await until((s) => s.mode === 'dawn'); await until((s) => s.dawn >= 1.4); await snap(`${k}-near`); await until((s) => s.mode === 'call'); for (let i = 0; i < 40 && (await read()).mode === 'call'; i++) { await at(+W / 2, +H * 0.9); await p.waitForTimeout(210); } await until((s) => s.mode === 'clear'); await p.waitForTimeout(900); await snap(`${k}-clear`); return await p.locator('#again').isVisible() && !(await p.locator('#say').isVisible()); };
+      await open(null, '?seed=7&qa=1'); await tap('#qa span[data-n="phone"]'); await until((s) => s.mode === 'play'); const ring = await p.waitForFunction(() => window.__p.state().shift.job?.kind === 'phone', null, { timeout: 8000 }); await p.evaluate(() => { window.__p.state().shift.plan = []; }); await p.waitForTimeout(500);
+      const r = await p.evaluate(() => { const l = window.__p.layout(), b = document.getElementById('frame').getBoundingClientRect(), k = b.width / l.W; return [b.left + (l.phone.x + l.phone.w / 2) * k, b.top + (l.phone.y + l.phone.h / 2) * k]; }); await at(...r); await p.waitForFunction(() => window.__p.state().shift.job?.step === 'talk', null, { timeout: 5000 }); await p.waitForTimeout(500); await left(0.2); ok.onPhone = !!ring && await home('phone');
+      for (const win of [true, false]) {
+        await open({ day: 2 }); await begin(); await calm(); await left(0.4); await p.evaluate(() => window.__p.state().shift.flee('rabbit')); await p.waitForFunction(() => window.__p.state().shift.chance?.step === 'pass', null, { timeout: 6000 });
+        if (win) { await p.waitForFunction(() => { const c = window.__p.state().shift.chance; return !c || c.t >= 0.5; }); await at(+W / 2, +H * 0.4); const s = await until((q) => q.mode === 'dawn' || q.mode === 'out', 9000); ok.chanceWon = s.mode === 'dawn' && await home('chance') && (await saved()).best === 2; } else { const s = await until((q) => q.mode === 'dawn' || q.mode === 'out', 9000); ok.chanceLost = s.mode === 'out' && (await saved()).best === 1; }
+      }
+    },
+    async hidden() {
+      await open(null); await begin(); await p.evaluate(() => { const real = window.requestAnimationFrame.bind(window); let off = false, held = []; window.requestAnimationFrame = (f) => (off ? held.push(f) : real(f)); window.__tab = (hide) => { off = hide; Object.defineProperty(document, 'hidden', { configurable: true, get: () => hide }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (hide ? 'hidden' : 'visible') }); document.dispatchEvent(new Event('visibilitychange')); if (!hide) held.splice(0).forEach((f) => real(f)); }; });
+      await finish(); await until((s) => s.dawn > 1); await p.evaluate(() => window.__tab(true)); await p.waitForTimeout(3000); const a = await read(); await p.evaluate(() => window.__tab(false)); await p.waitForTimeout(150); const b = await read(); ok.tabHolds = a.mode === 'dawn' && b.dawn - a.dawn < 0.4; await until((s) => s.mode === 'call'); await p.waitForTimeout(300); ok.tabEnds = (await read()).step === 'ring' && (await saved()).best === 1;
     },
     async zoomed() {
       await open(null, '?seed=7'); await begin(); await p.evaluate(() => { const s = window.__p.state().shift; s.look(2); }); await p.waitForTimeout(900); await finish(); await until((s) => s.mode === 'dawn'); for (const t of [0.15, 0.5, 1.0, 1.6]) { await until((s) => s.dawn >= t); await snap(`zoomed-${t}`); } ok.zoomed = true;
@@ -92,10 +107,10 @@ let browser;
     },
     async english() {
       await open({ day: 3 }, '?seed=7', { lang: 'en', sound: 'on' }); const hangul = () => p.evaluate(() => { const w = document.createTreeWalker(document.getElementById('ui'), 4), out = []; while (w.nextNode()) { const e = w.currentNode.parentElement; if (/[가-힣]/.test(w.currentNode.data) && e.checkVisibility() && !e.closest('#qa')) out.push(w.currentNode.data); } return out; });
-      const left = new Set(await hangul()); await snap('menu-en'); await p.evaluate(() => { window.__left = new Set(); const go = () => { const w = document.createTreeWalker(document.getElementById('ui'), 4); while (w.nextNode()) { const e = w.currentNode.parentElement; if (/[가-힣]/.test(w.currentNode.data) && e.checkVisibility()) window.__left.add(w.currentNode.data); } requestAnimationFrame(go); }; go(); });
+      const left = new Set(await hangul()); await snap('menu-en'); await p.evaluate(() => { window.__left = new Set(); window.__over = new Set(); const go = () => { document.querySelectorAll('#ui button, #ui .go, #say, #tip, #card, #card h2, #card p, #here, #wide, #lead, #name, #sheet>div').forEach((e) => { if (!e.checkVisibility() || !e.textContent) return; const r = e.getBoundingClientRect(); if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth || r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) window.__over.add(`${e.id || e.tagName} ${e.textContent.slice(0, 40)}`); }); const w = document.createTreeWalker(document.getElementById('ui'), 4); while (w.nextNode()) { const e = w.currentNode.parentElement; if (/[가-힣]/.test(w.currentNode.data) && e.checkVisibility()) window.__left.add(w.currentNode.data); } requestAnimationFrame(go); }; go(); });
       await begin(); await p.waitForTimeout(500); await snap('play-en'); await p.evaluate(() => { const s = window.__p.state().shift; s.plan = []; s.jobs = []; s.noise = s.chore = 1e9; s.flee('raccoon'); }); await until((s) => s.mode === 'out', 12000); await p.waitForTimeout(1100); await snap('out-en'); await big('outSize'); await at(...await mid('#again')); await until((s) => s.mode === 'play');
       await p.evaluate(() => { const s = window.__p.state().shift; s.plan = []; s.jobs = []; s.noise = s.chore = 1e9; s.flee('rabbit'); }); await until((s) => s.mode === 'out', 12000); await p.waitForTimeout(1100); await snap('out2-en'); await at(...await mid('#again')); await until((s) => s.mode === 'play'); await clear(); await snap('clear-en');
-      (await p.evaluate(() => [...window.__left])).forEach((x) => left.add(x)); info.hangul = [...left]; ok.english = !left.size;
+      (await p.evaluate(() => [...window.__left])).forEach((x) => left.add(x)); info.hangul = [...left]; info.over = await p.evaluate(() => [...window.__over]); ok.english = !left.size && !info.over.length;
     }
   };
   for (const k of parts.split(',')) await run[k]();

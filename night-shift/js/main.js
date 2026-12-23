@@ -189,10 +189,11 @@ function layout() {
 
 const show = (el, on, text) => { el.hidden = !on; if (!on || text === undefined) return; const html = say(text); if (el.dataset.v !== html) { el.dataset.v = html; el.innerHTML = html; } };
 
+const datePad = () => office.date(night, Math.min(LAST_DAY, night + 1));
 function fresh(n, stage = STAGE) {
   night = n; level = stage;
   const rules = n >= LAST ? { length: 13 } : {}, kind = n < LAST && stage === null ? nightFor(n) : teamFor(n >= LAST ? 0 : stage);
-  hint = ''; office.refill(); office.mood(level === null ? n : 0);
+  hint = ''; office.refill(); office.mood(level === null ? n : 0); datePad();
   shift = createShift({ seed: SEED ? Number(SEED) + save.tries : (Math.random() * 1e9) | 0, shift: n, rules, cover: arrange(screensFor(n, stage !== null).length).cover, ...kind });
   chairGoal = shift.side;
   impact = null; foley = {}; zoomK = 0; zoomOn = null; side = 0; lift = 0; gaze = {}; lever = 0; litAt = []; knockAt = knockEnd = -9; turn = 0; raise = 0; ending = null; wrongWhy = ''; added = null;
@@ -212,7 +213,7 @@ function letter() {
 }
 function retune() {
   named.forEach((t) => t.dispose()); named.clear(); tenth?.dispose(); tenth = tag('감시실', 9);
-  reletter(); layout(); letter();
+  reletter(); datePad(); layout(); letter();
 }
 const menu = makeMenu({
   box, sound, retune, pick: (n) => home(n),
@@ -269,7 +270,7 @@ function finish() {
     if (level === null && night < LAST) { if (night === LAST_DAY) save.done = true; save.best = Math.max(save.best, night); save.day = Math.min(LAST_DAY, save.best + 1); }
     store();
     if (night >= LAST) { ending = {}; fall(); return; }
-    mode = 'dawn'; homed = false; coming = null; dawn.start();
+    mode = 'dawn'; homed = false; coming = null; dawn.start(level === null && night < LAST_DAY);
   } else {
     const again = save.miss.day === night;
     save.miss = { day: night, n: again ? save.miss.n + 1 : 1, last: again ? save.miss.last : '' };

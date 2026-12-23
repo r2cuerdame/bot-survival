@@ -126,10 +126,11 @@ export function createSound() {
   api.level = (db) => { want = db; };
   api.tock = (n) => { buzz.pulse([8]); if (!ready()) return; const t = at(); air({ t, f: n % 2 ? 2100 : 2600, d: 0.03, g: 0.34, q: 4 }); tone({ t, f: n % 2 ? 620 : 760, to: 420, d: 0.05, g: 0.1, type: 'triangle' }); };
   api.turn = () => { if (!ready()) return; const t = at(); [0, 0.14, 0.28, 0.42].forEach((d, i) => air({ t: t + d, f: 1500 - i * 160, d: 0.04, g: 0.3, q: 3 })); };
+  api.land = () => { buzz.pulse([22]); if (!ready()) return; const t = at(); tone({ t, f: 130, to: 66, d: 0.2, g: 0.28 }); air({ t, f: 800, d: 0.05, g: 0.4, q: 1 }); };
+  api.leaf = () => { if (!ready()) return; const t = at(); air({ t, f: 2400, d: 0.2, g: 0.16, q: 0.8 }); air({ t: t + 0.2, f: 3400, d: 0.18, g: 0.13, q: 0.9 }); air({ t: t + 0.46, f: 900, d: 0.05, g: 0.24, q: 1.2 }); };
   api.chime = () => {
     buzz.pulse([26, 70, 26, 70, 60]); if (!ready()) return;
     const t = at(), bell = (d, f, g) => [[1, 2.6, 1], [2, 1.5, 0.32], [2.76, 0.9, 0.2], [5.4, 0.35, 0.08]].forEach(([m, len, k]) => tone({ t: t + d, f: f * m, d: len, g: g * k, type: 'sine' }));
-    tone({ t, f: 130, to: 66, d: 0.22, g: 0.28 }); air({ t, f: 800, d: 0.05, g: 0.4, q: 1 });
     [[0.05, 392], [0.42, 523.25], [0.79, 659.25], [1.2, 587.33], [1.75, 783.99]].forEach(([d, f], i) => bell(d, f, i === 4 ? 0.17 : 0.13));
     [[196, 0.05], [261.63, 0.05], [329.63, 0.04]].forEach(([f, g]) => tone({ t: t + 0.1, f, d: 4, a: 1.1, g, type: 'triangle' }));
     [2.1, 2.32, 2.5, 3.3, 3.46].forEach((d, i) => tone({ t: t + d, f: 2900 + (i % 3) * 380, to: 3700 - (i % 2) * 500, d: 0.09, a: 0.02, g: 0.03, pan: i < 3 ? 0.5 : -0.4 }));

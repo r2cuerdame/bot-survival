@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { mat, glow, box, soft, rod, ball, pill, ring, put, group, picture, speckle, grime, rand } from './stuff.js';
+import { mat, glow, box, soft, rod, ball, pill, ring, put, group, picture, speckle, grime, rand, aside } from './stuff.js';
+import { say } from './lang.js';
 import { makeGuard, poseGuard, makeReach } from './cast.js';
 import { W } from './layout.js';
 import { makeMood } from './mood.js';
@@ -157,6 +158,18 @@ export function makeOffice() {
   veil.frustumCulled = false; veil.renderOrder = 99; veil.castShadow = false; veil.visible = false;
   function narrow(k, x, y, t) { dial.color.copy(ivory).multiplyScalar(1 - 0.47 * k); const u = veil.material.uniforms; veil.visible = k > 0.005; u.k.value = k; u.at.value.set(x, y); u.tel.value.set((layout.phone.x + layout.phone.w * 0.55) / W * 2 - 1, 1 - (layout.phone.y + layout.phone.h * 0.4) / layout.H * 2); u.ratio.value = 1 / camera.aspect; u.time.value = t; }
 
+  const pad = aside(() => {
+    const root = group(desk, 0, 0.08, 0.36), wide = 0.36, high = 0.27, paper = '#efe5c6', body = mat('#8c2431', { roughness: 0.7 });
+    root.rotation.x = -0.2; soft(root, wide + 0.03, high + 0.03, 0.02, 0.008, body, 0, high / 2 + 0.01, -0.02); const prop = group(root, 0, high, -0.02); prop.rotation.x = 0.62; soft(prop, wide + 0.03, high + 0.02, 0.012, 0.006, body, 0, -high / 2, 0);
+    const sheet = (p, y, z) => { const o = put(p, new THREE.PlaneGeometry(wide, high), new THREE.MeshStandardMaterial({ color: '#b3a88f', roughness: 0.95 }), 0, y, z); o.castShadow = false; return o; };
+    const under = sheet(root, high / 2 + 0.01, -0.006), hinge = group(root, 0, high + 0.01, 0), top = sheet(hinge, -high / 2, 0.004), back = put(hinge, new THREE.PlaneGeometry(wide, high), mat('#d9cda9', { roughness: 0.95 }), 0, -high / 2, 0.002); back.rotation.y = PI; back.castShadow = false;
+    [-0.12, -0.04, 0.04, 0.12].forEach((x) => ring(root, 0.02, 0.004, mat('#9aa1a6', { metalness: 0.7, roughness: 0.3 }), x, high + 0.012, -0.006, 0, PI / 2));
+    const print = (o, n) => { o.material.map?.dispose(); o.material.map = picture(288, 216, (g, w, h) => { g.fillStyle = paper; g.fillRect(0, 0, w, h); g.fillStyle = '#a8323a'; g.fillRect(0, 0, w, 58); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff3dc'; g.font = '38px Jua'; g.fillText(say('근무'), w / 2, 32); g.fillStyle = '#3a2430'; g.font = '142px Jua'; g.fillText(n, w / 2, 142); }); o.material.needsUpdate = true; };
+    return { root, hinge, wide, print, top, under, at: () => new THREE.Vector3(root.position.x, desk.position.y + root.position.y + high * 0.52, root.position.z) };
+  });
+  const date = (n, next) => { pad.print(pad.top, n); pad.print(pad.under, next); flip(0); };
+  const flip = (u) => { pad.hinge.rotation.x = -(PI * 2 - 0.5) * u; };
+
   const frames = [];
   const casing = mat('#4b4853', { roughness: 0.5, metalness: 0.25 }), inner = mat('#121015', { roughness: 0.5 });
   let layout;
@@ -257,5 +270,5 @@ export function makeOffice() {
   }
   const expose = (on) => { flare.visible = on; bites.forEach((o) => { o.visible = on; }); crumbs.forEach((o) => { o.visible = on; }); if (!on) serve(); reach.root.visible = on; veil.visible = on; blinds.visible = on; };
 
-  return { scene, camera, frames, guard, build, aim, turn, narrow, dark, tell, clockGlow, morning, wallClock, mood, touch, fiddle, refill, eaten: () => eaten, deskY, pull, rap, expose, size, seat, sitter, ringing, wash, top, phone };
+  return { scene, camera, frames, guard, build, aim, turn, narrow, dark, tell, clockGlow, morning, date, flip, pad, wallClock, mood, touch, fiddle, refill, eaten: () => eaten, deskY, pull, rap, expose, size, seat, sitter, ringing, wash, top, phone };
 }
