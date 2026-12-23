@@ -16,8 +16,6 @@ canvas{display:block;width:100%;height:100%}
 #ui{position:absolute;inset:0;pointer-events:none;text-align:center}
 #ui>*{position:absolute;left:0;right:0;margin:auto}
 [hidden]{display:none!important}
-#clock{top:calc(var(--u)*18);width:calc(var(--u)*128);height:calc(var(--u)*38);line-height:calc(var(--u)*40);font-size:calc(var(--u)*27);color:#ff9f6b;background:#120b0c;border:calc(var(--u)*3) solid #3d3743;border-radius:calc(var(--u)*7);letter-spacing:.04em;text-shadow:0 0 calc(var(--u)*9) rgba(255,120,60,.75)}
-#clock.held{color:#74443a;text-shadow:none}
 #title{inset:0;background:linear-gradient(180deg,rgba(5,4,8,.9),rgba(5,4,8,.1) 26%,rgba(5,4,8,0) 60%,rgba(5,4,8,.86))}
 #title h1{position:absolute;left:0;right:0;top:calc(var(--u)*30);margin:0;font-weight:400;font-size:calc(var(--u)*50);letter-spacing:.02em;text-shadow:0 calc(var(--u)*3) calc(var(--u)*16) #000}
 #title p{position:absolute;left:0;right:0;top:calc(var(--u)*90);margin:0;font-size:calc(var(--u)*18);color:#e6dcc2;text-shadow:0 0 calc(var(--u)*6) #000,0 0 calc(var(--u)*12) #000}
@@ -26,16 +24,20 @@ canvas{display:block;width:100%;height:100%}
 #say{bottom:calc(var(--u)*36);width:calc(var(--u)*330);padding:calc(var(--u)*13) calc(var(--u)*12) calc(var(--u)*11);font-size:calc(var(--u)*21);line-height:1.35;background:rgba(8,6,10,.84);border-radius:calc(var(--u)*12);word-break:keep-all;text-wrap:balance}
 #say small{display:block;margin-top:calc(var(--u)*3);font-size:calc(var(--u)*14);color:#b3a78b}
 #tip{width:fit-content;padding:calc(var(--u)*7) calc(var(--u)*16) calc(var(--u)*5);font-size:calc(var(--u)*20);background:rgba(8,6,10,.8);border-radius:calc(var(--u)*20)}
+#wide{width:calc(var(--u)*210);height:calc(var(--u)*60);line-height:calc(var(--u)*62);font-size:calc(var(--u)*24);background:#24433d;color:#d8ffe9;border-radius:calc(var(--u)*10);box-shadow:0 calc(var(--u)*4) 0 #10231f}
+#wide.held{background:#1b332e;color:#8fb3a4}
+#here{width:fit-content;padding:calc(var(--u)*6) calc(var(--u)*14) calc(var(--u)*4);font-size:calc(var(--u)*17);background:rgba(8,6,10,.8);border-radius:calc(var(--u)*18)}
 #pow{font-size:calc(var(--u)*66);color:#ffe066;-webkit-text-stroke:calc(var(--u)*10) #2a1c2b;paint-order:stroke fill;transform:translateX(calc(var(--u)*84)) rotate(9deg)}
 #card{width:calc(var(--u)*346);padding:calc(var(--u)*18) 0 calc(var(--u)*16);background:#efe5c6;color:#3a2430;border-radius:calc(var(--u)*8);box-shadow:0 calc(var(--u)*12) calc(var(--u)*40) rgba(0,0,0,.7);word-break:keep-all}
 #card h2{margin:0;font-weight:400;font-size:calc(var(--u)*28);color:#8c2431}
 #card p{margin:calc(var(--u)*7) calc(var(--u)*18) 0;font-size:calc(var(--u)*18);color:#5d4048}
+#card p.hint{margin-top:calc(var(--u)*9);padding-top:calc(var(--u)*8);border-top:1px solid #cdbf98;color:#3a2430}
 #card p b{font-weight:400;color:#a8323a}
 #again{z-index:2}
 #shade{inset:0;background:#040307;opacity:0}
 #last{top:45%;font-size:calc(var(--u)*27);opacity:0}
-#qa{top:calc(var(--u)*122);display:flex;justify-content:center;gap:calc(var(--u)*6);width:calc(var(--u)*370);pointer-events:auto}
-#qa span{flex:1;height:calc(var(--u)*44);line-height:calc(var(--u)*45);font-size:calc(var(--u)*15);background:#24433d;color:#d8ffe9;border-radius:calc(var(--u)*7)}
+#qa{top:calc(var(--u)*122);display:flex;flex-wrap:wrap;justify-content:center;gap:calc(var(--u)*6);width:calc(var(--u)*370);pointer-events:auto}
+#qa span{flex:1 0 22%;height:calc(var(--u)*44);line-height:calc(var(--u)*45);font-size:calc(var(--u)*15);background:#24433d;color:#d8ffe9;border-radius:calc(var(--u)*7)}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
@@ -44,8 +46,9 @@ canvas{display:block;width:100%;height:100%}
 <canvas id="stage" aria-label="야간 근무"></canvas>
 <div id="blink"></div>
 <div id="ui">
-<div id="clock" hidden></div>
 <div id="tip" hidden></div>
+<div id="here" hidden>다른 화면은 여기를 눌러서 보세요</div>
+<div id="wide" hidden>전체보기</div>
 <div id="pow" hidden>뻥!</div>
 <div id="say" hidden></div>
 <div id="card" hidden></div>

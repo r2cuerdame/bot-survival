@@ -1,17 +1,17 @@
-import { createShift, random, screensFor, teamFor, RULES } from '../js/core.js';
+import { createShift, random, screensFor, teamFor, nightFor, RULES } from '../js/core.js';
 import { arrange } from '../js/layout.js';
 import { spawn } from 'node:child_process';
 import { cpus } from 'node:os';
 import { fileURLToPath } from 'node:url';
 const DT = 1 / 60, LEAST = 1.5 - 1e-9;
 const N = Number(process.argv[2] || 1000);
-const SHIFT = 3, STAGE = process.env.STAGE === 'all' ? 'all' : Number(process.env.STAGE || 0), CREW = teamFor(STAGE), has = (who) => CREW.team.includes(who);
-const CAP = Number(process.env.CAP || 1800);
+const NIGHT = Number(process.env.NIGHT || 0), SHIFT = NIGHT || 3, STAGE = process.env.STAGE === 'all' ? 'all' : Number(process.env.STAGE || 0), CREW = NIGHT ? nightFor(NIGHT) : teamFor(STAGE), has = (who) => CREW.team.includes(who);
+const CAP = Number(process.env.CAP || (Number(process.env.NIGHT) ? 400 : 1800));
 const only = process.argv[3];
 const runs = (name) => (name === 'ordinary' && !only ? N * 8 : N);
 const PART = process.env.PART?.split('/').map(Number);
 const RULE = JSON.parse(process.env.RULE || '{}');
-const SCREENS = screensFor(SHIFT), L = arrange(SCREENS.length);
+const SCREENS = screensFor(SHIFT, !NIGHT), L = arrange(SCREENS.length);
 const free = (S) => S.view === null && S.want === null && S.lock <= 0 && !S.away();
 const some = (S, p, r) => { const e = S.eyes[p].filter((i) => !S.hides(i)); return e.length ? e[Math.floor(r() * e.length)] : S.eyes[p][0]; };
 const first = (p) => SCREENS.findIndex((s) => s.place === p);
@@ -88,16 +88,19 @@ const person = (o) => (r) => {
 };
 
 const blind = (r, act, grab = () => {}) => { const work = jobs({ wait: 1, spare: 1 }, r); return (S, t) => { if (S.chance) grab(S, t); else if (!work(S, t)) act(S, t); }; };
+const CAMP = [...new Set(SCREENS.map((s) => s.place))].filter((p) => p && p !== 3);
 const BOTS = {
   careful: person({ duped: 0.25, dwell: 0.7, catch: 0.9, ear: 0.85, check: 0.02, fooled: 0.5, react: 0.6, stay: 2.6, slip: 0.05, wait: 0.9, spare: 0.1 }),
   ordinary: person({ duped: 0.5, dwell: 1.0, catch: 0.55, ear: 0.5, check: 0.05, fooled: 0.9, react: 1.0, stay: 3.0, slip: 0.35, wait: 2.0, spare: 0.5 }),
   distracted: person({ duped: 0.7, dwell: 1.3, catch: 0.35, ear: 0.2, check: 0.08, fooled: 1, react: 1.5, stay: 3.0, slip: 0.5, wait: 3.5, spare: 0.8 }),
   random: (r) => { let at = 0; const due = (t) => { if (t < at) return false; at = t + 0.12 + r() * 0.3; return true; }; return blind(r, (S, t) => { if (!due(t)) return; if (S.view === null) S.look(Math.floor(r() * S.screens.length)); else if (r() < 0.75) S.kick(); else S.back(); }, (S, t) => { if (due(t)) S.grab(); }); },
-  sweepKick: (r) => { let i = 0; return blind(r, (S) => { if (free(S)) S.look(1 + (i++ % (S.screens.length - 1))); else if (S.view !== null) S.kick(); }, masher(1 / 60)(r)); },
-  sweepMash: (r) => { let i = 0; return blind(r, (S) => { if (free(S)) S.look(1 + (i++ % (S.screens.length - 1))); else if (S.view !== null) S.kick(); }, masher(0.4)(r)); },
+  sweepKick: (r) => { let i = 0; return blind(r, (S) => { if (free(S)) S.look(1 + (i++ % (S.screens.length - 1))); else if (S.view !== null) { if (S.kick()) S.back(); } }, masher(1 / 60)(r)); },
+  sweepMash: (r) => { let i = 0; return blind(r, (S) => { if (free(S)) S.look(1 + (i++ % (S.screens.length - 1))); else if (S.view !== null) { if (S.kick()) S.back(); } }, masher(0.4)(r)); },
   doorKick: (r) => blind(r, (S) => { if (free(S)) S.look(first(3)); else if (S.view !== null) S.kick(); }, catcher(r)),
   camper: (r) => blind(r, (S) => { if (free(S)) S.look(first(3)); else if (S.view !== null && S.on(3).some((a) => a.state === 'cross')) S.kick(); }),
   camperCatch: (r) => blind(r, (S) => { if (free(S)) S.look(first(3)); else if (S.view !== null && S.on(3).some((a) => a.state === 'cross')) S.kick(); }, catcher(r)),
+  gluedKick: (r) => blind(r, (S) => { if (free(S)) S.look(first(3)); else if (S.view !== null) S.kick(); }),
+  ...Object.fromEntries(CAMP.map((p) => [`stay${p}Catch`, (r) => blind(r, (S) => { if (free(S)) S.look(first(p)); else if (S.view !== null && S.on(p).some((a) => a.state === 'cross')) S.kick(); }, catcher(r))])),
   ignoreJobs: person({ duped: 0.25, dwell: 0.7, catch: 0.9, ear: 0.85, check: 0.02, fooled: 0.5, react: 0.6, stay: 2.6, slip: 0.05, wait: 1e9, spare: 0 }),
   starer: (r) => blind(r, (S) => { const a = S.crew.find((x) => x.state === 'cross'); if (free(S) && a) S.look(some(S, a.at, r)); }),
   starerCatch: (r) => blind(r, (S) => { const a = S.crew.find((x) => x.state === 'cross'); if (free(S) && a) S.look(some(S, a.at, r)); }, catcher(r)),
@@ -105,7 +108,7 @@ const BOTS = {
 };
 
 const table = {}, raw = {};
-const all = { soon: 99, moved: 0, twice: 0, exits: 0, hidden: 0, back: 99, seen: 99, elsewhere: 0, warn: 99, stuck: 0, wait: 0, lies: 0, plain: 99, bare: 0, guised: 0, legs: 0, props: 0, lone: 0, den: 0, cat: 0, glint: 99, brief: 0, blend: 0, lizard: 0, seam: 99, short: 0, clues: 0, reals: {}, doors: {} };
+const all = { glued: 0, soon: 99, moved: 0, twice: 0, exits: 0, hidden: 0, back: 99, seen: 99, elsewhere: 0, warn: 99, stuck: 0, wait: 0, lies: 0, plain: 99, bare: 0, guised: 0, legs: 0, props: 0, lone: 0, den: 0, cat: 0, glint: 99, brief: 0, blend: 0, lizard: 0, seam: 99, short: 0, clues: 0, reals: {}, doors: {} };
 const names = Object.keys(BOTS).filter((k) => !only || only.split(',').includes(k));
 if (PART) for (const name of names) {
   const make = BOTS[name];
@@ -118,6 +121,7 @@ if (PART) for (const name of names) {
     const real = S.script.filter((e) => e.kind === 'real').length;
     const escaped = (a) => {
       const g = legs.get(a.who);
+      if (a.wait >= S.R.linger) { all.glued++; return; }
       all.exits++; all.seen = Math.min(all.seen, g.open); if (a.who === 'raccoon') { all.lone++; all.plain = Math.min(all.plain, g.plain); } if (a.who === 'leopard') { all.cat++; all.glint = Math.min(all.glint, g.plain); if (g.plain < LEAST) all.brief++; } if (a.who === 'chameleon') { all.lizard++; all.seam = Math.min(all.seam, g.plain); if (g.plain < LEAST) all.short++; } all.warn = Math.min(all.warn, t - g.latch);
       if (g.open < DT) all.hidden++;
       if (g.was) all.elsewhere++; else all.back = Math.min(all.back, t - g.back);
@@ -199,11 +203,19 @@ for (const name of names) {
 console.log(`stage ${STAGE}: ${CREW.team.join(' ')}, first out ${CREW.star || 'anyone'}`);
 console.table(table);
 console.log(`exits ${all.exits}, started and finished unseen ${all.hidden}, least time left after eyes came back ${all.back.toFixed(2)}s, least visible time on the last leg ${all.seen.toFixed(2)}s, left while the player was on another screen ${all.elsewhere}, least time from door sound to exit ${all.warn.toFixed(2)}s`);
+console.log(`left after the player stayed zoomed elsewhere for ${RULES.linger}s ${all.glued}`);
 console.log(`longest wait to see a screen ${all.wait.toFixed(2)}s, jobs started during a last leg ${all.stuck}, clues ${all.clues} false ${all.lies}, planned escapes ${JSON.stringify(all.reals)}`);
 console.log(`disguised legs ${all.guised}, changed in plain sight ${all.bare}, disguise slid ${all.props}, raccoon escapes ${all.lone}, least time a raccoon could be told apart after the door sound ${all.plain.toFixed(2)}s`);
 console.log(`leopard legs in the dark ${all.den}, escapes ${all.cat}, least time its eyes or body could be seen after the door sound ${all.glint.toFixed(2)}s, under 1.5 s ${all.brief}`);
 console.log(`chameleon legs in camouflage ${all.blend}, escapes ${all.lizard}, least time it could be told apart after the door sound ${all.seam.toFixed(2)}s, under 1.5 s ${all.short}`);
 console.log(`last chance: moved while frozen ${all.moved}, twice in one shift ${all.twice}, soonest exit after coming back ${all.soon.toFixed(2)}s`);
+if (!only && NIGHT) {
+  const [low, high] = { 1: [85, 90], 2: [77, 83], 3: [69, 75] }[NIGHT], lazy = Object.keys(table).filter((k) => /^(random|sweep|door|camper|glued|stay|nothing|starer$)/.test(k));
+  const worst = lazy.reduce((a, b) => (table[b].win > table[a].win ? b : a));
+  const checks = { careful: table.careful.win >= (NIGHT === 1 ? 99 : 95), ordinary: table.ordinary.win >= low && table.ordinary.win <= high, nothing: table.nothing.win === 0, lazy: table[worst].win <= 10, frozen: !all.moved && !all.twice && all.soon >= 3, disguise: !all.bare && !all.props && (NIGHT === 1 || all.guised > 0) && all.plain >= LEAST, seen: !all.hidden && all.back >= 3, jobs: !all.stuck && !all.lies, stuck: ['careful', 'ordinary', 'distracted'].every((k) => !table[k].stuck) };
+  const ok = Object.values(checks).every(Boolean);
+  console.log(`night ${NIGHT} ordinary ${table.ordinary.win} careful ${table.careful.win} best lazy ${worst} ${table[worst].win}`, JSON.stringify(checks)); console.log(ok ? 'SIM_PASS' : 'SIM_FAIL'); process.exit(ok ? 0 : 1);
+}
 if (!only) {
   const fair = !all.moved && !all.twice && all.soon >= 3 && all.guised > 0 && !all.bare && !all.props && all.plain >= LEAST && all.den > 0 === has('leopard') && !all.brief && all.blend > 0 === has('chameleon') && !all.short && !all.hidden && !all.stuck && !all.lies && all.back >= 3 && all.wait <= 2.02 && Object.keys(all.reals).every((k) => k === '3' || k === '4');
   const ok = fair && table.careful.win >= 90 && table.ordinary.win >= 50 && table.ordinary.win <= 65 && ['random', 'sweepKick', 'sweepMash', 'doorKick', 'camper', 'nothing', 'starer'].every((k) => table[k].win <= 5) && ['careful', 'ordinary', 'distracted'].every((k) => !table[k].stuck);

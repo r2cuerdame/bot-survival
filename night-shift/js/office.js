@@ -95,10 +95,41 @@ export function makeOffice() {
   ball(phone, 0.045, mat('#5b3b22', { roughness: 0.45 }), 0.07, 0.088, 0.245);
   nameplate(phone, '1', 0.11, 0.095, -0.09, 0.087, 0.243); nameplate(phone, '10', 0.13, 0.095, 0.195, 0.087, 0.243);
   const mug = group(desk, -1.55, 0.08, 0.98); rod(mug, 0.17, 0.15, 0.36, mat('#e2d8c2', { roughness: 0.4 }), 0, 0.18, 0); ring(mug, 0.1, 0.025, mat('#e2d8c2', { roughness: 0.4 }), -0.19, 0.18, 0); rod(mug, 0.145, 0.145, 0.02, mat('#2a1710', { roughness: 0.2 }), 0, 0.355, 0);
-  const plate = group(desk, -0.98, 0.08, 1.05); rod(plate, 0.24, 0.18, 0.03, mat('#cfc8b8')); const donut = ring(plate, 0.12, 0.06, mat('#d98094', { roughness: 0.4 }), 0, 0.07, 0, PI / 2); donut.castShadow = false;
+  const plate = group(desk, -0.98, 0.08, 1.05); rod(plate, 0.24, 0.18, 0.03, mat('#cfc8b8')); const icing = mat('#d98094', { roughness: 0.4 }), dough = mat('#e3b97c', { roughness: 0.9 }); const donut = ring(plate, 0.12, 0.06, icing, 0, 0.07, 0, PI / 2); donut.castShadow = false;
+  const bites = [0, 1].map((n) => { const g = group(plate, 0, 0.07, 0), arc = PI * 2 * (2 - n) / 3; g.rotation.set(PI / 2, 0, 0.5); put(g, new THREE.TorusGeometry(0.12, 0.06, 10, 24, arc), icing); [0, arc].forEach((a) => ball(g, 0.056, dough, Math.cos(a) * 0.12, sin(a) * 0.12, 0, 1, 1, 0.98)); g.traverse((o) => { o.castShadow = false; }); g.visible = false; return g; });
+  const crumbs = [[-0.09, 0.05], [0.03, 0.12], [0.11, 0.02], [-0.02, -0.03], [0.06, 0.07], [-0.13, 0.1]].map(([x, z], n) => { const o = ball(plate, 0.016 + (n % 3) * 0.005, n % 2 ? icing : dough, x, 0.025, z, 1, 0.7, 1); o.castShadow = false; o.visible = false; return o; });
+  const mist = picture(64, 64, (g) => { const f = g.createRadialGradient(32, 32, 2, 32, 32, 31); f.addColorStop(0, 'rgba(255,255,255,.9)'); f.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = f; g.fillRect(0, 0, 64, 64); });
+  const steam = [0, 1, 2].map(() => { const o = put(mug, new THREE.PlaneGeometry(0.2, 0.34), new THREE.MeshBasicMaterial({ map: mist, transparent: true, opacity: 0, depthWrite: false }), 0, 0.5, 0); o.castShadow = false; o.receiveShadow = false; o.visible = false; return o; });
+  let eaten = 0;
+  const touched = { mug: -9, donut: -9, phone: -9 };
+  const refill = () => { eaten = 0; touched.mug = touched.donut = touched.phone = -9; serve(); };
+  const serve = () => { donut.visible = !eaten; bites.forEach((g, n) => { g.visible = eaten === n + 1; }); crumbs.forEach((o, n) => { o.visible = n < eaten * 2; }); };
+  function touch(what, t) { if (what === 'donut') { if (eaten < 3) { eaten++; serve(); } } touched[what] = t; return eaten; }
+  function fiddle(t) {
+    const m = t - touched.mug, d = t - touched.donut, p = t - touched.phone, lift = m < 0.7 ? sin(m / 0.7 * PI) : 0, jump = p < 0.26 ? sin(p / 0.26 * PI) : 0;
+    mug.position.y = 0.08 + lift * 0.13; mug.rotation.z = -lift * 0.2;
+    steam.forEach((o, n) => { const u = (m * 0.55 + n / 3) % 1; o.visible = m < 3; o.material.opacity = m < 3 ? Math.min(1, m * 3) * Math.min(1, 3 - m) * sin(u * PI) * 0.34 : 0; o.position.set(sin(t * 3.1 + n * 2.1) * 0.05 * (1 + u), 0.44 + u * 0.42, 0.02); });
+    plate.rotation.z = d < 0.4 ? sin(d * 40) * 0.07 * (1 - d / 0.4) : 0; plate.position.y = 0.08 + (d < 0.16 ? sin(d / 0.16 * PI) * 0.05 : 0);
+    handset.position.y = 0.29 + jump * 0.08; handset.rotation.z = jump * 0.16;
+  }
   soft(desk, 1.3, 0.05, 0.42, 0.02, mat('#27252c'), 0.1, 0.1, 0.9, 0.05); for (let r = 0; r < 3; r++) for (let i = 0; i < 9; i++) soft(desk, 0.11, 0.035, 0.09, 0.012, mat(r === 1 && i === 6 ? '#8e2a2a' : '#6d6a72'), -0.42 + i * 0.13, 0.14, 0.79 + r * 0.11);
   const cable = mat('#0f0d11', { roughness: 0.7 });
   for (let i = 0; i < 5; i++) { const x = -1.6 + i * 0.8; put(scene, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(x, 1.2, -0.42), new THREE.Vector3(x + 0.2, -0.6, -0.36), new THREE.Vector3(x - 0.12, -2.4, -0.38)]), 20, 0.028, 6), cable); }
+
+  const wallClock = group(scene, 0, 0, 0), digits = document.createElement('canvas'); digits.width = 310; digits.height = 100;
+  const face = new THREE.CanvasTexture(digits); face.colorSpace = THREE.SRGBColorSpace; face.anisotropy = 4;
+  soft(wallClock, 1, 0.34, 0.3, 0.04, mat('#3d3743', { roughness: 0.55, metalness: 0.2 }), 0, 0, -0.16);
+  const plateGlass = put(wallClock, new THREE.PlaneGeometry(0.94, 0.28), new THREE.MeshBasicMaterial({ map: face, toneMapped: false }), 0, 0, 0); plateGlass.castShadow = false;
+  let told = null;
+  function tell(text) {
+    if (told === text) return;
+    told = text; const g = digits.getContext('2d');
+    g.shadowBlur = 0; g.fillStyle = '#120b0c'; g.fillRect(0, 0, 310, 100);
+    g.font = '78px Jua'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = 'rgba(255,120,60,.8)'; g.shadowBlur = 16; g.fillStyle = '#ff9f6b'; if (text) g.fillText(text, 155, 55);
+    face.needsUpdate = true;
+  }
+  tell('');
+  const clockGlow = (k) => { plateGlass.material.color.setScalar(k); };
 
   const guard = makeGuard();
   scene.add(guard.root);
@@ -129,6 +160,7 @@ export function makeOffice() {
       screen.castShadow = false;
       frames.push({ node, screen, led, u: screen.material.uniforms });
     });
+    const c = L.clock; wallClock.position.set((c.x + c.w / 2 - W / 2) / 100, (L.H / 2 - c.y - c.h / 2) / 100, 0); wallClock.scale.set(c.w / 100, c.h / 34, 1);
     desk.position.set(0, (L.H / 2 - L.base) / 100 - 0.42, 0);
   }
 
@@ -182,7 +214,6 @@ export function makeOffice() {
     wash.intensity = power.wash * live * buzz; top.intensity = power.top * (0.1 + 0.9 * live); rim.intensity = power.rim * live; ceiling.intensity = power.ceiling * live; hemi.intensity = power.hemi * (0.35 + 0.65 * live);
     alarm.intensity = k * (21 + sin(t * 2.2) * 3.5); torch.intensity = k * 26; pilot.material.emissiveIntensity = k > 0.1 && t % 1.1 < 0.55 ? 4 : 0.2;
   }
-  function spill(k) { if (k <= 0) return; top.intensity *= 1 + 2.4 * k; wash.intensity *= 1 - 0.45 * k; rim.intensity *= 1 - 0.3 * k; }
   const deskY = () => desk.position.y;
   const grab = new THREE.Vector3();
   let hand = 0;
@@ -204,7 +235,7 @@ export function makeOffice() {
     reach.root.position.set(camera.position.x + 0.3 - hit * 0.07, camera.position.y - 0.1 - (1 - up) * 0.9 + hit * 0.15, 0.5 - hit * 0.27);
     reach.root.rotation.set(-0.12 - hit * 0.42, 0, 0.36); reach.curl(0.55);
   }
-  const expose = (on) => { reach.root.visible = on; veil.visible = on; };
+  const expose = (on) => { steam.forEach((o) => { o.visible = on; }); bites.forEach((o) => { o.visible = on; }); crumbs.forEach((o) => { o.visible = on; }); if (!on) serve(); reach.root.visible = on; veil.visible = on; };
 
-  return { scene, camera, frames, guard, build, aim, turn, narrow, dark, spill, deskY, pull, rap, expose, size, seat, ringing, wash, top, phone };
+  return { scene, camera, frames, guard, build, aim, turn, narrow, dark, tell, clockGlow, wallClock, touch, fiddle, refill, eaten: () => eaten, deskY, pull, rap, expose, size, seat, ringing, wash, top, phone };
 }
