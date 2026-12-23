@@ -112,14 +112,13 @@ const zoneAt = (x, y) => {
   return Math.hypot(u - 0.5, v - 0.5) < 0.25 ? 'center' : 'background';
 };
 
-let tapped = -1e9;
 const hold = (el, tap, item = () => null) => {
   el.addEventListener('pointerdown', (e) => {
     if (press || e.button || el.disabled) return;
     if (e.target.hasPointerCapture?.(e.pointerId)) e.target.releasePointerCapture(e.pointerId);
     press = { id: e.pointerId, x: e.clientX, y: e.clientY, el, tap, item: item(), drag: false, up: e.pointerType === 'touch' ? 34 : 0 };
   });
-  el.addEventListener('click', (e) => { if (!e.detail || performance.now() - tapped > 400) tap(e); });
+  el.addEventListener('click', (e) => { if (e.detail === 0 && !press) tap(e); });
 };
 const endPress = () => { ghost?.remove(); ghost = press = null; };
 addEventListener('pointermove', (e) => {
@@ -141,7 +140,6 @@ addEventListener('pointerup', (e) => {
   if (!press || e.pointerId !== press.id) return;
   const { drag, item, el, tap } = press;
   endPress();
-  tapped = performance.now();
   if (!drag) {
     if (el.contains(document.elementFromPoint(e.clientX, e.clientY))) tap(e);
     return;
@@ -153,7 +151,6 @@ addEventListener('pointerup', (e) => {
 addEventListener('pointercancel', (e) => {
   if (!press || e.pointerId !== press.id) return;
   if (press.drag) held = near = null;
-  tapped = performance.now();
   endPress();
   show();
 });
