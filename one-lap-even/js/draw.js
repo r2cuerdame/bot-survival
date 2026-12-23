@@ -263,7 +263,7 @@ export function createStage(canvas) {
     g.save();
     g.translate(x, y);
     g.rotate(rot);
-    g.lineWidth = Math.max(1, s * 0.09);
+    g.lineWidth = Math.min(Math.max(1, s * 0.09), s * 0.18);
     g.strokeStyle = INK;
     g.fillStyle = color;
     for (let i = 0; i < n; i++) {
@@ -492,7 +492,7 @@ export function createStage(canvas) {
       const busy = (G.spikes && G.spikes.has(i) ? 0.55 : 1) * z;
       for (let j = 0; j < extra; j++) onRim(place(i + OFF + [-0.24, 0.24, 0.02][j], count), 5 * v.u * busy, (g) => {
         g.strokeStyle = LEAF;
-        g.lineWidth = 2 * v.u;
+        g.lineWidth = 2 * v.u * z;
         g.beginPath();
         g.moveTo(0, 6 * v.u);
         g.lineTo(0, 0);
@@ -850,7 +850,7 @@ export function createStage(canvas) {
         if (z < 0.02) continue;
         onRim(place(k, count), 8 * v.u * z, (g) => {
           g.strokeStyle = LEAF;
-          g.lineWidth = 3 * v.u;
+          g.lineWidth = 3 * v.u * Math.min(1, z);
           g.beginPath();
           g.moveTo(0, 9 * v.u * z);
           g.lineTo(0, 0);

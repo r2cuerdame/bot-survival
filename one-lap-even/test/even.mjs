@@ -59,7 +59,7 @@ for (const name of ['3개씩', '5개씩', '7개씩', '계속 벌이기']) for (c
   }
   const pick = (i, to, key) => pct(mid(list.flatMap((p) => p[i].grown.filter((g) => g.to === to).map((g) => lean(g[key])))));
   const top = (i, to, key) => pct(Math.max(...list.flatMap((p) => p[i].grown.filter((g) => g.to === to).map((g) => lean(g[key])))));
-  rows.push({ 봇: name, 흔들림: sd, '1→2 직전': pick(1, 2, 'was'), '2마디 원본': pick(0, 2, 'now'), '2마디 균등': pick(1, 2, 'now'), '4마디 원본': pick(0, 4, 'now'), '4마디 균등': pick(1, 4, 'now'), '4마디 균등 최대': top(1, 4, 'now'), '완주 원본': pct(mid(list.map((p) => p[0].end))), '완주 균등': pct(mid(list.map((p) => p[1].end))), '완주 원본 최대': pct(Math.max(...list.map((p) => p[0].end))), '완주 균등 최대': pct(Math.max(...list.map((p) => p[1].end))), '시간 s': Math.round(mid(list.map((p) => p[1].r.t))), 실패: mid(list.map((p) => p[1].r.g.state.stats.falls)) });
+  rows.push({ 봇: name, 흔들림: sd, '1→2 직전': pick(1, 2, 'was'), '2마디 원본': pick(0, 2, 'now'), '2마디 균등': pick(1, 2, 'now'), '4마디 원본': pick(0, 4, 'now'), '4마디 균등': pick(1, 4, 'now'), '4마디 균등 최대': top(1, 4, 'now'), '완주 원본': pct(mid(list.map((p) => p[0].end))), '완주 균등': pct(mid(list.map((p) => p[1].end))), '완주 원본 최대': pct(Math.max(...list.map((p) => p[0].end))), '완주 균등 최대': pct(Math.max(...list.map((p) => p[1].end))), '완주 때 되풀이 몫': pct(mid(list.map((p) => 1 - p[0].land.reduce((x, y) => x + y, 0) / p[1].land.reduce((x, y) => x + y, 0)))), '시간 s': Math.round(mid(list.map((p) => p[1].r.t))), 실패: mid(list.map((p) => p[1].r.g.state.stats.falls)) });
 }
 ok(same === total, `same input, same game: ${same}/${total} runs give identical taps, clears, falls, drops and times (${events} events)`);
 ok(shape && live === 0, `every growth repeats the old lap, live thorns at growth ${live}`);

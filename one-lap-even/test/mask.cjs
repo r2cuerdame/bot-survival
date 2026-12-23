@@ -12,11 +12,12 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javasc
   const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio'] });
   const p = await b.newPage();
   await p.goto(`http://127.0.0.1:${srv.address().port}/blank`);
-  const rows = await p.evaluate(async () => {
-    const base = '/one-lap-even/js/';
+  const ver = process.argv[2] || 'one-lap-even';
+  const rows = await p.evaluate(async (ver) => {
+    const base = `/${ver}/js/`;
     const { createGame } = await import(base + 'core.js');
     const { bake, createMusic } = await import(base + 'music.js');
-    const { brain, BOTS, rng } = await import('/one-lap-even/test/bots.mjs');
+    const { brain, BOTS, rng } = await import(`/${ver}/test/bots.mjs`);
     const { createAudio, tap, hit } = await import('/shared-audio/js/index.js');
     const bank = await bake(), SR = 44100, SEC = 78;
     const mute = bank.hat.constructor && new OfflineAudioContext(1, 1, SR).createBuffer(1, 1, SR);
@@ -77,7 +78,8 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javasc
       cmp('킥 / 나머지 음악', kick, rest, beats, 40, 120), cmp('클랩 / 나머지 음악', clap, rest, backs, 1000, 4000),
       cmp('심는 점프 / 음악 전체', press, bed, all.log.taps, 1000, 4000), cmp('넘는 점프 / 음악 전체', press, bed, all.log.hits, 1000, 4000),
     ], top, end: all.end };
-  });
+  }, ver);
+  console.log(ver);
   console.table(rows.rows);
   console.log('peak after limiter', rows.top.toFixed(3), 'run', rows.end.toFixed(1), 's');
   await b.close(); srv.close();
