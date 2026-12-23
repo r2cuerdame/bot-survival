@@ -11,7 +11,7 @@ export const BOXES = {
   ],
   fall: { last: 1.15, lag: [0.3, 0.16, 0.08, 0], time: [0.3, 0.5, 0.6, 0.62], hop: [0, 0.1, 0.22, 0.3] },
   drop: 0.34, late: 0.17,
-  lift: { come: 0.12, go: 0.9, high: 0.22, stand: [0.5, 0, 0.98], pile: [0.06, 0, 0.66], linger: 0.9, leave: 0.6 },
+  lift: { come: 0.12, go: 0.9, high: 0.22, stand: [0.3, 0, 0.42], pile: [0.1, 0, 0.52], aside: [0.85, 0, 0.28], near: 0.66, clear: 0.4, linger: 0.9, leave: 0.6 },
   shake: 0.5
 };
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
@@ -84,9 +84,11 @@ export function makeLoose(scene, list) {
   };
 }
 // where the sheep stands and how it bends for the carton it is on
-export function toil(loose, hand, out) {
+export function toil(loose, hand, out, others = []) {
   const b = hand.work ? loose.busy(hand.u) : null, k = b ? b.k : 0, near = b ? ease((k - 0.25) / 0.45) * (1 - ease((k - 0.86) / 0.14)) : 0;
-  out.lerp(W.set(...BOXES.lift.stand).lerp(V.set(...BOXES.lift.pile), near), hand.k);
+  W.set(...BOXES.lift.stand).lerp(V.set(...BOXES.lift.pile), near);
+  const close = others.reduce((n, o) => Math.min(n, Math.hypot(o.x - W.x, o.z - W.z)), 9), away = ease((BOXES.lift.near - close) / (BOXES.lift.near - BOXES.lift.clear));
+  out.lerp(W.lerp(V.set(...BOXES.lift.aside), away), hand.k);
   if (!b) return { stoop: 0, high: 0, step: 0, at: null };
   return { stoop: sin(clamp(k / 0.42) * PI), high: clamp((b.at.y - 0.2) / 1.1), step: k > 0.25 && k < 0.7 || k > 0.86 ? 1 : 0, at: b.at };
 }

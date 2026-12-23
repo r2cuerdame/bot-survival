@@ -69,6 +69,14 @@ let browser;
       await quiet(); await put(1, 'rabbit', 'cross', 0); await zoom(1); const b = await read(); await at(...await zone('hall', 'boxes')); await until((q) => q.nudge?.t > 0.9); await snap('out'); const r = await rect('big'); await at(r.x + r.w * 0.5, r.y + r.h * 0.3); const s = await until((q) => q.kicks > b.kicks || q.wrong > b.wrong); ok.kicked = s.kicks === b.kicks + 1; await p.waitForTimeout(1200); await away();
       const over = await p.evaluate(async () => { const { shift: s } = window.__p.state(); return s.wrong; }); ok.clean = over === b.wrong;
     },
+    async sheepbox() {
+      const lit = () => p.evaluate(() => { const s = window.__p.state().shift; s.night.splice(0, 99); s.fold = s.night; }), press = async (x, y) => { const b = await read(); await at(x, y); await p.waitForTimeout(500); const q = await read(); return q.used.prod > b.used.prod ? 'box' : q.kicks > b.kicks ? 'kick' : q.wrong > b.wrong ? 'wrong' : ''; };
+      const seat = async (who, q) => { await quiet(); await lit(); await p.evaluate(() => { const s = window.__p.state().shift; s.rests = {}; s.nudge = null; s.cams.forEach((c) => { c.dark = 0; }); }); await put(1, who, who === 'sheep' ? 'mop' : 'cross'); await p.evaluate(([who, q]) => { const s = window.__p.state().shift, a = s.crew.find((x) => x.who === who); a.p = q; a.stops = [{ p: q, hold: 1e9 }]; a.stage = 0; if (who === 'sheep') a.stun = 99; }, [who, q]); await zoom(1); }, got = {};
+      const rest = async () => { await p.waitForTimeout(3400); await away(); };
+      for (const who of ['sheep', 'rabbit']) { await seat(who, 0.58); info.lit = !(await read()).gloom[1]; await snap(`box-${who}`); got[who] = await press(...await zone('hall', 'boxes')); await rest(); }
+      await seat('sheep', 0.86); got.plain = await press(...await spot('sheep')); await rest();
+      info.sheepbox = got; ok.sheepbox = info.lit && got.sheep === 'box' && got.rabbit === 'kick' && got.plain === 'wrong';
+    },
     async lamp() {
       await quiet(); await put(1, 'raccoon'); await zoom(1); const r = await rect('lamp'); await send('touchStart', [{ x: r.x + r.w / 2, y: r.y + r.h / 2 }]); let s = await until((q) => q.lamp); ok.lampOnly = !s.scan; await p.waitForTimeout(700); await snap('lamp'); await send('touchEnd', []); s = await until((q) => !q.lamp); ok.lampTried = s.tried.lamp === 1; await at(...await spot('raccoon')); s = await until((q) => q.crew.some((a) => a.state === 'kicked')); ok.lampKick = true; await p.waitForTimeout(1200); await away();
     },

@@ -132,7 +132,7 @@ const dawn = makeDawn(office);
 const lurker = aside(() => makeLurker());
 const lump = aside(() => makeLump());
 const puff = SENSES.on ? aside(() => makePuff()) : null;
-const spill = makeSpill();
+const spill = makeSpill(), heap = aside(() => makeLump()), folk = (set, i) => shift.crew.filter((a) => a.at === i && a.who !== 'sheep' && ['cross', 'back'].includes(a.state)).map((a) => set.place(a.p, new THREE.Vector3()));
 const camo = makeCamo(renderer);
 let veiled = null;
 const costumes = {};
@@ -415,15 +415,15 @@ function seatAnimal(i, a, t) {
   const hand = set.pokes?.loose ? spill.hand(shift, a.who, CAMS[i]) : null;
   const jump = shift.nudge?.cam === i && !waiting && a.state !== 'kicked' ? startle(shift.nudge, a.who) : null, bare = jump?.kind === 'out' && jump.bare;
   if (!bare && !set.crawl && (waiting || ['cross', 'back', 'mop'].includes(a.state)) && (waiting ? bows[a.who]?.k ?? 0 : tuckAt(i, a, true)) > GLOOM.lump.until) {
-    const p = waiting ? a.hitAt : a.p, walking = !waiting && ((a.leaving && !(a.halt > 0)) || (a.move && !a.move.jump));
-    if (lump.root.parent !== set.scene) set.scene.add(lump.root);
-    set.place(p, lump.root.position); const off = a.guise && nookAt(i, a, p); if (off) lump.root.position.add(X.set(...off));
-    const job = hand && toil(set.pokes.loose, hand, lump.root.position);
-    if (root.parent !== set.scene) set.scene.add(root); root.position.copy(lump.root.position);
-    lump.body.rotation.z = waiting ? 0 : walking ? Math.sin(t * 5) * GLOOM.lump.waddle : Math.sin(twitch(a, t) * Math.PI) * GLOOM.nod;
-    if (SENSES.on) cloak(set, jump);
-    if (job) { if (job.step) lump.body.rotation.z = Math.sin(t * 9) * GLOOM.lump.waddle; if (job.at && !jump) { lump.root.rotation.y = Math.atan2(job.at.x - lump.root.position.x, job.at.z - lump.root.position.z); lump.body.rotation.x = 0.42 * job.stoop; } }
-    lump.root.visible = true; return;
+    const pile = a.who === 'sheep' ? heap : lump, p = waiting ? a.hitAt : a.p, walking = !waiting && ((a.leaving && !(a.halt > 0)) || (a.move && !a.move.jump));
+    if (pile.root.parent !== set.scene) set.scene.add(pile.root);
+    set.place(p, pile.root.position); const off = a.guise && nookAt(i, a, p); if (off) pile.root.position.add(X.set(...off));
+    const job = hand && toil(set.pokes.loose, hand, pile.root.position, folk(set, i));
+    if (root.parent !== set.scene) set.scene.add(root); root.position.copy(pile.root.position);
+    pile.body.rotation.z = waiting ? 0 : walking ? Math.sin(t * 5) * GLOOM.lump.waddle : Math.sin(twitch(a, t) * Math.PI) * GLOOM.nod;
+    if (SENSES.on) cloak(set, jump, pile);
+    if (job) { if (job.step) pile.body.rotation.z = Math.sin(t * 9) * GLOOM.lump.waddle; if (job.at && !jump) { pile.root.rotation.y = Math.atan2(job.at.x - pile.root.position.x, job.at.z - pile.root.position.z); pile.body.rotation.x = 0.42 * job.stoop; } }
+    pile.root.visible = true; return;
   }
   const caught = waiting && shift.nudge?.cam === i && shift.nudge.acts?.[a.who] === 'out' && shift.nudge.t < SENSES.lag + SENSES.out.up + SENSES.out.stay;
   if (!bare && !caught && a.guise && a.who === 'raccoon' && (waiting || a.state === 'cross')) {
@@ -469,7 +469,7 @@ function seatAnimal(i, a, t) {
     return;
   }
   set.place(a.p, root.position);
-  const job = hand && !bare ? toil(set.pokes.loose, hand, root.position) : null;
+  const job = hand && !bare ? toil(set.pokes.loose, hand, root.position, folk(set, i)) : null;
   const walking = a.state === 'gone' || (a.leaving && !(a.halt > 0)) || (a.move && !a.move.jump);
   const still = ['cross', 'back'].includes(a.state) && !walking;
   const cold = shift.crew.includes(a) && shift.frozen(a), dart = a.ice?.step === 'rush';
@@ -505,10 +505,10 @@ function seatAnimal(i, a, t) {
   }
 }
 
-function cloak(set, jump) {
-  const e = set.camera.position, o = lump.root.position, s = GLOOM.lump.size, rise = jump?.kind === 'out' ? 0.2 + 0.8 * jump.rise : 1, tall = (jump?.tall ?? 1) * rise, wide = (jump?.wide ?? 1) * (1 + (1 - rise) * 0.35);
-  lump.root.scale.set(s * wide, s * tall, s * wide); lump.root.rotation.set(0, Math.atan2(e.x - o.x, e.z - o.z), 0); lump.body.rotation.x = jump?.bow || 0;
-  if (jump?.kind !== 'sneeze') { lump.root.rotation.y = 0; return; }
+function cloak(set, jump, pile = lump) {
+  const e = set.camera.position, o = pile.root.position, s = GLOOM.lump.size, rise = jump?.kind === 'out' ? 0.2 + 0.8 * jump.rise : 1, tall = (jump?.tall ?? 1) * rise, wide = (jump?.wide ?? 1) * (1 + (1 - rise) * 0.35);
+  pile.root.scale.set(s * wide, s * tall, s * wide); pile.root.rotation.set(0, Math.atan2(e.x - o.x, e.z - o.z), 0); pile.body.rotation.x = jump?.bow || 0;
+  if (jump?.kind !== 'sneeze') { pile.root.rotation.y = 0; return; }
   if (puff.root.parent !== set.scene) set.scene.add(puff.root);
   puff.look(jump.puff, o, e);
 }
@@ -555,7 +555,7 @@ function renderFeed(screen, rt) {
   const set = viewAt(screen), i = placeOf(screen);
   Object.values(cast).forEach((m) => { if (m.root.parent === set.scene) m.root.visible = false; });
   if (costumes[set.id]) costumes[set.id].root.visible = false;
-  lurker.root.visible = lump.root.visible = false; veiled = null; if (puff) puff.root.visible = false;
+  lurker.root.visible = lump.root.visible = heap.root.visible = false; veiled = null; if (puff) puff.root.visible = false;
   if (set.pokes) { const n = mode === 'play' && shift.nudge?.cam === i ? shift.nudge : null; set.pokes.pose(n?.prop, n?.t ?? 9); set.pokes.tape(!!shift.R.senses?.prop, mode === 'play' ? shift.rests : null, denied && { prop: denied.prop, t: clock - denied.at }); if (BOXES.on) set.pokes.spill(spill, !!shift.R.senses?.prop); }
   let open = 0;
   const c = mode === 'play' ? shift.chance : null;
@@ -610,7 +610,7 @@ function renderWatcher(i, rehearse) {
   const set = viewAt(i), who = WATCHERS[i % 4], m = cast[who];
   Object.values(cast).forEach((x) => { if (x.root.parent === set.scene || x.root.parent === set.camera) x.root.visible = false; });
   if (costumes[set.id]) costumes[set.id].root.visible = false;
-  lurker.root.visible = lump.root.visible = boot.visible = false;
+  lurker.root.visible = lump.root.visible = heap.root.visible = boot.visible = false;
   set.camera.add(m.root);
   m.root.visible = true; m.root.scale.setScalar(1); m.root.rotation.set(0, 0, 0);
   m.root.position.set(0, who === 'giraffe' ? -1.82 : who === 'rabbit' ? -1.28 : -1.1, -1.12);
@@ -792,14 +792,15 @@ function hud() {
 }
 
 const spotted = new THREE.Vector3();
-function plainAt(p) {
+function plainAt(p, prop) {
   const i = placeOf(shift.view), set = viewAt(shift.view), n = shift.nudge;
   return shift.crew.some((a) => {
     if (a.at !== i || a.guise || !['cross', 'back', 'mop'].includes(a.state)) return false;
     const out = n?.cam === i && n.acts[a.who] === 'out' && n.t > SENSES.lag && a.stun > 0;
     if (murkAt(i) > 0 && !out && !a.ice) return false;
+    if (a.who === 'sheep' && !shift.lift && murkAt(i) <= 0 && prop === BOXES.prop && shift.props?.boxes === 'up') return false;
     const far = SENSES.come[set.id], at = out && far && a.p < far[0] ? far[1] : a.p;
-    set.place(at, spotted); const low = spotted.clone().project(set.camera); spotted.y += 1.5; spotted.project(set.camera);
+    set.place(at, spotted); const hand = set.pokes?.loose && spill.hand(shift, a.who, CAMS[i]); if (hand) toil(set.pokes.loose, hand, spotted, folk(set, i)); const low = spotted.clone().project(set.camera); spotted.y += 1.5; spotted.project(set.camera);
     const u = (p.x - L.big.x) / L.big.w * 2 - 1, v = 1 - (p.y - L.big.y) / L.big.h * 2, wide = Math.abs(spotted.y - low.y) * 0.3;
     return Math.abs(u - spotted.x) < wide && v > low.y - 0.04 && v < spotted.y + 0.04;
   });
@@ -817,7 +818,7 @@ function spotOf(p) {
     if ((shift.view !== null || (!j && shift.want === null)) && over(L.ear, p, 5)) return 'listen';
     if (shift.view !== null && !over(L.big, p, 8)) return shift.R.lamp && over(L.lamp, p, 5) ? 'lamp' : over(L.third, p, 5) ? 'wide' : '';
     const prop = shift.R.senses.prop && shift.view !== null && screens[shift.view].eye !== 'B' && propAt(CAMS[placeOf(shift.view)], (p.x - L.big.x) / L.big.w, (p.y - L.big.y) / L.big.h, shift.nudge?.fell && shift.nudge.t < 1.2 ? null : shift.props);
-    if (prop && !shift.broken(shift.view) && !plainAt(p)) return `prop ${prop}`;
+    if (prop && !shift.broken(shift.view) && !plainAt(p, prop)) return `prop ${prop}`;
   }
   if (shift.view !== null) return over(L.big, p, 8) ? 'big' : shift.R.lamp && over(L.lamp, p, 8) ? 'lamp' : over(shift.R.lamp ? L.half : L.wide, p, 8) ? 'wide' : '';
   if (shift.R.ice && !j && shift.want !== null && over(L.lamp, p, 8)) return 'lamp';
