@@ -4,14 +4,12 @@ export const FACE = { x: 270, y: 222, r: 58 };
 export const BELL = { dx: 85, y: 227, r: 25 };
 export const BOB = { orbit: 80, r: 20 };
 export const ROOF = [[270, 130], [364, 190], [364, 202], [176, 202], [176, 190]];
-export const OPEN_TIME = 25;
 const CATCH = 0.6;
 const CATCH_SPEED = 1.6;
 const SWING = { 1: 0.5, 2: 0.6, 3: 0.6 };
 const PERIOD = { 1: 2.8, 2: 2.4, 3: 2 };
 const SWAT = 380;
 const SWAT_GAP = 0.15;
-const BELL_HP = 3;
 
 function place(bo, w) {
   bo.bob.x = FACE.x + Math.sin(bo.swing) * BOB.orbit;
@@ -19,7 +17,6 @@ function place(bo, w) {
   bo.bob.spin.w = -w;
 }
 
-const YARD = { phaseHp: [0, 5, 2, 3], bellHp: BELL_HP, bob: BOB.r, open: OPEN_TIME, catches: [-CATCH, CATCH] };
 export const TOWER_CHIME = {
   phaseHp: [0, 9, 3, 6], bellHp: 9, bob: BOB.r, open: 60, catches: [CATCH, CATCH],
   throws: { bell: [925, -450], face: [775, -150], bob: [775, -100] },
@@ -96,5 +93,4 @@ const chime = (cfg) => ({
   },
 });
 
-export const CHIME = chime(YARD);
-export const CHIME_TOWER = chime(TOWER_CHIME);
+export const CHIME = chime(TOWER_CHIME);

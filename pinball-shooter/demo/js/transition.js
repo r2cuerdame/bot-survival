@@ -1,4 +1,5 @@
 import { emit } from './physics.js';
+import { PLUNGER } from './table.js';
 
 export const SCOOP = { id: 'KS', x: 60, y: 640, r: 13 };
 const CATCH_WAIT = 20;
@@ -28,6 +29,10 @@ function onLift(sim) {
   return !!car && car.hold && car.inside && car.mode === 'board' && Math.hypot(b.vx, b.vy) < 40;
 }
 
+function onPlunger(b) {
+  return b.mode === 'lane' && b.y > PLUNGER.rest - 12 && Math.abs(b.vy) < 40;
+}
+
 function tryCatch(sim, tr) {
   const b = sim.ball;
   if (b.mode === 'field' && onLift(sim)) {
@@ -44,7 +49,7 @@ function tryCatch(sim, tr) {
     emit(sim, 'scoop.catch', 'KS');
     return true;
   }
-  if (b.mode === 'drained' || b.mode === 'lane') {
+  if (b.mode === 'drained' || onPlunger(b)) {
     tr.empty = true;
     return true;
   }

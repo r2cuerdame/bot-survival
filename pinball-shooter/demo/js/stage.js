@@ -1,5 +1,5 @@
 import { emit, mountSet } from './physics.js';
-import { SETS, PLAY_SETS } from './sets.js';
+import { SETS } from './sets.js';
 import { createTurntable, startTurntable, tickTurntable } from './turntable.js';
 import { createHand, startHand, tickHand, handOff, LOFT_DIAL } from './clock-hand.js';
 import { createDolls, startDolls, tickDolls, dollsCleared, dollsOff } from './dolls.js';
@@ -19,7 +19,6 @@ const CENTERS = [
   { start: startTurntable, tick: tickTurntable, cleared: (tt) => !tt.turning && tt.cards.every((c) => c.down) },
   { start: startHand, tick: tickHand, cleared: (hd) => hd.done && hd.z <= 0 },
 ];
-CENTERS.push(CENTERS[1]);
 const isTower = (st) => !!SETS[st.set].tower;
 
 export function applySet(sim, n) {
@@ -84,7 +83,7 @@ export function attachStage(sim, set = 0) {
     pc.target = tg;
     sim.targets.push(tg);
   }
-  st.tables = [createTurntable(sim, st), createHand(sim, st), createHand(sim, st, LOFT_DIAL)];
+  st.tables = [createTurntable(sim, st), createHand(sim, st, LOFT_DIAL)];
   st.bosses = KINDS.map((kind) => createBoss(sim, st, kind));
   st.dolls = createDolls(sim, st);
   st.trans = createTransition();
@@ -152,7 +151,6 @@ export function jumpTo(sim, state, phase = 1) {
     o.target.solid = false;
   }
   handOff(st.tables[1]);
-  handOff(st.tables[2]);
   dollsOff(st.dolls);
   for (const bo of st.bosses) {
     bossTargetsOff(bo);
@@ -281,7 +279,7 @@ function tickStage(sim, dt) {
     startExit(sim);
   }
   const done = tickTransition(sim, st.trans, () => {
-    applySet(sim, (st.set + 1) % PLAY_SETS);
+    applySet(sim, (st.set + 1) % SETS.length);
     st.drum = 0;
     st.tableShow = 0;
     st.gauge = 0;

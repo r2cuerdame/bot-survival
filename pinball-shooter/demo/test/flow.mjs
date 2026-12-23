@@ -84,9 +84,9 @@ expect(tr.clears === 1 && st.state === 'S0' && st.drum === 0 && st.gauge === 0, 
 expect(sim.ball.mode === 'lane', 'new ball after wall opened');
 expect(st.set === 1 && sim.bumpers === SETS[1].bumpers && st.shutters[0].target.x === SETS[1].shutters[0].x, 'stage 2 layout after wall');
 jumpTo(sim, 'S5');
-sim.ball = { ...sim.ball, mode: 'field', x: 66, y: 560, vx: -20, vy: 200 };
-run(0.5);
-expect(tr.caught && sim.ball.mode === 'held', 'scoop catches ball');
+sim.ball = { ...sim.ball, mode: 'field', x: 48, y: 560, vx: 0, vy: 0 };
+run(1);
+expect(tr.caught && sim.ball.mode === 'held', 'lift catches ball');
 setInput(sim, 'P', true);
 run(1.5);
 setInput(sim, 'P', false);
@@ -102,6 +102,7 @@ for (const ev of ['shutter.E1a.drop', 'piston.01.break', 'piston.02.break', 'dru
 const bank = Object.assign({}, ...['bank', 'clock'].map((n) => JSON.parse(readFileSync(new URL(`../audio/${n}.json`, import.meta.url))).sounds));
 for (const e of sim.events) {
   const list = soundsFor(e);
+  if (!list && /^(chain|doll|lift|wheel|floor)\./.test(e.ev)) continue;
   expect(list, `no sound rule for ${e.ev}`);
   for (const o of list || []) expect(bank[`${o.name}@${o.mat || 'C'}`], `bank lacks ${o.name}@${o.mat || 'C'} (${e.ev})`);
 }

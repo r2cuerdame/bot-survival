@@ -26,7 +26,7 @@ export const TOWER = {
 };
 
 const CAR = { up: TOWER.floor.L[1] - 3, down: TOWER.shaft.doorBottom, tilt: 6, speed: 230, slow: 160, wait: 0.12, stay: 0.8, throws: [[430, -383], [1000, -400], [300, -550], [400, -400], [430, -383]] };
-const FOLD = { speed: 0.8, wedge: 0.6, patience: 0.5, back: 0.35 };
+const FOLD = { speed: 0.8, wedge: 0.6, patience: 0.5, back: 0.35, pinch: 0.5, yield: 6 };
 
 function buildCar() {
   const S = TOWER.shaft;
@@ -179,6 +179,14 @@ function inWedge(fl, b) {
   return fl.leaves.some(near);
 }
 
+function pinched(fl, b) {
+  const walls = [TOWER.shaft.x1, TOWER.stairs.x0];
+  return fl.leaves.some((l, i) => {
+    const gap = Math.abs(b.x - walls[i]) - b.r;
+    return gap < FOLD.pinch && targetContact(l.target, b).depth > -FOLD.pinch;
+  });
+}
+
 function inGap(fl, b) {
   const [a, c] = fl.leaves.map((l) => l.target.poly);
   const tipL = a[1], tipR = c[2];
@@ -196,9 +204,11 @@ function tickFloor(sim, fl, dt, clear) {
   fl.held = moving && inWedge(fl, b);
   if (!fl.held) fl.heldAt = sim.t;
   else if (fl.want && sim.t - fl.heldAt > FOLD.patience) fl.backUntil = sim.t + FOLD.back;
+  const pinch = fl.held && fl.want && pinched(fl, b);
+  if (pinch) fl.backUntil = sim.t + FOLD.back;
   const back = fl.want && sim.t < fl.backUntil && fl.open > 0;
   const dir = back ? -1 : moving && !fl.want && inGap(fl, b) ? 1 : Math.sign(fl.want - fl.open);
-  fl.w = !dir || (fl.held && !back) ? 0 : dir * FOLD.speed;
+  fl.w = !dir || (fl.held && !back) ? 0 : dir * FOLD.speed * (pinch ? FOLD.yield : 1);
   if (dir) {
     const was = fl.open;
     fl.open = Math.max(0, Math.min(1, fl.open + fl.w * dt));

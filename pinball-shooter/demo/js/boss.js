@@ -1,11 +1,11 @@
 import { emit } from './physics.js';
 import { FORK } from './boss-fork.js';
-import { CHIME, CHIME_TOWER } from './boss-chime.js';
+import { CHIME } from './boss-chime.js';
 
 export { VANE_HALF, CORE_R, COVER_HW } from './boss-fork.js';
 export const BOSS = { id: 'B1', x: 270, y: 230 };
 export const VENT = { x: 270, y: 420 };
-export const KINDS = [FORK, CHIME, CHIME_TOWER];
+export const KINDS = [FORK, CHIME];
 const VENT_TIME = 1;
 const HATCH_TIME = 0.4;
 const LIFT_TIME = 1.6;

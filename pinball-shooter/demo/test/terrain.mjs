@@ -54,7 +54,7 @@ function tally(sim) {
 }
 
 function rain(seed) {
-  const r = rng(seed), sim = createSim({ set: 2 }), m = { slow: 0, since: 0 };
+  const r = rng(seed), sim = createSim({ set: 1 }), m = { slow: 0, since: 0 };
   let next = 0, fold = 1 + r() * 4;
   sim.holdBall = true;
   for (let i = 0; i < SEC / STEP; i++) {
@@ -85,9 +85,9 @@ function rain(seed) {
 }
 
 function soak(seed) {
-  const r = rng(seed), sim = createSim({ set: 2 });
+  const r = rng(seed), sim = createSim({ set: 1 });
   if (MODE === 'stage') {
-    attachStage(sim, 2);
+    attachStage(sim, 1);
     const from = ['S1', 'S2', 'S3', 'S4', 'S4', 'S4'][seed % 6];
     jumpTo(sim, from, from === 'S4' ? (seed % 6) - 2 : 1);
   }
@@ -104,13 +104,13 @@ function swap() {
   const key = (s) => [s.ax, s.ay, s.bx, s.by].map((v) => v.toFixed(3)).join();
   const sim = createSim({ set: 0 });
   const before = sim.set.segments;
-  mountSet(sim, 2);
+  mountSet(sim, 1);
   const after = sim.set.segments;
   const old = new Set(before.filter((s) => !s.fixed).map(key));
   const same = after.filter((s) => !s.fixed && old.has(key(s))).map((s) => s.id);
   const targets = sim.targets.length;
   mountSet(sim, 0);
-  if (same.length || sim.targets.length || !targets || SETS.length !== 3) fails.push({ kind: 'swap', same, left: sim.targets.length });
+  if (same.length || sim.targets.length || !targets || SETS.length !== 2) fails.push({ kind: 'swap', same, left: sim.targets.length });
   console.log(JSON.stringify({ before: before.map((s) => s.id), after: after.map((s) => s.id), fixed: after.filter((s) => s.fixed).map((s) => s.id), same }));
 }
 

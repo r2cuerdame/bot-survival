@@ -55,12 +55,6 @@ export const SETS = [
     shutters: shutters([[170, 200], [270, 170], [370, 200]]),
     pistons: pistons([[180, 260], [360, 260]]),
   }),
-  arched({
-    name: 'yard-clock',
-    bumpers: bumpers([[110, 470], [430, 560], [200, 610]]),
-    shutters: shutters([[140, 250], [270, 200], [400, 250]]),
-    pistons: pistons([[150, 215], [380, 290]]),
-  }),
   {
     name: 'tower',
     arch: null,
@@ -92,5 +86,3 @@ export const SETS = [
     tower: true,
   },
 ];
-
-export const PLAY_SETS = 2;
