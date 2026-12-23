@@ -10,7 +10,7 @@ export const TOWER = {
   guide: guideRail,
   roof: [[22, 190], [110, 84], [270, 36], [430, 84], [518, 190]],
   shaft: { x0: 22, x1: 66, doorTop: 460, doorBottom: 590, base: 605, pad: [[22, 420], [25, 440], [25, 612]] },
-  floor: { L: [74, 297], R: [422, 336], thick: 8, hang: Math.PI / 2 - 0.02 },
+  floor: { L: [74, 297], R: [422, 336], thick: 8, hang: Math.PI / 2, bevel: 1 },
   stairs: {
     x0: 430, wallEnd: 522,
     steps: [[[518, 376], [466, 392]], [[430, 430], [482, 446]], [[518, 484], [466, 500]]],
@@ -161,7 +161,7 @@ function buildFloor() {
       const ux = lf.s * Math.cos(a), uy = lf.s * Math.sin(a);
       const nx = -lf.s * uy * F.thick, ny = lf.s * ux * F.thick;
       const q = [lf.p[0] + ux * len, lf.p[1] + uy * len];
-      const poly = [lf.p, q, [q[0] + nx, q[1] + ny], [lf.p[0] + nx, lf.p[1] + ny]];
+      const poly = [lf.p, q, [q[0] + nx, q[1] + ny], [lf.p[0] + nx + ux * F.bevel, lf.p[1] + ny + uy * F.bevel]];
       lf.target.poly = lf.s > 0 ? poly : poly.reverse();
       lf.spin.w = lf.s * full * fl.w * (F.hang / (Math.PI / 2));
     }
