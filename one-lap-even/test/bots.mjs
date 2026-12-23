@@ -46,9 +46,9 @@ export function brain(bot, r) {
   };
 }
 
-export function run(bot, { sd = 0, seed = 1, limit = 1200, shift = null, watch = null, retry = true } = {}) {
+export function run(bot, { sd = 0, seed = 1, limit = 1200, shift = null, watch = null, retry = true, make = createGame } = {}) {
   const { r, gauss } = rng(seed);
-  const g = createGame();
+  const g = make();
   g.start(1);
   const think = brain(bot, r);
   const seen = new Map();

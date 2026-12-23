@@ -70,11 +70,11 @@ export function createGame() {
     const heaps = g.pile.map((n, i) => (n ? i : -1)).filter((i) => i >= 0);
     g.rounds.push({ n: p.n, t: p.at, bars: g.bars });
     g.stats.best = Math.max(g.stats.best, p.n);
-    g.land = g.land.map((n, i) => n + g.pile[i]);
+    const old = g.land.map((n, i) => n + g.pile[i]);
     g.total = p.total;
     g.bars = p.bars;
     g.mood = p.mood;
-    while (g.land.length < slots()) g.land.push(0);
+    g.land = Array.from({ length: slots() }, (_, i) => old[i % old.length]);
     g.pile = new Array(slots()).fill(0);
     g.t0 = p.at;
     g.s0 = p.slot;

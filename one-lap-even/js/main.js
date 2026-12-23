@@ -350,7 +350,7 @@ function frame() {
     const st = s.stats;
     const e = Math.min(1, q / 0.6);
     stage.word('내 행성', mid, Math.max(H * 0.11, 78), Math.min(W * 0.15, 60), PAPER, { scale: Math.min(1, q * 4) });
-    stage.word('울퉁불퉁한 만큼 네가 뛴 자리', mid, Math.max(H * 0.195, 124), Math.min(W * 0.052, 21), SUN, { alpha: e });
+    stage.word('네가 뛴 자리가 커질 때마다 되풀이됐어', mid, Math.max(H * 0.195, 124), Math.min(W * 0.052, 21), SUN, { alpha: e });
     const y = H * 0.8;
     const n = Math.min(W * 0.115, 46);
     [[clock(view.took * e), '걸린 시간', PAPER], [String(Math.round(st.best * e)), '한 번에 정리', SUN], [String(Math.round(st.falls * e)), '무너진 횟수', CORAL]].forEach(([big, small, color], i) => {

@@ -88,8 +88,22 @@ for (const [ms, live] of [[84, true], [-84, true], [86, false], [-86, false]]) {
   ok(drops.every((d) => d.slot % BAR === 0), 'every drop starts at the first slot of a bar');
   ok(drops.every((d, i) => !i || drops[i - 1].land.every((n, j) => d.land[j] >= n)), 'old ground keeps its slot when the ring grows');
   const grew = drops.filter((d, i) => d.bars > (i ? drops[i - 1].bars : 1));
-  ok(grew.map((d) => d.bars).join() === '2,4' && grew.every((d, i) => d.land.slice(d.bars * 4).every((n) => n === 0)), 'rings go 1, 2, 4 bars and new ground is flat');
+  ok(grew.map((d) => d.bars).join() === '2,4' && grew.every((d) => d.land.every((n, j) => n === d.land[j % (d.bars * 4)])), 'rings go 1, 2, 4 bars and every new bar repeats the old lap');
   ok(drops.at(-1).total >= GOAL && drops.at(-1).bars === 4, `ends on the 4-bar planet with ${drops.at(-1).total}`);
+}
+{
+  const g = fresh();
+  for (const k of [0, 2, 3, 6]) hop(g, k);
+  for (const k of [8, 10, 11, 14]) hop(g, k);
+  to(g, 24, 0.001);
+  const s = g.state;
+  ok(s.bars === 2 && s.total === 10 && s.land.join('') === '1011001010110010', `one bar grows to ${s.land.join('')}`);
+  ok(s.spikes.size === 0 && s.heaps.length === 4 && s.cleared === 4 && s.pile.every((n) => n === 0), 'no thorns while growing, repeated ground adds no score, heaps or pile');
+  to(g, 40);
+  hop(g, 9 + 16);
+  const before = s.land.join('');
+  to(g, 9 + 16 + 17);
+  ok(s.phase === 'dead' && s.land.join('') === before && s.bars === 2, 'a fall after growing keeps the settled repeated ground');
 }
 {
   const mash = run(BOTS['모든 칸 연타'], { retry: false });
