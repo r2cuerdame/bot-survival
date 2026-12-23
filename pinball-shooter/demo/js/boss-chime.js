@@ -19,9 +19,9 @@ function place(bo, w) {
   bo.bob.spin.w = -w;
 }
 
-const YARD = { phaseHp: [0, 5, 2, 3], bellHp: BELL_HP, bob: BOB.r, open: OPEN_TIME, side: 1 };
+const YARD = { phaseHp: [0, 5, 2, 3], bellHp: BELL_HP, bob: BOB.r, open: OPEN_TIME, catches: [-CATCH, CATCH] };
 export const TOWER_CHIME = {
-  phaseHp: [0, 5, 2, 3], bellHp: BELL_HP, bob: BOB.r, open: 60, side: -1,
+  phaseHp: [0, 5, 2, 3], bellHp: BELL_HP, bob: BOB.r, open: 60, catches: [CATCH, CATCH],
   throws: { bell: [925, -450], face: [775, -150], bob: [775, -100] },
 };
 
@@ -64,7 +64,7 @@ const chime = (cfg) => ({
     if (bo.phase === 3 || bo.coverOpen) return 'block';
     bo.bellAt[i] = sim.t;
     bo.openUntil = sim.t + cfg.open;
-    bo.caught = (i ? CATCH : -CATCH) * cfg.side;
+    bo.caught = cfg.catches[i];
     emit(sim, 'boss.open', 'B2');
     return null;
   },
