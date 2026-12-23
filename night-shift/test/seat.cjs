@@ -109,7 +109,7 @@ let browser;
       ok.covered = true; if (!out) { info.frames = await p.evaluate(() => ({ max: +Math.max(...window.__g).toFixed(1), over50: window.__g.filter((x) => x > 50).length })); ok.covered = !info.frames.over50; }
     },
     async tip() {
-      await open('n1', '', {}); await p.waitForTimeout(1500); const text = async () => ((await p.locator('#tip').isVisible()) ? p.locator('#tip').innerText() : ''); ok.tip = (await text()) === '의자를 톡 하면 자리를 옮겨요'; info.tip = await p.locator('#tip').boundingBox(); await snap('tip'); await home(); await at(...(await spots()).head); await p.waitForTimeout(150); ok.tipGone = (await text()) === ''; await idle(); await p.waitForTimeout(500); ok.tipOnce = (await text()) === '' && (await p.evaluate((k) => JSON.parse(localStorage.getItem(k)).told.sit, KEY)) === 1;
+      await open('n1', '', {}); await p.waitForTimeout(1500); const text = async () => ((await p.locator('#tip').isVisible()) ? p.locator('#tip').innerText() : ''); ok.tip = (await text()) === '의자를 톡 하면 자리를 옮겨요'; info.tip = await p.locator('#tip').boundingBox(); await snap('tip'); await home(); await at(...(await spots()).head); await p.waitForTimeout(150); ok.tipGone = (await text()) === ''; await idle(); await p.waitForTimeout(500); ok.tipOnce = (await text()) === '' && (await p.evaluate(() => window.__p.state().save.told.sit)) === 1;
     },
     async hover() {
       if (!MOUSE) { await open('n1'); await home(); await at(...(await spots()).mon[0]); ok.noHover = await p.locator('#aim').isHidden(); return; }

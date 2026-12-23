@@ -3,7 +3,7 @@ const WHO = { 토끼: 'rabbit', 너구리: 'raccoon', 기린: 'giraffe', 표범:
 const WAY = { 복도로: 'the hallway', 주방으로: 'the kitchen', 계단으로: 'the stairs', 창고로: 'the storage room', 환풍구로: 'the vent', 뒷문으로: 'the back door', '세탁물 통로로': 'the laundry chute', 세탁실로: 'the laundry', '담장을 넘어': 'over the fence' };
 const LINE = {
   '야간 근무': 'Night Shift', '한 마리도 내보내지 말 것': 'Let no one out', '근무 시작': 'Start shift', '내일도 출근하세요': 'See you again tomorrow',
-  '다른 화면은 여기를 눌러서 보세요': 'Tap here to see the other screens', 전체보기: 'All screens', '뻥!': 'Bam!', '다시 근무': 'Try again', '다음 근무': 'Next shift',
+  '다른 화면은 여기를 눌러서 보세요': 'Tap here to see the other screens', 전체보기: 'All screens', '뻥!': 'Bam!', '다시 근무': 'Try again', '다음 근무': 'Next shift', '한 번 더': 'Once more',
   '자정부터 여섯 시까지예요.': 'Midnight to six.', '애들이 방에서 나오면 화면을 열고 발로 차 넣으세요.': 'If one leaves the room, open that screen and kick it back in.', '한 마리도 나가면 안 됩니다.': 'Not one of them gets out.',
   '오늘부터 너구리도 있어요.': 'There is a raccoon from tonight.', '오늘부터 양도 있어요. 양은 차지 마세요.': 'There is a sheep from tonight. Do not kick the sheep.', '오늘부터 기린도 있어요.': 'There is a giraffe from tonight.', '오늘부터 표범도 있어요.': 'There is a leopard from tonight.', '오늘부터 카멜레온도 있어요.': 'There is a chameleon from tonight.',
   '지금 화면 보고 있죠?': 'You are watching the screens, right?', '방금 문소리 안 났어요?': 'Did you hear a door just now?', '여보세요? 여보세요?': 'Hello? Hello?', '어제 일은 못 본 걸로 할게요.': 'I never saw what happened yesterday.',
@@ -16,7 +16,7 @@ const LINE = {
   너구리였다: 'It was the raccoon', 표범이었다: 'It was the leopard', 카멜레온이었다: 'It was the chameleon', '제자리로 찬 횟수': 'Kicked back in', '의자 뒤를 지날 때 누르세요': 'Tap when it passes behind the chair', '헛발질하면 그 화면이 잠깐 꺼져요': 'A missed kick turns that screen off for a while',
   '아까 없던 물건이 있었어요': 'Something was there that was not there before', '어두운 자리에 눈빛이 있어요': 'There are eyes in the dark spot', '어두운 자리에 눈빛이 있었어요': 'There were eyes in the dark spot', '벽 무늬에 눈이 있어요': 'The wall pattern has eyes', '벽 무늬에 눈이 있었어요': 'The wall pattern had eyes',
   '인형은 제자리에 있어요. 토끼는 자리를 옮겨요': 'The doll stays put. The rabbit moves', '너구리는 물건으로 변해 있기도 해요': 'The raccoon can turn into an object', '물건 위로 나온 머리가 기린이에요': 'A head above the furniture is the giraffe', '표범은 어두운 자리에서 눈만 빛나요': 'In the dark, only the leopard\'s eyes shine', '카멜레온은 벽 무늬 속에 눈이 있어요': 'The chameleon\'s eyes sit in the wall pattern',
-  '이어서 근무': 'Next shift', 옵션: 'Options', 메뉴: 'Menu', 잠김: 'Locked', 소리: 'Sound', 끔: 'Off', 작게: 'Low', 보통: 'Normal', 진동: 'Vibration', 켬: 'On', 기록: 'Progress', '처음부터 다시': 'Start over', 닫기: 'Close', '처음부터 다시 할까요?': 'Start over?', '깬 근무와 찬 횟수가 모두 지워져요.': 'Cleared shifts and kick counts are erased.', '소리와 언어는 그대로 남아요.': 'Sound and language stay as they are.', '되돌릴 수 없어요.': 'This cannot be undone.', '꾹 눌러 지우기': 'Hold to erase', '그만두기': 'Keep it', '처음 상태로 돌아갔어요': 'Everything is back to the start'
+  옵션: 'Options', 메뉴: 'Menu', 잠김: 'Locked', 소리: 'Sound', 끔: 'Off', 작게: 'Low', 보통: 'Normal', 진동: 'Vibration', 켬: 'On', 기록: 'Progress', '처음부터 다시': 'Start over', 닫기: 'Close', '처음부터 다시 할까요?': 'Start over?', '깬 근무와 찬 횟수가 모두 지워져요.': 'Cleared shifts and kick counts are erased.', '소리와 언어는 그대로 남아요.': 'Sound and language stay as they are.', '되돌릴 수 없어요.': 'This cannot be undone.', '꾹 눌러 지우기': 'Hold to erase', '그만두기': 'Keep it', '처음 상태로 돌아갔어요': 'Everything is back to the start'
 };
 const JOB = { '전화 받는 동안': 'While you were on the phone,', '화면을 고치는 동안': 'While you fixed the screen,', '정전된 사이': 'While the power was out,' };
 const cap = (s) => s[0].toUpperCase() + s.slice(1);

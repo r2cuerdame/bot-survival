@@ -615,7 +615,7 @@ function hud() {
     show(ui.again, since > 0.8, '다시 근무'); ui.again.style.top = `calc(var(--u)*${L.big.y + L.big.h + 34 + 14} + ${ui.card.offsetHeight}px)`;
   } else if (mode === 'clear') {
     ui.card.style.top = `calc(var(--u)*${L.H * 0.3})`;
-    show(ui.again, since > 0.7, level === null && save.day > night ? '다음 근무' : '다시 근무'); ui.again.style.top = `calc(var(--u)*${L.H * 0.3 + 206})`;
+    show(ui.again, since > 0.7, level === null && save.day > night ? '다음 근무' : '한 번 더'); ui.again.style.top = `calc(var(--u)*${L.H * 0.3 + 206})`;
   } else { show(ui.card, false); show(ui.again, false); }
   show(ui.leave, !ui.again.hidden); ui.leave.style.top = ui.again.style.top;
   ui.night.style.opacity = mode === 'shift' ? ease(since / 0.26) : mode === 'call' && coming ? 1 - ease(since / 0.5) : 0;
@@ -694,7 +694,7 @@ box.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   if (!e.isPrimary || e.button) return;
   const chip = e.target.closest?.('#qa span');
-  if (chip) { trial = true; sound.touch(); if (chip.dataset.n === 'end') { fresh(LAST); prepare(LAST); ending = {}; fall(); } else { const day = /^n(\d)$/.exec(chip.dataset.n)?.[1]; if (day) fresh(+day, null); else fresh(NIGHT, STAGE ?? { leopard: 1, chameleon: 2, chance: 'all' }[chip.dataset.n] ?? 0); chairGoal = chair < 0 ? -1 : 1; play(); if (['raccoon', 'leopard', 'chameleon'].includes(chip.dataset.n)) { shift.jobs = []; shift.chore = 1e9; const e = shift.plan.find((x) => x.kind === 'real' && x.route.length > 1); Object.assign(e, { who: chip.dataset.n, at: 0.5 }); shift.plan = [e, ...shift.plan.filter((x) => x !== e && x.at > 30)]; } else if (chip.dataset.n === 'chance') { shift.jobs = []; shift.chore = 1e9; setTimeout(() => { if (mode === 'play') { shift.flee(['raccoon', 'rabbit', 'giraffe', 'leopard', 'chameleon'][turnOf++ % 5]); shift.take().forEach(handle); } }, 700); } else if (!day && chip.dataset.n !== 'go') { shift.jobs = [{ kind: chip.dataset.n, at: 2 }]; } } return; }
+  if (chip) { trial = true; sound.touch(); if (chip.dataset.n === 'end') { fresh(LAST); prepare(LAST); ending = {}; fall(); } else { const day = /^n(\d)$/.exec(chip.dataset.n)?.[1]; if (day) fresh(+day, null); else fresh(NIGHT, STAGE ?? { leopard: 1, chameleon: 2, chance: 'all' }[chip.dataset.n] ?? 0); chairGoal = chair < 0 ? -1 : 1; play(); if (['raccoon', 'leopard', 'chameleon'].includes(chip.dataset.n)) { shift.jobs = []; shift.chore = 1e9; const e = shift.plan.find((x) => x.kind === 'real' && x.route.length > 1); Object.assign(e, { who: chip.dataset.n, at: 0.5 }); shift.plan = [e, ...shift.plan.filter((x) => x !== e && x.at > 30)]; } else if (chip.dataset.n === 'chance') { shift.jobs = []; shift.chore = 1e9; setTimeout(() => { if (mode === 'play') { shift.flee(['raccoon', 'rabbit', 'giraffe', 'leopard', 'chameleon'][turnOf++ % 5]); shift.take().forEach(handle); } }, 700); } else if (chip.dataset.n === 'six') { shift.plan = []; shift.jobs = []; shift.noise = shift.chore = 1e9; shift.time = shift.R.length - 3; } else if (!day && chip.dataset.n !== 'go') { shift.jobs = [{ kind: chip.dataset.n, at: 2 }]; } } return; }
   const b = box.getBoundingClientRect();
   press({ x: (e.clientX - b.left) / b.width * W, y: (e.clientY - b.top) / b.height * L.H });
 });
@@ -806,7 +806,7 @@ function warm() {
   warmed = true;
 }
 
-if (QA) ui.qa.innerHTML = [['n1', '근무1'], ['n2', '근무2'], ['n3', '근무3'], ['go', '바로'], ['screen', '고장'], ['power', '정전'], ['phone', '전화'], ['raccoon', '너구리'], ['leopard', '표범'], ['chameleon', '카멜레온'], ['chance', '기회'], ['end', '엔딩']].map(([n, t]) => `<span data-n="${n}">${t}</span>`).join('');
+if (QA) ui.qa.innerHTML = [['n1', '근무1'], ['n2', '근무2'], ['n3', '근무3'], ['go', '바로'], ['screen', '고장'], ['power', '정전'], ['phone', '전화'], ['raccoon', '너구리'], ['leopard', '표범'], ['chameleon', '카멜레온'], ['chance', '기회'], ['six', '06시'], ['end', '엔딩']].map(([n, t]) => `<span data-n="${n}">${t}</span>`).join('');
 document.fonts.load('20px Jua', '야간').finally(() => {
   tenth = tag('감시실', 9); home();
   chair = chairGoal;

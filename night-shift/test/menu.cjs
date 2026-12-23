@@ -47,6 +47,18 @@ let browser;
       await tap('#leave'); const s = await until((q) => q.mode === 'title'); ok.leave = s.night === 2; await p.waitForTimeout(300); await snap('menu-2'); ok.days2 = await days() === 'd o* x'; await p.reload(); await ready(); ok.reload = await days() === 'd o* x';
       await begin(); await clear(); await at(...await mid('#again')); const n = await until((q) => q.mode === 'call'); ok.next = n.night === 3;
     },
+    async sound() {
+      await open(null, '?seed=7&qa=1'); await tap('#qa span[data-n="six"]'); await p.evaluate(() => { const { audio } = window.__p.sound, an = audio.context.createAnalyser(), buf = new Float32Array(an.fftSize = 2048); audio.bus('master').connect(an); window.__peak = {}; const go = () => { an.getFloatTimeDomainData(buf); const { mode, dawn } = window.__p.state(), k = mode === 'dawn' ? (dawn < 0.6 ? 'hush' : dawn < 2.6 ? 'ticks' : dawn < 3.2 ? 'roll' : 'chime') : mode; window.__peak[k] = Math.max(window.__peak[k] || 0, ...buf.map(Math.abs)); requestAnimationFrame(go); }; go(); });
+      await until((s) => s.mode === 'dawn'); await until((s) => s.mode === 'call'); await p.waitForTimeout(500); info.peak = await p.evaluate(() => Object.fromEntries(Object.entries(window.__peak).map(([k, v]) => [k, +v.toFixed(3)]))); ok.sound = info.peak.chime > 0.05 && info.peak.chime < 0.9 && info.peak.ticks > 0.01;
+    },
+    async last() {
+      await open({ day: 3 }); await begin(); await clear(); ok.lastLabel = await p.locator('#again').innerText() === '한 번 더'; const v = await saved(); ok.lastDone = v.done && v.best === 3; await tap('#leave'); ok.lastDays = await days() === 'd d d*';
+      await open(null, '?seed=7&qa=1'); await tap('#qa span[data-n="six"]'); await until((s) => s.mode === 'dawn', 5000); ok.six = !(await saved())?.best;
+    },
+    async power() {
+      await open(null, '?seed=7&qa=1'); await tap('#qa span[data-n="power"]'); await p.evaluate(() => { window.__p.state().shift.plan = []; }); await p.waitForTimeout(2900); await at(+W / 2, +H * 0.4); await p.waitForTimeout(1300); await p.evaluate(() => { const s = window.__p.state().shift; s.time = s.R.length - 0.2; }); await until((s) => s.mode === 'dawn');
+      for (const t of [0.5, 1.5, 3.4, 5.3]) { await until((s) => s.dawn >= t); await snap(`power-${t}`); } await until((s) => s.mode === 'call'); await p.waitForTimeout(600); await snap('power-call'); ok.power = true;
+    },
     async zoomed() {
       await open(null, '?seed=7'); await begin(); await p.evaluate(() => { const s = window.__p.state().shift; s.look(2); }); await p.waitForTimeout(900); await finish(); await until((s) => s.mode === 'dawn'); for (const t of [0.15, 0.5, 1.0, 1.6]) { await until((s) => s.dawn >= t); await snap(`zoomed-${t}`); } ok.zoomed = true;
     },
@@ -57,7 +69,7 @@ let browser;
     },
     async options() {
       await open({ day: 2, kicks: 12, tries: 4, clears: 1 }); const before = JSON.stringify(await saved()); await tap('#open'); await snap('options'); await big('optionSize');
-      await tap('[data-set="sound:off"]'); await p.waitForTimeout(100); await p.evaluate(() => window.__p.sound.audio.unlock()); await p.waitForTimeout(400); ok.mute = await p.evaluate(() => window.__p.sound.audio.ready && window.__p.sound.audio.setVolume !== undefined); ok.pressed = await p.locator('[data-set="sound:off"]').getAttribute('aria-pressed') === 'true';
+      await tap('[data-set="sound:off"]'); await p.waitForTimeout(100); await p.evaluate(() => window.__p.sound.audio.unlock()); await p.waitForTimeout(400); const gain = () => p.evaluate(() => window.__p.sound.audio.bus('master').gain.value); ok.mute = await gain() === 0; await tap('[data-set="sound:low"]'); await p.waitForTimeout(150); info.low = +(await gain()).toFixed(2); ok.low = info.low > 0.15 && info.low < 0.25; await tap('[data-set="sound:on"]'); await p.waitForTimeout(150); ok.loud = await gain() === 1; await tap('[data-set="sound:off"]'); await p.waitForTimeout(150); ok.mute = ok.mute && await gain() === 0; ok.pressed = await p.locator('[data-set="sound:off"]').getAttribute('aria-pressed') === 'true';
       if (await p.locator('[data-set="buzz:off"]').count()) await tap('[data-set="buzz:off"]');
       await tap('[data-set="lang:en"]'); await snap('options-en'); await tap('#sheet .shut'); ok.closed = !(await p.locator('#sheet').isVisible()); ok.kept = JSON.stringify(await saved()) === before;
       await p.reload(); await ready(); ok.optSaved = JSON.stringify(await saved(OPT)) === '{"lang":"en","sound":"off"}' && await p.locator('#name').innerText() === 'Night Shift'; ok.buzzSaved = await p.evaluate(() => localStorage.getItem('nightShift.haptics')) === '0';
