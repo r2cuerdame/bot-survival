@@ -85,7 +85,7 @@ export function attachStage(sim, set = 0) {
     sim.targets.push(tg);
   }
   st.tables = [createTurntable(sim, st), createHand(sim, st), createHand(sim, st, LOFT_DIAL)];
-  st.bosses = [...KINDS, KINDS[1]].map((kind) => createBoss(sim, st, kind));
+  st.bosses = KINDS.map((kind) => createBoss(sim, st, kind));
   st.dolls = createDolls(sim, st);
   st.trans = createTransition();
   sim.listeners.push((e) => {
@@ -231,7 +231,10 @@ function tickStage(sim, dt) {
   tickPistons(sim, dt);
   tickDolls(sim, st.dolls, dt);
   const tower = isTower(st);
-  if (tower) sim.movers.car.aim = st.state === 'S4' ? 0 : st.table.level;
+  if (tower) {
+    sim.movers.car.aim = st.state === 'S4' ? 0 : st.table.level;
+    sim.movers.car.shot = st.state === 'S4' ? st.boss.kind.liftThrow(st.boss) : null;
+  }
   if (st.state === 'S1' && (tower ? dollsCleared(st.dolls) : st.shutters.every((s) => s.down))) {
     dollsOff(st.dolls);
     st.state = 'S1>S2';

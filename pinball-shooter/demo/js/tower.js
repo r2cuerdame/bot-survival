@@ -2,7 +2,7 @@ import { emit, targetContact } from './physics.js';
 
 export const TOWER = {
   roof: [[22, 190], [110, 84], [270, 36], [430, 84], [518, 190]],
-  shaft: { x0: 22, x1: 66, doorTop: 484, doorBottom: 566, base: 581 },
+  shaft: { x0: 22, x1: 66, doorTop: 484, doorBottom: 590, base: 605 },
   floor: { L: [74, 297], R: [422, 336], thick: 8, hang: Math.PI / 2 },
   stairs: {
     x0: 430, wallEnd: 522,
@@ -23,7 +23,7 @@ const FOLD = { speed: 0.8, wedge: 0.6 };
 
 function buildCar() {
   const S = TOWER.shaft;
-  const car = { y: CAR.down, v: 0, mode: 'down', since: 0, inside: false, aim: 0 };
+  const car = { y: CAR.down, v: 0, mode: 'down', since: 0, inside: false, aim: 0, shot: null };
   car.target = { id: 'EL1', poly: [], e: 0.05, f: 0.02, solid: true, svy: 0 };
   car.place = () => {
     const lean = CAR.tilt * Math.max(-1, Math.min(1, (CAR.down - 60 - car.y) / 40));
@@ -71,7 +71,7 @@ function tickCar(sim, car, dt) {
       const aboard = live && b.x < S.x1 && b.y > car.y - 40 && b.y < car.y + CAR.tilt;
       emit(sim, 'lift.arrive', 'EL1', { ball: aboard });
       if (aboard) {
-        const [vx, vy] = CAR.throws[car.aim];
+        const [vx, vy] = car.shot || CAR.throws[car.aim];
         Object.assign(b, { vx, vy });
         emit(sim, 'lift.throw', 'EL1');
       }

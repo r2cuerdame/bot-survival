@@ -1,12 +1,11 @@
 import { emit } from './physics.js';
 import { FORK } from './boss-fork.js';
-import { CHIME } from './boss-chime.js';
+import { CHIME, CHIME_TOWER } from './boss-chime.js';
 
 export { VANE_HALF, CORE_R, COVER_HW } from './boss-fork.js';
 export const BOSS = { id: 'B1', x: 270, y: 230 };
-export const TOTAL_HP = 10;
 export const VENT = { x: 270, y: 420 };
-export const KINDS = [FORK, CHIME];
+export const KINDS = [FORK, CHIME, CHIME_TOWER];
 const VENT_TIME = 1;
 const HATCH_TIME = 0.4;
 const LIFT_TIME = 1.6;
@@ -17,7 +16,7 @@ const HIT_GAP = 0.12;
 
 export function createBoss(sim, st, kind) {
   const bo = {
-    kind, mode: 'off', since: 0, phase: 0, hp: 0, phaseHp: 0, z: 0, hatch: 0, clock: 0, waitFrom: null,
+    kind, total: kind.phaseHp.reduce((a, n) => a + n, 0), mode: 'off', since: 0, phase: 0, hp: 0, phaseHp: 0, z: 0, hatch: 0, clock: 0, waitFrom: null,
     hitAt: -9, hitJn: 0, blockAt: -9, ventAt: -9, ledAt: -9,
   };
   bo.targets = kind.build(bo, (id, shape) => ({
@@ -34,7 +33,7 @@ function vent(sim, bo) {
 }
 
 export function startBoss(sim, bo) {
-  Object.assign(bo, { mode: 'vent', since: sim.t, phase: 1, hp: TOTAL_HP, phaseHp: bo.kind.phaseHp[1], z: 0, hatch: 0, clock: 0, waitFrom: null });
+  Object.assign(bo, { mode: 'vent', since: sim.t, phase: 1, hp: bo.total, phaseHp: bo.kind.phaseHp[1], z: 0, hatch: 0, clock: 0, waitFrom: null });
   bo.kind.start(bo);
   vent(sim, bo);
 }
@@ -57,7 +56,7 @@ function hitWeak(sim, st, bo, id, jn, v) {
   st.score += 1000;
   emit(sim, 'boss.hit', id, { jn: +jn.toFixed(1), v: +v.toFixed(1), hp: bo.hp, phase: bo.phase });
   emit(sim, 'led.hp.tick', 'LED', { hp: bo.hp });
-  st.gauge = bo.hp / TOTAL_HP;
+  st.gauge = bo.hp / bo.total;
   if (bo.phaseHp > 0) return;
   bo.since = sim.t;
   if (bo.phase < 3) {
