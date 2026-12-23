@@ -30,9 +30,9 @@ export function arrange(count, H = 844) {
   [-1, 1].forEach((s) => hidden(s).forEach((v, i) => v > 0.05 && cover[s].push(i)));
   const phone = { x: W / 2 + 66, y: base + 2, w: 112, h: 92 };
   const big = { x: 16, y: H * 0.37 - 134, w: 358, h: 268.5 };
-  const room = mon[0].y - big.y * w / big.w - 9;
-  const clock = room >= 32 ? { w: Math.min(40, room - 4) * 3.1, h: Math.min(40, room - 4), y: room - Math.min(40, room - 4) } : { w: 88, h: 32, y: mon[0].y + 6 };
-  clock.x = room >= 32 ? W / 2 - clock.w / 2 : W - 8 - clock.w;
+  const room = mon[0].y - big.y * w / big.w - 7, high = Math.min(40, room - 2);
+  const clock = room >= 22 ? { w: high * 3.1, h: high, y: room - high } : { w: 88, h: 32, y: mon[0].y + 6 };
+  clock.x = room >= 22 ? W / 2 - clock.w / 2 : W - 8 - clock.w;
   const wide = { x: W / 2 - 105, y: H - 92, w: 210, h: 60 };
   const mug = { x: 0, y: base - 4, w: 54, h: 58 }, donut = { x: 54, y: base + 2, w: 56, h: 56 };
   return { W, H, clock, wide, mug, donut, phone, mon, base, reach, head, hidden, cover, big };
