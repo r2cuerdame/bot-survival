@@ -22,8 +22,8 @@ export function cameraFor(view, scene, W, H) {
   if (scene === 'title') return between(H * 0.3, H * 0.835, W, H);
   if (scene === 'result') return between(H * 0.335, H * 0.75, W, H);
   if (view === 'b') return { cx: W / 2, cy: H * 0.57, R, u: R / 100 };
-  const near = Math.min(W * 0.56, H * 0.36);
-  return { cx: Math.max(W * 0.3, W / 2 - near * 0.4), cy: H * 0.45 + near, R: near, u: (near / 100) * 0.8 };
+  const near = Math.min(W * 0.5, H * 0.36);
+  return { cx: Math.max(W * 0.28, W / 2 - near * 0.44), cy: H * 0.45 + near, R: near, u: (near / 100) * 0.75 };
 }
 
 export function mixCamera(a, b, q) {

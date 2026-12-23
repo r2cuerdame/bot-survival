@@ -387,7 +387,8 @@ function frame() {
     }
     if (s.phase === 'run' && (s.set === 0 || idleBars > 1)) {
       const due = nextDue(t);
-      stage.hand(mid, H * 0.83, due < 0.25);
+      if (look === 'c') stage.hand(cx, cy + R * 0.52, due < 0.25);
+      else stage.hand(mid, H * 0.83, due < 0.25);
       if (idleBars > 1) stage.word('꽃 아래에서 톡!', mid, H * 0.95, Math.min(W * 0.055, 21), PAPER);
     }
   }

@@ -93,6 +93,7 @@ let browser;
   if (burst) {
     await p.waitForFunction(() => window.__p.game.state.set === 1 && window.__p.game.state.grown === 2 && window.__p.game.phaseAt(window.__p.heard()) % 8 > 6, null, { timeout: 40000 });
     for (let i = 0; i < 12; i++) await p.screenshot({ path: path.join(out, `${look}-beat${String(i).padStart(2, '0')}-${W}x${H}.png`), scale: 'css' });
+    console.log(look, 'frames saved'); await b.close(); srv.close(); return;
   }
   if (swap) (async () => {
     const w = Math.min(W - 124, 210);
