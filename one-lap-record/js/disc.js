@@ -6,7 +6,7 @@ const INK = '#3b1d3f';
 const PAPER = '#fff4dc';
 const SUN = '#ffc53a';
 const CORAL = '#ff5d45';
-const NOTE = [['#ffc53a', '#ffe08a'], ['#ff7d66', '#ffb09c'], ['#7fe0d0', '#c0f5ea']];
+export const NOTE = ['#ffc53a', '#ff7d66', '#7fe0d0', '#ff9fd0', '#b7e36a'];
 export const INNER = 0.34;
 export const OUTER = 0.95;
 const GAP = OUTER - INNER;
@@ -117,10 +117,10 @@ export function paintDisc(g, x, y, R, rot, rec, o = {}) {
   const at = Math.floor(done);
   const thin = Math.max(0.6, Math.min(1.6, wide * 0.08));
   const fat = Math.max(1.6, Math.min(9, wide * 0.42));
-  dots(g, rec.rings, INNER * R, wide, (i, r) => {
+  dots(g, rec.rings, INNER * R, wide, (i) => {
     const lit = whole || i < at ? undefined : i === at && done > 0 ? done - at : 0;
     const on = lit === undefined;
-    return { line: on || lit > 0 ? 'rgba(255,226,190,.2)' : 'rgba(110,74,70,.3)', thin, fat, note: NOTE[r.voice][0], off: 'rgba(110,74,70,.5)', lit };
+    return { line: on || lit > 0 ? 'rgba(255,226,190,.2)' : 'rgba(110,74,70,.3)', thin, fat, note: NOTE[i % NOTE.length], off: 'rgba(110,74,70,.5)', lit };
   });
   if (o.marks) {
     g.lineCap = 'round';

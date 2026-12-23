@@ -1,5 +1,5 @@
 import { AIR, SLOT, BAR, GOAL, STEPS, worth } from './core.js';
-import { paintDisc, dots, radius } from './disc.js';
+import { paintDisc, dots, radius, NOTE } from './disc.js';
 import { near, far, mix, growth, smooth, wrap, brake } from './view.js';
 
 export const INK = '#3b1d3f';
@@ -383,7 +383,7 @@ export function createStage(canvas) {
     const pop = clamp((s.now - (s.pressed || 0)) / 0.5);
     dots(ctx, rings, lo, wide, (i) => {
       const hot = i === rings.length - 1 ? 1 - pop : 0;
-      return { line: hot ? PAPER : 'rgba(255,226,190,.34)', thin: Math.max(0.6, wide * (0.09 + hot * 0.4)), fat: Math.max(1.2, wide * (0.42 + hot * 0.5)), note: hot > 0.4 ? PAPER : [SUN, '#ff8a70', '#7fe0d0'][rings[i].voice] };
+      return { line: hot ? PAPER : 'rgba(255,226,190,.34)', thin: Math.max(0.6, wide * (0.09 + hot * 0.4)), fat: Math.max(1.2, wide * (0.42 + hot * 0.5)), note: hot > 0.4 ? PAPER : NOTE[i % NOTE.length] };
     });
     ctx.restore();
   }

@@ -353,7 +353,7 @@ export function createMusic(audio, bank) {
       const hit = r.notes.find(([q]) => q === slot % (r.bars * BAR));
       if (!hit) continue;
       const note = noteAt(chord, hit[1]);
-      if (!got.has(note) && got.size < 4) got.set(note, { voice: r.voice, gain: Math.max(0.13, 0.36 * Math.pow(0.84, age)) });
+      if (!got.has(note) && got.size < 4) got.set(note, { voice: r.voice, gain: Math.max(0.17, 0.44 * Math.pow(0.86, age)) });
     }
     return got;
   }
@@ -386,7 +386,7 @@ export function createMusic(audio, bank) {
       line = null;
       return;
     }
-    const full = (w.ring + 1) / S.rings.length;
+    const full = w.ring / Math.max(1, S.rings.length - 1);
     if (beat) {
       const slot = i / 2;
       const under = stack(w, slot, chord);
@@ -395,31 +395,31 @@ export function createMusic(audio, bank) {
         const n = noteAt(chord, own[1]);
         under.delete(n);
         if (line.how === 'rec') play('sing' + n, t, 0.5);
-        else play((raw ? `soil${mood.voice}_` : 'lead') + n, t, raw ? 0.8 : 0.72, bus);
+        else play((raw ? `soil${mood.voice}_` : 'lead') + n, t, raw ? 1.4 : 0.72, bus);
       }
       for (const [n, v] of under) {
-        play(`soil${v.voice}_${n}`, t, v.gain * (raw ? 1.6 : 1), bus);
+        play(`soil${v.voice}_${n}`, t, v.gain * (raw ? 2.4 : 1), bus);
         if (w.part.rest && !raw) play('lead' + n, t, v.gain * 1.1);
       }
     }
     if (raw) return;
     if (quarter) {
-      play('kick', t, w.part.rest ? 0.92 : 0.8);
+      play('kick', t, w.part.rest ? 0.92 : 0.58 + 0.24 * full);
       pump(t);
     }
-    if (s16 % 4 === 2) play(w.part.rest ? 'open' : 'hat', t, w.part.rest ? 0.26 : 0.32);
+    if (s16 % 4 === 2) play(w.part.rest ? 'open' : 'hat', t, w.part.rest ? 0.26 : 0.16 + 0.2 * full);
     if (w.part.rest) {
       if (i === 0) play('crash', t, 0.42);
       if (!quarter) play('bass' + chord, t, s16 % 4 === 2 ? 0.58 : 0.4, duck);
       if (s16 === 0) pad(chord, t, 0.44, 8);
       if (s16 % 2 === 1) play('hat', t, 0.18);
     } else {
-      if (BASS[mood.bass].includes(s16)) play('bass' + chord, t, 0.48, duck);
+      if (full > 0 && BASS[mood.bass].includes(s16)) play('bass' + chord, t, 0.3 + 0.28 * full, duck);
       if (s16 % 2 === 1 && full > 0.45) play('hat', t, 0.15);
-      if (full > 0.7 && (s16 === 6 || s16 === 12)) play('stab' + chord, t, 0.6, duck);
-      if (w.part.bars === 4 && s16 === 0) pad(chord, t, 0.12 + 0.1 * full, 8);
+      if (full > 0.55 && (s16 === 6 || s16 === 12)) play('stab' + chord, t, 0.75, duck);
+      if (w.part.bars === 4 && s16 === 0) pad(chord, t, 0.08 + 0.3 * full * full, 8);
     }
-    if (s16 % 8 === 4 && (w.ring > 0 || w.part.rest)) play('clap', t, 0.4);
+    if (s16 % 8 === 4 && (full > 0.25 || w.part.rest)) play('clap', t, 0.42);
   }
 
   const noteNow = (slot, t) => {
@@ -475,8 +475,8 @@ export function createMusic(audio, bank) {
       const w = game.where(game.state.origin + k * SLOT + 1e-4);
       const n = noteAt(chordAt(game.state.rings[ring].key, w.part.bars, Math.floor(w.at / BAR)), deg);
       play('heap', t, 0.45);
-      play('lead' + n, t, 0.8);
-      play('bell' + n, t, 0.75);
+      play('lead' + n, t, 1);
+      play('bell' + n, t, 0.95);
     },
     scrape(t) {
       if (out) play('open', t, 0.9, out, { rate: 0.45 });
