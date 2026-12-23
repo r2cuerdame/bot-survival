@@ -4,7 +4,7 @@ import { mat, ball, rod, group } from './stuff.js';
 export const GLOOM = {
   on: true,
   nod: 0.2,
-  lump: { size: 1.18, color: '#77746f', until: 0.5, waddle: 0.07 },
+  lump: { size: 1.18, color: '#77746f', until: 0.5, waddle: 0.07, snug: 0.5 },
   jolt: { power: 1, hold: 0.5, fade: 0.33 },
   coat: 0.14,
   eye: 0.05,

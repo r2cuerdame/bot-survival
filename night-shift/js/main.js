@@ -136,6 +136,11 @@ const tuckAt = (i, a, on) => {
   b.at = clock; b.k = dt > 0.5 ? goal : b.k + (goal - b.k) * Math.min(1, dt * GLOOM.tuck.speed);
   return b.k < 0.001 ? 0 : b.k;
 };
+const nookAt = (i, a, p) => {
+  const off = a.who === 'raccoon' && spotAt(CAMS[i], p)?.[4];
+  return off && !(gloomAt(CAMS[i], 1) && shift.gloomy?.(i) && Math.hypot(...off) < GLOOM.lump.snug) ? off : null;
+};
+const mopTurn = (id, p) => (id === 'laundry' && p < 0.6 ? -0.7 : 0.5);
 const TWITCH = [0.7, 2.5, 4.0, 6.3, 8.2], WAG = 0.55;
 const twitch = (a, t) => {
   const seen = (gaze[a.who] || 0) * 2.8, from = shift.watched(a.at) ? seen - (TWITCH.filter((x) => x <= seen).pop() ?? 99) : -1;
@@ -391,7 +396,7 @@ function seatAnimal(i, a, t) {
   if (!set.crawl && (waiting || ['cross', 'back', 'mop'].includes(a.state)) && (waiting ? bows[a.who]?.k ?? 0 : tuckAt(i, a, true)) > GLOOM.lump.until) {
     const p = waiting ? a.hitAt : a.p, walking = !waiting && ((a.leaving && !(a.halt > 0)) || (a.move && !a.move.jump));
     if (lump.root.parent !== set.scene) set.scene.add(lump.root);
-    set.place(p, lump.root.position); const off = a.guise && a.who === 'raccoon' && spotAt(CAMS[i], p)?.[4]; if (off) lump.root.position.add(X.set(...off));
+    set.place(p, lump.root.position); const off = a.guise && nookAt(i, a, p); if (off) lump.root.position.add(X.set(...off));
     if (root.parent !== set.scene) set.scene.add(root); root.position.copy(lump.root.position);
     lump.body.rotation.z = waiting ? 0 : walking ? Math.sin(t * 5) * GLOOM.lump.waddle : Math.sin(twitch(a, t) * Math.PI) * GLOOM.nod;
     lump.root.visible = true; return;
@@ -400,7 +405,7 @@ function seatAnimal(i, a, t) {
     const c = costumeAt(CAMS[i]), p = waiting ? a.hitAt : a.p, eye = set.eyes.A.camera.position;
     if (root.parent !== set.scene) set.scene.add(root);
     set.place(p, root.position); root.visible = false;
-    const [, , side = 1, lift, off, tilt] = spotAt(CAMS[i], p) || []; if (off) root.position.add(X.set(...off));
+    const [, , side = 1, lift, , tilt] = spotAt(CAMS[i], p) || [], off = nookAt(i, a, p); if (off) root.position.add(X.set(...off));
     c.root.position.copy(root.position); c.root.rotation.y = Math.atan2(eye.x - root.position.x, eye.z - root.position.z);
     c.pose(side, waiting ? 0 : twitch(a, t), lift, tilt); c.root.visible = true;
     c.tuck(tuckAt(i, a, !waiting));
@@ -414,7 +419,7 @@ function seatAnimal(i, a, t) {
   if (flying && impact.hit) {
     const u = clamp(impact.u / 0.85), from = a.hitAt ?? a.p;
     set.place(from, P); set.place(Math.max(0, from - 0.7), Q);
-    const off = impact.guise && (a.who === 'raccoon' ? spotAt(CAMS[i], from)?.[4] : a.who === 'chameleon' && blendAt(CAMS[i], from)?.[2]); if (off) P.add(X.set(...off)); if (impact.guise && den) P.set(...den[2]);
+    const off = impact.guise && (a.who === 'raccoon' ? nookAt(i, a, from) : a.who === 'chameleon' && blendAt(CAMS[i], from)?.[2]); if (off) P.add(X.set(...off)); if (impact.guise && den) P.set(...den[2]);
     root.position.lerpVectors(P, Q, ease(u) * 0.9 + u * 0.1); root.position.y += Math.sin(u * Math.PI) * (set.crawl ? 0.25 : 1.05);
     root.rotation.set(-u * 9, set.heading(from) + u * 5, u * 3);
     const q = u < 0.13 ? 1 - Math.sin(u / 0.13 * Math.PI) * 0.35 : 1; root.scale.y *= q;
@@ -444,7 +449,7 @@ function seatAnimal(i, a, t) {
   const cold = shift.crew.includes(a) && shift.frozen(a), dart = a.ice?.step === 'rush';
   let head = set.heading(a.p), pose = set.crawl ? 'crawl' : walking ? 'sneak' : a.last && a.stage === a.stops.length - 1 ? 'hint' : 'hide';
   if (a.state === 'back') { head += Math.PI; if (!set.crawl) pose = 'back'; }
-  if (a.state === 'mop' && shift.R.wool) { if (!walking) { pose = 'mop'; head = Math.atan2(set.camera.position.x - root.position.x, set.camera.position.z - root.position.z) + 0.5; } }
+  if (a.state === 'mop' && shift.R.wool) { if (!walking) { pose = 'mop'; head = Math.atan2(set.camera.position.x - root.position.x, set.camera.position.z - root.position.z) + mopTurn(set.id, a.p); } }
   else if (a.state === 'mop') {
     const leaving = a.t > a.dur - 2.4;
     if (a.t > 2.4 && !leaving) { pose = set.crawl ? 'idle' : 'mop'; head = Math.atan2(set.camera.position.x - root.position.x, set.camera.position.z - root.position.z) + 0.5; } else { pose = 'back'; if (leaving) head += Math.PI; }
