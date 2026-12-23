@@ -1,4 +1,4 @@
-import { W, H, FLIPPER, LANE, PLUNGER } from './table.js';
+import { W, H, WALL_L, WALL_R, FLIPPER, LANE, PLUNGER } from './table.js';
 import { flipperPose } from './physics.js';
 import { PARTS, SHAPES, poseOf, place, BLOCK } from './morph-parts.js';
 import { foeWay, foeAt } from './morph-sim.js';
@@ -80,8 +80,7 @@ function pieces(g, game) {
   }
   for (const p of mo.parts) {
     if (p.piece === 'topDoor') continue;
-    if (p.piece === 'spine') disc(g, p.pose.x, p.pose.y, 6, INK, LINE);
-    else disc(g, p.pose.x, p.pose.y, 6, INK, LINE);
+    disc(g, p.pose.x, p.pose.y, 6, INK, LINE);
   }
 }
 
@@ -144,9 +143,14 @@ export function drawBoard(g, game, view) {
   g.fillStyle = BACK;
   g.fillRect(0, 0, W, H);
   rails(g);
+  g.save();
+  g.beginPath();
+  g.rect(WALL_L, 0, WALL_R - WALL_L, H);
+  g.clip();
   if (mo.state === 'warn') ghost(g, sim, mo.next);
   pieces(g, game);
   foesOn(g, game);
+  g.restore();
   frameLines(g, sim);
   for (const q of game.shells) { disc(g, q.x, q.y, RULE.r, '#FFE9A8', FOE, 3); }
   hands(g, sim);
@@ -185,18 +189,17 @@ export function drawTop(g, game, view, lang, font) {
   g.textAlign = 'center';
   g.fillStyle = '#FFFFFF';
   g.font = `700 ${px(17)}px ${font}`;
-  g.fillText(T[SHAPES[sim.morph.shape]], 270, 58);
+  g.fillText(T[SHAPES[sim.morph.shape]], 82, 884, 120);
   WAVES.forEach((w, i) => {
-    const x = 270 + (i - 1.5) * 26, done = i < game.wave || game.state === 'clear';
+    const x = 82 + (i - 1.5) * 26, done = i < game.wave || game.state === 'clear';
     g.fillStyle = done ? GOLD : i === game.wave ? FOE : '#3A434E';
-    if (w.shape === 'A') g.fillRect(x - 9, 76, 18, 8);
-    else { g.fillRect(x - 9, 73, 6, 14); g.fillRect(x + 3, 73, 6, 14); }
+    if (w.shape === 'A') g.fillRect(x - 9, 909, 18, 8);
+    else { g.fillRect(x - 9, 906, 6, 14); g.fillRect(x + 3, 906, 6, 14); }
   });
   if (game.state === 'wave') {
     g.fillStyle = '#FFFFFF';
     g.font = `700 ${px(15)}px ${font}`;
-    g.textAlign = 'left';
-    g.fillText(`× ${left(game)}`, 332, 81);
+    g.fillText(`× ${left(game)}`, 82, 940);
   }
   if (game.state !== 'clear') return;
   g.fillStyle = 'rgba(15,18,22,0.92)';

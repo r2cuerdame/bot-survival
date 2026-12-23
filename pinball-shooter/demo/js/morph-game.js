@@ -9,7 +9,7 @@ export const WAVES = [
   { shape: 'B', foes: ['DL1', 'DL2', 'DR1', 'DR2', 'WL1', 'WR1', 'SL1', 'SR2'] },
 ];
 export const LATCHES = { A: [['WL1'], ['DL2', 'DR2'], ['WR1']], B: [['WL1'], ['SL2', 'SR2'], ['WR1']] };
-export const RULE = { grow: 6, foe: 500, sweep: 1000, latch: 800, shell: 100, tell: 0.55, gap: { A: 1.7, B: 1.3 }, speed: { A: 165, B: 190 }, r: 8, kick: 190, leaks: 6, near: 34, help: 5, line: 905, pop: 2 };
+export const RULE = { grow: 6, foe: 500, sweep: 1000, latch: 800, shell: 100, tell: 0.55, gap: { A: 1.7, B: 1.3 }, speed: { A: 165, B: 130 }, r: 8, kick: 190, leaks: 6, near: 34, help: 5, line: 905, pop: 2 };
 
 const otherOf = (s) => (s === 'A' ? 'B' : 'A');
 
