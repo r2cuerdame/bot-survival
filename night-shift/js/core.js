@@ -83,7 +83,7 @@ export const ICE = { hold: 2.5, still: 0.6, rush: 1, speed: 1.3, rest: 14 };
 export const HEAR = { drain: 10, rise: 1.0, step: 0.3 };
 export const STRONG = { ...LAMP, drain: 20, after: 15, cover: 8, total: 8 };
 export const MODES = { a: {}, b: { lamp: STRONG, gloom: GLOOM, ice: ICE }, c: { lamp: STRONG, gloom: GLOOM, ice: ICE, hear: HEAR } };
-export const choiceFor = (mode) => ({ shift: TRIAL, twice: false, team: ['rabbit', 'raccoon', 'giraffe'], star: null, kinds: [], sheep: false, ease: { jobs: [], dwellFrom: 2.9, dwellTo: 2.6, absorbed: 10, pauses: 1, lamp: LAMP, ...MODES[mode] } });
+export const choiceFor = (mode) => ({ shift: TRIAL, twice: false, team: ['rabbit', 'raccoon', 'giraffe'], star: null, kinds: [], sheep: false, ease: { jobs: [], dwellFrom: 2.85, dwellTo: 2.55, absorbed: 10, pauses: 1, lamp: LAMP, ...MODES[mode] } });
 const HIDE = { raccoon: spotAt, leopard: seatAt, chameleon: blendAt };
 
 const PATHS = {
@@ -316,7 +316,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     Object.assign(a, { at: 0, p: 0, route: null, kind: null, move: null, leaving: false, guise: false, flip: null, last: false, rest: R.rest });
     set(a, 'idle');
     blip(0);
-    S.crew.forEach((b) => { if (b.leaving) b.halt = Math.max(b.halt, R.after - remains(b)); });
+    S.crew.forEach((b) => { if (b.leaving) { b.halt = Math.max(b.halt, R.after - remains(b)); b.ice = null; } });
     emit('returned', { who: a.who });
   }
 

@@ -81,8 +81,22 @@ export function createSound() {
     strain.gain.cancelScheduledValues(t); strain.gain.setTargetAtTime(Math.max(0.0001, k * 0.09), t, 0.06);
   }
 
+  const ROOM = {
+    hall: (t, g, p) => [0, 0.21].forEach((d, i) => { tone({ t: t + d, f: 168 - i * 14, to: 84, d: 0.1, g: 0.42 * g, type: 'triangle', pan: p }); air({ t: t + d, f: 1150, to: 620, d: 0.07, g: 0.5 * g, q: 1.1, pan: p }); air({ t: t + d + 0.13, f: 820, d: 0.16, a: 0.03, g: 0.13 * g, q: 0.8, pan: p }); }),
+    vent: (t, g, p) => [0, 0.24].forEach((d, i) => { [1, 2.76, 4.1].forEach((m, k) => tone({ t: t + d, f: (204 - i * 22) * m, d: 0.24 / (k + 1), g: 0.32 * g / (k + 1), type: 'triangle', pan: p })); air({ t: t + d, f: 2300, d: 0.05, g: 0.3 * g, q: 2.4, pan: p }); }),
+    door: (t, g, p) => { [0, 0.09, 0.2].forEach((d, i) => air({ t: t + d, f: 1900 - i * 260, d: 0.045, g: 0.55 * g, q: 3, pan: p })); tone({ t: t + 0.05, f: 214, to: 168, d: 0.42, a: 0.1, g: 0.09 * g, type: 'sawtooth', pan: p }); },
+    kitchen: (t, g, p) => { [2350, 3120, 2710].forEach((f, i) => tone({ t: t + i * 0.09, f, d: 0.32, g: 0.085 * g, type: 'triangle', pan: p })); air({ t, f: 1400, to: 900, d: 0.08, g: 0.4 * g, q: 1.6, pan: p }); },
+    laundry: (t, g, p) => { air({ t, f: 2300, to: 3500, d: 0.3, a: 0.08, g: 0.55 * g, q: 0.6, pan: p }); air({ t: t + 0.26, f: 3300, to: 1900, d: 0.26, a: 0.06, g: 0.42 * g, q: 0.6, pan: p }); tone({ t: t + 0.12, f: 120, to: 78, d: 0.12, g: 0.3 * g, pan: p }); }
+  };
   const api = {
     whine,
+    overhear(cam, p) { buzz.pulse([14]); if (!ready() || !ROOM[cam]) return; ROOM[cam](at(), 1.15, p); },
+    ear(on) { buzz.pulse([10]); if (!ready()) return; const t = at(); bed(on ? 0.12 : 1); if (on) { air({ t, f: 900, to: 260, d: 0.34, a: 0.05, g: 0.2, q: 0.7 }); } else air({ t, f: 320, to: 1100, d: 0.2, a: 0.05, g: 0.16, q: 0.7 }); },
+    tick(p) { if (!ready()) return; const t = at(); [0, 0.11, 0.3, 0.42].forEach((d, i) => { air({ t: t + d, f: 3400 - i * 200, d: 0.022, g: 0.2, q: 3, pan: p }); tone({ t: t + d, f: 118, d: 0.05, g: 0.035, type: 'sawtooth', pan: p }); }); },
+    blackout(p) { if (!ready()) return; const t = at(); air({ t, f: 1700, d: 0.035, g: 0.5, q: 1.8, pan: p }); tone({ t, f: 250, to: 90, d: 0.13, g: 0.2, type: 'triangle', pan: p }); },
+    relit(p) { if (!ready()) return; const t = at(); air({ t, f: 2600, d: 0.03, g: 0.26, q: 2, pan: p }); tone({ t: t + 0.05, f: 120, d: 0.24, a: 0.06, g: 0.05, type: 'sawtooth', pan: p }); },
+    freeze() { buzz.pulse([24]); if (!ready()) return; const t = at(); tone({ t, f: 1250, to: 2050, d: 0.09, a: 0.008, g: 0.13, type: 'triangle' }); tone({ t: t + 0.07, f: 2500, d: 0.22, g: 0.05, type: 'triangle' }); },
+    dart() { buzz.pulse([12, 30, 12]); if (!ready()) return; const t = at(); [0, 0.07, 0.14, 0.21].forEach((d, i) => air({ t: t + d, f: 1300 + i * 220, d: 0.045, g: 0.36, q: 1.5 })); },
     lampOn() { buzz.pulse([10]); if (!ready()) return; const t = at(); air({ t, f: 2600, d: 0.03, g: 0.45, q: 2 }); tone({ t, f: 700, to: 980, d: 0.1, g: 0.06, type: 'triangle' }); },
     lampOff() { if (!ready()) return; const t = at(); air({ t, f: 1700, d: 0.03, g: 0.3, q: 2 }); },
     clack() { buzz.pulse([14]); if (!ready()) return; const t = at(); air({ t, f: 1500, to: 700, d: 0.045, g: 0.6, q: 1.6 }); tone({ t, f: 310, to: 170, d: 0.06, g: 0.2, type: 'triangle' }); },
