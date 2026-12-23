@@ -2,7 +2,7 @@ export const W = 390;
 const LIP = 7 / (7 - 1.412);
 export const HEAD = { w: 62, over: 0.42 };
 
-const ROWS = { 4: [2, 2], 5: [1, 2, 2], 6: [2, 2, 2], 7: [1, 3, 3], 8: [2, 3, 3], 9: [3, 3, 3] };
+const ROWS = { 3: [1, 2], 4: [2, 2], 5: [1, 2, 2], 6: [2, 2, 2], 7: [1, 3, 3], 8: [2, 3, 3], 9: [3, 3, 3] };
 
 export function arrange(count, H = 844, safe = 0) {
   const rows = ROWS[count];
@@ -35,11 +35,11 @@ export function arrange(count, H = 844, safe = 0) {
   const clock = room >= 22 ? { w: high * 3.1, h: high, y: room - high } : { w: 88, h: 32, y: mon[0].y + 6 };
   clock.x = room >= 22 ? W / 2 - clock.w / 2 : W - 8 - clock.w;
   const wide = { x: W / 2 - 105, y: Math.min(H - 92, H - safe - 68), w: 210, h: 60 };
-  const lamp = { x: W - 16 - 132, y: wide.y, w: 132, h: 60 }, half = { x: 16, y: wide.y, w: 196, h: 60 };
+  const lamp = { x: W - 16 - 132, y: wide.y, w: 132, h: 60 }, half = { x: 16, y: wide.y, w: 196, h: 60 }, third = { ...half, w: 102 }, ear = { x: 128, y: wide.y, w: 104, h: 60 };
   const tip = H - safe - 44;
   const mug = { x: 0, y: base - 4, w: 54, h: 74 }, donut = { x: 54, y: base + 2, w: 56, h: 68 };
   const keys = { x: 114, y: base + 2, w: 86, h: 68 }, keysLeft = { ...keys, x: 192, w: 66 }, bell = { x: W / 2 - 66, y: 0, w: 132, h: mon[0].y - 9 };
   const map = { x: W / 2 - 46 * LIP, y: H / 2 - LIP * (H / 2 - base - 43), w: 92 * LIP, h: 72 * LIP }, held = { x: 22, w: 346, h: 346 * 72 / 92 };
   held.y = Math.min(H - 8 - held.h, base + 98);
-  return { W, H, map, held, clock, wide, half, lamp, tip, mug, donut, keys, keysLeft, bell, phone, mon, base, reach, head, hidden, cover, big };
+  return { W, H, map, held, clock, wide, half, third, ear, lamp, tip, mug, donut, keys, keysLeft, bell, phone, mon, base, reach, head, hidden, cover, big };
 }

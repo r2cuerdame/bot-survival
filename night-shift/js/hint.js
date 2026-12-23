@@ -24,3 +24,9 @@ export function hintsFor(loss, place, animal) {
   return list;
 }
 export const hintFor = (loss, before, place, animal) => { const list = hintsFor(loss, place, animal); return list.find((x) => x.kind !== before) || list[0]; };
+const TRY = { ear: '눈으로만 지키는 건 아니에요.', prop: '그 양동이, 비어 있는 거 맞아요?', lamp: '안 보이면 비춰 보든가요.' };
+export function nudgeFor(loss, tried, before, shown = {}, { dark = false, prop = false, all = ['ear', 'prop', 'lamp'] } = {}) {
+  const near = dark && loss?.here >= 0.5 ? (prop ? ['prop', 'lamp', 'ear'] : ['lamp', 'ear', 'prop']) : ['ear', 'prop', 'lamp'];
+  const kind = near.filter((k) => all.includes(k) && !tried[k] && k !== before).sort((a, b) => (shown[a] || 0) - (shown[b] || 0))[0];
+  return kind ? { kind, text: TRY[kind] } : { kind: '', text: '' };
+}

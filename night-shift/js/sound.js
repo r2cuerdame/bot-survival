@@ -7,7 +7,7 @@ export function createSound() {
   const at = () => audio.now() + 0.004;
 
   function route(node, o) {
-    const bus = audio.bus(o.bus || 'sfx');
+    const bus = o.out || audio.bus(o.bus || 'sfx');
     if (!o.pan) { node.connect(bus); return; }
     const p = audio.context.createStereoPanner();
     p.pan.value = o.pan;
@@ -152,6 +152,36 @@ export function createSound() {
     hang() { if (!ready()) return; const t = at() + 0.3; air({ t, f: 1100, d: 0.06, g: 0.7, q: 1 }); tone({ t, f: 190, to: 120, d: 0.1, g: 0.26, type: 'triangle' }); },
     murmur(n) { if (!ready()) return; const t = at(); for (let i = 0; i < Math.min(14, n * 0.62); i++) { const f = 165 + ((i * 53) % 7) * 11 - i * 2; tone({ t: t + i * 0.105, f: f * 3, to: f * 2.7, d: 0.085, a: 0.015, g: 0.05, type: 'square' }); air({ t: t + i * 0.105, f: 1300 + ((i * 31) % 5) * 180, d: 0.07, g: 0.06, q: 3 }); } }
   };
+
+  const VOICE = {
+    rabbit: (t, g, p, out) => [0, 1, 2].forEach((k) => [0.26, 0.52].forEach((u, n) => { const d = (k + u) / 3 * 2; tone({ t: t + d, f: 250 - n * 26, to: 130, d: 0.1, g: 0.42 * g, type: 'triangle', pan: p, out }); air({ t: t + d, f: 1700, to: 900, d: 0.06, g: 0.5 * g, q: 1.3, pan: p, out }); })),
+    raccoon: (t, g, p, out) => [0.03, 0.12, 0.25, 0.32, 0.46, 0.55, 0.69, 0.78, 0.85, 1.0, 1.08, 1.22, 1.31, 1.44, 1.5, 1.64, 1.75, 1.88].forEach((d, i) => { air({ t: t + d, f: 2500 + (i * 7 % 5) * 260, to: 1500, d: 0.05, g: (0.34 + (i * 3 % 4) * 0.07) * g, q: 1.8, pan: p, out }); tone({ t: t + d + 0.01, f: 1900 + (i * 5 % 6) * 210, d: 0.06, g: 0.07 * g, type: 'triangle', pan: p, out }); }),
+    giraffe: (t, g, p, out) => [0.3, 1.3].forEach((d) => { tone({ t: t + d, f: 330, to: 150, d: 0.2, g: 0.46 * g, type: 'triangle', pan: p, out }); air({ t: t + d, f: 1100, d: 0.07, g: 0.5 * g, q: 1.6, pan: p, out }); }),
+    sheep: (t, g, p, out) => [0, 1].forEach((d) => { air({ t: t + d, f: 620, to: 1500, d: 0.72, a: 0.36, g: 0.5 * g, q: 1.1, pan: p, out }); air({ t: t + d + 0.52, f: 1300, to: 560, d: 0.62, a: 0.2, g: 0.36 * g, q: 1.1, pan: p, out }); })
+  };
+  let scanned = null;
+  api.voices = Object.keys(VOICE);
+  api.scan = (list, close, dur) => {
+    buzz.pulse([10]); if (!ready()) return;
+    const t = at(); bed(0.12); air({ t, f: 900, to: 260, d: 0.3, a: 0.05, g: 0.16, q: 0.7 });
+    scanned = audio.context.createGain(); scanned.gain.value = 1; scanned.connect(audio.bus('sfx'));
+    if (close) list.forEach((v) => VOICE[v.who]?.(t, 1.1, 0, scanned));
+    else { const rooms = [...new Map(list.map((v) => [v.cam, v])).values()]; rooms.forEach((v, i) => [0.45, 1.25].forEach((d) => { const s = t + d + i * 0.26; tone({ t: s, f: 190, to: 110, d: 0.09, g: 0.4, type: 'triangle', pan: v.pan, out: scanned }); air({ t: s, f: 1300, to: 700, d: 0.16, a: 0.02, g: 0.5, q: 1.1, pan: v.pan, out: scanned }); })); }
+  };
+  api.unscan = () => { if (!ready()) return; const t = at(); bed(1); if (scanned) { scanned.gain.setTargetAtTime(0.0001, t, 0.03); const g = scanned; setTimeout(() => g.disconnect(), 400); scanned = null; } };
+  const KNOCK = {
+    boxes: (t) => { tone({ t, f: 150, to: 78, d: 0.16, g: 0.4, type: 'triangle' }); air({ t, f: 760, to: 420, d: 0.12, g: 0.7, q: 0.9 }); air({ t: t + 0.13, f: 980, d: 0.07, g: 0.4, q: 1.1 }); },
+    bucket: (t) => [0, 0.13, 0.24, 0.33].forEach((d, i) => [1, 2.76, 5.4].forEach((m, k) => tone({ t: t + d, f: (470 - i * 18) * m, d: 0.24 / (k + 1), g: (0.2 - i * 0.04) / (k + 1), type: 'triangle' }))),
+    basket: (t) => [0, 0.09, 0.2].forEach((d, i) => { air({ t: t + d, f: 1500 + i * 320, to: 1000, d: 0.09, g: 0.5 - i * 0.1, q: 1.5 }); tone({ t: t + d, f: 210 - i * 20, to: 130, d: 0.07, g: 0.2, type: 'triangle' }); }),
+    washer: (t) => { [0, 0.11, 0.22, 0.33, 0.44].forEach((d, i) => { tone({ t: t + d, f: 118 + (i % 2) * 26, to: 82, d: 0.1, g: 0.34 - i * 0.04, type: 'triangle' }); air({ t: t + d, f: 900, d: 0.05, g: 0.34, q: 1.4 }); }); }
+  };
+  const REPLY = {
+    out: (t) => { tone({ t, f: 620, to: 1420, d: 0.14, a: 0.02, g: 0.2, type: 'triangle' }); air({ t, f: 900, to: 2400, d: 0.2, a: 0.05, g: 0.4, q: 1 }); tone({ t: t + 0.4, f: 210, to: 110, d: 0.09, g: 0.3, type: 'triangle' }); },
+    sneeze: (t) => { air({ t, f: 700, to: 1900, d: 0.38, a: 0.3, g: 0.26, q: 1 }); air({ t: t + 0.4, f: 2600, to: 700, d: 0.24, g: 0.75, q: 0.7 }); tone({ t: t + 0.4, f: 420, to: 240, d: 0.2, g: 0.16, type: 'sawtooth' }); },
+    duck: (t) => air({ t, f: 1100, to: 500, d: 0.2, a: 0.03, g: 0.34, q: 1.1 })
+  };
+  api.stack = () => { if (!ready()) return; const t = at(); tone({ t, f: 132, to: 84, d: 0.1, g: 0.16, type: 'triangle' }); air({ t, f: 620, to: 380, d: 0.08, g: 0.26, q: 0.9 }); };
+  api.prod = (prop, act) => { buzz.pulse([18]); if (!ready()) return; const t = at(); KNOCK[prop]?.(t); REPLY[act]?.(t + 0.26); };
 
   let want = 0, set = 0;
   api.buzz = buzz;
