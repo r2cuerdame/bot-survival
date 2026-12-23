@@ -232,7 +232,7 @@ function layout() {
 const show = (el, on, text) => { el.hidden = !on; if (!on || text === undefined) return; const html = say(text); if (el.dataset.v !== html) { el.dataset.v = html; el.innerHTML = html; } };
 
 const after = (n) => (n === TRIAL ? n : Math.min(LAST_DAY, n + 1));
-const datePad = () => office.date(night, after(night));
+const datePad = () => (night === TRIAL ? office.date(+version, +version + 1) : office.date(night, after(night)));
 function fresh(n, stage = STAGE) {
   night = n; level = stage;
   const rules = n >= LAST ? { length: 13 } : {}, kind = n < LAST && stage === null ? senseFor(+version) : teamFor(n >= LAST ? 0 : stage);
@@ -747,7 +747,7 @@ function hud() {
   if (mode !== 'play') { show(ui.lamp, false); show(ui.load, false); show(ui.wide, false); show(ui.here, false); }
   show(ui.tip, !!tip, tip);
   if (tip === SEAT_TIP && since - nudge > 7) { save.told.sit = 1; store(); } else if (tip !== SEAT_TIP) nudge = since;
-  ui.tip.style.top = `calc(var(--u)*${mode === 'play' && shift.view === null ? (shift.R.hear ? Math.min(L.tip, L.lamp.y - 72) : L.tip) : L.big.y + L.big.h + (ui.scope.hidden ? 22 : 92)})`;
+  ui.tip.style.top = `calc(var(--u)*${mode === 'play' && shift.view === null ? (shift.R.hear || three() ? Math.min(L.tip, L.lamp.y - 72) : L.tip) : L.big.y + L.big.h + (ui.scope.hidden ? 22 : 92)})`;
   show(ui.pow, !!impact && impact.hit && impact.u > 0 && impact.u < 0.5);
   if (mode === 'call') {
     const c = call;
