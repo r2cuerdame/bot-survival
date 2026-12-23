@@ -275,6 +275,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
   function walkOut(a, dt, blind) {
     if (blind === 'forced') {
       if (S.sheltered()) return;
+      if (R.wool && a.halt > 0) { a.halt -= dt; return; }
       a.p += dt * (1 - STOPS[CAMS[a.at]].open) / R.walkOut;
       if (a.p < 1) return;
       a.p = 1; note(a); S.loss.dark = true; set(a, 'gone'); S.over = 'out'; S.out = a; emit('gone', { who: a.who, cam: a.at });
