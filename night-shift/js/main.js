@@ -20,6 +20,7 @@ import { hitAt, over, outline } from './reach.js';
 import { makeDawn } from './dawn.js';
 import { makeMenu } from './menu.js';
 import { say } from './lang.js';
+import { GLOOM, makeLump, gloomAt, jolted, sink, lift as rise } from './gloom.js';
 import { dress, mudBoot, LINES, PLEA_FROM, MUD_FROM } from './clues.js';
 
 const query = new URLSearchParams(location.search);
@@ -118,6 +119,7 @@ const boot = makeBoot();
 const chase = makeChase(office);
 const dawn = makeDawn(office);
 const lurker = aside(() => makeLurker());
+const lump = aside(() => makeLump());
 const camo = makeCamo(renderer);
 let veiled = null;
 const costumes = {};
@@ -125,6 +127,14 @@ const costumeAt = (id) => {
   if (!DISGUISE[id]) return null;
   if (!costumes[id]) { costumes[id] = makeCostume(DISGUISE[id].as, DISGUISE[id].size); setAt(CAMS.indexOf(id)).scene.add(costumes[id].root); }
   return costumes[id];
+};
+const murkAt = (i) => (mode === 'play' ? (shift.murk?.(i) ?? 0) * (1 - (impact?.cam === i ? jolted(impact.u) : 0)) : 0);
+const coats = () => [...Object.values(cast).map((m) => m.root), ...Object.values(costumes).map((c) => c.clue)];
+const bows = {};
+const tuckAt = (i, a, on) => {
+  const goal = on && gloomAt(CAMS[i], murkAt(i)) ? murkAt(i) * (1 - (shift.facing(i) ? glare : 0)) : 0, b = (bows[a.who] ||= { k: 0, at: 0 }), dt = clock - b.at;
+  b.at = clock; b.k = dt > 0.5 ? goal : b.k + (goal - b.k) * Math.min(1, dt * GLOOM.tuck.speed);
+  return b.k < 0.001 ? 0 : b.k;
 };
 const TWITCH = [0.7, 2.5, 4.0, 6.3, 8.2], WAG = 0.55;
 const twitch = (a, t) => {
@@ -378,6 +388,14 @@ function seatAnimal(i, a, t) {
       return;
     }
   }
+  if (!set.crawl && (waiting || ['cross', 'back'].includes(a.state)) && (waiting ? bows[a.who]?.k ?? 0 : tuckAt(i, a, true)) > GLOOM.lump.until) {
+    const p = waiting ? a.hitAt : a.p, walking = !waiting && ((a.leaving && !(a.halt > 0)) || (a.move && !a.move.jump));
+    if (lump.root.parent !== set.scene) set.scene.add(lump.root);
+    set.place(p, lump.root.position); const off = a.guise && a.who === 'raccoon' && spotAt(CAMS[i], p)?.[4]; if (off) lump.root.position.add(X.set(...off));
+    if (root.parent !== set.scene) set.scene.add(root); root.position.copy(lump.root.position);
+    lump.body.rotation.z = waiting ? 0 : walking ? Math.sin(t * 5) * GLOOM.lump.waddle : Math.sin(twitch(a, t) * Math.PI) * GLOOM.nod;
+    lump.root.visible = true; return;
+  }
   if (a.guise && a.who === 'raccoon' && (waiting || a.state === 'cross')) {
     const c = costumeAt(CAMS[i]), p = waiting ? a.hitAt : a.p, eye = set.eyes.A.camera.position;
     if (root.parent !== set.scene) set.scene.add(root);
@@ -385,6 +403,7 @@ function seatAnimal(i, a, t) {
     const [, , side = 1, lift, off, tilt] = spotAt(CAMS[i], p) || []; if (off) root.position.add(X.set(...off));
     c.root.position.copy(root.position); c.root.rotation.y = Math.atan2(eye.x - root.position.x, eye.z - root.position.z);
     c.pose(side, waiting ? 0 : twitch(a, t), lift, tilt); c.root.visible = true;
+    c.tuck(tuckAt(i, a, !waiting));
     return;
   }
   if (waiting && root.parent === set.scene) { root.visible = true; return; }
@@ -436,6 +455,8 @@ function seatAnimal(i, a, t) {
   const slow = ['crawl', 'back'].includes(pose) && still;
   if (cold && a.state === 'cross' && !set.crawl) { const k = ease((clock - (iced[a.who] || clock)) / 0.09); poseAnimal(m, { mode: 'sneak', t: 0.44 }); m.lean.rotation.x = 0.34 - 0.26 * k; m.arms.forEach((x, i) => { x.g.rotation.x = -1.35 - 0.75 * k; x.g.rotation.z = (i ? 1 : -1) * (0.12 + 0.5 * k); }); m.legs[0].g.rotation.x = -0.95 * k; m.legs[0].g.position.y = 0.36 + 0.1 * k; root.position.y += Math.max(0, Math.sin(Math.min(1, (clock - (iced[a.who] || clock)) / 0.2) * Math.PI)) * 0.14; }
   else poseAnimal(m, { mode: dart && !set.crawl ? 'sneak' : pose, t: dart ? t * 2.6 + phase : slow ? phase + 0.6 + Math.sin(t * 0.6) * 0.05 : walking ? t * 0.62 + phase : t + phase, act: a.act });
+  const bow = set.crawl ? 0 : tuckAt(i, a, still);
+  if (bow > 0) { if (a.who === 'giraffe') m.neck.rotation.x += GLOOM.tuck.neck * bow; if (a.who === 'rabbit') m.ears.forEach((e) => { e.rotation.x += GLOOM.tuck.ears * bow; }); }
   const k = ease(gaze[a.who] || 0);
   if (k > 0 && still && !dart && a.state === 'cross' && !set.crawl) {
     const to = Math.atan2(set.camera.position.x - root.position.x, set.camera.position.z - root.position.z) - head;
@@ -473,7 +494,7 @@ function renderFeed(screen, rt) {
   const set = viewAt(screen), i = placeOf(screen);
   Object.values(cast).forEach((m) => { if (m.root.parent === set.scene) m.root.visible = false; });
   if (costumes[set.id]) costumes[set.id].root.visible = false;
-  lurker.root.visible = false; veiled = null;
+  lurker.root.visible = lump.root.visible = false; veiled = null;
   let open = 0;
   const c = mode === 'play' ? shift.chance : null;
   if (mode === 'out' && screen === zoomOn) {
@@ -499,13 +520,14 @@ function renderFeed(screen, rt) {
   const lit = mode === 'play' && shift.view === screen ? glare : 0;
   const beam = () => set.shine(lit * (0.45 + 0.55 * wear.now.room), wear.now.tilt, wear.now.warm);
   beam(); mark(lit);
-  set.sag(wear.now);
+  set.sag(wear.now); set.gloom(murkAt(i), lit);
   if (veiled) {
     set.shine(0);
     const beside = shift.crew.some((b) => b !== veiled && b.at === i && !['gap', 'home'].includes(b.state)), dusky = !!set.glass && Object.values(set.glass.shades).some((m) => m.visible);
     camo.copy(rt, set, [cast.chameleon.root, boot], shift, `${veiled.p} ${open}`, beside || dusky); beam();
   }
-  renderer.setRenderTarget(rt); renderer.render(set.scene, set.camera); renderer.setRenderTarget(null); mark(0);
+  sink(coats(), gloomAt(set.id, murkAt(i)) ? murkAt(i) * (1 - lit) : 0);
+  renderer.setRenderTarget(rt); renderer.render(set.scene, set.camera); renderer.setRenderTarget(null); rise(); mark(0);
 }
 
 const BEFORE = 17;
@@ -526,7 +548,7 @@ function renderWatcher(i, rehearse) {
   const set = viewAt(i), who = WATCHERS[i % 4], m = cast[who];
   Object.values(cast).forEach((x) => { if (x.root.parent === set.scene || x.root.parent === set.camera) x.root.visible = false; });
   if (costumes[set.id]) costumes[set.id].root.visible = false;
-  lurker.root.visible = false; boot.visible = false;
+  lurker.root.visible = lump.root.visible = boot.visible = false;
   set.camera.add(m.root);
   m.root.visible = true; m.root.scale.setScalar(1); m.root.rotation.set(0, 0, 0);
   m.root.position.set(0, who === 'giraffe' ? -1.82 : who === 'rabbit' ? -1.28 : -1.1, -1.12);

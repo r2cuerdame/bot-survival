@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mat, ball, rod, box, soft, ring, group, put } from './stuff.js';
 import { makeAnimal } from './cast.js';
+import { GLOOM } from './gloom.js';
 
 const { PI, sin } = Math;
 const steel = () => mat('#9aa1a6', { metalness: 0.6, roughness: 0.35 });
@@ -47,6 +48,7 @@ export function makeCostume(kind, size = 1) {
   root.scale.setScalar(SIZE * size); root.visible = false;
   return {
     root, clue,
+    tuck(k) { hold.scale.setScalar(1 - k * (1 - GLOOM.tuck.tail)); ears.forEach((h) => h.scale.setScalar(1 - k * (1 - GLOOM.tuck.tips))); },
     pose(side, flick, lift = 0.12, tilt = 0) {
       const wag = sin(flick * PI) * (0.75 + 0.25 * sin(flick * PI * 5));
       hold.position.set(side * wide * 0.8, lift, 0.12); hold.rotation.z = side * tilt;
