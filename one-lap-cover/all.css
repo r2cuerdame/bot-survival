@@ -1,0 +1,10 @@
+@font-face{font-family:Jua;src:url(assets/jua-subset.woff2) format("woff2");font-display:block}
+body{margin:0;padding:16px;background:#2e6b60;color:#f3fbf4;font-family:Jua,sans-serif}
+h2{font-size:22px;font-weight:400;margin:22px 0 10px}
+.row{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--w,104px),1fr));gap:8px}
+button{all:unset;cursor:pointer;display:block;line-height:0}
+button:focus-visible{outline:3px solid #ffd45c;outline-offset:2px}
+button canvas{width:100%;height:auto;box-shadow:0 2px 5px rgba(0,0,0,.35)}
+dialog{border:0;padding:0;background:none;max-width:none}
+dialog canvas{width:min(92vw,86vh);height:auto;display:block}
+dialog::backdrop{background:rgba(10,30,26,.8)}
