@@ -8,7 +8,7 @@ const DT = 1 / 60, N = Number(process.argv[2] || 1000), only = process.argv[3], 
 const RULE = JSON.parse(process.env.RULE || '{}'), EXTRA = JSON.parse(process.env.EXTRA || '{}');
 const G = { lit: 0.55, dusk: 0.35, ear: 0.5, peek: 0.15, check: 0.05, lump: 0.8, guess: 0.6, react: 1, stay: 3, slip: 0.35, duped: 0.5, scan: 0.95, prod: 0.95, lamp: 0.88, ...JSON.parse(process.env.GUESS || '{}') };
 const live = (S, k) => S.prodable(k) && (S.props?.[k] ?? 'up') === 'up', knocks = (cam, o) => (o.save ? [...KNOCKS[CAMS[cam]] || []].reverse() : KNOCKS[CAMS[cam]] || []);
-const out = (a) => a.at > 0 && ['cross', 'back', 'mop'].includes(a.state);
+const out = (a) => a.at > 0 && ['cross', 'back', 'mop', 'walk'].includes(a.state);
 const bell = (r) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
 const catcher = (r) => { let of = null, at = 0; return (S) => { const c = S.chance; if (!c) { of = null; return; } if (c.step !== 'pass') return; if (of !== c) { of = c; at = S.R.chance.pass / 2 + bell(r) * 0.267; } if (c.t >= at) S.grab(); }; };
 
