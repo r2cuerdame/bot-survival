@@ -13,6 +13,11 @@ const PHASE_TIME = 0.65;
 const DOWN_TIME = { stop: 0.45, lower: 1.25, hatch: 0.3 };
 const LIFT_WAIT = 3;
 const HIT_GAP = 0.12;
+const THROW_TIME = 1.2;
+const THROW_HIT = 3;
+const PIPS = 10;
+
+export const bossPips = (bo) => Math.ceil((bo.hp / bo.total) * PIPS);
 
 export function createBoss(sim, st, kind) {
   const bo = {
@@ -51,11 +56,12 @@ function hitWeak(sim, st, bo, id, jn, v) {
   bo.hitAt = sim.t;
   bo.hitJn = jn;
   bo.ledAt = sim.t;
-  bo.hp -= 1;
-  bo.phaseHp -= 1;
+  const dealt = Math.min(bo.phaseHp, sim.t - (sim.thrownAt ?? -9) < THROW_TIME ? THROW_HIT : 1);
+  bo.hp -= dealt;
+  bo.phaseHp -= dealt;
   st.score += 1000;
   emit(sim, 'boss.hit', id, { jn: +jn.toFixed(1), v: +v.toFixed(1), hp: bo.hp, phase: bo.phase });
-  emit(sim, 'led.hp.tick', 'LED', { hp: bo.hp });
+  emit(sim, 'led.hp.tick', 'LED', { hp: bossPips(bo) });
   st.gauge = bo.hp / bo.total;
   if (bo.phaseHp > 0) return;
   bo.since = sim.t;

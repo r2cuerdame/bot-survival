@@ -1,5 +1,6 @@
 import { DIAL, HOURS } from './clock-hand.js';
 import { FACE } from './boss-chime.js';
+import { bossPips } from './boss.js';
 import { lamp, lift } from './render-kit.js';
 
 const TAU = Math.PI * 2;
@@ -61,7 +62,7 @@ export function createClock(g, put) {
 
   function eyes(bo, t, ball) {
     const x = FACE.x, y = FACE.y - 6.5 - lift(26);
-    const hurt = t - bo.hitAt < 0.16, angry = bo.hp <= 5;
+    const hurt = t - bo.hitAt < 0.16, angry = bossPips(bo) <= 5;
     const dx = ball.x - x, dy = ball.y - y, d = Math.hypot(dx, dy) || 1;
     for (const s of [-1, 1]) {
       const cx = x + s * 17;

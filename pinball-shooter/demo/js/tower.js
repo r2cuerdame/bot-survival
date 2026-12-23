@@ -80,6 +80,7 @@ function tickCar(sim, car, dt) {
       if (aboard) {
         const [vx, vy] = car.shot || CAR.throws[car.aim];
         Object.assign(b, { vx, vy });
+        sim.thrownAt = sim.t;
         emit(sim, 'lift.throw', 'EL1');
       }
     }

@@ -21,7 +21,7 @@ function place(bo, w) {
 
 const YARD = { phaseHp: [0, 5, 2, 3], bellHp: BELL_HP, bob: BOB.r, open: OPEN_TIME, catches: [-CATCH, CATCH] };
 export const TOWER_CHIME = {
-  phaseHp: [0, 5, 2, 3], bellHp: BELL_HP, bob: BOB.r, open: 60, catches: [CATCH, CATCH],
+  phaseHp: [0, 9, 3, 6], bellHp: 9, bob: BOB.r, open: 60, catches: [CATCH, CATCH],
   throws: { bell: [925, -450], face: [775, -150], bob: [775, -100] },
 };
 

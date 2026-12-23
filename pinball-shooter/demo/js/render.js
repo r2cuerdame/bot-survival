@@ -4,6 +4,7 @@ import { createParts } from './render-parts.js';
 import { lamp } from './render-kit.js';
 import { drawVentSlats, drawSteam } from './render-steam.js';
 import { SCOOP } from './transition.js';
+import { bossPips } from './boss.js';
 
 const DRUM = { x: 70, y: 120, w: 400, h: 240, turn: 1.05 };
 const INSERTS = [[192, 706], [244, 718], [296, 718], [348, 706]];
@@ -18,7 +19,7 @@ const TAU = Math.PI * 2;
 function ledCount(bo, t) {
   if (bo.mode === 'lift') return Math.floor(Math.max(0, t - bo.since - 1.2) / 0.08);
   if (bo.mode === 'down') return t - bo.since < 0.45 && (t - bo.since) % 0.15 < 0.08 ? 10 : 0;
-  return bo.mode === 'fight' || bo.mode === 'morph' ? bo.hp : 0;
+  return bo.mode === 'fight' || bo.mode === 'morph' ? bossPips(bo) : 0;
 }
 
 function drawLeds(g, lit) {

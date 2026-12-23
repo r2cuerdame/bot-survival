@@ -1,7 +1,7 @@
 import { FLIPPER, PLUNGER, GAUGE, ARCH, LANE } from './table.js';
 import { SLINGS, GATE, RO1 } from './sets.js';
 import { TABLE } from './turntable.js';
-import { BOSS, COVER_HW, CORE_R } from './boss.js';
+import { BOSS, COVER_HW, CORE_R, bossPips } from './boss.js';
 import { sprite, frameOf, SHEETS } from './art.js';
 import { lamp, gearSpin, lift } from './render-kit.js';
 import { puff } from './render-steam.js';
@@ -88,7 +88,7 @@ export function createParts(g, art) {
     const x = BOSS.x, y = 194 - lift(30);
     const hurt = t - bo.hitAt < 0.16;
     const dx = ball.x - x, dy = ball.y - y, d = Math.hypot(dx, dy) || 1;
-    const angry = bo.hp <= 5;
+    const angry = bossPips(bo) <= 5;
     for (const s of [-1, 1]) {
       const ex = x + s * 15 + (dx / d) * 5, ey = y + 0.5 + (dy / d) * 2.4;
       g.fillStyle = angry ? '#6A0E06' : '#54290A';
@@ -117,7 +117,7 @@ export function createParts(g, art) {
     if (bo.mode === 'off' || bo.mode === 'vent' || bo.z <= 0) return;
     const { x, y } = BOSS;
     const recoil = clamp01(1 - (t - bo.hitAt) / 0.18);
-    const idle = Math.sin(t * (40 + (10 - bo.hp) * 6)) * (0.3 + (10 - bo.hp) * 0.05);
+    const idle = Math.sin(t * (40 + (10 - bossPips(bo)) * 6)) * (0.3 + (10 - bossPips(bo)) * 0.05);
     const m = bo.mode === 'morph' ? clamp01((t - bo.since - 0.2) / 0.35) : 0;
     g.save();
     if (bo.z < 1) {
@@ -128,7 +128,7 @@ export function createParts(g, art) {
       g.globalAlpha = Math.min(1, bo.z * 5);
     }
     g.translate(idle, -recoil * Math.min(4, 1 + bo.hitJn / 250));
-    const spinRate = t * (1 + (10 - bo.hp) * 0.4);
+    const spinRate = t * (1 + (10 - bossPips(bo)) * 0.4);
     if (bo.phase === 1) {
       const drop = (fn) => {
         for (const f of bo.forks) {
