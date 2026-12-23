@@ -6,4 +6,5 @@ const want = { miss: 'miss', spot: 'spot', dark: 'dark', phone: 'chore', screen:
 for (const who of Object.keys(KIND)) for (const [k, o] of Object.entries({ miss: { looked: [1, 1, 1, 0, 1, 1] }, spot: saw[who], dark: { dimmed: 3 }, phone: { chore: { phone: 3 } }, screen: { chore: { screen: 3 } }, power: { chore: { power: 3 } } })) { const got = hintsFor({ ...base, who, ...o }, ...name)[0]; n++; if (got.kind !== want[k]) bad++; console.log(who, k, got.kind, got.text); }
 const l = { ...base, who: 'raccoon', looked: [1, 1, 1, 0, 1, 1] }, a = hintFor(l, '', ...name), b = hintFor({ ...l, cam: 2, looked: [1, 1, 0, 1, 1, 1] }, a.kind, ...name); console.log('repeat', a.text, '->', b.text); if (b.kind !== 'cue') bad++;
 if (hintsFor({ ...base, who: 'rabbit', here: 2, tried: false }, ...name)[0].kind !== 'chance') bad++;
+const dark = hintsFor({ ...base, who: 'rabbit', dimmed: 3, dark: true, chore: { power: 3 }, looked: [1, 1, 1, 0, 1, 1] }, ...name).map((x) => x.kind).join(); console.log('outage', dark); if (!dark.startsWith('dark,outage,chore,miss')) bad++;
 console.log(n, bad ? 'HINT_FAIL' : 'HINT_PASS'); process.exit(bad ? 1 : 0);

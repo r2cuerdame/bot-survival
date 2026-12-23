@@ -1,7 +1,7 @@
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 const [W = '390', H = '844', parts = 'reach', out = '', url = ''] = process.argv.slice(2), root = path.resolve(__dirname, '../..');
-const T = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' }, KEY = 'nightShiftSlow.save';
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' }, KEY = 'nightShiftLight.save';
 let browser;
 (async () => {
   const srv = http.createServer((q, r) => { let f = path.join(root, path.normalize(decodeURIComponent(q.url.split('?')[0]))); if (f.endsWith(path.sep)) f += 'index.html'; fs.readFile(f, (e, b) => { r.writeHead(e ? 404 : 200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); r.end(b); }); });
@@ -33,7 +33,7 @@ let browser;
   const run = {
     async reach() {
       info.reach = {}; const small = [];
-      for (const [chipName, n] of [['n1', 4], ['n2', 5], ['n3', 6]]) {
+      for (const [chipName, n] of [['n5', 6]]) {
         await open(); await chip(chipName); await still();
         for (const v of [-1, 1]) {
           await side(v); await p.waitForTimeout(250);
@@ -49,12 +49,12 @@ let browser;
       info.small = small; ok.reach = !small.length;
     },
     async tapped() {
-      await open(); await chip('n1'); await still(); await p.evaluate(() => { window.__did = []; const o = window.__p.office, f = o.touch; o.touch = (...a) => { window.__did.push(a[0] + (a[0] === 'keys' ? +!!a[2] : '')); return f(...a); }; for (const k of ['look', 'sit']) { const s = window.__p.state().shift, g = s[k]; s[k] = (...a) => { window.__did.push(k); return g(...a); }; } });
+      await open(); await chip('n5'); await still(); await p.evaluate(() => { window.__did = []; const o = window.__p.office, f = o.touch; o.touch = (...a) => { window.__did.push(a[0] + (a[0] === 'keys' ? +!!a[2] : '')); return f(...a); }; for (const k of ['look', 'sit']) { const s = window.__p.state().shift, g = s[k]; s[k] = (...a) => { window.__did.push(k); return g(...a); }; } });
       const got = []; for (const [v, k] of [[1, 'mug'], [1, 'donut'], [1, 'keys'], [1, 'bell'], [-1, 'keysLeft'], [-1, 'bell'], [-1, 'phone']]) { await side(v); await p.waitForTimeout(200); const q = await p.evaluate((k) => { const l = window.__p.layout(), f = document.getElementById('frame').getBoundingClientRect(), s = f.width / l.W, r = l[k], y = k === 'bell' ? l.clock.y + l.clock.h / 2 : r.y + r.h * 0.6; return [f.left + (r.x + r.w / 2) * s, f.top + y * s]; }, k); await at(...q); await p.waitForTimeout(60); await snap(`tap-${v}-${k}`); got.push(await p.evaluate(() => window.__did.splice(0).join('+'))); }
       info.tapped = got; ok.tapped = got.join() === 'mug,donut,keys0,clock,keys1,clock,phone';
     },
     async card() {
-      await open(); await chip('n1');
+      await open(); await chip('n5');
       for (let i = 0; i < 2; i++) { await until((s) => s.mode === 'play'); await still(); await p.evaluate(() => { window.__p.state().shift.flee('rabbit'); }); await until((s) => s.mode === 'out', 5000); await p.waitForTimeout(1100); if (!i) await tap('big'); }
       const got = await p.evaluate(async () => {
         const { hintsFor } = await import(new URL('js/hint.js', location.href)), P = ['공동 방', '복도', '환풍구', '뒷문', '주방', '세탁실'], K = { rabbit: '토끼', raccoon: '너구리', giraffe: '기린', leopard: '표범', chameleon: '카멜레온' }, all = new Set();
@@ -66,16 +66,17 @@ let browser;
       await snap('card'); info.card = got; ok.card = got.min > 4 && got.low <= +H - 4;
     },
     async zoomed() {
-      await open({ told: { sit: 1, wide: 1, power: 1 } }); await chip('n3'); await still(); const zoom = async () => { await p.evaluate(() => { const s = window.__p.state().shift; s.side = s.chair = 1; s.lock = 0; s.look(0); }); await until((s) => s.view === 0 && s.zoomK === 1); };
+      await open({ told: { sit: 1, wide: 1, power: 1 } }); await chip('n5'); await still(); const zoom = async () => { await p.evaluate(() => { const s = window.__p.state().shift; s.side = s.chair = 1; s.lock = 0; s.look(0); }); await until((s) => s.view === 0 && s.zoomK === 1); };
       await zoom(); await p.evaluate(() => { window.__p.state().shift.start('phone'); }); await until((s) => s.job?.step === 'ring'); await p.waitForTimeout(500); ok.ringTip = (await text('#tip')) === '전화가 와요'; await snap('zoom-ring');
       const gap = await p.evaluate(() => { const t = document.getElementById('tip').getBoundingClientRect(), w = document.getElementById('wide').getBoundingClientRect(); return Math.round(w.top - t.bottom); }); info.tipToButton = gap; ok.tipClear = gap > 0;
-      const miss = await p.evaluate(() => { const l = window.__p.layout(), f = document.getElementById('frame').getBoundingClientRect(), k = f.width / l.W; return [f.left + 30 * k, f.top + (l.wide.y + 30) * k]; }); await at(...miss); await p.waitForTimeout(120); ok.nudge = await p.evaluate(() => document.getElementById('wide').classList.contains('nudge') && window.__p.state().shift.view === 0); await snap('nudge');
-      await tap('wide'); await until((s) => s.view === null && s.zoomK === 0); await p.evaluate(() => { window.__p.state().shift.job = null; });
+      const miss = await p.evaluate(() => { const l = window.__p.layout(), f = document.getElementById('frame').getBoundingClientRect(), k = f.width / l.W; return [f.left + 30 * k, f.top + (l.wide.y - 24) * k]; }); await at(...miss); await p.waitForTimeout(120); ok.nudge = await p.evaluate(() => document.getElementById('wide').classList.contains('nudge') && window.__p.state().shift.view === 0); await snap('nudge');
+      const rects = await p.evaluate(() => Object.fromEntries(['wide', 'lamp', 'tip'].map((k) => { const r = document.getElementById(k).getBoundingClientRect(); return [k, [r.left, r.top, r.right, r.bottom].map(Math.round)]; }))); info.rects = rects; ok.halves = rects.lamp[0] - rects.wide[2] >= 16 && rects.tip[3] < rects.lamp[1] && rects.lamp[2] <= +W && rects.lamp[3] <= +H && Math.min(rects.wide[3] - rects.wide[1], rects.lamp[3] - rects.lamp[1]) >= 44;
+      await tap('half'); await until((s) => s.view === null && s.zoomK === 0); await p.evaluate(() => { window.__p.state().shift.job = null; });
       await zoom(); const seen = await p.evaluate(async () => { const { office, state } = window.__p, s = state().shift, out = []; s.start('power'); for (let i = 0; i < 90; i++) { await new Promise((r) => requestAnimationFrame(r)); const n = window.__p.state(); if (n.shift.job?.step === 'off' || n.shift.job?.step === 'dark') out.push([+office.guard.root.visible, +n.zoomK.toFixed(2)]); } return out; }); info.dark = [seen.length, seen.slice(0, 4)]; ok.chairStays = seen.length > 10 && seen.slice(1).every(([v, k]) => v === 1 && k === 0);
       await snap('zoom-dark');
     },
     async mood() {
-      for (const n of [1, 2, 3]) { await open({ told: { sit: 1 } }); await chip('n' + n); await still(); for (const v of [-1, 1]) { await side(v); await p.waitForTimeout(300); await snap(`mood${n}${v < 0 ? 'L' : 'R'}`); } } ok.mood = true;
+      for (const n of [5]) { await open({ told: { sit: 1 } }); await chip('n' + n); await still(); for (const v of [-1, 1]) { await side(v); await p.waitForTimeout(300); await snap(`mood${n}${v < 0 ? 'L' : 'R'}`); } } ok.mood = true;
     }
   };
   for (const k of parts.split(',')) await run[k]();

@@ -13,7 +13,7 @@ let browser;
   const down = (x, y) => cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }), move = (x, y) => cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] }), up = () => cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   const at = async (x, y) => { await down(x, y); await up(); };
   const rect = (kind, i = 0) => p.evaluate(([kind, i]) => { const l = window.__p.layout(), f = document.getElementById('frame').getBoundingClientRect(), k = f.width / l.W, r = kind === 'mon' ? l.mon[i] : l[kind]; return { x: f.left + r.x * k, y: f.top + r.y * k, w: r.w * k, h: r.h * k }; }, [kind, i]);
-  const mid = async (kind, i) => { const r = await rect(kind, i); return [r.x + r.w / 2, r.y + r.h / 2]; };
+  const mid = async (kind, i) => { const r = await rect(kind, i); return [r.x + r.w / 2, r.y + (kind === 'mon' ? 12 : r.h / 2)]; };
   const tap = async (kind, i) => at(...await mid(kind, i));
   const read = () => p.evaluate(() => { const { shift: s, mode } = window.__p.state(); return { mode, view: s.view, zoom: s.zoomLeft, lock: s.lock, time: s.time, wrong: s.wrong, kicks: s.kicks, lamp: s.lamp, power: s.power, trips: s.trips, job: s.job && { ...s.job }, chance: s.chance?.step, screens: s.screens.length, crew: s.crew.map((a) => a.who) }; });
   const until = async (fn, ms = 6000) => { const t = Date.now(); while (Date.now() - t < ms) { const s = await read(); if (fn(s)) return s; await p.waitForTimeout(12); } throw new Error('until ' + fn); };
