@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mat, ball, pill, group, aside } from './stuff.js';
-import { makeAnimal, poseAnimal, makeBoot, makeGuard, BACK } from './cast.js';
+import { makeAnimal, poseAnimal, makeBoot, makeGuard } from './cast.js';
 
 const { PI, sin, abs, max, min } = Math;
 const clamp = (x, a = 0, b = 1) => max(a, min(b, x));
@@ -8,20 +8,11 @@ const ease = (x) => { const u = clamp(x); return u * u * (3 - 2 * u); };
 const mix = (a, b, k) => a + (b - a) * k;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-const LAYER = 2, SPAN = 2.6, DEPTH = 4.45, SIZE = 0.56, EDGE = 1.06, UNIT = 0.545;
-export const WIDTH = { rabbit: [0.36, 0.12], raccoon: [0.34, 0.62], giraffe: [0.3, 0.12], leopard: [0.34, 0.42], chameleon: [0.34, 0.4] };
+const DEPTH = 4.45, SIZE = 0.56, EDGE = 1.06, UNIT = 0.545;
 const AWAY = { rabbit: 1.75, raccoon: 2.4, giraffe: 1.75, leopard: 2.1, chameleon: 2.1 }, SWAP = 0.18, STOOP = 0.48, HIP = 1.45, DUCK = 0.8, RISE = 0.3;
 const BY = { rabbit: 'nape', raccoon: 'tail', giraffe: 'nape', leopard: 'nape', chameleon: 'nape' };
 const GRIP = { rabbit: V(0.2, 0.0, -0.14), raccoon: V(0, 0.3, -0.52), giraffe: V(0.06, 0.42, -0.12), leopard: V(0.2, 0.0, -0.14), chameleon: V(0.2, 0.0, -0.14) };
 export const BEAT = { held: 0.5, out: 1.1, near: [1.2, 1.55], door: [1.3, 1.55], shove: [1.5, 1.95], shut: 2.2, far: [2.35, 2.7], back: [2.55, 3.1] };
-
-const SHADE = {
-  vertexShader: 'varying vec2 v; uniform vec2 size; void main(){ v=position.xy*size; gl_Position=projectionMatrix*modelViewMatrix*vec4(position.xy*size,0.,1.); }',
-  fragmentShader: `precision highp float; varying vec2 v; uniform sampler2D shape; uniform vec2 size; uniform float x,y,span,k,edge;
-    float at(vec2 p){ vec2 u=(p-vec2(x,y))/span+.5; vec2 e=step(vec2(0.),u)*step(u,vec2(1.)); return texture2D(shape,u).r*e.x*e.y; }
-    void main(){ vec2 d=abs(v)-(size*.5-edge); if(length(max(d,0.))>edge) discard; float s=0., r=span*.012;
-      for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++) s+=at(v+vec2(float(i),float(j))*r); gl_FragColor=vec4(.006,.004,.008,s/9.*k); }`
-};
 
 function sleeve(parent, tone = '#0e131d', rim = '#000000') {
   const root = group(parent), cloth = mat(tone, { roughness: 1, emissive: rim }), span = V(), up = V(0, 1, 0);
@@ -47,18 +38,9 @@ function makeWalker(parent) {
 
 export function makeChase(office) {
   const { scene, guard } = office;
-  const crew = Object.fromEntries(Object.keys(BY).map((who) => { const m = ['leopard', 'chameleon'].includes(who) ? aside(() => makeAnimal(who)) : makeAnimal(who); m.root.traverse((o) => { o.layers.enable(LAYER); o.castShadow = false; }); m.root.visible = false; scene.add(m.root); return [who, m]; }));
+  const crew = Object.fromEntries(Object.keys(BY).map((who) => { const m = ['leopard', 'chameleon'].includes(who) ? aside(() => makeAnimal(who)) : makeAnimal(who); m.root.traverse((o) => { o.castShadow = false; }); m.root.visible = false; scene.add(m.root); return [who, m]; }));
   const boot = makeBoot(); boot.visible = false; scene.add(boot);
   const arm = sleeve(scene), thigh = sleeve(scene, '#23304a'), walker = makeWalker(scene);
-  const film = new THREE.WebGLRenderTarget(192, 192, { depthBuffer: true });
-  const eye = new THREE.OrthographicCamera(-SPAN / 2, SPAN / 2, SPAN / 2, -SPAN / 2, 0.1, 12); eye.layers.set(LAYER);
-  const flat = new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false });
-  const decal = (parent, w, h, edge) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ ...SHADE, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, uniforms: { shape: { value: film.texture }, size: { value: new THREE.Vector2(w, h) }, x: { value: 0 }, y: { value: 0 }, span: { value: 1 }, k: { value: 0 }, edge: { value: edge } } }));
-    m.visible = false; m.frustumCulled = false; parent.add(m); return m;
-  };
-  const high = BACK.top + 1.69, onBack = decal(guard.spin, BACK.w, high, 0.12), onDesk = decal(scene, 7, 1.3, 0.02);
-  onBack.position.set(0, BACK.top - high / 2, 0.385);
   const grip = V(), goal = V(), from = V(), knee = V(), hip = V(), X = V(), Y = V(), Z = V(), M = new THREE.Matrix4();
   let door = null, lift = 0, sat = -9;
   const neckY = guard.head.position.y;
@@ -66,23 +48,9 @@ export function makeChase(office) {
   function gripOf(m, who) { m.root.updateMatrixWorld(true); grip.copy(GRIP[who]); grip.x *= -m.dir; return (BY[who] === 'tail' ? m.tail : m.neck).localToWorld(grip); }
   function pull(m, who, to) { m.root.position.add(goal.subVectors(to, gripOf(m, who))); }
 
-  function shadow(renderer, m, who, u, k, floor) {
-    const [front, tail] = WIDTH[who], c = m.dir, big = 1.36;
-    const lead = front * big, trail = tail * big, half = BACK.w / 2, r = m.half;
-    const go = (u - 0.5 + r) / (2 * r), x = c * (-half - lead + go * (2 * half + lead + trail));
-    const bg = scene.background; scene.background = null; scene.overrideMaterial = flat;
-    eye.position.set(m.root.position.x, floor + SPAN * SIZE / 2 - 0.04, 8); eye.scale.setScalar(SIZE); eye.updateMatrixWorld();
-    renderer.setRenderTarget(film); renderer.render(scene, eye); renderer.setRenderTarget(null);
-    scene.overrideMaterial = null; scene.background = bg;
-    const s = onBack.material.uniforms, span = SPAN * big;
-    s.x.value = x; s.span.value = span; s.k.value = 0.9 * k; s.y.value = -high / 2 + span / 2 + 0.1; onBack.visible = k > 0;
-    const d = onDesk.material.uniforms, near = (7 - 1.38) / (7 - 3.56);
-    d.x.value = x * UNIT * near; d.span.value = span * UNIT * near; d.k.value = 0.6 * k; d.y.value = -0.65 + span * UNIT * near / 2 - 0.35; onDesk.visible = k > 0;
-  }
-
   function hide() {
     Object.values(crew).forEach((m) => { m.root.visible = false; });
-    boot.visible = arm.root.visible = thigh.root.visible = walker.root.visible = onBack.visible = onDesk.visible = false;
+    boot.visible = arm.root.visible = thigh.root.visible = walker.root.visible = false;
     if (door) door.root.visible = hole.visible = false;
     guard.man.visible = true; guard.legs.forEach((l) => { l.visible = true; });
   }
@@ -94,7 +62,7 @@ export function makeChase(office) {
     if (boot.visible) { hip.set(guard.root.position.x + Math.sign(to.x - guard.root.position.x || 1) * 0.2, guard.root.position.y - 0.82, 3.3); thigh.reach(hip, X.copy(knee).addScaledVector(Y, 0.6), 0.084); }
   }
 
-  function draw(renderer, L, chance, R, t) {
+  function draw(L, chance, R, t) {
     hide();
     const act = chance?.step === 'scene', low = act ? ease(chance.t / 0.12) : 1 - ease((t - sat) / RISE); if (act) sat = t;
     guard.head.position.y = neckY - DUCK * low; guard.head.visible = low < 1;
@@ -102,15 +70,13 @@ export function makeChase(office) {
     lift += (target - lift) * 0.12; if (!chance) { if (lift < 0.01) lift = 0; return lift; }
     const { who, step, from: dir0 } = chance, m = crew[who], dir = -dir0, y0 = guard.root.position.y;
     const floor = -0.95 * L.H / 200 * (7 - DEPTH) / 7, at = (u) => dir * (u - 0.5) * 2 * EDGE;
-    m.dir = dir; m.half = R.grip / 2 / R.pass;
-    onDesk.position.set(0, office.deskY() - 0.72, 1.38);
+    m.dir = dir;
     m.root.scale.setScalar(SIZE);
     if (step === 'pass') {
       const u = chance.t / R.pass, ran = chance.t;
       m.root.visible = u < 1.15; m.root.rotation.set(0, dir * 1.4, 0);
       m.root.position.set(at(u), floor, DEPTH);
       poseAnimal(m, { mode: 'dash', t: ran * 1.15 }); m.root.position.y += abs(sin(ran * 15)) * 0.05;
-      shadow(renderer, m, who, u, 1, floor);
       if (chance.tried) {
         const k = chance.t - chance.at * R.pass, q = k < 0.14 ? ease(k / 0.14) : 1 - ease((k - 0.24) / 0.22);
         goal.set(clamp(at(chance.at), -0.4, 0.4), BY[who] === 'tail' ? floor + 0.05 : floor + 0.5, DEPTH - 0.15);
@@ -128,7 +94,6 @@ export function makeChase(office) {
         m.root.scale.set(SIZE * (1 - yelp * 0.12), SIZE * (1 + yelp * 0.2), SIZE * (1 + yelp * 0.12));
         if (tail) { m.root.rotation.z = 0; m.root.position.x += dir * ease(s / 0.12) * 0.05; m.root.position.y += abs(sin(s * 20)) * 0.05; stomp(gripOf(m, who).clone(), ease(s / 0.09)); }
         else { m.root.position.y += ease((s - 0.1) / 0.3) * 0.16; m.root.rotation.z = sin(s * 24) * 0.09; from.set(guard.root.position.x - dir * 0.3, y0 - 0.34, 3.5); knee.copy(gripOf(m, who)); arm.reach(from, goal.lerpVectors(from, knee, ease(s / 0.09)), 0.06); }
-        shadow(renderer, m, who, chance.at, 1 - ease(s / 0.4), floor);
       } else {
         const wx = side * gone * AWAY[who], swap = ease((s - BEAT.held) / SWAP);
         walker.root.visible = true; walker.root.position.set(wx, y0 + ease(gone * 3) * 0.1 + abs(sin(s * 13)) * 0.02, 3.05 + ease(gone * 2) * 0.7); walker.root.rotation.set(0, -side * 0.3, side * -0.06);
@@ -171,7 +136,7 @@ export function makeChase(office) {
   function warm(set) {
     if (set) { behind(set); hole.visible = door.root.visible = true; door.reach(SHOULDER, SILL, 0.11); return; }
     Object.values(crew).forEach((m) => { m.root.visible = true; m.root.position.set(0, 0, 3); m.stars.visible = true; });
-    boot.visible = walker.root.visible = onBack.visible = onDesk.visible = true; arm.reach(V(0, 0, 3), V(1, 0, 3), 0.1);
+    boot.visible = walker.root.visible = true; arm.reach(V(0, 0, 3), V(1, 0, 3), 0.1);
   }
-  return { draw, shove, warm, hide, film, onBack, prime(renderer) { scene.overrideMaterial = flat; const bg = scene.background; scene.background = null; renderer.setRenderTarget(film); renderer.render(scene, eye); renderer.setRenderTarget(null); scene.overrideMaterial = null; scene.background = bg; } };
+  return { draw, shove, warm, hide };
 }

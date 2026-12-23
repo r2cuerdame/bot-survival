@@ -720,7 +720,7 @@ function draw(dt) {
   office.seat(chair + leaning * 0.05, L, zoomK, { t: clock, lean: leaning + drift * 0.8, call: call?.k || ease(lift), raise, turn: turn || spinAt(side * shift.R.turnAway), fear: turn || Math.min(1, side * 4) });
   office.ringing(clock, (mode === 'call' && call.step === 'ring') || (mode === 'play' && shift.job?.kind === 'phone' && shift.job.step === 'ring' && !shift.chance), (!!call && call.k > 0.25) || lift > 0.25);
 
-  chase.draw(renderer, L, mode === 'play' ? shift.chance : null, shift.R.chance, clock); office.fiddle(clock);
+  chase.draw(L, mode === 'play' ? shift.chance : null, shift.R.chance, clock); office.fiddle(clock);
   if (live) { renderMirror(); if (woken(WAKE[0]) > 0 || (ending.step === 'stare' && ending.t > 0.4)) for (let j = 0; j < 2; j++) renderWatcher(WAKE[(tick * 2 + j) % 8]); }
   office.guard.shade(dusk());
   office.guard.face.visible = mode === 'ending'; office.guard.palms.forEach((p) => { p.visible = mode !== 'out'; });
@@ -745,7 +745,7 @@ function warm() {
   CAMS.slice(0, monitorsFor(TRIAL)).forEach((_, i) => { const set = setAt(i).use('A'); dress(set, night); if (set.glass) set.glass.shades.rabbit.visible = true; set.scene.add(lurker.root); lurker.look(1); lurker.root.visible = true; const c = costumeAt(set.id); if (c) c.root.visible = true; if (i) set.camera.add(boot); boot.visible = true; renderer.setRenderTarget(smallAt(i)); renderer.render(set.scene, set.camera); });
   renderer.setRenderTarget(large); renderer.render(setAt(0).scene, setAt(0).camera); renderer.setRenderTarget(null);
   sets.forEach((set) => set?.glass && Object.values(set.glass.shades).forEach((m) => renderer.initTexture(m.material.map)));
-  chase.warm(setAt(0)); renderer.setRenderTarget(smallAt(0)); renderer.render(setAt(0).scene, viewAt(0).camera); renderer.setRenderTarget(null); chase.warm(); chase.prime(renderer);
+  chase.warm(setAt(0)); renderer.setRenderTarget(smallAt(0)); renderer.render(setAt(0).scene, viewAt(0).camera); renderer.setRenderTarget(null); chase.warm();
   office.guard.phone.visible = true; office.expose(true); renderer.compile(office.scene, office.camera); renderer.render(office.scene, office.camera); office.expose(false); chase.hide();
   warmed = true;
 }
