@@ -33,21 +33,22 @@ let browser;
       if (s.chance) { if (s.chance === 'pass') { await p.waitForTimeout(400); await at(+W / 2, +H / 2); } await p.waitForTimeout(60); continue; }
       const now = Date.now();
       if (s.view === null && s.want === null && s.lock <= 0) {
-        const hot = s.crew.filter((a) => a.at > 0 && a.state === 'cross' && !s.dark[a.at] && (skip.get(a.who) || 0) < now).sort((a, b) => b.last - a.last || b.p - a.p)[0], k = hot ? hot.who + hot.at : '';
+        const hot = s.crew.filter((a) => a.at > 0 && (a.state === 'cross' || (v !== 'a' && a.state === 'mop' && !a.iced && s.power > 40)) && !s.dark[a.at] && (skip.get(a.who) || 0) < now).sort((a, b) => b.last - a.last || b.p - a.p)[0], k = hot ? hot.who + hot.at : '';
         if (k !== seen) { seen = k; since = now; }
         if (hot && now - since > (s.gloom[hot.at] ? 700 : 350)) await tap('mon', s.places.indexOf(hot.at));
         else if (!hot && v === 'c' && now > ears && s.power > 40) { ears = now + 12000; await down(...await mid('lamp')); if (await until((q) => q.hear, 900)) info.hear++; await p.waitForTimeout(1500); await up(); }
       } else if (s.view !== null && s.zoom <= 0 && s.lock <= 0) {
-        const here = s.places[s.view], run = s.crew.find((a) => a.at === here && a.state === 'cross');
+        const here = s.places[s.view], run = s.crew.find((a) => a.at === here && a.state === 'cross'), wool = s.crew.find((a) => a.at === here && a.state === 'mop');
         if (run && v !== 'a' && s.gloom[here] && !run.iced && s.power > 40) { await down(...await mid('lamp')); if (await until((q) => q.crew.some((a) => a.ice === 'hold') || q.mode !== 'play', 900)) info.lamp++; await p.waitForTimeout(650); if (info.lamp === 1) await snap('ice'); await up(); await p.waitForTimeout(170); await tap('big'); await p.waitForTimeout(120); }
         else if (run) { await p.waitForTimeout(220); await tap('big'); await p.waitForTimeout(120); }
+        else if (wool && v !== 'a' && s.gloom[here] && !wool.iced && s.power > 40) { await down(...await mid('lamp')); await until((q) => q.crew.some((a) => a.ice === 'hold') || q.mode !== 'play', 900); await p.waitForTimeout(500); await up(); await p.waitForTimeout(80); await tap('half'); await p.waitForTimeout(120); }
         else { s.crew.filter((a) => a.at === here).forEach((a) => skip.set(a.who, now + 1500)); await tap('half'); await p.waitForTimeout(120); }
       }
       await p.waitForTimeout(50);
     }
     const e = await read(); Object.assign(info, { time: +e.time.toFixed(1), kicks: e.kicks, wrong: e.wrong, trips: e.trips, used: e.used }); ok.calm = e.crew.every((a) => !a.ice || e.time >= 89);
     ok.rang = await phone(); ok.clear = !!await until((q) => q.mode === 'clear', 5000); await p.waitForTimeout(1000); await snap('clear'); ok.tally = await p.locator('#card table').isVisible(); ok.free = await apart('#card', '#again');
-    const save = await p.evaluate((k) => JSON.parse(localStorage.getItem(k) || '{}'), KEY); ok.saved = save.cleared?.[v] === 1 && save.version === v; ok.used = v === 'a' ? !e.used.hear : e.used.lamp > 0 && (v !== 'c' || e.used.hear > 0);
+    const save = await p.evaluate((k) => JSON.parse(localStorage.getItem(k) || '{}'), KEY); ok.saved = save.cleared?.[v] === 1 && save.version === v; ok.sheep = !e.used.sheep && (v === 'a' || e.used.spared > 0); ok.used = v === 'a' ? !e.used.hear : e.used.lamp > 0 && (v !== 'c' || e.used.hear > 0);
     if (ok.clear) { await page('#leave'); await p.waitForTimeout(700); await snap('done'); ok.stamp = (await p.locator(`#days [data-mode="${v}"] i`).innerText()) === '06:00'; }
   }
   const f = await p.evaluate(() => ({ max: +Math.max(...window.__gaps).toFixed(1), over50: window.__slow.length, slow: window.__slow.slice(0, 6).join(' ') })), pass = !errs.length && Object.values(ok).every(Boolean);

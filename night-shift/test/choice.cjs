@@ -70,7 +70,7 @@ let browser;
     },
     async sheep() {
       await open('b'); await go(); await meter();
-      const wool = (cam) => p.evaluate(async (cam) => { const { PLAN } = await import(new URL('js/plan.js', location.href)); const s = window.__p.state().shift, id = ['room', 'hall', 'vent', 'door', 'kitchen', 'laundry'][cam], stops = PLAN[id].stops.slice(1, 3).map(([p]) => ({ p, hold: 1e9 })); Object.assign(s.crew.find((a) => a.who === 'sheep'), { state: 'mop', at: cam, stage: 0, stops, p: stops[0].p, t: 3, stay: 1e9, move: null, leaving: false, halt: 0, ice: null, iced: false }); }, cam);
+      const wool = (cam) => p.evaluate(async (cam) => { const { PLAN } = await import(new URL('js/plan.js', location.href)); const s = window.__p.state().shift, id = ['room', 'hall', 'vent', 'door', 'kitchen', 'laundry'][cam], stops = PLAN[id].stops.slice(...s.R.wool.at[cam]).map(([p]) => ({ p, hold: 1e9 })); Object.assign(s.crew.find((a) => a.who === 'sheep'), { state: 'mop', at: cam, stage: 0, stops, p: stops[0].p, t: 3, stay: 1e9, move: null, leaving: false, halt: 0, ice: null, iced: false }); }, cam);
       for (const cam of [1, 5]) {
         await clear(); await wool(cam); await zoom(cam); await p.waitForTimeout(400); await snap(`sheep-dark-${cam}`); const [x, y] = await mid('lamp'); await down(x, y); await until((s) => cat(s, 'sheep').ice === 'hold', 1500); await p.waitForTimeout(450); await snap(`sheep-lit-${cam}`);
         if (cam === 1) ok.sheepTip = (await p.locator('#tip').innerText()) === '양은 그냥 넘기기'; await up(); await away(); const s = await read(); ok[`spared${cam}`] = s.used.spared === (cam === 1 ? 1 : 2) && s.used.pass === 0 && s.wrong === 0; await until((q) => !cat(q, 'sheep').ice, 4000);

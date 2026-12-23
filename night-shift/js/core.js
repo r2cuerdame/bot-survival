@@ -82,10 +82,10 @@ export const nightFor = (n, lamp = true) => (n === TRIAL ? { ...FIVE, ease: { ..
 export const GLOOM = { rooms: [1, 5], from: 12, lead: [0, 3], lag: [5, 8], off: [10, 15], on: [5, 8], warn: 0.8 };
 export const ICE = { hold: 2.5, still: 0.6, rush: 1, speed: 1.3, rest: 14 };
 export const HEAR = { drain: 10, rise: 1.0, step: 0.3 };
-export const WOOL = { night: GLOOM, first: [8, 20], gap: [12, 18], stay: [6.5, 8.5], worth: 7, stops: 2 };
+export const WOOL = { night: GLOOM, first: [8, 20], gap: [12, 18], stay: [6.5, 8.5], worth: 7, at: { 1: [1, 3], 5: [2, 4] } };
 export const STRONG = { ...LAMP, drain: 20, after: 15, cover: 8, total: 8 };
 export const MODES = { a: {}, b: { lamp: STRONG, gloom: GLOOM, ice: ICE }, c: { lamp: STRONG, gloom: GLOOM, ice: ICE, hear: HEAR } };
-export const choiceFor = (mode) => ({ shift: TRIAL, twice: false, team: ['rabbit', 'raccoon', 'giraffe'], star: null, kinds: [], sheep: true, ease: { jobs: [], dwellFrom: 2.85, dwellTo: 2.55, absorbed: 10, pauses: 1, lamp: LAMP, wool: WOOL, ...MODES[mode] } });
+export const choiceFor = (mode) => ({ shift: TRIAL, twice: false, team: ['rabbit', 'raccoon', 'giraffe'], star: null, kinds: [], sheep: true, ease: { jobs: [], dwellFrom: 3.05, dwellTo: 2.75, absorbed: 10, pauses: 1, lamp: LAMP, wool: WOOL, ...MODES[mode] } });
 const HIDE = { raccoon: spotAt, leopard: seatAt, chameleon: blendAt };
 
 const PATHS = {
@@ -320,7 +320,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     Object.assign(a, { at: 0, p: 0, route: null, kind: null, move: null, leaving: false, guise: false, flip: null, last: false, rest: R.rest });
     set(a, 'idle');
     blip(0);
-    S.crew.forEach((b) => { if (b.leaving) { b.halt = Math.max(b.halt, R.after - remains(b)); b.ice = null; } });
+    S.crew.forEach((b) => { b.ice = null; if (b.leaving) b.halt = Math.max(b.halt, R.after - remains(b)); });
     emit('returned', { who: a.who });
   }
 
@@ -378,7 +378,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
   function fold(a) {
     const cam = a.route[0], n = shade(cam, 4);
     if (!n || S.crew.some((b) => b !== a && b.at === cam)) { a.at = 0; a.route = null; S.chore = 3; set(a, 'idle'); return; }
-    const stops = STOPS[CAMS[cam]].stops.slice(0, R.wool.stops);
+    const stops = STOPS[CAMS[cam]].stops.slice(...R.wool.at[cam]);
     Object.assign(a, { at: cam, from: cam, stops: stops.map(([p]) => ({ p, hold: mix(R.dwellFrom, R.dwellTo, fleece()) })), stage: 0, p: stops[0][0], move: null, leaving: false, halt: 0, stare: 0, ice: null, iced: false, stay: Math.min(n.to - S.time - 0.3, mix(...R.wool.stay, fleece())) });
     set(a, 'mop'); mask(a);
     emit('enter', { who: 'sheep', cam });
