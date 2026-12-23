@@ -30,6 +30,7 @@ let browser;
   const sweep = (step) => p.evaluate((step) => {
     const { office, renderer, state, layout } = window.__p, s = state().shift, box = document.getElementById('frame'), f = box.getBoundingClientRect(), keep = {}, l = layout();
     for (const k of ['look', 'sit', 'act', 'kick', 'back', 'grab', 'grip']) { keep[k] = s[k]; s[k] = (i) => { window.__did.push(k === 'look' ? `look${i}` : k); return false; }; }
+    const flip = office.map.toggle; office.map.toggle = () => { window.__did.push('map'); };
     const hidden = []; office.scene.traverse((o) => { if (o.isMesh || o.isSprite) { let q = o; while (q && q !== office.guard.root) q = q.parent; if (!q) { hidden.push([o, o.visible]); o.layers.disableAll(); } } });
     const lit = [], back = office.scene.background; office.scene.background = null; const Basic = Object.getPrototypeOf(renderer).constructor; void Basic;
     renderer.setClearColor(0x00ff00, 1); renderer.render(office.scene, office.camera); const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, buf = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf);
@@ -41,7 +42,7 @@ let browser;
       const got = window.__did.splice(0); if (got.length > 1) multi++; map.push(got[0] || '');
       const i = ((h - 1 - Math.floor(cy / f.height * h)) * w + Math.floor(cx / f.width * w)) * 4; man.push(!(buf[i] < 12 && buf[i + 1] > 243 && buf[i + 2] < 12));
     }
-    Object.assign(s, keep); return { cols, rows, map, man, multi, base: l.base * f.width / l.W };
+    office.map.toggle = flip; Object.assign(s, keep); return { cols, rows, map, man, multi, base: l.base * f.width / l.W };
   }, step);
   const square = (g, name) => { const { cols, rows, map } = g, d = new Int32Array(cols * rows); let best = 0; for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { const i = y * cols + x; if (map[i] !== name) continue; d[i] = x && y ? 1 + Math.min(d[i - 1], d[i - cols], d[i - cols - 1]) : 1; best = Math.max(best, d[i]); } return best * 4; };
   const paint = async (g, n) => { if (!out) return; const shot = (await p.screenshot()).toString('base64'); const png = await p.evaluate(async ([g, shot]) => { const im = new Image(); im.src = 'data:image/png;base64,' + shot; await im.decode(); const f = document.getElementById('frame').getBoundingClientRect(), k = im.width / innerWidth, c = document.createElement('canvas'); c.width = f.width; c.height = f.height; const x = c.getContext('2d'); x.drawImage(im, f.left * k, f.top * k, f.width * k, f.height * k, 0, 0, f.width, f.height); const tint = { sit: '255,190,60', act: '255,60,60', mug: '255,255,255', donut: '255,120,200', phone: '200,60,255' }; g.map.forEach((v, i) => { if (!v) return; x.fillStyle = `rgba(${tint[v] || (+v.slice(4) % 2 ? '70,160,255' : '60,220,160')},.42)`; x.fillRect((i % g.cols) * 4, Math.floor(i / g.cols) * 4, 4, 4); }); return c.toDataURL('image/png').split(',')[1]; }, [g, shot]); fs.writeFileSync(path.join(out, `map-${n}-${W}.png`), Buffer.from(png, 'base64')); };
