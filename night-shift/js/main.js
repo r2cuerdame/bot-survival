@@ -132,7 +132,7 @@ const murkAt = (i) => (mode === 'play' ? (shift.murk?.(i) ?? 0) * (1 - (impact?.
 const coats = () => [...Object.values(cast).map((m) => m.root), ...Object.values(costumes).map((c) => c.clue)];
 const bows = {};
 const tuckAt = (i, a, on) => {
-  const goal = on && gloomAt(CAMS[i], murkAt(i)) ? murkAt(i) * (1 - (shift.facing(i) ? glare : 0)) : 0, b = (bows[a.who] ||= { k: 0, at: 0 }), dt = clock - b.at;
+  const goal = on && !a.ice && gloomAt(CAMS[i], murkAt(i)) ? murkAt(i) * (1 - (shift.facing(i) ? glare : 0)) : 0, b = (bows[a.who] ||= { k: 0, at: 0 }), dt = clock - b.at;
   b.at = clock; b.k = dt > 0.5 ? goal : b.k + (goal - b.k) * Math.min(1, dt * GLOOM.tuck.speed);
   return b.k < 0.001 ? 0 : b.k;
 };
