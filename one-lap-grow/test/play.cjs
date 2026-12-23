@@ -1,7 +1,7 @@
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 const [W, H, mode = 'exact', out = '', url = ''] = process.argv.slice(2);
-const look = process.env.VIEW || 'b', measure = process.env.MEASURE, swap = process.env.SWAP, burst = process.env.FRAMES;
+const each = +(process.env.EACH || 5), measure = process.env.MEASURE, cap = +(process.env.CAP || (['exact', 'key'].includes(mode) ? 200 : 16)) * 1000;
 const root = path.resolve(__dirname, '../..');
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 const shift = mode === 'late' ? 0.1 : mode === 'early' ? -0.1 : 0;
@@ -19,103 +19,107 @@ let browser;
   p.on('pageerror', (e) => errs.push(e.message));
   p.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
   p.on('response', (r) => r.status() >= 400 && errs.push(r.status() + ' ' + r.url()));
-  await p.addInitScript((look) => { if (!localStorage.getItem('oneLap.view')) localStorage.setItem('oneLap.view', look); window.__oneLapProbe = (x) => { window.__p = x; }; }, look);
-  await p.goto(url || `http://127.0.0.1:${srv.address().port}/one-lap/`);
+  await p.addInitScript(() => { window.__oneLapGrowProbe = (x) => { window.__p = x; }; });
+  await p.goto(url || `http://127.0.0.1:${srv.address().port}/one-lap-grow/`);
   await p.waitForFunction(() => window.__p, null, { timeout: 20000 });
-  const shot = async (n) => out && p.screenshot({ path: path.join(out, `${look}-${n}-${W}x${H}.png`) });
-  await p.waitForTimeout(2600);
+  const shot = async (n) => out && p.screenshot({ path: path.join(out, `${n}-${W}x${H}.png`) });
+  await p.waitForTimeout(5200);
   await shot('1-title');
-  await p.evaluate((shift) => {
-    const { game, heard, audio } = window.__p;
-    const L = (window.__log = { gaps: [], sets: [], falls: [], back: [], peak: 0, taps: 0, jitter: [] });
+  await p.evaluate(({ shift, each, mode }) => {
+    const { game, heard, audio, stage, view, music } = window.__p;
+    const L = (window.__log = { gaps: [], drops: [], back: [], peak: 0, taps: 0, jitter: [], flow: [], rows: [], music: music.record() });
     const an = audio.context.createAnalyser(); an.fftSize = 2048;
-    audio.bus('music').context === audio.context && audio.bus('music').connect(an);
-    const buf = new Float32Array(2048);
-    let last = 0, done = new Set(), set = -1, phase = '', deadT = 0;
+    audio.bus('music').connect(an);
+    const buf = new Float32Array(2048), v = stage.v;
+    v.marks = [];
+    let last = 0, seen = new Set(), t0 = -1, phase = '', deadT = 0, plan = new Set(), a = 4321;
+    const r = () => (a = (a * 16807) % 2147483647) / 2147483647;
     const loop = (now) => {
-      if (last) L.gaps.push([now - last, game.state.phase, game.state.set]);
+      if (last) L.gaps.push([now - last, game.state.phase, game.state.bars]);
       last = now;
       an.getFloatTimeDomainData(buf);
-      for (const v of buf) L.peak = Math.max(L.peak, Math.abs(v));
+      for (const x of buf) L.peak = Math.max(L.peak, Math.abs(x));
       const s = game.state;
-      if (s.set !== set) { set = s.set; done = new Set(); }
       if (s.phase !== phase) {
-        if (s.phase === 'drop') L.sets.push(s.set);
-        if (s.phase === 'dead') { L.falls.push(s.set); deadT = now; }
-        if (phase === 'dead' && s.phase === 'run') { L.back.push(Math.round(now - deadT)); done = new Set(); }
+        if (s.phase === 'drop') L.drops.push([s.rounds.at(-1).n, s.bars, s.total]);
+        if (s.phase === 'dead') deadT = now;
+        if (phase === 'dead' && s.phase === 'run') L.back.push(Math.round(now - deadT));
         phase = s.phase;
+      }
+      if (window.__p.mode() === 'play' && view.game === game && s.phase === 'run') {
+        const k = game.phaseAt(view.t), n = game.slots();
+        L.flow.push([view.t, s.spikes.size, s.cleared, s.bars, s.total, s.stats.falls]);
+        const foot = v.R + stage.ground(v.pos) + (v.hop || 0);
+        for (const q of s.spikes.values()) {
+          const at = stage.spot(q.slot + 0.414, 14 * v.u), ahead = (((q.slot - s.s0 - k) % n) + n) % n;
+          const inside = at[0] > 6 && at[0] < v.W - 6 && at[1] > 0 && at[1] < v.H;
+          const over = Math.abs(((v.pos - q.slot - 0.414 + n * 1.5) % n) - n / 2);
+          const word = v.marks.some((m) => Math.abs(m.x - at[0]) < m.w / 2 + 8 * v.u && Math.abs(m.y - at[1]) < m.h / 2 + 8 * v.u);
+          L.rows.push([view.t, q.slot, q.born, +ahead.toFixed(3), inside ? 1 : 0, +over.toFixed(3), +((foot - v.R - stage.ground(q.slot + 0.414)) / v.u - 28.2).toFixed(2), game.layer(q.slot), s.bars, word ? 1 : 0]);
+        }
       }
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
+    const press = () => document.getElementById('stage').dispatchEvent(new PointerEvent('pointerdown', { clientX: 100, clientY: 300, bubbles: true, cancelable: true }));
     const pump = () => {
       const s = game.state;
-      if (s.phase === 'run') {
-        const t = heard(), k = Math.round(game.phaseAt(t));
-        for (const q of [k, k + 1]) {
-          if (q < 0 || done.has(q)) continue;
-          const bar = Math.floor(q / 8), slot = q % 8, duty = game.duties(bar).includes(slot);
-          if (!duty && !(bar >= s.offerBar && s.offers[0] === slot)) continue;
-          const due = game.slotTime(q) + (duty ? shift : 0);
-          if (t >= due) {
-            done.add(q); L.taps++; L.jitter.push(Math.round((t - due) * 1000));
-            document.getElementById('stage').dispatchEvent(new PointerEvent('pointerdown', { clientX: 100, clientY: 300, bubbles: true, cancelable: true }));
-          }
-        }
+      if (s.phase !== 'run') return;
+      if (s.t0 !== t0) {
+        t0 = s.t0; seen = new Set(); plan = new Set();
+        const n = game.slots();
+        while (plan.size < Math.min(each, n - s.bars)) { const x = Math.floor(r() * n); if ([...plan].filter((y) => y >> 3 === x >> 3).length < 7) plan.add(x); }
+      }
+      const t = heard(), k = Math.round(game.phaseAt(t));
+      for (const q of [k, k + 1]) {
+        if (q < 0 || seen.has(q)) continue;
+        const duty = game.duty(q), want = mode === 'mash' || (q < game.slots() && plan.has(game.slotOf(q)) && !s.plan);
+        if (!duty && !want) continue;
+        const due = game.slotTime(q) + (duty ? shift : 0);
+        if (t >= due) { seen.add(q); L.taps++; L.jitter.push(Math.round((t - due) * 1000)); press(); }
       }
     };
     const ch = new MessageChannel(); let n = 0;
     ch.port1.onmessage = () => { pump(); setTimeout(() => ch.port2.postMessage(n++), 2); };
     ch.port2.postMessage(0);
-  }, shift);
-  if (measure) await p.evaluate(() => {
-    const { game, stage, view } = window.__p, v = stage.v, rows = (window.__rows = []), off = (s) => 0.115 / (30 / [100, 108, 118, 126][s]);
-    v.marks = [];
-    const tick = () => {
-      const s = game.state;
-      if (window.__p.mode() === 'play' && s.phase === 'run' && view.game === game) {
-        const k = game.phaseAt(view.t), foot = 15 * v.u, h = game.height(view.t) * 52 * v.u;
-        const seat = (slot, up) => { const a = (slot / 8) * Math.PI * 2 + v.rot - Math.PI / 2; return [v.cx + Math.cos(a) * (v.R + up), v.cy + Math.sin(a) * (v.R + up)]; };
-        const ra = (k / 8) * Math.PI * 2 + v.lean - Math.PI / 2;
-        rows.push({ t: view.t, k, set: s.set, run: s.t0, R: v.R, u: v.u, W: v.W, H: v.H, cx: v.cx, cy: v.cy, jolt: v.jolt, zoom: v.zoom,
-          rabbit: [v.cx + Math.cos(ra) * (v.R + h + foot), v.cy + Math.sin(ra) * (v.R + h + foot)], tilt: ra + Math.PI / 2,
-          ground: [v.cx + Math.cos(ra) * v.R, v.cy + Math.sin(ra) * v.R],
-          spikes: [...s.spikes.values()].map((q) => ({ slot: q.slot, born: q.born, at: seat(q.slot + off(s.set), 13 * v.u) })),
-          offers: (s.dropAt === null ? s.offers : []).map((o) => ({ slot: o, bar: s.offerBar, at: seat(o + off(s.set), 47 * v.u) })),
-          marks: v.marks.map((m) => [m.text, m.x, m.y, m.w, m.h]) });
-      }
-      requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  });
-  const st = () => p.evaluate(() => ({ phase: window.__p.game.state.phase, set: window.__p.game.state.set, grown: window.__p.game.state.grown, mode: window.__p.mode() }));
+  }, { shift, each, mode });
+  const st = () => p.evaluate(() => { const s = window.__p.game.state; return { phase: s.phase, bars: s.bars, n: s.rounds?.length, live: s.spikes?.size, done: s.cleared, k: s.t0 ? window.__p.game.phaseAt(window.__p.heard()) : 0, from: s.plan?.from, mode: window.__p.mode() }; });
   if (mode === 'key') await p.keyboard.press('Space'); else await p.touchscreen.tap(W / 2, H * 0.6);
-  if (burst) {
-    await p.waitForFunction(() => window.__p.game.state.set === 1 && window.__p.game.state.grown === 2 && window.__p.game.phaseAt(window.__p.heard()) % 8 > 6, null, { timeout: 40000 });
-    for (let i = 0; i < 12; i++) await p.screenshot({ path: path.join(out, `${look}-beat${String(i).padStart(2, '0')}-${W}x${H}.png`), scale: 'css' });
-    console.log(look, 'frames saved'); await b.close(); srv.close(); return;
-  }
-  if (swap) (async () => {
-    const w = Math.min(W - 124, 210);
-    for (let i = 0; i < 24; i++) { await p.waitForTimeout(1500); await p.touchscreen.tap((W - w) / 2 + (w * ((i % 3) + 0.5)) / 3, 36).catch(() => {}); }
-  })();
   const t0 = Date.now(), took = new Set();
-  const cap = mode === 'exact' || mode === 'key' ? 75000 : 14000;
   while (Date.now() - t0 < cap && !errs.length) {
     const s = await st();
-    const key = `${s.set}-${s.phase}-${s.grown}`;
-    const want = { '0-run-0': '2-first-flower', '0-run-3': '3-build', '1-drop-4': '4-drop', '3-run-3': '5-last-set', '0-dead-1': '7-fall', '0-dead-2': '7-fall' }[key];
-    if (want && out && !took.has(want)) { took.add(want); await p.waitForTimeout(s.phase === 'run' ? 900 : 180); await shot(want); }
-    if (s.mode === 'result') { await p.waitForTimeout(1600); await shot('6-result'); break; }
-    await p.waitForTimeout(60);
+    let want = null;
+    if (s.phase === 'run' && s.live >= Math.min(each, 3) && s.done === 0) want = `2-planted-${s.bars}bar`;
+    if (s.phase === 'run' && s.live >= 1 && s.done >= 2) want = `3-clearing-${s.bars}bar`;
+    if (s.phase === 'drop') want = s.from !== s.bars ? (s.k > 7 ? `4-grown-${s.bars}bar` : s.k > 3 ? `4-growing-${s.bars}bar` : null) : s.k > 2 ? `4-drop-${s.bars}bar` : null;
+    if (s.phase === 'dead') want = '7-fall';
+    if (want && out && !took.has(want)) { took.add(want); await shot(want); }
+    if (s.mode === 'result') { await p.waitForTimeout(2000); await shot('6-result'); break; }
+    await p.waitForTimeout(40);
   }
   const r = await p.evaluate(() => {
-    const L = window.__log, g = L.gaps.map((x) => x[0]).sort((a, b) => a - b), w = L.gaps.filter((x) => x[0] > 50);
-    return { sets: L.sets, falls: L.falls.length, back: L.back, taps: L.taps, late: Math.max(...L.jitter, 0), musicPeak: +L.peak.toFixed(2), p95: +g[(g.length * 0.95) | 0].toFixed(1), over50: w.map((x) => `${Math.round(x[0])}ms ${x[1]} ${x[2]}`), stats: window.__p.game.state.stats, mode: window.__p.mode(), latency: +window.__p.audio.latency().toFixed(3), look: window.__p.look(), p50: +g[g.length >> 1].toFixed(1), max: +g[g.length - 1].toFixed(1) };
+    const L = window.__log, g = L.gaps.map((x) => x[0]).sort((a, b) => a - b), w = L.gaps.filter((x) => x[0] > 50), s = window.__p.game.state;
+    const lead = new Map(), pass = [], hid = [0, 0];
+    for (const x of L.rows) {
+      const lap = Math.ceil((x[2] + 0.001) / (x[8] * 8));
+      if (x[3] > 0 && x[3] < 7.9 && x[2] >= 0) {
+        const id = `${x[1]}/${x[2]}/${x[8]}`, e = lead.get(id) || { on: null, bars: x[8] };
+        if (!x[4]) e.on = null; else if (e.on === null) e.on = x[0];
+        e.ahead = x[3]; e.last = x[0]; lead.set(id, e);
+      }
+      if (x[3] < 3 && x[4]) { hid[1]++; hid[0] += x[9]; }
+      if (x[5] < 0.03) pass.push([x[7], x[6]]);
+    }
+    const see = {};
+    for (const e of lead.values()) if (e.ahead < 0.15 && e.on) (see[e.bars] ??= []).push(e.last + e.ahead * (30 / 108) - e.on);
+    const M = L.music, bad = [];
+    for (let i = 1; i < M.length; i++) for (const n of ['bars', 'key', 'bass', 'voice', 'chord', 'heat']) if (M[i][n] !== M[i - 1][n] && M[i].s16 !== 0) bad.push([n, M[i].s16, M[i].part]);
+    const step = M.slice(1).map((m, i) => m.t - M[i].t).filter((d) => d < 0.3 && Math.abs(d - 15 / 108) > 1e-6).length;
+    return { drops: L.drops.map((d) => d.join('/')).join(' '), falls: s.stats.falls, back: L.back.slice(0, 5), taps: L.taps, late: Math.max(...L.jitter, 0), musicPeak: +L.peak.toFixed(2), p50: +g[g.length >> 1].toFixed(1), p95: +g[(g.length * 0.95) | 0].toFixed(1), max: +g[g.length - 1].toFixed(1), over50: w.length, seeMin: Object.fromEntries(Object.entries(see).map(([k, x]) => [k, +Math.min(...x).toFixed(2)])), clearance: pass.filter((x) => x[1] > 0).length + '/' + pass.length, wordOverThorn: hid.join('/'), musicSteps: M.length, musicMidBar: bad.length ? bad.slice(0, 4) : 0, offGrid: step, moods: [...new Set(M.map((m) => `${m.bars}${m.key[1]}${m.bass}${m.voice}`))].join(' '), mode: window.__p.mode() };
   });
-  if (measure) fs.writeFileSync(measure, JSON.stringify(await p.evaluate(() => ({ rows: window.__rows, gaps: window.__log.gaps }))));
+  if (measure) fs.writeFileSync(measure, JSON.stringify(await p.evaluate(() => ({ flow: window.__log.flow, gaps: window.__log.gaps }))));
   let again = null;
   if (r.mode === 'result') { await p.touchscreen.tap(W / 2, H * 0.6); await p.waitForTimeout(400); again = (await st()).mode; }
-  console.log(`${W}x${H} ${look} ${mode}`, JSON.stringify(r), 'replay', again, 'errors', errs.length, errs.slice(0, 3).join(' | '));
+  console.log(`${W}x${H} ${mode} each ${each}`, JSON.stringify(r), 'replay', again, 'errors', errs.length, errs.slice(0, 3).join(' | '));
   await b.close(); srv.close();
 })().catch(async (e) => { await browser?.close(); console.log('FAIL', String(e).slice(0, 400)); process.exit(1); });

@@ -1,44 +1,36 @@
 import { createAudio, createHaptics, createCalibration, tap as tick, hit, miss, clear, warm } from '../../shared-audio/js/index.js';
-import { createGame, SETS, SLOTS, AIR, slotDur } from './core.js';
+import { createGame, SLOT, AIR } from './core.js';
 import { bake, createMusic } from './music.js';
-import { createStage, PAPER, CORAL, SUN, PINK, INK } from './draw.js';
-import { VIEWS, FIRST } from './view.js';
+import { createStage, PAPER, CORAL, SUN, INK, SOIL, OFF } from './draw.js';
 
 const canvas = document.getElementById('stage');
 const stage = createStage(canvas);
-const audio = createAudio({ theme: 'paper', musicDb: -3, sfxDb: -4, uiDb: -10, latencyKey: 'oneLap.latency' });
-const buzz = createHaptics({ storageKey: 'oneLap.haptics' });
+const audio = createAudio({ theme: 'paper', musicDb: -3, sfxDb: -4, uiDb: -10, latencyKey: 'oneLapGrow.latency' });
+const buzz = createHaptics({ storageKey: 'oneLapGrow.haptics' });
 const game = createGame();
 const demo = createGame();
 const sec = () => performance.now() / 1000;
-const LINES = [
-  [0, '가시 하나 안 밟았네!', '꽃밭의 주인'],
-  [3, '노래가 귀에 붙었지?', '노래하는 토끼'],
-  [8, '가시들도 네 이름을 외웠대', '씩씩한 토끼'],
-  [Infinity, '그래도 한 바퀴를 다 돌았어', '끈질긴 토끼'],
-];
+const DEMO = [[2, 5], [1, 4, 6], [3, 6, 9, 12]];
+const HOP = 4;
 
 let mode = 'load';
 let music = null;
 let offset = null;
+let demoAt = 0;
 let demoDone = new Set();
-let demoSet = 0;
 let restartAt = 0;
 let resultAt = 0;
 let startedAt = 0;
-let idleBars = 0;
-let lastBar = -9;
+let taught = 0;
 let cal = null;
 let pops = [];
 let banner = null;
 let reason = '';
 let lastFrame = sec();
-const best = Number(localStorage.getItem('oneLap.best') ?? -1);
-let record = Number.isFinite(best) ? best : -1;
-let look = localStorage.getItem('oneLap.view');
-if (!VIEWS[look]) look = FIRST;
+const saved = Number(localStorage.getItem('oneLapGrow.best') ?? 0);
+let record = Number.isFinite(saved) ? saved : 0;
 
-const view = { game: demo, t: 0, now: 0, dt: 0, sky: 0, prev: 0, mix: 1, turn: 0, party: 0, kick: 0, shake: 0, flash: 0, petals: 0, petalAt: [0, 0, 0, 0], hurt: -1, smile: 0, auto: undefined };
+const view = { game: demo, t: 0, now: 0, dt: 0, sky: 0, prev: 0, mix: 1, turn: 0, party: 0, kick: 0, shake: 0, flash: 0, hurt: -1, smile: 0, auto: undefined };
 
 function heard() {
   const p = sec();
@@ -55,65 +47,60 @@ function sky(i) {
   view.mix = 0;
 }
 
-function pop(text, k, h, color, size = 20) {
-  if (VIEWS[look].spin) pops = pops.filter((p) => p.text !== text);
-  pops.push({ text, k, h, color, size, t: sec() });
-  if (pops.length > 6) pops.shift();
+function pop(text, color, size = 21) {
+  pops = pops.filter((p) => p.long !== text.length > 3);
+  pops.push({ text, color, size, long: text.length > 3, t: sec() });
 }
 
-function say(text, sub = '', keep = 1.5) {
-  banner = { text, sub, t: sec(), keep };
+function say(text, keep = 1.5, color = SUN) {
+  banner = { text, t: sec(), keep, color };
 }
 
-function begin(set, lead) {
-  const t0 = audio.now() + 0.12 + lead * slotDur(set);
+function begin(lead, first) {
+  const t0 = audio.now() + 0.12 + lead * SLOT;
   view.game = game;
-  view.petals = 0;
   view.hurt = -1;
   view.auto = undefined;
   view.party = 0;
   reason = '';
-  idleBars = 0;
-  lastBar = -9;
-  game.start(set, t0);
-  music.start(game, set, t0, lead);
+  if (first) game.start(t0);
+  else game.retry(t0);
+  music.start(game, t0, lead);
   mode = 'play';
   restartAt = 0;
 }
 
 function newRun() {
-  game.state.stats = { jumps: 0, perfect: 0, falls: 0, extra: 0 };
-  game.state.loops = [];
   startedAt = sec();
+  taught = 0;
+  banner = null;
   stage.clearParts();
   pops = [];
   sky(0);
-  begin(0, 8);
+  begin(8, true);
 }
 
-function lap(set) {
-  view.petals = 0;
-  view.hurt = -1;
-  sky(set);
-  say(SETS[set].name, '', 1.3);
-}
+const skyFor = (bars) => ({ 1: 0, 2: 1, 4: 2 })[bars];
 
 function onEvent(e, loud) {
-  const off = AIR / 2 / slotDur(view.game.state.set);
-  if (e.type === 'set') {
-    if (loud) lap(e.set);
-    else view.petals = 0;
-    if (!loud) sky(e.set);
+  if (e.type === 'clear') {
+    stage.sink(e.slot, sec());
+    stage.burst(e.slot + OFF, 4, loud ? 14 : 8, SOIL, 0.7, 3);
+    if (loud) {
+      taught++;
+      if (taught === 1) pop('땅이 됐다!', PAPER, 20);
+    }
     return;
   }
   if (e.type === 'drop') {
-    const keep = view.game.state.nextAt - e.t - 0.35;
-    stage.bloomAll(e.loop, off, sec(), keep);
-    for (const s of e.loop) stage.burst(s + off, 14, loud ? 20 : 9, undefined, 1.5);
-    view.flash = loud ? 1 : 0.35;
+    const slots = e.heaps;
+    stage.bloomAll(slots, sec(), e.next - e.t - 0.4);
+    for (const s of slots) stage.burst(s + OFF, 14, loud ? 14 : 7, undefined, 1.3);
     view.party = 1;
+    sky(e.final ? 3 : skyFor(e.bars));
     if (loud) {
-      say('활짝!', '', 1.6);
+      view.flash = e.bars !== e.from || e.final ? 1 : 0.2 + 0.06 * Math.min(8, e.n);
+      say(e.final ? '다 자랐다!' : e.bars !== e.from ? '행성이 커졌다!' : e.n >= 5 ? '우르르!' : e.n >= 3 ? '쿵!' : '톡!', 1.7);
       buzz.pulse('clear');
     }
     return;
@@ -121,11 +108,12 @@ function onEvent(e, loud) {
   if (e.type === 'dead') {
     const s = view.game.state;
     const due = e.t - AIR / 2;
-    const near = s.taps.map((t) => t - due).sort((a, b) => Math.abs(a) - Math.abs(b))[0];
-    reason = e.full ? '가시밭이 됐어' : near === undefined || Math.abs(near) > slotDur(s.set) * 0.9 ? '여긴 뛰어야 해' : near < 0 ? '조금 빨랐어' : '조금 늦었어';
+    const close = s.taps.map((t) => t - due).sort((a, b) => Math.abs(a) - Math.abs(b))[0];
+    reason = e.full ? '가시밭이 됐어' : close === undefined || Math.abs(close) > SLOT * 0.9 ? '여긴 뛰어야 해' : close < 0 ? '조금 빨랐어' : '조금 늦었어';
     view.hurt = e.slot;
     view.shake = 1;
-    stage.burst(e.slot + off, 12, 16, [CORAL, PAPER, INK], 1.1);
+    stage.burst(e.slot + OFF, 12, 12, [CORAL, PAPER, INK], 1.1);
+    for (const s2 of e.lost) stage.burst(s2 + OFF, 2, 12, SOIL, 0.9, 2.6);
     music.stop(0.08);
     miss(audio);
     buzz.pulse('miss');
@@ -136,12 +124,12 @@ function onEvent(e, loud) {
     clear(audio, { stars: 3, at: audio.now() + 0.25 });
     mode = 'result';
     resultAt = sec();
+    view.took = resultAt - startedAt;
     sky(4);
-    const f = game.state.stats.falls;
-    if (record < 0 || f < record) {
-      record = f;
+    if (!record || view.took < record) {
+      record = view.took;
       try {
-        localStorage.setItem('oneLap.best', String(f));
+        localStorage.setItem('oneLapGrow.best', String(record));
       } catch (err) {}
     }
   }
@@ -150,68 +138,44 @@ function onEvent(e, loud) {
 function jumped(r, loud) {
   if (!r) return;
   const g = view.game;
-  const off = AIR / 2 / slotDur(g.state.set);
-  const k = g.phaseAt(r.t);
-  stage.burst(k, 0, 5, [PAPER, '#58bd7e'], 0.45, 2.4);
-  if (r.kind === 'plant') {
-    view.petals = r.grown;
-    view.petalAt[r.grown - 1] = sec();
-    stage.burst(r.slot + off, 47 * stage.v.u, 12, [PINK, SUN, PAPER], 0.8);
-    view.smile = sec() + 0.4;
-  }
+  const here = g.state.s0 + g.phaseAt(r.t);
+  stage.burst(here, 0, 5, [PAPER, '#58bd7e'], 0.45, 2.4);
   if (!loud) return;
   if (r.kind === 'free') {
     if (g.state.phase === 'drop') {
-      const s = ((Math.round(k) % SLOTS) + SLOTS) % SLOTS;
-      music.lead(s, audio.now());
-      stage.burst(k + 0.3, 40, 14, undefined, 1.1);
+      music.lead(r.slot, audio.now());
+      stage.burst(here + 0.3, 40, 12, undefined, 1.1);
     } else tick(audio, { strong: true });
     buzz.pulse('tap');
     return;
   }
-  if (r.kind === 'plant' || r.kind === 'extra') {
+  if (r.kind === 'plant') {
     tick(audio, { strong: true });
     music.sing(r.slot, audio.now(), 0.85);
-    buzz.pulse(r.kind === 'plant' ? 'perfect' : 'hit');
-    if (r.kind === 'extra') pop('어라, 하나 더!', r.slot + off, 64, SUN, 17);
+    buzz.pulse('hit');
+    if (r.crowd === 6) pop('땅이 버거워해!', CORAL, 19);
+    if (r.crowd === 7) pop('한 칸만 더 심으면 끝!', CORAL, 19);
     return;
   }
   if (r.kind === 'clear') {
-    hit(audio, { grade: r.grade, step: r.slot });
+    hit(audio, { grade: r.grade, step: Math.min(12, g.state.cleared) });
+    music.heap(r.slot, audio.now(), g.layer(r.slot) + 1);
     buzz.pulse(r.grade === 'perfect' ? 'perfect' : 'hit');
-    if (r.grade === 'perfect') {
-      pop('딱!', r.slot + off, 66, PAPER, 21);
-      stage.burst(r.slot + off, 40, 5, [SUN, PAPER], 0.6);
-    }
+    view.smile = sec() + 0.35;
+    if (r.grade === 'perfect') pop('딱!', PAPER, 21);
     return;
   }
   tick(audio);
   buzz.pulse('tap');
 }
 
-const layout = () => {
-  const { W, H } = stage.v;
-  const w = Math.min(W - 124, 210);
-  return { buzz: [W - 34, 36], cal: [34, 36], tabs: { x: (W - w) / 2, y: 21, w, h: 30 }, H, W };
-};
+const layout = () => ({ buzz: [stage.v.W - 34, 36], cal: [34, 36] });
 const scene = () => (mode === 'play' || mode === 'result' ? mode : 'title');
-
-function choose(x, y) {
-  const b = layout().tabs;
-  if (x === null || y > b.y + b.h + 8 || x < b.x - 4 || x > b.x + b.w + 4) return false;
-  look = Object.keys(VIEWS)[Math.max(0, Math.min(2, Math.floor(((x - b.x) / b.w) * 3)))];
-  try {
-    localStorage.setItem('oneLap.view', look);
-  } catch (err) {}
-  tick(audio, { ui: true });
-  return true;
-}
 const inside = (x, y, p) => Math.hypot(x - p[0], y - p[1]) < 28;
 
 function press(x, y, stamp) {
   if (mode === 'load') return;
   if (audio.context && audio.context.state !== 'running') audio.unlock();
-  if (choose(x, y)) return;
   const L = layout();
   if (x !== null && (mode === 'title' || mode === 'result') && inside(x, y, L.buzz)) {
     buzz.toggle();
@@ -233,7 +197,7 @@ function press(x, y, stamp) {
     return;
   }
   if (mode === 'result') {
-    if (sec() - resultAt < 0.8) return;
+    if (sec() - resultAt < 1.2) return;
     music.stop();
     newRun();
     return;
@@ -256,42 +220,57 @@ function press(x, y, stamp) {
 
 function demoStep(t) {
   const s = demo.state;
-  if (s.phase === 'idle' || s.set >= 2 || s.phase === 'done') {
-    demo.start(0, t + 1.2);
-    demoDone = new Set();
-    demoSet = 0;
+  if (s.phase === 'idle' || s.phase === 'dead' || s.phase === 'done' || (s.rounds.length >= DEMO.length && s.phase === 'run')) {
+    demo.start(t + 1.2);
+    sky(0);
   }
   for (const e of demo.advance(t)) onEvent(e, false);
-  if (s.set !== demoSet) {
-    demoSet = s.set;
+  if (s.t0 !== demoAt) {
+    demoAt = s.t0;
     demoDone = new Set();
   }
-  if (s.phase !== 'run') return;
+  if (s.phase !== 'run' || s.plan) return;
   const k = Math.round(demo.phaseAt(t));
   if (k < 0 || demoDone.has(k) || t < demo.slotTime(k)) return;
-  const bar = Math.floor(k / SLOTS);
-  const slot = k % SLOTS;
-  if (demo.duties(bar).includes(slot) || (bar >= s.offerBar && s.offers[0] === slot)) {
+  const plan = DEMO[s.rounds.length] || [];
+  if (demo.duty(k) || (k < demo.slots() && plan.includes(k))) {
     demoDone.add(k);
     jumped(demo.tap(demo.slotTime(k)), false);
   }
 }
 
-function nextDue(t) {
-  const s = game.state;
+function due(t) {
   const k = game.phaseAt(t);
-  for (let q = Math.max(0, Math.floor(k)); q < k + SLOTS + 1; q++) {
-    const bar = Math.floor(q / SLOTS);
-    if (game.duties(bar).includes(q % SLOTS) || (bar >= s.offerBar && s.offers.includes(q % SLOTS))) if (q > k - 0.4) return q - k;
-  }
-  return 9;
+  for (let q = Math.ceil(k - 0.4); q < k + game.slots(); q++) if (q >= 0 && game.duty(q)) return q - k;
+  return 99;
 }
+
+function coach(t, mid, W, H) {
+  const s = game.state;
+  const y = H * 0.93;
+  const size = Math.min(W * 0.058, 23);
+  const text = (x) => stage.word(x, mid, y, size, PAPER);
+  if (s.rounds.length > 2 || s.phase !== 'run') return;
+  const k = game.phaseAt(t);
+  if (s.plan) return;
+  if (!s.spikes.size) {
+    if (k > -3) stage.hand(mid, H * 0.82, ((k % 4) + 4) % 4 < 0.6);
+    text(s.rounds.length === 0 ? '아무 때나 톡! 가시가 돋아' : '많이 심고 다 넘으면 더 크게 자라');
+    return;
+  }
+  const next = due(t);
+  if (s.rounds.length === 0 && next < 3) {
+    stage.hand(mid, H * 0.82, next < 0.25);
+    text('내 가시다! 다시 톡!');
+  } else text(s.rounds.length === 0 ? '한 바퀴 뒤에 돌아와' : '더 심을까, 다 넘을까?');
+}
+
+const clock = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
 
 function frame() {
   const now = sec();
   const dt = Math.min(0.05, now - lastFrame);
   lastFrame = now;
-  stage.look(look, scene());
   const { W, H } = stage.v;
   const mid = W / 2;
   view.now = now;
@@ -303,37 +282,20 @@ function frame() {
     demoStep(t);
   } else {
     t = heard();
+    music.tick();
     if (mode === 'play') {
-      music.tick();
       for (const e of game.advance(t)) onEvent(e, true);
       if (restartAt && now >= restartAt) {
-        stage.clearParts();
-        begin(game.state.set, 4);
+        begin(4, false);
         t = heard();
       }
-    } else music.tick();
+    }
   }
   view.t = t;
   const s = view.game.state;
-  const d = slotDur(s.set);
   const k = view.game.phaseAt(t);
-  if (s.phase === 'drop' || s.phase === 'done') {
-    const loop = s.loops[s.set] || [];
-    let a = -Infinity;
-    for (let q = Math.floor(k); q > k - SLOTS; q--) if (loop.includes(((q % SLOTS) + SLOTS) % SLOTS)) {
-      a = view.game.slotTime(q);
-      break;
-    }
-    view.auto = a;
-  } else view.auto = undefined;
-  if (mode === 'play' && s.phase === 'run') {
-    const bar = Math.floor(k / SLOTS);
-    if (bar !== lastBar) {
-      idleBars = s.grown === view.seen ? idleBars + 1 : 0;
-      view.seen = s.grown;
-      lastBar = bar;
-    }
-  }
+  view.auto = undefined;
+  if (s.phase === 'drop' || s.phase === 'done') view.auto = view.game.slotTime(Math.floor(k / HOP) * HOP);
   const beat = (((k / 2) % 1) + 1) % 1;
   view.kick = s.phase === 'dead' ? 0 : Math.pow(1 - beat, 3);
   view.party += ((s.phase === 'drop' ? 1 : 0) - view.party) * Math.min(1, dt * 7);
@@ -341,76 +303,61 @@ function frame() {
   view.turn += dt * (0.05 + view.party * 0.9);
   view.shake = Math.max(0, view.shake - dt * 3.4);
   view.flash = Math.max(0, view.flash - dt * 3.2);
-  stage.look(look, scene());
+  stage.look(scene());
   stage.render(view);
-  const { u, cx, cy, R, spin } = stage.v;
+  const { u, cx, cy, R } = stage.v;
 
   for (const p of pops) {
-    const q = (now - p.t) / 0.7;
+    const q = (now - p.t) / (p.long ? 1.1 : 0.7);
     if (q > 1) continue;
     const size = p.size * Math.min(u, 1.4);
-    const long = p.text.length > 3;
-    const at = spin ? [cx - (long ? 0 : 52) * u, cy - R - (long ? 116 : 70 + q * 14) * u] : stage.spot(p.k, (p.h + q * 14) * u);
     const half = p.text.length * size * 0.42;
-    stage.word(p.text, Math.max(half + 6, Math.min(W - half - 6, at[0])), at[1], size, p.color, { scale: Math.min(1, 0.5 + q * 5), alpha: Math.min(1, (1 - q) * 3) });
+    const x = cx - (p.long ? 0 : 50) * u;
+    stage.word(p.text, Math.max(half + 6, Math.min(W - half - 6, x)), cy - R - stage.ground(stage.v.pos) - (p.long ? 118 : 72 + q * 14) * u, size, p.color, { scale: Math.min(1, 0.5 + q * 5), alpha: Math.min(1, (1 - q) * 3) });
   }
 
   if (mode === 'load' || mode === 'title') {
     const big = Math.min(W * 0.24, H * 0.115);
     const y = Math.max(H * 0.16, 58 + big * 0.55);
     [...'한바퀴'].forEach((ch, i) => {
-      const x = mid + [-1.18, 0.12, 1.12][i] * big;
-      stage.word(ch, x, y + Math.sin(now * 2.6 + i) * big * 0.05, big, [PAPER, SUN, CORAL][i], { rot: [-0.09, 0.05, 0.1][i] });
+      stage.word(ch, mid + [-1.18, 0.12, 1.12][i] * big, y + Math.sin(now * 2.6 + i) * big * 0.05, big, [PAPER, SUN, CORAL][i], { rot: [-0.09, 0.05, 0.1][i] });
     });
-    stage.word('뛴 자리마다 가시가 노래해요', mid, Math.max(H * 0.25, y + big * 0.78), Math.min(W * 0.052, 21), PAPER);
+    stage.word('넘은 가시가 내 땅이 돼요', mid, Math.max(H * 0.25, y + big * 0.78), Math.min(W * 0.052, 21), PAPER);
     if (mode === 'title') {
-      stage.word('탭해서 한 바퀴', mid, H * 0.865, Math.min(W * 0.08, 32), PAPER, { scale: 1 + view.kick * 0.05 });
-      if (record >= 0) stage.word(`가장 적게 넘어진 기록 ${record}번`, mid, H * 0.925, Math.min(W * 0.045, 17), SUN);
+      stage.word('탭해서 행성 키우기', mid, H * 0.875, Math.min(W * 0.075, 30), PAPER, { scale: 1 + view.kick * 0.05 });
+      if (record) stage.word(`가장 빠른 기록 ${clock(record)}`, mid, H * 0.93, Math.min(W * 0.045, 17), SUN);
       const L = layout();
       stage.icon('buzz', ...L.buzz, buzz.enabled);
       stage.icon('cal', ...L.cal, true);
-    } else stage.word('토끼 깨우는 중', mid, H * 0.865, Math.min(W * 0.06, 24), PAPER, { alpha: 0.6 + 0.4 * Math.sin(now * 5) });
+    } else stage.word('토끼 깨우는 중', mid, H * 0.875, Math.min(W * 0.06, 24), PAPER, { alpha: 0.6 + 0.4 * Math.sin(now * 5) });
   }
 
   if (mode === 'play') {
-    const w = Math.min(W * 0.05, 19);
-    const side = look === 'c' ? W * 0.6 : mid;
-    const top = Math.max(H * 0.17, 118);
-    SETS.forEach((q, i) => {
-      const x = mid + (i - 1.5) * W * 0.17;
-      stage.word(q.name, x, 72, i === s.set ? w * 1.35 : w * 0.95, i === s.set ? SUN : PAPER, { alpha: i === s.set ? 1 : i < s.set ? 0.85 : 0.45 });
-    });
-    if (s.phase === 'dead') stage.word(reason, side, top, Math.min(W * 0.1, 40), PAPER, { rot: -0.04 });
+    const top = Math.max(H * 0.155, 84);
+    if (s.phase === 'run') stage.tally(s.spikes.size, s.cleared, 40);
+    if (s.phase === 'dead') stage.word(reason, mid, top, Math.min(W * 0.1, 40), PAPER, { rot: -0.04 });
     else if (banner && now - banner.t < banner.keep) {
       const q = now - banner.t;
       const z = Math.min(1, q * 6) * (1 + Math.max(0, 0.25 - q) * 1.4);
-      stage.word(banner.text, side, top, Math.min(W * 0.19, H * 0.09, 76), banner.text === '활짝!' ? SUN : PAPER, { scale: z, rot: -0.05, alpha: Math.min(1, (banner.keep - q) * 4) });
+      stage.word(banner.text, mid, top, Math.min((W * 0.92) / Math.max(4, banner.text.length), H * 0.09, 76), banner.color, { scale: z, rot: -0.05, alpha: Math.min(1, (banner.keep - q) * 4) });
     }
-    if (s.phase === 'run' && (s.set === 0 || idleBars > 1)) {
-      const due = nextDue(t);
-      if (look === 'c') stage.hand(cx, cy + R * 0.52, due < 0.25);
-      else stage.hand(mid, H * 0.83, due < 0.25);
-      if (idleBars > 1) stage.word('꽃 아래에서 톡!', mid, H * 0.95, Math.min(W * 0.055, 21), PAPER);
-    }
+    coach(t, mid, W, H);
   }
 
   if (mode === 'result') {
     const q = now - resultAt;
-    const st = game.state.stats;
-    const row = LINES.find((l) => st.falls <= l[0]);
-    const pct = st.jumps ? Math.round((st.perfect / st.jumps) * 100) : 0;
+    const st = s.stats;
     const e = Math.min(1, q / 0.6);
-    stage.word('한 바퀴 완주', mid, Math.max(H * 0.1, 78), Math.min(W * 0.115, 46), PAPER, { scale: Math.min(1, q * 4) });
-    stage.word(row[2], mid, Math.max(H * 0.17, 116), Math.min(W * 0.075, 30), SUN, { alpha: e });
-    stage.word(row[1], mid, Math.max(H * 0.222, 142), Math.min(W * 0.05, 19), PAPER, { alpha: e });
+    stage.word('내 행성', mid, Math.max(H * 0.11, 78), Math.min(W * 0.15, 60), PAPER, { scale: Math.min(1, q * 4) });
+    stage.word('울퉁불퉁한 만큼 네가 뛴 자리', mid, Math.max(H * 0.195, 124), Math.min(W * 0.052, 21), SUN, { alpha: e });
     const y = H * 0.8;
-    const n = Math.min(W * 0.13, 50);
-    stage.word(String(Math.round(st.falls * e)), W * 0.27, y, n, CORAL);
-    stage.word('넘어진 횟수', W * 0.27, y + n * 0.85, n * 0.34, PAPER);
-    stage.word(Math.round(pct * e) + '%', W * 0.73, y, n, SUN);
-    stage.word('딱 맞춘 점프', W * 0.73, y + n * 0.85, n * 0.34, PAPER);
-    game.state.loops.forEach((l, i) => stage.loopRing(l, mid + (i - 1.5) * W * 0.21, Math.max(H * 0.285, 172), W * 0.045, now, [PINK, SUN, CORAL, PAPER][i]));
-    if (q > 0.8) stage.word('탭해서 다시 한 바퀴', mid, H * 0.945, Math.min(W * 0.065, 26), PAPER, { scale: 1 + 0.03 * Math.sin(now * 6) });
+    const n = Math.min(W * 0.115, 46);
+    [[clock(view.took * e), '걸린 시간', PAPER], [String(Math.round(st.best * e)), '한 번에 정리', SUN], [String(Math.round(st.falls * e)), '무너진 횟수', CORAL]].forEach(([big, small, color], i) => {
+      const x = mid + (i - 1) * Math.min(W * 0.31, 150);
+      stage.word(big, x, y, n, color);
+      stage.word(small, x, y + n * 0.85, n * 0.36, PAPER);
+    });
+    if (q > 1.2) stage.word('탭해서 새 행성', mid, H * 0.945, Math.min(W * 0.065, 26), PAPER, { scale: 1 + 0.03 * Math.sin(now * 6) });
     stage.icon('buzz', ...layout().buzz, buzz.enabled);
   }
 
@@ -424,7 +371,6 @@ function frame() {
     stage.word(cal.out ? (cal.out.ok ? `소리 늦음 ${Math.round(cal.out.offset * 1000)}ms 보정` : '소리가 들릴 때마다 탭하세요') : `${Math.min(cal.n, 12)} / 12`, mid, H * 0.2, Math.min(W * 0.055, 22), SUN, { scale: 1 + Math.max(0, 0.16 - since) });
     if (cal.out) stage.word('탭해서 돌아가기', mid, H * 0.9, Math.min(W * 0.06, 24), PAPER);
   }
-  if (mode !== 'load') stage.tabs(layout().tabs, look);
   requestAnimationFrame(frame);
 }
 
@@ -452,6 +398,6 @@ async function boot() {
   audio.prepare();
   music = createMusic(audio, bank);
   mode = 'title';
-  globalThis.__oneLapProbe?.({ stage, look: () => look, game, audio, view, heard, press, mode: () => mode, startedAt: () => startedAt });
+  globalThis.__oneLapGrowProbe?.({ stage, game, audio, music, view, heard, press, bank, mode: () => mode });
 }
 boot();

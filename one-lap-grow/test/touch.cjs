@@ -12,12 +12,12 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff
   const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio'] });
   const c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const p = await c.newPage(), cdp = await c.newCDPSession(p);
-  await p.addInitScript(() => { window.__oneLapProbe = (x) => {
+  await p.addInitScript(() => { window.__oneLapGrowProbe = (x) => {
     window.__p = x;
     window.__peak = () => { const a = x.audio.context; if (!window.__an) { window.__an = a.createAnalyser(); x.audio.bus('music').connect(window.__an); window.__top = 0; setInterval(() => { const d = new Float32Array(2048); window.__an.getFloatTimeDomainData(d); for (const v of d) window.__top = Math.max(window.__top, Math.abs(v)); }, 20); } };
     window.__peak();
   }; });
-  await p.goto(process.argv[2] || `http://127.0.0.1:${srv.address().port}/one-lap/`);
+  await p.goto(process.argv[2] || `http://127.0.0.1:${srv.address().port}/one-lap-grow/`);
   await p.waitForTimeout(4000);
   const look = async (name) => {
     const r = await cdp.send('Runtime.evaluate', { userGesture: false, returnByValue: true, expression: 'JSON.stringify({ audio: __p.audio.context.state, clock: +__p.audio.now().toFixed(2), mode: __p.mode(), beat: +__p.game.phaseAt(__p.heard()).toFixed(1), peak: +__top.toFixed(2) })' });

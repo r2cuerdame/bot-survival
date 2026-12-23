@@ -67,6 +67,7 @@ export function createGame() {
 
   function drop() {
     const p = g.plan;
+    const heaps = g.pile.map((n, i) => (n ? i : -1)).filter((i) => i >= 0);
     g.rounds.push({ n: p.n, t: p.at, bars: g.bars });
     g.stats.best = Math.max(g.stats.best, p.n);
     g.land = g.land.map((n, i) => n + g.pile[i]);
@@ -78,7 +79,8 @@ export function createGame() {
     g.t0 = p.at;
     g.s0 = p.slot;
     g.phase = 'drop';
-    emit('drop', { ...p, t: p.at });
+    g.heaps = heaps;
+    emit('drop', { ...p, t: p.at, heaps });
   }
 
   function settle(t) {
