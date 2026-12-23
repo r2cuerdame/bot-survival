@@ -5,6 +5,7 @@ const MASK = { raccoon: '아까 없던 물건이 있었어요', leopard: '어두
 
 export function hintsFor(loss, place, animal) {
   const list = [], exit = loss.cam, missed = [exit, ...loss.trail].find((c) => !loss.looked[c]);
+  if (loss.dark) list.push('정전이 길어지면 나가 버려요');
   if (loss.chance) list.push('의자 뒤를 지날 때 누르세요');
   if (loss.mask >= 0.5 && MASK[loss.who]) list.push(MASK[loss.who]);
   if (missed !== undefined) list.push(`${place(missed)} 화면을 한 번도 안 봤어요`);

@@ -88,7 +88,7 @@ const person = (o) => (r) => {
       if ((right || r() < o.slip)) S.kick(); else { skip.set(here.place, t + (a.who === 'sheep' ? 9 : 5)); S.back(); }
       return;
     }
-    if (!a && t >= until + (decided !== null ? 2 : 0)) { skip.set(here.place, t + 1.5); if (r() < o.slip * 0.4) S.kick(); else S.back(); }
+    if (!a && t >= until + (decided !== null ? 2 : 0)) { skip.set(here.place, t + 1.5); if (r() < o.slip * 0.4) { S.shine(false); S.kick(); } else S.back(); }
   };
 };
 
