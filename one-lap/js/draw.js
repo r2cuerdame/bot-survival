@@ -228,7 +228,7 @@ export function createStage(canvas) {
     const q = clamp((s.now - line.at) / line.keep);
     const left = line.gap * (1 - q) * (1 - q) * (1 + 2 * q);
     v.rot = base + left;
-    v.lean = line.all ? base + left : base;
+    v.lean = (v.spin && dead ? -angle(kd) : base) + (line.all ? left : 0);
   }
 
   const angle = (k) => (k / SLOTS) * TAU;
@@ -566,6 +566,28 @@ export function createStage(canvas) {
     }
   }
 
+  function petals(dt) {
+    for (const p of parts) {
+      p.life += dt;
+      p.vy += 240 * v.u * dt;
+      p.vx *= 1 - dt * 1.6;
+      p.vy *= 1 - dt * 1.2;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.r += p.w * dt;
+      const z = clamp((p.max - p.life) / 0.25);
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.r);
+      ctx.fillStyle = p.c;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, p.s * z, p.s * 0.55 * z, 0, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+    parts = parts.filter((p) => p.life < p.max);
+  }
+
   function render(s) {
     const { game, t, now, dt } = s;
     const G = game.state;
@@ -676,11 +698,12 @@ export function createStage(canvas) {
       }
     }
 
+    if (v.spin) petals(dt);
     const run = k * 1;
     if (G.phase === 'dead') {
       const q = t - G.deadAt;
       const kd = game.phaseAt(G.deadAt);
-      rabbit(kd - q * (v.spin ? 0.7 : 1.6), 26 * v.u + (q * 330 - q * q * 520) * v.u, 0, 0, false, -q * 11, 1);
+      rabbit(kd - q * (v.spin ? 0.6 : 1.6), 26 * v.u + (q * 330 - q * q * 520) * v.u, 0, 0, false, -q * 11, 1);
     } else if (G.phase !== 'idle') {
       let h = game.height(t);
       let last = G.taps[G.taps.length - 1];
@@ -696,25 +719,7 @@ export function createStage(canvas) {
       rabbit(k, h * 52 * v.u, vel, run, G.phase === 'drop' || G.phase === 'done' || s.smile > now, spin);
     }
 
-    for (const p of parts) {
-      p.life += dt;
-      p.vy += 240 * v.u * dt;
-      p.vx *= 1 - dt * 1.6;
-      p.vy *= 1 - dt * 1.2;
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.r += p.w * dt;
-      const z = clamp((p.max - p.life) / 0.25);
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.r);
-      ctx.fillStyle = p.c;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, p.s * z, p.s * 0.55 * z, 0, 0, TAU);
-      ctx.fill();
-      ctx.restore();
-    }
-    parts = parts.filter((p) => p.life < p.max);
+    if (!v.spin) petals(dt);
     ctx.restore();
     if (VIEWS[v.view].map && v.scene === 'play' && G.phase === 'run') chart(G, off);
     if (s.flash > 0) {

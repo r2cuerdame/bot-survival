@@ -56,6 +56,7 @@ function sky(i) {
 }
 
 function pop(text, k, h, color, size = 20) {
+  if (VIEWS[look].spin) pops = pops.filter((p) => p.text !== text);
   pops.push({ text, k, h, color, size, t: sec() });
   if (pops.length > 6) pops.shift();
 }
@@ -355,8 +356,8 @@ function frame() {
   }
 
   if (mode === 'load' || mode === 'title') {
-    const big = Math.min(W * 0.24, H * 0.13);
-    const y = Math.max(H * 0.16, 52 + big * 0.55);
+    const big = Math.min(W * 0.24, H * 0.115);
+    const y = Math.max(H * 0.16, 58 + big * 0.55);
     [...'한바퀴'].forEach((ch, i) => {
       const x = mid + [-1.18, 0.12, 1.12][i] * big;
       stage.word(ch, x, y + Math.sin(now * 2.6 + i) * big * 0.05, big, [PAPER, SUN, CORAL][i], { rot: [-0.09, 0.05, 0.1][i] });
