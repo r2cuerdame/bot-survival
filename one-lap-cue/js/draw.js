@@ -302,7 +302,7 @@ export function createStage(canvas) {
       g.fill();
       g.lineJoin = 'round';
       const body = new Path2D();
-      if (on || hurt) {
+      if (on) {
         for (const [x, y] of fang(size)) body.lineTo(x * wdt, -y * s);
       } else {
         body.moveTo(-wdt, s * 0.08);
@@ -323,7 +323,7 @@ export function createStage(canvas) {
       g.fill(body);
       g.fillStyle = on ? HOT[1] : PINK;
       g.beginPath();
-      if (on || hurt) {
+      if (on) {
         g.moveTo(-wdt * 0.27, -s * 0.78);
         g.lineTo(0, -s * 1.08);
         g.lineTo(wdt * 0.27, -s * 0.78);
@@ -334,7 +334,7 @@ export function createStage(canvas) {
       }
       g.closePath();
       g.fill();
-      if (on || hurt) {
+      if (on) {
         g.fillStyle = PAPER;
         for (const q of [-1, 1]) {
           g.beginPath();
@@ -868,7 +868,8 @@ export function createStage(canvas) {
         const since = (game.slots() - wait) * SLOT;
         const sing = clamp(1 - since / 0.26);
         const shiver = game.crowd(Math.floor(sp.slot / BAR)) >= 6 ? Math.sin(now * 60 + sp.slot * 2) * 0.02 : 0;
-        thorn(sp.slot + OFF + shiver, grow, sing, G.phase === 'dead' && s.hurt === sp.slot, awake(sp, still, game.slots()));
+        const hurt = G.phase === 'dead' && s.hurt === sp.slot;
+        thorn(sp.slot + OFF + shiver, grow, sing, hurt, hurt ? { on: 1, size: pounce((t - G.deadAt) / 0.2) } : awake(sp, still, game.slots()));
       }
     }
     petals(dt);
