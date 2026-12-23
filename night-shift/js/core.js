@@ -41,6 +41,8 @@ export const RULES = {
   glimpse: 1.5,
   linger: 5,
   gazed: 10,
+  absorbed: 25,
+  pauses: 99,
   mop: 11,
   hold: 0.5,
   patience: 4,
@@ -63,9 +65,9 @@ export const STARS = [null, 'leopard', 'chameleon'];
 export const teamFor = (stage) => (stage === 'all' ? { team: RUNNERS, star: null } : { team: TEAMS[Math.min(stage, TEAMS.length - 1)], star: STARS[Math.min(stage, STARS.length - 1)], ease: stage ? { dwellFrom: 3.0, dwellTo: 2.7 } : {} });
 export const LAST_DAY = 3;
 export const NIGHTS = {
-  1: { team: ['rabbit'], star: 'rabbit', kinds: [], sheep: false, ease: { solo: true, reals: [3, 3], feints: [1, 1], first: 8, lastReal: 50, tail: [72, 76], noise: [1e9, 1e9], jobs: [], dwellFrom: 3.0, dwellTo: 2.8 } },
-  2: { team: ['rabbit', 'raccoon'], star: 'raccoon', kinds: ['screen'], sheep: false, ease: { solo: true, reals: [4, 4], feints: [1, 2], first: 8, lastReal: 56, tail: [72, 76], jobs: [[24, 32], [54, 62]], dwellFrom: 3.0, dwellTo: 2.7 } },
-  3: { team: ['rabbit', 'raccoon'], star: null, kinds: ['phone'], sheep: true, ease: { solo: true, reals: [4, 4], feints: [2, 2], first: 8, lastReal: 58, tail: [72, 76], jobs: [[24, 32], [54, 62]] } }
+  1: { team: ['rabbit'], star: 'rabbit', kinds: [], sheep: false, ease: { solo: true, reals: [3, 3], feints: [1, 1], first: 8, lastReal: 50, tail: [72, 76], noise: [1e9, 1e9], jobs: [], dwellFrom: 3.0, dwellTo: 2.8, after: 4.6, pauses: 2 } },
+  2: { team: ['rabbit', 'raccoon'], star: 'raccoon', kinds: ['screen'], sheep: false, ease: { solo: true, reals: [4, 4], feints: [2, 2], first: 8, lastReal: 56, tail: [72, 76], jobs: [[24, 32], [54, 62]], dwellFrom: 2.6, dwellTo: 2.3, after: 3.4, pauses: 1 } },
+  3: { team: ['rabbit', 'raccoon'], star: null, kinds: ['phone'], sheep: true, ease: { solo: true, reals: [4, 4], feints: [2, 2], first: 8, lastReal: 58, tail: [72, 76], jobs: [[24, 32], [54, 62]], dwellFrom: 1.6, dwellTo: 1.4, open: 2.9, walkOut: 3.0, absorbed: 12, pauses: 1 } }
 };
 export const nightFor = (n) => ({ shift: n, twice: false, ...NIGHTS[n] });
 const HIDE = { raccoon: spotAt, leopard: seatAt, chameleon: blendAt };
@@ -115,7 +117,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     view: null, want: null, wait: 0, zoomLeft: 0, lock: 0,
     side: rnd() < 0.5 ? -1 : 1, chair: 0,
     busy: false, leaving: false, over: null, out: null, done: 0,
-    kicks: 0, wrong: 0, looked: Array(count).fill(0), loss: null, turns: 0, sways: 0, sent: 0,
+    kicks: 0, wrong: 0, looked: Array(count).fill(0), loss: null, turns: 0, sways: 0, sent: 0, stayed: 0,
     plan: [], chore: 26 + rnd() * 8, noise: mix(...R.noise, rnd()),
     job: null, jobs: [], lit: 99, chance: null, chanced: !R.chance, saved: 0,
     events: [],
@@ -201,7 +203,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     const here = STOPS[CAMS[to]];
     a.stops = here.stops.map(([p]) => ({ p, hold: dwell() }));
     if (a.last) a.stops.push({ p: here.open, hold: R.open });
-    Object.assign(a, { p: a.stops[0].p, stage: 0, move: null, leaving: false, stare: 0, seen: 0, held: 0, halt: 0, mercy: R.mercy, wait: 0, blinded: false, flip: null });
+    Object.assign(a, { p: a.stops[0].p, stage: 0, move: null, leaving: false, stare: 0, seen: 0, held: 0, halt: 0, mercy: R.mercy, wait: 0, pauses: 0, blinded: false, flip: null });
     set(a, 'cross', a.stops.reduce((k, x) => k + x.hold, 0));
     a.guise = !S.facing(to) && fits(a, a.p);
     a.trail.push({ cam: to, time: S.time });
@@ -248,7 +250,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     a.p += dt * (S.watched(a.at) && !bored(a) ? R.slow : 1) * (1 - open) / R.walkOut;
     if (a.p < 1) return;
     a.p = 1;
-    if (!S.chanced) { if (S.view === null || S.lock <= 0) loosen(a); return; }
+    if (!S.chanced && S.stayed < R.absorbed) { if (S.view === null || S.lock <= 0) loosen(a); return; }
     note(a); set(a, 'gone'); S.over = 'out'; S.out = a; emit('gone', { who: a.who, cam: a.at });
   }
 
@@ -314,7 +316,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
       a.lid = a.guise ? a.lid + dt : 0;
       if (a.last) {
         if (!blind && !a.flip && (!a.guise || watched) && S.shown(a) && S.cams[a.at].crackle <= 0) a.seen += dt;
-        if (a.blinded && !blind && a.leaving) a.halt = Math.max(a.halt, R.after - remains(a));
+        if (a.blinded && !blind && a.leaving && a.pauses++ < R.pauses) a.halt = Math.max(a.halt, R.after - remains(a));
         a.blinded = !!blind;
       }
       if (a.flip) {
@@ -528,6 +530,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
       S.wait -= dt;
       if (S.wait <= 0 && settled()) { S.view = S.want; S.want = null; S.zoomLeft = R.zoom; S.looked[screens[S.view].place]++; emit('zoom', { cam: screens[S.view].place, screen: S.view }); }
     }
+    S.stayed = S.view === null ? 0 : S.stayed + dt;
     if (S.zoomLeft > 0) S.zoomLeft = Math.max(0, S.zoomLeft - dt);
     if (S.lock > 0) {
       S.lock = Math.max(0, S.lock - dt);

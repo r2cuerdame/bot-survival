@@ -124,7 +124,7 @@ if (PART) for (const name of names) {
       if (a.wait >= S.R.linger) { all.glued++; return; }
       all.exits++; all.seen = Math.min(all.seen, g.open); if (a.who === 'raccoon') { all.lone++; all.plain = Math.min(all.plain, g.plain); } if (a.who === 'leopard') { all.cat++; all.glint = Math.min(all.glint, g.plain); if (g.plain < LEAST) all.brief++; } if (a.who === 'chameleon') { all.lizard++; all.seam = Math.min(all.seam, g.plain); if (g.plain < LEAST) all.short++; } all.warn = Math.min(all.warn, t - g.latch);
       if (g.open < DT) all.hidden++;
-      if (g.was) all.elsewhere++; else all.back = Math.min(all.back, t - g.back);
+      if (g.was) all.elsewhere++; else if (a.pauses <= S.R.pauses) all.back = Math.min(all.back, t - g.back);
     };
     while (!S.over && t < CAP) {
       act(S, t);

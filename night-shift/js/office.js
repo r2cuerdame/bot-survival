@@ -108,7 +108,7 @@ export function makeOffice() {
   function fiddle(t) {
     const m = t - touched.mug, d = t - touched.donut, p = t - touched.phone, lift = m < 0.7 ? sin(m / 0.7 * PI) : 0, jump = p < 0.26 ? sin(p / 0.26 * PI) : 0;
     mug.position.y = 0.08 + lift * 0.13; mug.rotation.z = -lift * 0.2;
-    steam.forEach((o, n) => { const u = (m * 0.55 + n / 3) % 1; o.visible = m < 3; o.material.opacity = m < 3 ? Math.min(1, m * 3) * Math.min(1, 3 - m) * sin(u * PI) * 0.34 : 0; o.position.set(sin(t * 3.1 + n * 2.1) * 0.05 * (1 + u), 0.44 + u * 0.42, 0.02); });
+    steam.forEach((o, n) => { const u = (m * 0.55 + n / 3) % 1; o.visible = m < 3; o.material.opacity = m < 3 ? Math.min(1, m * 3) * Math.min(1, 3 - m) * sin(u * PI) * 0.6 : 0; o.position.set(0.06 + sin(t * 3.1 + n * 2.1) * 0.05 * (1 + u), 0.44 + u * 0.42, 0.02); });
     plate.rotation.z = d < 0.4 ? sin(d * 40) * 0.07 * (1 - d / 0.4) : 0; plate.position.y = 0.08 + (d < 0.16 ? sin(d / 0.16 * PI) * 0.05 : 0);
     handset.position.y = 0.29 + jump * 0.08; handset.rotation.z = jump * 0.16;
   }
@@ -118,7 +118,7 @@ export function makeOffice() {
 
   const wallClock = group(scene, 0, 0, 0), digits = document.createElement('canvas'); digits.width = 310; digits.height = 100;
   const face = new THREE.CanvasTexture(digits); face.colorSpace = THREE.SRGBColorSpace; face.anisotropy = 4;
-  soft(wallClock, 1, 0.34, 0.3, 0.04, mat('#3d3743', { roughness: 0.55, metalness: 0.2 }), 0, 0, -0.16);
+  soft(wallClock, 1, 0.34, 0.08, 0.03, mat('#3d3743', { roughness: 0.55, metalness: 0.2 }), 0, 0, -0.045); soft(wallClock, 0.4, 0.12, 0.42, 0.02, mat('#24212a', { roughness: 0.7 }), 0, 0, -0.29);
   const plateGlass = put(wallClock, new THREE.PlaneGeometry(0.94, 0.28), new THREE.MeshBasicMaterial({ map: face, toneMapped: false }), 0, 0, 0); plateGlass.castShadow = false;
   let told = null;
   function tell(text) {
