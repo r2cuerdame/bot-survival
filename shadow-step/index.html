@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#171334">
+<title>그림자 계단</title>
+<link rel="icon" href="assets/icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="frame">
+  <canvas id="view"></canvas>
+  <header>
+    <button id="sound" aria-label="소리 끄기"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.4L12 19V5L7.4 9.5z" fill="currentColor"/><path class="wave" d="M15 9a4.2 4.2 0 0 1 0 6M17.4 6.6a7.6 7.6 0 0 1 0 10.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="cross" d="M15.5 9.5l5 5m0-5l-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <div id="dots" aria-hidden="true"><i></i><i></i><i></i></div>
+    <button id="again" aria-label="이 판 처음부터"><svg viewBox="0 0 24 24"><path d="M6.2 7.4A8 8 0 1 1 4 13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M4.2 3.4l1.2 5.6 5.4-1.6z" fill="currentColor"/></svg></button>
+  </header>
+  <p id="goal">종이 아이를 달까지 데려다주세요</p>
+  <p id="hint" role="status"></p>
+  <svg id="finger" viewBox="0 0 48 60" aria-hidden="true"><path d="M17 32V9a5 5 0 0 1 10 0v17l11 3.4c3.4 1 5 3.6 4.5 7L41 47c-1 6-5 10-11 10h-5c-4 0-7-1.6-9.4-5L6.8 39.5c-2.6-4 2.4-8 5.7-4.8z" fill="#fff6e2" stroke="#2a1d3a" stroke-width="2.5" stroke-linejoin="round"/></svg>
+  <section id="end" hidden>
+    <h1>달에 닿았어요</h1>
+    <button id="replay">처음부터 다시</button>
+  </section>
+  <p id="fail" hidden>이 브라우저에서는 3D 화면을 열 수 없습니다. 다른 브라우저로 열어 주세요.</p>
+</main>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

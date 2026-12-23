@@ -1,0 +1,25 @@
+@font-face{font-family:Jua;src:url(assets/jua.woff2) format("woff2");font-display:block}
+html,body{margin:0;height:100%;overflow:hidden;background:#0e0b22;overscroll-behavior:none}
+#frame{position:relative;margin:0 auto;overflow:hidden;font-family:Jua,sans-serif;color:#fff1d6;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+header{position:absolute;left:0;right:0;top:max(8px,env(safe-area-inset-top));display:flex;align-items:center;gap:12px;padding:0 8px;pointer-events:none}
+button{font:inherit;color:inherit;border:0;margin:0;padding:0;background:none;cursor:pointer;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:2px solid #ffd977;outline-offset:2px}
+header button{width:46px;height:46px;border-radius:23px;background:rgba(30,22,58,.62)}
+header svg{width:24px;height:24px;display:block;margin:auto}
+.cross,.off .wave{display:none}
+.off .cross{display:block}
+#again{margin-left:auto}
+#dots{display:flex;gap:10px}
+#dots i{width:12px;height:12px;border-radius:6px;background:rgba(30,22,58,.62)}
+#dots .on{background:#fff1d6}
+#dots .done{background:#ffc94d}
+#goal{position:absolute;left:12px;right:12px;top:calc(max(8px,env(safe-area-inset-top)) + 58px);margin:0;text-align:center;font-size:19px;color:#4a2440;pointer-events:none}
+#hint{position:absolute;left:12px;right:12px;bottom:max(14px,calc(env(safe-area-inset-bottom) + 6px));margin:0;text-align:center;font-size:19px;line-height:1.3;word-break:keep-all;text-wrap:balance;pointer-events:none;text-shadow:0 1px 3px #1a1030,0 0 10px #1a1030;transition:opacity .4s}
+#finger{position:absolute;left:0;top:0;width:44px;height:55px;margin:-6px 0 0 -20px;pointer-events:none;opacity:0;transition:opacity .3s}
+#end{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:18px;padding-bottom:14%;background:linear-gradient(rgba(18,12,40,0) 45%,rgba(18,12,40,.85) 75%);animation:in .6s}
+#end h1{margin:0;font-weight:400;font-size:34px}
+#end button{height:56px;padding:0 30px;border-radius:14px;background:#ffc94d;color:#33204a;font-size:21px}
+#fail{position:absolute;left:24px;right:24px;top:40%;text-align:center;font-size:18px;word-break:keep-all}
+[hidden]{display:none!important}
+@keyframes in{from{opacity:0}}
