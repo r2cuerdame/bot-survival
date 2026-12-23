@@ -10,7 +10,7 @@ const CAP = Number(process.env.CAP || (Number(process.env.NIGHT) ? 400 : 1800));
 const only = process.argv[3];
 const runs = (name) => ((name === 'ordinary' || name === 'ordinaryLamp') && !only ? N * 8 : N);
 const PART = process.env.PART?.split('/').map(Number);
-const RULE = JSON.parse(process.env.RULE || '{}');
+const RULE = JSON.parse(process.env.RULE || '{}'), GLOW = Number(process.env.GLOW ?? 0.15), COON = process.env.COON === '1';
 const SCREENS = screensFor(SHIFT, !NIGHT), L = arrange(SCREENS.length);
 const free = (S) => S.still() && !S.away();
 const face = (S, i) => (S.hides(i) ? S.sit() : S.look(i));
@@ -53,12 +53,12 @@ const jobs = ({ wait, spare, seat }, r) => {
 
 const person = (o) => (r) => {
   const work = jobs(o, r), grab = catcher(r);
-  let lit = -1, used = false, until2 = 0, rest = 0, sharp = 1, spots = true, eye = 0, heard = null, shift = 0, until = 0, target = -1, skip = new Map(), decided = null;
+  let gold = false, lit = -1, used = false, until2 = 0, rest = 0, sharp = 1, spots = true, eye = 0, heard = null, shift = 0, until = 0, target = -1, skip = new Map(), decided = null;
   return (S, t) => {
     if (S.chance) { grab(S); until = 0; decided = null; target = -1; return; }
     if (work(S, t)) { until = 0; decided = null; return; }
     if (S.view === null) {
-      until = 0; decided = null; lit = -1; used = false; sharp = 1; spots = r() < 1 - o.duped * 0.8;
+      until = 0; decided = null; lit = -1; used = false; gold = false; sharp = 1; spots = r() < 1 - o.duped * 0.8;
       if (!S.still()) return;
       if (t < shift) return;
       if (target >= 0) { const i = target; target = -1; S.look(i); return; }
@@ -79,9 +79,14 @@ const person = (o) => (r) => {
     if (o.lamp === 'always' && !S.lamp && S.zoomLeft <= 0 && S.lock <= 0 && t >= rest) { S.shine(true); lit = t; }
     if (S.lock > 0 || S.zoomLeft > 0) return;
     if (!until) until = t + o.stay * (0.8 + r() * 0.4);
-    const here = S.screens[S.view], seen = S.on(here.place).filter(out), a = seen.find((x) => x.state === 'cross' && (!x.guise || spots) && S.shown(x)) || seen.find((x) => !x.guise);
-    if (o.lamp === 'some' && !used && !a && S.power > 45 && t > until - o.stay * 0.85) { used = true; if (r() < o.reach && S.shine(true)) { lit = t; until2 = t + 1.1 + r() * 0.8; until = until2 + 0.2; } }
-    if (S.lamp && sharp === 1 && t - lit > 0.5) { sharp = 0.4; spots ||= r() < 1 - o.duped * 0.35; }
+    const here = S.screens[S.view], seen = S.on(here.place).filter(out), a = seen.find((x) => x.state === 'cross' && ((gold && x.who === 'leopard') || ((!x.guise || spots) && S.shown(x)))) || seen.find((x) => !x.guise);
+    const doubt = !a || (a.who === 'leopard' && a.guise);
+    if (o.lamp === 'some' && !used && doubt && S.power > 45 && t > until - o.stay * 0.85) { used = true; if (r() < o.reach && S.shine(true)) { lit = t; until2 = t + 1.1 + r() * 0.8; until = until2 + 0.2; } }
+    if (S.lamp && !gold && t - lit > 0.5) {
+      const cat = seen.find((x) => x.who === 'leopard' && x.guise && x.state === 'cross');
+      gold = true; sharp = GLOW; if (COON) spots ||= r() < 1 - o.duped * 0.35;
+      if (cat) decided = Math.min(decided ?? Infinity, t + o.react * (0.7 + r() * 0.6) * (1 + S.veil(cat, here.eye) * o.fooled * GLOW));
+    }
     if (o.lamp === 'some' && S.lamp && t >= until2) S.shine(false);
     if (a && decided === null) decided = t + (a.guise ? 0.8 : 0) + o.react * (0.7 + r() * 0.6) * (1 + S.veil(a, here.eye) * o.fooled * sharp);
     if (a && decided !== null && t >= decided) {
