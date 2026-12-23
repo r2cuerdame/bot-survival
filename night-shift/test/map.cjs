@@ -14,7 +14,7 @@ let browser;
   const open = async (chip, lang = 'ko') => {
     await c?.close(); c = await browser.newContext({ viewport: { width: +W, height: +H }, deviceScaleFactor: MOUSE ? 1 : 2, hasTouch: !MOUSE, isMobile: !MOUSE, locale: lang === 'en' ? 'en-US' : 'ko-KR' }); p = await c.newPage(); cdp = await c.newCDPSession(p);
     p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => ['error', 'warning'].includes(m.type()) && errs.push(m.text())); p.on('response', (r) => r.status() >= 400 && errs.push(r.status() + ' ' + r.url()));
-    await p.addInitScript(([k, v]) => { window.__nightShiftProbe = (x) => { window.__p = x; }; if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [KEY, JSON.stringify({ told: { sit: 1, wide: 1, phone: 1, power: 1, screen: 1, chance: 1 } })]);
+    await p.addInitScript((lang) => { if (!localStorage.getItem('nightShift.options')) localStorage.setItem('nightShift.options', JSON.stringify({ lang, sound: 'on' })); }, lang); await p.addInitScript(([k, v]) => { window.__nightShiftProbe = (x) => { window.__p = x; }; if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [KEY, JSON.stringify({ told: { sit: 1, wide: 1, phone: 1, power: 1, screen: 1, chance: 1 } })]);
     await p.goto((url || `http://127.0.0.1:${srv.address().port}/night-shift/`) + '?seed=7&qa=1'); await p.waitForFunction(() => window.__p, null, { timeout: 30000 }); await p.waitForTimeout(400);
     const b = await p.locator(`#qa span[data-n="${chip}"]`).boundingBox(); await at([b.x + b.width / 2, b.y + b.height / 2]); await p.waitForFunction(() => window.__p.state().mode === 'play');
     await p.evaluate(() => { const s = window.__p.state().shift; s.plan = []; s.jobs = []; s.noise = s.chore = 1e9; });
@@ -57,7 +57,7 @@ let browser;
       if (!DAYS.includes('n5')) { await open('n1'); } else await open(DAYS[0]);
       await seat(-1); ok.sixUp = await lift(-1); await p.evaluate(() => { const s = window.__p.state().shift; s.time = s.R.length - 0.2; }); await p.waitForFunction(() => window.__p.state().mode === 'dawn', null, { timeout: 8000 }); await p.waitForTimeout(500); ok.sixDrops = !(await up()); await p.waitForTimeout(3000); await snap('dawn');
     },
-    async en() { await open(DAYS[0], 'en'); await seat(-1); ok.en = await lift(-1); await snap('en'); },
+    async en() { for (const lang of ['ko', 'en']) { await open(DAYS[0], lang); await seat(-1); ok[lang] = await lift(-1); ok[`print-${lang}`] = await p.evaluate((lang) => { const s = window.__p.office.map.root.children[0]; return s.visible && !!s.material.map?.image.src?.endsWith(`map-${lang}.webp`); }, lang); await snap(lang); } },
     async ring() {
       for (const day of DAYS) { await open(day); await seat(1); await p.evaluate(() => { window.__p.state().shift.start('phone'); }); await p.waitForTimeout(900);
         for (const [n, on] of [['bright', true], ['dark', false]]) { await p.evaluate((on) => new Promise((r) => { const o = window.__p.office, f = o.ringing; let hold = 0; o.ringing = (t, ...a) => { hold++; f(on ? 0.2 : 0.6, ...a); if (hold === 40) r(); }; o.__ring = f; }), on); await snap(`ring-${n}-${day}`); await p.evaluate(() => { window.__p.office.ringing = window.__p.office.__ring; }); } }

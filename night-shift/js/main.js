@@ -850,7 +850,8 @@ function warm() {
 if (QA) ui.qa.innerHTML = [['n5', '바로 시작'], ['lamp', ''],  ['drain', '전력 40'], ['raccoon', '너구리'], ['leopard', '표범'], ['chance', '기회'], ['six', '06시']].map(([n, t]) => `<span data-n="${n}">${t}</span>`).join('');
 const lampChip = () => { const c = ui.qa.querySelector('[data-n="lamp"]'); if (c) c.textContent = lampRule ? '조명 있음' : '조명 없음'; };
 lampChip();
-document.fonts.load('20px Jua', '야간').finally(() => {
+const MAP_WAIT = 4000;
+Promise.allSettled([document.fonts.load('20px Jua', '야간'), Promise.race([office.map.print(), new Promise((go) => setTimeout(go, MAP_WAIT))])]).then(() => {
   tenth = tag('감시실', 9); home();
   chair = chairGoal;
   warm();
