@@ -15,9 +15,9 @@ export function brake(q) {
 }
 
 export function near(W, H, N) {
-  const p = Math.min(W * 0.19, H * 0.1, 96);
+  const p = Math.min(W * 0.187, H * 0.1, 96);
   const R = (N * p) / TAU;
-  const side = Math.min(W * 0.115, p * 0.62) * Math.log2(N / 8);
+  const side = Math.min(W * 0.13, p * 0.7) * Math.log2(N / 8);
   return { cx: W / 2 - side, cy: H * 0.43 + R, R, u: p / 72 };
 }
 

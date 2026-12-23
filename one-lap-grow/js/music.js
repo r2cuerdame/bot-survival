@@ -384,7 +384,9 @@ export function createMusic(audio, bank) {
     heap(slot, t, layer) {
       if (!out) return;
       play('heap', t, 0.6);
-      play(`soil${game.state.mood.voice}_${noteNow(slot, t)}`, t, 0.5, out, { rate: layer > 1 ? 2 : 1 });
+      play(`soil${game.state.mood.voice}_${noteNow(slot, t)}`, t, 0.6, out, { rate: layer > 1 ? 2 : 1 });
+      play('lead' + noteNow(slot, t), t, 0.75);
+      play('bell' + noteNow(slot, t), t, 0.8);
     },
     lead(slot, t) {
       if (out) play('lead' + noteNow(slot, t), t, 0.6);

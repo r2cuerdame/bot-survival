@@ -111,6 +111,7 @@ function onEvent(e, loud) {
     const close = s.taps.map((t) => t - due).sort((a, b) => Math.abs(a) - Math.abs(b))[0];
     reason = e.full ? '가시밭이 됐어' : close === undefined || Math.abs(close) > SLOT * 0.9 ? '여긴 뛰어야 해' : close < 0 ? '조금 빨랐어' : '조금 늦었어';
     view.hurt = e.slot;
+    if (loud) pops = [];
     view.shake = 1;
     stage.burst(e.slot + OFF, 12, 12, [CORAL, PAPER, INK], 1.1);
     for (const s2 of e.lost) stage.burst(s2 + OFF, 2, 12, SOIL, 0.9, 2.6);
@@ -154,7 +155,7 @@ function jumped(r, loud) {
     music.sing(r.slot, audio.now(), 0.85);
     buzz.pulse('hit');
     if (r.crowd === 6) pop('땅이 버거워해!', CORAL, 19);
-    if (r.crowd === 7) pop('한 칸만 더 심으면 끝!', CORAL, 19);
+    if (r.crowd === 7) pop('한 칸 더면 가시밭!', CORAL, 19);
     return;
   }
   if (r.kind === 'clear') {
@@ -249,7 +250,7 @@ function coach(t, mid, W, H) {
   const s = game.state;
   const y = H * 0.93;
   const size = Math.min(W * 0.058, 23);
-  const text = (x) => stage.word(x, mid, y, size, PAPER);
+  const text = (x) => stage.word(x, s.bars === 4 ? W * 0.655 : mid, y, size, PAPER);
   if (s.rounds.length > 2 || s.phase !== 'run') return;
   const k = game.phaseAt(t);
   if (s.plan) return;

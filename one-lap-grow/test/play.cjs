@@ -14,7 +14,7 @@ let browser;
   });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   const b = browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', '--use-angle=d3d11', '--enable-gpu'] });
-  const c = await b.newContext({ viewport: { width: +W, height: +H }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, locale: 'ko-KR' });
+  const c = await b.newContext({ viewport: { width: +W, height: +H }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, locale: 'ko-KR', ...(process.env.VIDEO ? { recordVideo: { dir: process.env.VIDEO, size: { width: +W, height: +H } } } : {}) });
   const p = await c.newPage(), errs = [];
   p.on('pageerror', (e) => errs.push(e.message));
   p.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
@@ -102,7 +102,7 @@ let browser;
     const lead = new Map(), pass = [], hid = [0, 0];
     for (const x of L.rows) {
       const lap = Math.ceil((x[2] + 0.001) / (x[8] * 8));
-      if (x[3] > 0 && x[3] < 7.9 && x[2] >= 0) {
+      if (x[3] > 0 && x[3] < x[8] * 8 - 1 && x[2] >= 0) {
         const id = `${x[1]}/${x[2]}/${x[8]}`, e = lead.get(id) || { on: null, bars: x[8] };
         if (!x[4]) e.on = null; else if (e.on === null) e.on = x[0];
         e.ahead = x[3]; e.last = x[0]; lead.set(id, e);
@@ -113,7 +113,7 @@ let browser;
     const see = {};
     for (const e of lead.values()) if (e.ahead < 0.15 && e.on) (see[e.bars] ??= []).push(e.last + e.ahead * (30 / 108) - e.on);
     const M = L.music, bad = [];
-    for (let i = 1; i < M.length; i++) for (const n of ['bars', 'key', 'bass', 'voice', 'chord', 'heat']) if (M[i][n] !== M[i - 1][n] && M[i].s16 !== 0) bad.push([n, M[i].s16, M[i].part]);
+    for (let i = 1; i < M.length; i++) for (const n of ['bars', 'key', 'bass', 'voice', 'chord', 'heat']) if (M[i].t - M[i - 1].t < 0.3 && M[i][n] !== M[i - 1][n] && M[i].s16 !== 0) bad.push([n, M[i].s16, M[i].part]);
     const step = M.slice(1).map((m, i) => m.t - M[i].t).filter((d) => d < 0.3 && Math.abs(d - 15 / 108) > 1e-6).length;
     return { drops: L.drops.map((d) => d.join('/')).join(' '), falls: s.stats.falls, back: L.back.slice(0, 5), taps: L.taps, late: Math.max(...L.jitter, 0), musicPeak: +L.peak.toFixed(2), p50: +g[g.length >> 1].toFixed(1), p95: +g[(g.length * 0.95) | 0].toFixed(1), max: +g[g.length - 1].toFixed(1), over50: w.length, seeMin: Object.fromEntries(Object.entries(see).map(([k, x]) => [k, +Math.min(...x).toFixed(2)])), clearance: pass.filter((x) => x[1] > 0).length + '/' + pass.length, wordOverThorn: hid.join('/'), musicSteps: M.length, musicMidBar: bad.length ? bad.slice(0, 4) : 0, offGrid: step, moods: [...new Set(M.map((m) => `${m.bars}${m.key[1]}${m.bass}${m.voice}`))].join(' '), mode: window.__p.mode() };
   });
@@ -121,5 +121,5 @@ let browser;
   let again = null;
   if (r.mode === 'result') { await p.touchscreen.tap(W / 2, H * 0.6); await p.waitForTimeout(400); again = (await st()).mode; }
   console.log(`${W}x${H} ${mode} each ${each}`, JSON.stringify(r), 'replay', again, 'errors', errs.length, errs.slice(0, 3).join(' | '));
-  await b.close(); srv.close();
+  await c.close(); await b.close(); srv.close();
 })().catch(async (e) => { await browser?.close(); console.log('FAIL', String(e).slice(0, 400)); process.exit(1); });

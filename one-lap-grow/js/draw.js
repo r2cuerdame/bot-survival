@@ -18,10 +18,13 @@ export const SKY = [
 const TAU = Math.PI * 2;
 const PETAL = [CORAL, SUN, PINK, PAPER];
 export const OFF = AIR / 2 / SLOT;
-export const LAYER = 9;
+export const LAYER = 11;
 export const TALL = 3;
+export const DIP = 0.55;
 export const JUMP = 52;
 export const SLOPE = JUMP * 0.15;
+
+const DEEP = [[30, '#86404a'], [62, '#6d2f42'], [112, '#7d3a48'], [168, '#914a4c'], [228, '#a85c4c']];
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const back = (x) => {
@@ -51,9 +54,10 @@ export function heightAt(h, x) {
   const n = h.length;
   const q = x - OFF;
   const i = Math.floor(q);
-  const s = smooth(q - i);
+  const f = q - i;
   const a = h[mod(i, n)];
-  return a + (h[mod(i + 1, n)] - a) * s;
+  const b = h[mod(i + 1, n)];
+  return a + (b - a) * smooth(f) - Math.min(a, b) * DIP * smooth((0.5 - Math.abs(f - 0.5)) / 0.42 - 0.19);
 }
 
 export function createStage(canvas) {
@@ -78,7 +82,7 @@ export function createStage(canvas) {
     const r = seeded(91);
     return Array.from({ length: 32 }, (_, i) => ({
       carrot: i % 3 === 1 ? { x: r() * 0.6 + 0.2, s: 8 + r() * 4, c: i % 2 ? '#ff8a3c' : PINK } : null,
-      stones: [0, 1].map(() => ({ x: r(), d: 20 + r() * 26, a: 1.4 + r() * 2.2, b: 1.1 + r() * 1.6, t: r() * 3, c: r() < 0.5 ? '#e9a06d' : '#6b2c3a' })),
+      stones: [26, 26, 150, 190].map((q, j) => ({ x: r(), d: (j < 2 ? 20 : 60) + r() * q, deep: j > 1, a: (j < 2 ? 1.4 : 3) + r() * 2.6, b: (j < 2 ? 1.1 : 2.4) + r() * 1.8, t: r() * 3, c: r() < 0.5 ? '#e9a06d' : '#6b2c3a' })),
       grass: Array.from({ length: 9 }, (_, j) => ({ x: (j + r() * 0.6) / 9, l: 2 + r() * 3.4, t: (r() - 0.5) * 4 })),
     }));
   })();
@@ -317,7 +321,7 @@ export function createStage(canvas) {
 
   function rim(add, cap = Infinity) {
     const p = new Path2D();
-    const n = Math.round(v.N * 10);
+    const n = Math.round(v.N * 14);
     for (let i = 0; i < n; i++) {
       const x = (i / n) * v.N;
       const a = angle(x) - Math.PI / 2;
@@ -368,18 +372,31 @@ export function createStage(canvas) {
     coat(lid, LAYER * 2 * u, SOIL[1]);
     coat(lid, LAYER * u, SOIL[0]);
     coat(lid, 0, '#9a4a3c');
-    for (const [i, d, color] of [[0, Math.min(v.R * 0.27, 30 * u), '#86404a'], [1, Math.min(v.R * 0.42, 62 * u), '#6d2f42']]) {
+    const own = v.R / u;
+    DEEP.forEach(([d, color], i) => {
+      const q = i < 2 ? Math.min(d, own * [0.27, 0.42][i]) : d;
+      if (own - q < 44) return;
       ctx.save();
-      ctx.scale(v.R - d, v.R - d);
+      ctx.rotate(i * 1.3);
+      ctx.scale(v.R - q * u, v.R - q * u);
       ctx.fillStyle = color;
-      ctx.fill(rock[i]);
+      ctx.fill(rock[i % 2]);
       ctx.restore();
-    }
+    });
+    const lamp = Math.min(v.R * 0.8, 150 * u);
+    const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, lamp);
+    glow.addColorStop(0, 'rgba(255,197,58,.42)');
+    glow.addColorStop(1, 'rgba(255,197,58,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, lamp, 0, TAU);
+    ctx.fill();
     for (let i = 0; i < count; i++) {
       const z = i < from ? 1 : ease;
       if (z < 0.05) continue;
       const D = decor[i];
       for (const b of D.stones) {
+        if (b.deep && b.d > own - 70) continue;
         ctx.save();
         ctx.rotate(angle(place(i + b.x)));
         ctx.translate(0, -v.R + Math.min(b.d * u, v.R * 0.5));
@@ -467,6 +484,23 @@ export function createStage(canvas) {
       arc(now, got, CORAL, w * (1 + s.kick * 0.25));
     }
     arc(0, now, SUN, w);
+    if (G.phase === 'run' && G.bars > 1) for (const sp of G.spikes.values()) {
+      ctx.save();
+      ctx.rotate(angle(sp.slot + OFF) + v.rot);
+      ctx.translate(0, -r - w * 0.5 - 3 * v.u);
+      ctx.fillStyle = '#b04fa6';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.5 * v.u;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-5 * v.u, 0);
+      ctx.lineTo(0, -12 * v.u);
+      ctx.lineTo(5 * v.u, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.fillStyle = SUN;
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.2 * v.u;
