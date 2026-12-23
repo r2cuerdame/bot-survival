@@ -9,11 +9,14 @@ import { makeCostume } from './costume.js';
 import { DISGUISE, spotAt } from './disguise.js';
 import { seatAt, lidAt } from './lurk.js';
 import { makeLurker } from './lurker.js';
+import { strainAt, CALM } from './strain.js';
+import { mark } from './mark.js';
 import { blendAt } from './blend.js';
 import { makeCamo } from './camo.js';
 import { makeChase, BEAT } from './chase.js';
 import { picture, aside } from './stuff.js';
 import { hintFor } from './hint.js';
+import { hitAt, over, outline } from './reach.js';
 import { dress, mudBoot, LINES, PLEA_FROM, MUD_FROM } from './clues.js';
 
 const query = new URLSearchParams(location.search);
@@ -23,7 +26,7 @@ const STAGE = QA && query.get('stage') ? (query.get('stage') === 'all' ? 'all' :
 const $ = (id) => document.getElementById(id);
 const box = $('frame');
 const canvas = $('stage');
-const ui = Object.fromEntries(['here', 'wide', 'lamp', 'fill', 'load', 'tip', 'pow', 'say', 'card', 'again', 'title', 'qa', 'shade', 'last', 'lead', 'go', 'blink', 'hold'].map((k) => [k, $(k)]));
+const ui = Object.fromEntries(['here', 'wide', 'lamp', 'fill', 'load', 'tip', 'pow', 'say', 'card', 'again', 'title', 'qa', 'shade', 'last', 'lead', 'go', 'blink', 'hold', 'aim', 'safe'].map((k) => [k, $(k)]));
 const sound = createSound();
 const KEY = 'nightShiftNine.save';
 const NIGHT = 3;
@@ -39,8 +42,8 @@ const WHO = { rabbit: '토끼가', raccoon: '너구리가', giraffe: '기린이'
 const WAY = { hall: '복도로', kitchen: '주방으로', stairs: '계단으로', storage: '창고로', vent: '환풍구로', door: '뒷문으로', laundry: '세탁물 통로로', fence: '담장을 넘어' };
 const CALLS = {
   day1: ['자정부터 여섯 시까지예요.', '애들이 방에서 나오면 화면을 열고 발로 차 넣으세요.', '한 마리도 나가면 안 됩니다.'],
-  day2: ['오늘부터 너구리도 있어요.', '한 마리도 나가면 안 됩니다.'],
-  day3: ['오늘부터 양도 있어요. 양은 차지 마세요.', '한 마리도 나가면 안 됩니다.'],
+  day2: ['주방에도 모니터를 달았어요.', '오늘부터 너구리도 있어요.', '한 마리도 나가면 안 됩니다.'],
+  day3: ['세탁실에도 모니터를 달았어요.', '오늘부터 양도 있어요. 양은 차지 마세요.', '한 마리도 나가면 안 됩니다.'],
   mid: ['지금 화면 보고 있죠?', '방금 문소리 안 났어요?', '여보세요? 여보세요?'],
   again: ['어제 일은 못 본 걸로 할게요.', '한 마리도 나가면 안 됩니다.'],
   done: ['고생했어요. 다들 방에 있네요.', '내일도 그 자리로 오세요.'],
@@ -156,6 +159,9 @@ let paused = false;
 let still = 0;
 let lock = null;
 let locking = false;
+let mouse = null;
+let aimed = '';
+let nudge = 0;
 
 function layout() {
   still = 4;
@@ -163,7 +169,7 @@ function layout() {
   const ratio = clamp(vh / vw, 1.72, 2.3);
   const cw = Math.min(vw, vh / ratio);
   screens = screensFor(night, level !== null);
-  L = arrange(screens.length, Math.round(W * ratio));
+  L = arrange(screens.length, Math.round(W * ratio), Math.max(0, ui.safe.offsetHeight - (vh - cw * ratio)) / cw * W);
   box.style.width = `${cw}px`; box.style.height = `${cw * ratio}px`;
   box.style.setProperty('--u', `${cw / W}px`);
   renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
@@ -175,7 +181,7 @@ function layout() {
   const y = (L.H / 2 - L.base) / 100;
   mirrorCam.position.set(0.0, y * 0.5 + 1.5, 9.2); mirrorCam.lookAt(0, y * 0.5 + 0.1, 2);
   ui.tip.style.top = `calc(var(--u)*${L.big.y + L.big.h + 26})`;
-  ui.wide.style.top = `calc(var(--u)*${L.wide.y})`; ui.here.style.top = ui.load.style.top = `calc(var(--u)*${L.wide.y - 44})`; ui.load.style.top = `calc(var(--u)*${L.lamp.y - 62})`; ui.lamp.style.top = `calc(var(--u)*${L.lamp.y})`;
+  ui.wide.style.top = `calc(var(--u)*${L.wide.y})`; ui.here.style.top = `calc(var(--u)*${L.wide.y - 62})`; ui.load.style.top = `calc(var(--u)*${L.lamp.y - 86})`; ui.lamp.style.top = `calc(var(--u)*${L.lamp.y})`;
   ui.pow.style.top = `calc(var(--u)*${L.big.y + 8})`;
 }
 
@@ -184,7 +190,7 @@ const show = (el, on, html) => { el.hidden = !on; if (on && html !== undefined &
 function fresh(n, stage = STAGE) {
   night = n; level = stage;
   const rules = n >= LAST ? { length: 13 } : {}, kind = n < LAST && stage === null ? nightFor(n, lampRule) : teamFor(n >= LAST ? 0 : stage);
-  hint = ''; office.refill();
+  hint = ''; office.refill(); office.mood(level === null ? n : 0);
   shift = createShift({ seed: SEED ? Number(SEED) + save.tries : (Math.random() * 1e9) | 0, shift: n, rules, cover: arrange(screensFor(n, stage !== null).length).cover, ...kind });
   chairGoal = shift.side;
   impact = null; foley = {}; zoomK = 0; zoomOn = null; side = 0; lift = 0; gaze = {}; lever = 0; litAt = []; knockAt = knockEnd = -9; turn = 0; raise = 0; ending = null; wrongWhy = ''; added = null; glare = 0; finger = null;
@@ -243,21 +249,21 @@ function finish() {
   } else {
     const again = save.miss.day === night;
     save.miss = { day: night, n: again ? save.miss.n + 1 : 1, last: again ? save.miss.last : '' };
-    if (save.miss.n >= 2 && shift.loss) save.miss.last = hint = hintFor(shift.loss, save.miss.last, (c) => NAMES[CAMS[c]], (w) => KIND[w]);
+    if (save.miss.n >= 2 && shift.loss) { const h = hintFor(shift.loss, save.miss.last, (c) => NAMES[CAMS[c]], (w) => KIND[w]); save.miss.last = h.kind; hint = h.text; }
     mode = 'out'; if (!shift.facing(shift.out.at)) zoomOn = shift.eyes[shift.out.at][0]; zoomK = Math.max(zoomK, 0.01); sound.gone(); store(); }
 }
 
 function handle(e) {
-  if (e.type === 'look') { sound.touch(); if (e.slid) sound.slide(); else sound.creak(); }
+  if (e.type === 'look') { sound.touch(); sound.creak(); }
+  else if (e.type === 'sit') { sound.touch(); sound.slide(); if (!save.told.sit) { save.told.sit = 1; store(); } }
   else if (e.type === 'zoom') { sound.look(e.cam); zoomOn = e.screen; }
   else if (e.type === 'back') { sound.back(); impact = null; wrongWhy = ''; }
   else if (e.type === 'lampon') sound.lampOn();
   else if (e.type === 'lampoff') { sound.lampOff(); finger = null; if (!save.told.lamp && shift.burned > 1) { save.told.lamp = 1; store(); } }
   else if (e.type === 'overload') { sound.whine(0); sound.clack(); flash = 1; if (!save.told.load) load = true; }
   else if (e.type === 'signal') sound.signal(e.cam);
-  else if (e.type === 'sway') sound.slide();
   else if (e.type === 'knock') { knockAt = clock; if (e.fixed) knockEnd = clock + 0.12; sound.knock(e.fixed); }
-  else if (e.type === 'job') { sound.job(e.kind, e.screen === undefined ? 0 : panAt(e.screen)); if (e.kind === 'power') { zoomOn = null; impact = null; litAt = []; } }
+  else if (e.type === 'job') { sound.job(e.kind, e.screen === undefined ? 0 : panAt(e.screen)); if (e.kind === 'power') { zoomOn = null; zoomK = 0; impact = null; litAt = []; } }
   else if (e.type === 'loose') { impact = null; wrongWhy = ''; pace = 0; cues = 0; sound.hush(0.2); sound.spill(e.from * 0.8); }
   else if (e.type === 'caught') sound.caught(e.who === 'raccoon');
   else if (e.type === 'missed') sound.whiff();
@@ -297,7 +303,7 @@ function seatAnimal(i, a, t) {
     [root, lurker.root].forEach((o) => { if (o.parent !== set.scene) set.scene.add(o); });
     root.position.set(...at); root.visible = false;
     lurker.root.position.copy(root.position); lurker.root.scale.setScalar(set.crawl ? 0.98 : 1.32); lurker.root.rotation.y = Math.atan2(eye.x - at[0], eye.z - at[2]);
-    const beam = shift.lampOn(i) ? glare : 0; lurker.look(waiting ? 1 : Math.max(lidAt(a.lid), beam), (tone[set.camera === set.eyes.A.camera ? 0 : 1] ?? tone[0]) * (1 + beam * 0.4), size * (1 + beam * 0.18), beam); lurker.root.visible = true;
+    const beam = shift.lampOn(i) ? glare : 0; lurker.look(waiting ? 1 : Math.max(lidAt(a.lid), beam), tone[set.camera === set.eyes.A.camera ? 0 : 1] ?? tone[0], size, beam); lurker.root.visible = true;
     return;
   }
   if (a.who === 'chameleon') {
@@ -403,7 +409,7 @@ function placeBoot(i) {
 const shown = {};
 const charge = () => (mode === 'play' && shift.R.lamp && !shift.job && !shift.chance ? shift.power <= shift.R.lamp.crit ? 2 : shift.power <= shift.R.lamp.low ? 1 : 0 : 0);
 const strained = () => (shift.lamp || shift.spare < 2.5 ? charge() : 0);
-const flicker = () => { const s = strained(); return s ? (Math.sin(clock * (s > 1 ? 47 : 26)) * Math.sin(clock * 9.1) > (s > 1 ? 0.1 : 0.45) ? 0.35 : 1) : 1; };
+const wear = { stage: 0, from: 0, now: CALM, office: 0 };
 function renderFeed(screen, rt) {
   const set = viewAt(screen), i = placeOf(screen);
   Object.values(cast).forEach((m) => { if (m.root.parent === set.scene) m.root.visible = false; });
@@ -429,15 +435,17 @@ function renderFeed(screen, rt) {
   placeBoot(screen);
   if (i === 0 && c?.step === 'scene' && zoomOn === 0) { set.punch(1.25, P.set(1.72, 1.12, -1.9)); set.camera.fov = 29; set.camera.updateProjectionMatrix(); }
   if (i === 0 && tallyFor !== save.kicks) paintTally(set);
-  set.tick(clock + i * 1.7, open);
+  set.tick(clock + i * 1.7, open, wear.stage > 0);
   const lit = mode === 'play' && shift.view === screen ? glare : 0;
-  set.shine(lit * flicker());
-  set.sag(strained() > 1 ? 0.25 + 0.75 * Math.abs(Math.sin(clock * 13) * Math.sin(clock * 5.3)) : 1);
+  const beam = () => set.shine(lit * (0.45 + 0.55 * wear.now.room), wear.now.tilt, wear.now.warm);
+  beam(); mark(lit);
+  set.sag(wear.now);
   if (veiled) {
+    set.shine(0);
     const beside = shift.crew.some((b) => b !== veiled && b.at === i && !['gap', 'home'].includes(b.state)), dusky = !!set.glass && Object.values(set.glass.shades).some((m) => m.visible);
-    camo.copy(rt, set, [cast.chameleon.root, boot], shift, `${veiled.p} ${open}`, beside || dusky);
+    camo.copy(rt, set, [cast.chameleon.root, boot], shift, `${veiled.p} ${open}`, beside || dusky); beam();
   }
-  renderer.setRenderTarget(rt); renderer.render(set.scene, set.camera); renderer.setRenderTarget(null);
+  renderer.setRenderTarget(rt); renderer.render(set.scene, set.camera); renderer.setRenderTarget(null); mark(0);
 }
 
 const BEFORE = 17;
@@ -554,6 +562,9 @@ show(ui.card, true, `<h2 style="color:#3a2430">${level === null ? `근무 ${nigh
 }
 
 const lasted = () => { const h = Math.min(5, Math.floor(shift.time / shift.R.length * 6 + 1e-6)); return h ? `0${h}:00까지 버텼다` : '한 시간을 못 버텼다'; };
+const SEAT_TIP = '의자를 톡 하면 자리를 옮겨요';
+const seatTip = () => !save.told.sit && !shift.job && shift.still() && since > 1.2 && !shift.crew.some((a) => a.who !== 'sheep' && a.at > 0);
+
 function hud() {
   show(ui.hold, paused);
   const h = Math.floor(shift.time / shift.R.length * 6 + 1e-6);
@@ -569,20 +580,22 @@ function hud() {
     const lampish = zoomed && !!shift.R.lamp && !shift.away();
     show(ui.wide, zoomed); ui.wide.classList.toggle('half', !!shift.R.lamp);
     show(ui.lamp, lampish); show(ui.load, lampish && !shift.zoomLeft && !save.told.lamp && !!save.told.wide);
-    if (lampish) { const s = charge(); ui.lamp.className = `${shift.lamp ? 'on ' : ''}${s > 1 ? 'crit' : s ? 'low' : ''}${shift.lampable() || shift.zoomLeft ? '' : ' off'}`; ui.fill.style.transform = `scaleX(${(shift.power / 100).toFixed(3)})`; }
+    if (lampish) { const s = charge(); ui.lamp.className = `${shift.lamp ? 'on ' : ''}${s > 1 ? 'crit' : s ? 'low' : ''}${shift.lampable() || shift.zoomLeft ? '' : ' off'}`; ui.fill.style.transform = `translateX(${(shift.power - 100).toFixed(1)}%)`; }
     ui.wide.classList.toggle('held', zoomed && shift.leaving);
     show(ui.here, zoomed && !shift.zoomLeft && !save.told.wide);
     if (shift.chance) tip = !save.told.chance && shift.chance.step !== 'scene' ? '지나갈 때 톡' : '';
     else if (j?.kind === 'power') tip = save.told.power ? '' : j.step === 'off' ? load ? '과부하로 차단기가 내려갔다<br>톡 하면 두꺼비집으로' : '톡 하면 두꺼비집으로' : j.step === 'at' ? '레버를 꾹 누르고 있기' : '';
     else if (j?.kind === 'phone' && j.step !== 'ring') tip = '';
-    else if (shift.view === null) { if (j?.kind === 'phone' && !save.told.phone) tip = '전화기를 톡'; else if (j?.kind === 'screen' && shift.want === null && !save.told.screen) tip = '지직거리는 화면을 톡'; else if (save.kicks === 0 && shift.want === null && since > 0.8 && shift.crew.some((a) => a.state === 'cross')) tip = '길목에 나온 애를 톡'; }
+    else if (shift.view === null) { if (j?.kind === 'phone' && !save.told.phone) tip = '전화기를 톡'; else if (j?.kind === 'screen' && shift.want === null && !save.told.screen) tip = '지직거리는 화면을 톡'; else if (save.kicks === 0 && shift.want === null && since > 0.8 && shift.crew.some((a) => a.state === 'cross')) tip = '길목에 나온 애를 톡'; else if (seatTip()) tip = SEAT_TIP; }
+    else if (j?.kind === 'phone' && j.step === 'ring' && !impact && !save.told.phone) tip = '전화가 와요';
     else if (shift.broken(shift.view)) tip = shift.zoomLeft || save.told.screen ? '' : `화면을 톡톡 ${Math.max(0, shift.R.knocks - j.knocks)}번`;
     else if (impact) tip = impact.u > 0.15 ? impact.hit ? impact.guise ? { leopard: '표범이었다', chameleon: '카멜레온이었다' }[impact.who] || '너구리였다' : '' : wrongWhy : '';
     else if (!shift.zoomLeft) tip = save.kicks === 0 && shift.crew.some((a) => shift.facing(a.at) && a.state === 'cross') ? '지금 톡!' : '';
   }
   if (mode !== 'play') { show(ui.lamp, false); show(ui.load, false); show(ui.wide, false); show(ui.here, false); }
   show(ui.tip, !!tip, tip);
-  ui.tip.style.top = `calc(var(--u)*${mode === 'play' && shift.view === null ? L.H - 84 : L.big.y + L.big.h + 22})`;
+  if (tip === SEAT_TIP && since - nudge > 7) { save.told.sit = 1; store(); } else if (tip !== SEAT_TIP) nudge = since;
+  ui.tip.style.top = `calc(var(--u)*${mode === 'play' && shift.view === null ? L.tip : L.big.y + L.big.h + 22})`;
   show(ui.pow, !!impact && impact.hit && impact.u > 0 && impact.u < 0.5);
   if (mode === 'call') {
     const c = call;
@@ -592,7 +605,7 @@ function hud() {
     const a = shift.out;
     show(ui.card, since > 0.5, `<h2>${WHO[a.who]} 나갔다</h2><p>${[...a.trail.slice(0, -1).map((x) => `${NAMES[CAMS[x.cam]]} 지나`), WAY[CAMS[a.at]]].join(' ')} 탈출</p><p>${lasted()}</p>${hint ? `<p class="hint">${hint}</p>` : ''}`);
     ui.card.style.top = `calc(var(--u)*${L.big.y + L.big.h + 34})`;
-    show(ui.again, since > 0.8, '다시 근무'); ui.again.style.top = `calc(var(--u)*${L.big.y + L.big.h + 190})`;
+    show(ui.again, since > 0.8, '다시 근무'); ui.again.style.top = `calc(var(--u)*${L.big.y + L.big.h + 34 + 14} + ${ui.card.offsetHeight}px)`;
   } else if (mode === 'clear') {
     ui.card.style.top = `calc(var(--u)*${L.H * 0.3})`;
     show(ui.again, since > 0.7, level === null && save.day > night ? '다음 근무' : '다시 근무'); ui.again.style.top = `calc(var(--u)*${L.H * 0.3 + 206})`;
@@ -602,33 +615,60 @@ function hud() {
   ui.last.style.opacity = E?.step === 'black' ? ease((E.t - 0.7) / 1.4) : 0;
 }
 
-const over = (r, p, by = 0) => p.x >= r.x - by && p.x <= r.x + r.w + by && p.y >= r.y - by && p.y <= r.y + r.h + by;
-function reachFor(p) {
-  if (shift.want !== null) return;
-  if (over(L.mug, p)) { office.touch('mug', clock); sound.sip(); }
-  else if (over(L.donut, p) && chair > -0.35) { const was = office.eaten(); office.touch('donut', clock); if (was < 3) sound.bite(); else sound.crumb(); }
-  else if (over(L.phone, p) && chair < 0.35 && !shift.job) { office.touch('phone', clock); sound.click(); }
+const ringing = () => shift.job?.kind === 'phone' && shift.job.step === 'ring';
+function spotOf(p) {
+  const j = shift.job;
+  if (shift.chance) return shift.chance.step === 'scene' ? 'scene' : 'grab';
+  if (j?.kind === 'power' && j.step === 'off') return 'leave';
+  if (j?.kind === 'power' && j.step === 'at') return 'lever';
+  if (shift.away()) return j.kind === 'phone' ? 'peep' : '';
+  if (shift.view !== null) return over(L.big, p, 8) ? 'big' : shift.R.lamp && over(L.lamp, p, 8) ? 'lamp' : over(shift.R.lamp ? L.half : L.wide, p, 8) ? 'wide' : '';
+  return hitAt(p, L, office.sitter(), ringing());
+}
+
+const DO = {
+  scene: () => { if (save.caught) shift.skip(); },
+  grab: () => shift.grab(),
+  leave: () => shift.act(),
+  lever: () => shift.grip(true),
+  peep: (p) => { peep.tx = clamp(p.x / W * 2 - 1, -0.7, 0.7); peep.ty = 1 - p.y / L.H * 2; },
+  big: () => shift.kick(),
+  lamp: (p, id) => { if (shift.shine(true)) finger = id; },
+  wide: () => { if (shift.back()) { sound.touch(); if (!save.told.wide) { save.told.wide = 1; store(); } } },
+  ring: () => shift.act(),
+  body: () => shift.sit(),
+  seat: () => shift.sit(),
+  mug: () => { office.touch('mug', clock); sound.sip(); },
+  donut: () => { const was = office.eaten(); office.touch('donut', clock); if (was < 3) sound.bite(); else sound.crumb(); },
+  keys: () => { office.touch('keys', clock, chair <= 0); sound.keys(); },
+  bell: () => { office.touch('clock', clock); sound.rattle(); },
+  phone: () => { office.touch('phone', clock); sound.click(); }
+};
+const PROPS = ['mug', 'donut', 'keys', 'bell', 'phone'];
+
+const frameOf = (r, by, q) => `M${r.x - by + q} ${r.y - by}h${r.w + by * 2 - q * 2}a${q} ${q} 0 0 1 ${q} ${q}v${r.h + by * 2 - q * 2}a${q} ${q} 0 0 1 ${-q} ${q}h${-(r.w + by * 2 - q * 2)}a${q} ${q} 0 0 1 ${-q} ${-q}v${-(r.h + by * 2 - q * 2)}a${q} ${q} 0 0 1 ${q} ${-q}Z`;
+function point() {
+  const on = mouse && mode === 'play' && (shift.view !== null || shift.away() || shift.still()) ? spotOf(mouse) : '';
+  if (on === aimed) return;
+  aimed = on;
+  box.style.cursor = on && on !== 'peep' && on !== 'scene' ? 'pointer' : '';
+  const b = office.sitter(), i = /^mon(\d)$/.exec(on)?.[1];
+  const d = on === 'body' ? outline(b) : on === 'seat' ? outline({ ...b, x: W - b.x }, false) : i ? frameOf(L.mon[i], 6, 10) : on === 'ring' ? frameOf(L.phone, 0, 14) : '';
+  ui.aim.toggleAttribute('hidden', !d);
+  if (!d) return;
+  ui.aim.setAttribute('viewBox', `0 0 ${W} ${L.H}`);
+  const [cut, line] = ui.aim.querySelectorAll('path');
+  cut.setAttribute('d', on === 'body' || on === 'ring' ? '' : outline(b)); line.setAttribute('d', d); line.classList.toggle('empty', on === 'seat');
 }
 
 function press(p, id = 0) {
   if (mode === 'title') { sound.touch(); begin(night); return; }
   if (mode === 'call') { const c = call; if (c.t < 0.18 && c.step !== 'ring') return; sound.touch(); if (c.step === 'ring') { c.step = 'pick'; c.t = 0; chairGoal = 0.5; sound.slide(); sound.pick(); } else if (c.step === 'talk') nextLine(); return; }
   if (mode === 'play') {
-    const j = shift.job;
-    if (shift.chance) { if (shift.chance.step !== 'scene') shift.grab(); else if (save.caught) shift.skip(); }
-    else if (j?.kind === 'power' && j.step === 'off') shift.act();
-    else if (j?.kind === 'power' && j.step === 'at') shift.grip(true);
-    else if (shift.away()) { if (j.kind === 'phone') { peep.tx = clamp(p.x / W * 2 - 1, -0.7, 0.7); peep.ty = 1 - p.y / L.H * 2; } return; }
-    else if (shift.view === null) {
-      const f = L.phone;
-      if (j?.kind === 'phone' && p.x >= f.x && p.x <= f.x + f.w && p.y >= f.y && p.y <= f.y + f.h) shift.act();
-      else {
-      const i = L.mon.findIndex((r) => p.x >= r.x - 7 && p.x <= r.x + r.w + 7 && p.y >= r.y - 9 && p.y <= r.y + r.h + 14);
-      if (i >= 0) shift.look(i); else reachFor(p);
-      }
-    } else if (p.x >= L.big.x - 8 && p.x <= L.big.x + L.big.w + 8 && p.y >= L.big.y - 8 && p.y <= L.big.y + L.big.h + 8) shift.kick();
-    else if (shift.R.lamp && over(L.lamp, p, 8)) { if (shift.shine(true)) finger = id; }
-    else if (over(shift.R.lamp ? L.half : L.wide, p, 8) && shift.back()) { sound.touch(); if (!save.told.wide) { save.told.wide = 1; store(); } }
+    const on = spotOf(p), i = /^mon(\d)$/.exec(on)?.[1];
+    if (i) shift.look(+i);
+    else if (on && (!PROPS.includes(on) || shift.still())) DO[on](p, id);
+    else if (!on && shift.view !== null && !shift.leaving) { ui.wide.classList.remove('nudge'); void ui.wide.offsetWidth; ui.wide.classList.add('nudge'); }
     shift.take().forEach(handle);
     return;
   }
@@ -643,7 +683,7 @@ function press(p, id = 0) {
 
 box.addEventListener('pointerdown', (e) => {
   e.preventDefault();
-  if (!e.isPrimary) return;
+  if (!e.isPrimary || e.button) return;
   if (paused) { resume(); return; }
   const chip = e.target.closest?.('#qa span');
   if (chip?.dataset.n === 'lamp') { sound.touch(); lampRule = !lampRule; lampChip(); return; }
@@ -651,6 +691,8 @@ box.addEventListener('pointerdown', (e) => {
   const b = box.getBoundingClientRect();
   press({ x: (e.clientX - b.left) / b.width * W, y: (e.clientY - b.top) / b.height * L.H }, e.pointerId);
 });
+box.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; const b = box.getBoundingClientRect(); mouse = { x: (e.clientX - b.left) / b.width * W, y: (e.clientY - b.top) / b.height * L.H }; });
+box.addEventListener('pointerleave', () => { mouse = null; });
 box.addEventListener('pointermove', (e) => {
   if (finger === null || e.pointerId !== finger || mode !== 'play') return;
   const b = box.getBoundingClientRect();
@@ -684,7 +726,7 @@ function drive(dt) {
   if (mode === 'title') shift.crew.forEach((a) => { a.t += dt; });
   if (mode !== 'play' && Math.abs(chair - chairGoal) > 0.001) { const d = chairGoal - chair, s = dt * 2 / 0.75; chair = Math.abs(d) <= s ? chairGoal : chair + Math.sign(d) * s; }
   glare = clamp(glare + (mode === 'play' && shift.lamp ? dt * 9 : -dt * 7)); flash = Math.max(0, flash - dt * 3);
-  { const s = strained(); sound.whine(s && shift.lamp ? (s > 1 ? 1 : 0.5) : s ? 0.18 * s : 0); if (s > 1 && clock > clacked) { clacked = clock + (shift.lamp ? 0.24 : 0.7); sound.clack(); } }
+  { const s = strained(); if (s !== wear.stage) { wear.stage = s; wear.from = clock; } wear.now = strainAt(s, clock - wear.from, glare, shift.lamp ? (shift.power - shift.R.lamp.crit) / shift.R.lamp.drain : 9); wear.office += (wear.now.office - wear.office) * Math.min(1, dt * (wear.now.office > wear.office ? 25 : 2.5)); sound.whine(s && shift.lamp ? (s > 1 ? 1 : 0.5) : s ? 0.18 * s : 0); if (s > 1 && clock > clacked) { clacked = clock + (shift.lamp ? 0.24 : 0.7); sound.clack(); } }
   const inView = mode === 'play' ? shift.view !== null : mode === 'out';
   if (!(mode === 'play' && shift.chance?.step === 'scene')) zoomK = clamp(zoomK + (inView ? dt / shift.R.zoom : -dt / shift.R.leave));
   const j = mode === 'play' ? shift.job : null;
@@ -722,7 +764,7 @@ function draw(dt) {
     if (added && added.cam === i) snow = added.at < 0 ? 1 : Math.max(snow, clamp(1 - (clock - added.at) / 0.4));
     const crack = mode === 'play' && shift.broken(i) ? (shift.crew.some((a) => a.at === placeOf(i) && a.last && a.stage === a.stops.length - 1) ? 0.4 : 1) : mode === 'play' && zoomOn === i && clock < knockEnd ? 1 : 0;
     f.u.glitch.value += (crack * (clock - knockAt < 0.14 ? 0.35 : 1) - f.u.glitch.value) * Math.min(1, dt * 9);
-    const tired = strained(); if (tired && shift.lit > i) { const beat = Math.sin(clock * (tired > 1 ? 37 : 17) + i) * Math.sin(clock * 7.3 + i * 2); if (beat > (tired > 1 ? 0.35 : 0.6)) { dim = Math.max(dim, tired > 1 ? 0.5 : 0.28); snow = Math.max(snow, tired > 1 ? 0.22 : 0.1); } }
+    if (shift.lit > i) dim = Math.max(dim, wear.now.dim);
     f.u.snow.value = snow; f.u.dim.value = dim;
     f.led.material.emissiveIntensity = snow > 0.5 || dim > 0.95 ? 0 : 2;
   });
@@ -732,7 +774,7 @@ function draw(dt) {
   office.turn(s1);
   office.narrow(mode === 'play' ? ease(lift) : 0, peep.x, peep.y, clock);
   ui.blink.style.opacity = side > 0 && side < 1 ? Math.min(1, Math.sin(Math.PI * clamp((side - 0.6) / 0.34)) * 1.7) : 0;
-  office.dark(hush, clock);
+  office.dark(hush, clock, wear.office);
   office.pull(lever, mode === 'play' && !!shift.job?.grip, clock);
   office.rap((clock - knockAt) / 0.4, k, zoomOn !== null && mode === 'play' && (shift.broken(zoomOn) || clock - knockAt < 0.6) ? 1 : 0, dt);
   if (mode === 'ending' && (ending.step === 'turn' || ending.step === 'stare')) { const q = ease(ending.step === 'stare' ? 1 : ending.t / 5); const g = office.guard.root.position; office.camera.position.x += (g.x - office.camera.position.x) * q * 0.62; office.camera.position.y += (g.y + 0.15 - office.camera.position.y) * q * 0.5; office.camera.position.z = FAR - q * 1.3; }
@@ -741,7 +783,7 @@ function draw(dt) {
   leaning += (leanTo - leaning) * Math.min(1, dt * 7);
   const drift = clamp(chairGoal - chair, -1, 1);
   office.seat(chair + leaning * 0.05, L, zoomK, { t: clock, lean: leaning + drift * 0.8, call: call?.k || ease(lift), raise, turn: turn || spinAt(side * shift.R.turnAway), fear: turn || Math.min(1, side * 4) });
-  office.ringing(clock, (mode === 'call' && call.step === 'ring') || (mode === 'play' && shift.job?.kind === 'phone' && shift.job.step === 'ring' && !shift.chance), (!!call && call.k > 0.25) || lift > 0.25);
+  office.ringing(clock, (mode === 'call' && call.step === 'ring') || (mode === 'play' && shift.job?.kind === 'phone' && shift.job.step === 'ring' && !shift.chance), (!!call && call.k > 0.25) || lift > 0.25, clamp(chair));
 
   chase.draw(L, mode === 'play' ? shift.chance : null, shift.R.chance, clock); office.fiddle(clock);
   if (live) { renderMirror(); if (woken(WAKE[0]) > 0 || (ending.step === 'stare' && ending.t > 0.4)) for (let j = 0; j < 2; j++) renderWatcher(WAKE[(tick * 2 + j) % 8]); }
@@ -760,7 +802,7 @@ function frame(now) {
   if (paused) { if (still-- > 0) { draw(0); hud(); } requestAnimationFrame(frame); return; }
   clock += dt; since += dt;
   shake = Math.max(0, shake - dt * 4.5);
-  drive(dt); if (mode !== 'play') jobs.shift()?.(); sound.pump(); draw(dt); hud();
+  drive(dt); if (mode !== 'play') jobs.shift()?.(); sound.pump(); draw(dt); hud(); point();
   requestAnimationFrame(frame);
 }
 

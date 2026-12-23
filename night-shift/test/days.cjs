@@ -11,7 +11,7 @@ let browser;
   const info = {}, ok = {}, errs = [];
   let c, p, cdp;
   const at = async (x, y) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
-  const spot = (kind, i = 0) => p.evaluate(([kind, i]) => { const l = window.__p.layout(), f = document.getElementById('frame').getBoundingClientRect(), k = f.width / l.W, r = kind === 'mon' ? l.mon[i] : l[kind]; return [f.left + (r.x + r.w / 2) * k, f.top + (r.y + r.h / 2) * k]; }, [kind, i]);
+  const spot = (kind, i = 0) => p.evaluate(([kind, i]) => { const l = window.__p.layout(), f = document.getElementById('frame').getBoundingClientRect(), k = f.width / l.W, r = kind === 'mon' ? l.mon[i] : l[kind]; return [f.left + (r.x + r.w / 2) * k, f.top + (r.y + (kind === 'mon' ? 14 : r.h / 2)) * k]; }, [kind, i]);
   const tap = async (kind, i) => at(...await spot(kind, i));
   const read = () => p.evaluate(() => { const { shift: s, mode, zoomK, impact, night, call } = window.__p.state(); return { mode, night, zoomK, impact: !!impact, view: s.view, zoom: s.zoomLeft, lock: s.lock, leaving: s.leaving, time: s.time, wrong: s.wrong, kicks: s.kicks, screens: s.screens.length, crew: s.crew.map((a) => a.who), job: s.job && { ...s.job }, chance: s.chance?.step, call: call?.step, eaten: window.__p.office.eaten() }; });
   const until = async (fn, ms = 6000) => { const t = Date.now(); while (Date.now() - t < ms) { const s = await read(); if (fn(s)) return s; await p.waitForTimeout(16); } throw new Error('until ' + fn); };

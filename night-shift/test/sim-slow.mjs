@@ -10,10 +10,11 @@ const CAP = Number(process.env.CAP || (LONG ? 1500 : NIGHT ? 400 : 1800));
 const only = process.argv[3];
 const runs = (name) => ((name === 'ordinary' || name === 'ordinaryLamp') && !process.env.FLAT && (!only || process.env.BIG) ? N * 8 : N);
 const PART = process.env.PART?.split('/').map(Number);
-const RULE = JSON.parse(process.env.RULE || '{}'), LAMPS = JSON.parse(process.env.LAMPS || 'null');
+const RULE = JSON.parse(process.env.RULE || '{}'), GLOW = Number(process.env.GLOW ?? 0.15), COON = process.env.COON === '1', LAMPS = JSON.parse(process.env.LAMPS || 'null');
 const SIX = () => [0, 0, 0, 0, 0, 0], TEMPO = () => ({ lost: SIX(), empty: SIX(), span: SIX(), gone: SIX(), trip: SIX(), rests: [[], [], [], [], [], []], power: SIX(), reach: SIX(), idle: 0, idles: [], tail: 0, crowd: 0, late: 0, ends: [], miss: 0 });
 const SCREENS = screensFor(SHIFT, !NIGHT), L = arrange(SCREENS.length);
-const free = (S) => S.view === null && S.want === null && S.lock <= 0 && !S.away();
+const free = (S) => S.still() && !S.away();
+const face = (S, i) => (S.hides(i) ? S.sit() : S.look(i));
 const some = (S, p, r) => { const e = S.eyes[p].filter((i) => !S.hides(i)); return e.length ? e[Math.floor(r() * e.length)] : S.eyes[p][0]; };
 const first = (p) => SCREENS.findIndex((s) => s.place === p);
 const out = (a) => a.at > 0 && ['cross', 'back', 'mop'].includes(a.state);
@@ -24,7 +25,7 @@ const quantile = (p) => { let a = 0, b = 6; for (let i = 0; i < 60; i++) { const
 const catcher = (r) => { let of = null, at = 0; return (S) => { const c = S.chance; if (!c) { of = null; return; } if (c.step !== 'pass') return; if (of !== c) { of = c; at = S.R.chance.pass / 2 + bell(r) * GRIP / 2 / quantile(SKILL); } if (c.t >= at) S.grab(); }; };
 const masher = (gap) => (r) => { let at = r() * gap; return (S, t) => { if (t < at) return; at = t + gap; S.grab(); }; };
 
-const jobs = ({ wait, spare }, r) => {
+const jobs = ({ wait, spare, seat }, r) => {
   let at = 0, was = null, tap = 0;
   return (S, t) => {
     const j = S.job;
@@ -42,7 +43,7 @@ const jobs = ({ wait, spare }, r) => {
       S.act(); return true;
     }
     if (j.kind === 'screen') {
-      if (S.view === null) { if (free(S)) S.look(j.screen); return true; }
+      if (S.view === null) { if (free(S)) (seat === 'direct' ? S.look : (i) => face(S, i))(j.screen); return true; }
       if (S.view !== j.screen) return false;
       if (S.zoomLeft <= 0 && S.lock <= 0 && t >= tap) { S.kick(); tap = t + 0.5; }
       return true;
@@ -53,13 +54,13 @@ const jobs = ({ wait, spare }, r) => {
 
 const person = (o) => (r) => {
   const work = jobs(o, r), grab = catcher(r);
-  let lit = -1, rash = false, used = false, until2 = 0, rest = 0, sharp = 1, spots = true, eye = 0, heard = null, shift = 0, until = 0, target = -1, skip = new Map(), decided = null;
+  let gold = false, lit = -1, rash = false, used = false, until2 = 0, rest = 0, sharp = 1, spots = true, eye = 0, heard = null, shift = 0, until = 0, target = -1, skip = new Map(), decided = null;
   return (S, t) => {
     if (S.chance) { grab(S); until = 0; decided = null; target = -1; return; }
     if (work(S, t)) { until = 0; decided = null; return; }
     if (S.view === null) {
-      until = 0; decided = null; lit = -1; used = false; sharp = 1; spots = r() < 1 - o.duped * 0.8; if (o.mind !== undefined) rash = r() > o.mind;
-      if (S.want !== null || S.lock > 0) return;
+      until = 0; decided = null; lit = -1; used = false; gold = false; sharp = 1; spots = r() < 1 - o.duped * 0.8; if (o.mind !== undefined) rash = r() > o.mind;
+      if (!S.still()) return;
       if (t < shift) return;
       if (target >= 0) { const i = target; target = -1; S.look(i); return; }
       const stir = S.cams.map((c, i) => (i && c.blip > 0 ? i : 0)).filter(Boolean);
@@ -70,7 +71,8 @@ const person = (o) => (r) => {
       eye = fresh && r() < o.ear ? some(S, heard[0], r) : 1 + Math.floor(r() * (S.screens.length - 1));
       const place = S.screens[eye].place;
       shift = t + o.dwell * (0.7 + r() * 0.6);
-      if ((skip.get(place) || 0) > t || S.cams[place].dark > 0 || S.hides(eye)) return;
+      if ((skip.get(place) || 0) > t || S.cams[place].dark > 0) return;
+      if (S.hides(eye) && o.seat !== 'direct') { if (o.seat !== 'still' && r() < (fresh && heard[0] === place ? o.ear : o.move)) S.sit(); return; }
       const there = S.crew.find((a) => a.at === place && out(a)), clear = there ? (!S.shown(there) ? 0 : there.guise ? 1 - o.duped : 1 - S.veil(there, S.screens[eye].eye) * o.fooled) : 0;
       if (there ? r() < o.catch * clear * (S.broken(eye) ? 0.4 : 1) : r() < o.check * (fresh && heard[0] === place ? 3 : 1)) { target = eye; shift += o.react * (0.7 + r() * 0.6); }
       return;
@@ -78,9 +80,14 @@ const person = (o) => (r) => {
     if (o.lamp === 'always' && !S.lamp && S.zoomLeft <= 0 && S.lock <= 0 && t >= rest) { S.shine(true); lit = t; }
     if (S.lock > 0 || S.zoomLeft > 0) return;
     if (!until) until = t + o.stay * (0.8 + r() * 0.4);
-    const here = S.screens[S.view], seen = S.on(here.place).filter(out), a = seen.find((x) => x.state === 'cross' && (!x.guise || spots) && S.shown(x)) || seen.find((x) => !x.guise);
-    if (o.lamp === 'some' && !used && !a && (rash || S.power > 45) && t > until - o.stay * 0.85) { used = true; if (r() < o.reach && S.shine(true)) { lit = t; until2 = t + (o.hold || 1.1) + r() * 0.8; until = until2 + 0.2; } }
-    if (S.lamp && sharp === 1 && t - lit > 0.5) { sharp = 0.4; spots ||= r() < 1 - o.duped * 0.35; }
+    const here = S.screens[S.view], seen = S.on(here.place).filter(out), a = seen.find((x) => x.state === 'cross' && ((gold && x.who === 'leopard') || ((!x.guise || spots) && S.shown(x)))) || seen.find((x) => !x.guise);
+    const doubt = !a || (a.who === 'leopard' && a.guise);
+    if (o.lamp === 'some' && !used && doubt && (rash || S.power > 45) && t > until - o.stay * 0.85) { used = true; if (r() < o.reach && S.shine(true)) { lit = t; until2 = t + (o.hold || 1.1) + r() * 0.8; until = until2 + 0.2; } }
+    if (S.lamp && !gold && t - lit > 0.5) {
+      const cat = seen.find((x) => x.who === 'leopard' && x.guise && x.state === 'cross');
+      gold = true; sharp = GLOW; if (COON) spots ||= r() < 1 - o.duped * 0.35;
+      if (cat) decided = Math.min(decided ?? Infinity, t + o.react * (0.7 + r() * 0.6) * (1 + S.veil(cat, here.eye) * o.fooled * GLOW));
+    }
     if (o.lamp === 'some' && S.lamp && t >= until2) S.shine(false);
     if (a && decided === null) decided = t + (a.guise ? 0.8 : 0) + o.react * (0.7 + r() * 0.6) * (1 + S.veil(a, here.eye) * o.fooled * sharp);
     if (a && decided !== null && t >= decided) {
@@ -95,34 +102,36 @@ const person = (o) => (r) => {
 
 const blind = (r, act, grab = () => {}) => { const work = jobs({ wait: 1, spare: 1 }, r); return (S, t) => { if (S.chance) grab(S, t); else if (!work(S, t)) act(S, t); }; };
 const dimmer = (wait, place, grab) => (r) => { const work = jobs({ wait, spare: 1 }, r), hit = grab ? catcher(r) : () => {}; let i = 0; return (S, t) => { if (S.chance) { hit(S, t); return; } if (work(S, t)) return; if (free(S)) S.look(place ? first(place) : 1 + (i++ % (S.screens.length - 1))); else if (S.view !== null) S.shine(true); }; };
-const USUAL = { duped: 0.5, dwell: 1.0, catch: 0.55, ear: 0.5, check: 0.05, fooled: 0.9, react: 1.0, stay: 3.0, slip: 0.35, wait: 2.0, spare: 0.5 };
+const USUAL = { duped: 0.5, dwell: 1.0, catch: 0.55, ear: 0.5, check: 0.05, fooled: 0.9, react: 1.0, stay: 3.0, slip: 0.35, wait: 2.0, spare: 0.5, move: 0.25 };
 const CAMP = [...new Set(SCREENS.map((s) => s.place))].filter((p) => p && p !== 3);
 const BOTS = {
-  careful: person({ duped: 0.25, dwell: 0.7, catch: 0.9, ear: 0.85, check: 0.02, fooled: 0.5, react: 0.6, stay: 2.6, slip: 0.05, wait: 0.9, spare: 0.1 }),
-  ordinary: person({ duped: 0.5, dwell: 1.0, catch: 0.55, ear: 0.5, check: 0.05, fooled: 0.9, react: 1.0, stay: 3.0, slip: 0.35, wait: 2.0, spare: 0.5 }),
-  distracted: person({ duped: 0.7, dwell: 1.3, catch: 0.35, ear: 0.2, check: 0.08, fooled: 1, react: 1.5, stay: 3.0, slip: 0.5, wait: 3.5, spare: 0.8 }),
-  random: (r) => { let at = 0; const due = (t) => { if (t < at) return false; at = t + 0.12 + r() * 0.3; return true; }; return blind(r, (S, t) => { if (!due(t)) return; if (S.view === null) S.look(Math.floor(r() * S.screens.length)); else if (r() < 0.75) S.kick(); else S.back(); }, (S, t) => { if (due(t)) S.grab(); }); },
-  sweepKick: (r) => { let i = 0; return blind(r, (S) => { if (free(S)) S.look(1 + (i++ % (S.screens.length - 1))); else if (S.view !== null) { if (S.kick()) S.back(); } }, masher(1 / 60)(r)); },
-  sweepMash: (r) => { let i = 0; return blind(r, (S) => { if (free(S)) S.look(1 + (i++ % (S.screens.length - 1))); else if (S.view !== null) { if (S.kick()) S.back(); } }, masher(0.4)(r)); },
-  doorKick: (r) => blind(r, (S) => { if (free(S)) S.look(first(3)); else if (S.view !== null) S.kick(); }, catcher(r)),
-  camper: (r) => blind(r, (S) => { if (free(S)) S.look(first(3)); else if (S.view !== null && S.on(3).some((a) => a.state === 'cross')) S.kick(); }),
-  camperCatch: (r) => blind(r, (S) => { if (free(S)) S.look(first(3)); else if (S.view !== null && S.on(3).some((a) => a.state === 'cross')) S.kick(); }, catcher(r)),
-  gluedKick: (r) => blind(r, (S) => { if (free(S)) S.look(first(3)); else if (S.view !== null) S.kick(); }),
-  ...Object.fromEntries(CAMP.map((p) => [`stay${p}Catch`, (r) => blind(r, (S) => { if (free(S)) S.look(first(p)); else if (S.view !== null && S.on(p).some((a) => a.state === 'cross')) S.kick(); }, catcher(r))])),
-  ignoreJobs: person({ duped: 0.25, dwell: 0.7, catch: 0.9, ear: 0.85, check: 0.02, fooled: 0.5, react: 0.6, stay: 2.6, slip: 0.05, wait: 1e9, spare: 0 }),
-  starer: (r) => blind(r, (S) => { const a = S.crew.find((x) => x.state === 'cross'); if (free(S) && a) S.look(some(S, a.at, r)); }),
-  starerCatch: (r) => blind(r, (S) => { const a = S.crew.find((x) => x.state === 'cross'); if (free(S) && a) S.look(some(S, a.at, r)); }, catcher(r)),
+  careful: person({ duped: 0.25, dwell: 0.7, catch: 0.9, ear: 0.85, check: 0.02, fooled: 0.5, react: 0.6, stay: 2.6, slip: 0.05, wait: 0.9, spare: 0.1, move: 0.5 }),
+  ordinary: person({ duped: 0.5, dwell: 1.0, catch: 0.55, ear: 0.5, check: 0.05, fooled: 0.9, react: 1.0, stay: 3.0, slip: 0.35, wait: 2.0, spare: 0.5, move: 0.25 }),
+  still: person({ duped: 0.5, dwell: 1.0, catch: 0.55, ear: 0.5, check: 0.05, fooled: 0.9, react: 1.0, stay: 3.0, slip: 0.35, wait: 2.0, spare: 0.5, seat: 'still' }),
+  direct: person({ duped: 0.5, dwell: 1.0, catch: 0.55, ear: 0.5, check: 0.05, fooled: 0.9, react: 1.0, stay: 3.0, slip: 0.35, wait: 2.0, spare: 0.5, seat: 'direct' }),
+  distracted: person({ duped: 0.7, dwell: 1.3, catch: 0.35, ear: 0.2, check: 0.08, fooled: 1, react: 1.5, stay: 3.0, slip: 0.5, wait: 3.5, spare: 0.8, move: 0.1 }),
+  random: (r) => { let at = 0; const due = (t) => { if (t < at) return false; at = t + 0.12 + r() * 0.3; return true; }; return blind(r, (S, t) => { if (!due(t)) return; if (S.view === null) { const k = Math.floor(r() * (S.screens.length + 1)); if (k < S.screens.length) S.look(k); else S.sit(); } else if (r() < 0.75) S.kick(); else S.back(); }, (S, t) => { if (due(t)) S.grab(); }); },
+  sweepKick: (r) => { let i = 0; return blind(r, (S) => { if (free(S)) { const k = 1 + (i % (S.screens.length - 1)); if (!S.hides(k)) i++; face(S, k); } else if (S.view !== null) { if (S.kick()) S.back(); } }, masher(1 / 60)(r)); },
+  sweepMash: (r) => { let i = 0; return blind(r, (S) => { if (free(S)) { const k = 1 + (i % (S.screens.length - 1)); if (!S.hides(k)) i++; face(S, k); } else if (S.view !== null) { if (S.kick()) S.back(); } }, masher(0.4)(r)); },
+  doorKick: (r) => blind(r, (S) => { if (free(S)) face(S, first(3)); else if (S.view !== null) S.kick(); }, catcher(r)),
+  camper: (r) => blind(r, (S) => { if (free(S)) face(S, first(3)); else if (S.view !== null && S.on(3).some((a) => a.state === 'cross')) S.kick(); }),
+  camperCatch: (r) => blind(r, (S) => { if (free(S)) face(S, first(3)); else if (S.view !== null && S.on(3).some((a) => a.state === 'cross')) S.kick(); }, catcher(r)),
+  gluedKick: (r) => blind(r, (S) => { if (free(S)) face(S, first(3)); else if (S.view !== null) S.kick(); }),
+  ...Object.fromEntries(CAMP.map((p) => [`stay${p}Catch`, (r) => blind(r, (S) => { if (free(S)) face(S, first(p)); else if (S.view !== null && S.on(p).some((a) => a.state === 'cross')) S.kick(); }, catcher(r))])),
+  ignoreJobs: person({ duped: 0.25, dwell: 0.7, catch: 0.9, ear: 0.85, check: 0.02, fooled: 0.5, react: 0.6, stay: 2.6, slip: 0.05, wait: 1e9, spare: 0, move: 0.5 }),
+  starer: (r) => blind(r, (S) => { const a = S.crew.find((x) => x.state === 'cross'); if (free(S) && a) face(S, some(S, a.at, r)); }),
+  starerCatch: (r) => blind(r, (S) => { const a = S.crew.find((x) => x.state === 'cross'); if (free(S) && a) face(S, some(S, a.at, r)); }, catcher(r)),
   nothing: () => () => {},
   ...(NIGHT === 5 && LAMP ? { ordinaryLamp: person({ ...USUAL, lamp: 'some', reach: 0.7, ...(LONG ? { mind: 0.6, reach: 1, hold: Number(process.env.HOLD || 1.5) } : {}) }), ...(LONG ? { sparingLamp: person({ ...USUAL, lamp: 'some', reach: 0.7, mind: 0.6 }) } : {}), alwaysOn: person({ ...USUAL, lamp: 'always' }), tripRepair: dimmer(0.3, 0, true), tripDoor: dimmer(0.3, 3, true), tripStall: dimmer(1e9, 0, true), tripLate: dimmer(12, 0, true) } : {})
 };
 
 const table = {}, raw = {};
-const all = { glued: 0, soon: 99, moved: 0, twice: 0, exits: 0, hidden: 0, back: 99, seen: 99, elsewhere: 0, warn: 99, stuck: 0, wait: 0, lies: 0, plain: 99, bare: 0, guised: 0, legs: 0, props: 0, lone: 0, den: 0, cat: 0, glint: 99, brief: 0, blend: 0, lizard: 0, seam: 99, short: 0, clues: 0, reals: {}, doors: {} };
+const all = { glued: 0, shaded: 0, soon: 99, moved: 0, twice: 0, exits: 0, hidden: 0, back: 99, seen: 99, elsewhere: 0, warn: 99, stuck: 0, wait: 0, lies: 0, plain: 99, bare: 0, guised: 0, legs: 0, props: 0, lone: 0, den: 0, cat: 0, glint: 99, brief: 0, blend: 0, lizard: 0, seam: 99, short: 0, clues: 0, reals: {}, doors: {} };
 const add = (a, b) => { for (const [k, v] of Object.entries(b)) a[k] = k === 'rests' ? a[k].map((x, i) => x.concat(v[i])) : k === 'idles' || k === 'ends' ? a[k].concat(v) : Array.isArray(v) ? v.map((x, i) => a[k][i] + x) : ['idle', 'crowd', 'late'].includes(k) ? Math.max(a[k], v) : a[k] + v; };
 const names = Object.keys(BOTS).filter((k) => !only || only.split(',').includes(k));
 if (PART) for (const name of names) {
   const make = BOTS[name];
-  let loose = 0, caught = 0, saved = 0, win = 0, stuck = 0, kicks = 0, wrong = 0, sent = 0, done = 0, door = 0, trips = 0, burned = 0, darkOut = 0, uses = 0, visits = 0;
+  let loose = 0, caught = 0, saved = 0, win = 0, stuck = 0, kicks = 0, wrong = 0, sent = 0, done = 0, door = 0, moves = 0, trips = 0, burned = 0, darkOut = 0, uses = 0, visits = 0;
   const lost = [], wall = [], tempo = TEMPO();
   for (let n = PART[0]; n < N; n += PART[1]) {
     const S = createShift({ seed: n * 7919 + 13, shift: SHIFT, cover: L.cover, ...CREW, rules: { ...RULE, ...(LAMPS && LAMP ? { lamp: { ...CREW.ease.lamp, ...LAMPS } } : {}), chance: RULE.chance === null ? null : { ...RULES.chance, ...RULE.chance } } });
@@ -132,6 +141,7 @@ if (PART) for (const name of names) {
     const escaped = (a) => {
       const g = legs.get(a.who);
       if (a.wait >= S.R.linger) { all.glued++; return; }
+      if (a.held >= S.R.shade) { all.shaded++; return; }
       all.exits++; all.seen = Math.min(all.seen, g.open); if (a.who === 'raccoon') { all.lone++; all.plain = Math.min(all.plain, g.plain); } if (a.who === 'leopard') { all.cat++; all.glint = Math.min(all.glint, g.plain); if (g.plain < LEAST) all.brief++; } if (a.who === 'chameleon') { all.lizard++; all.seam = Math.min(all.seam, g.plain); if (g.plain < LEAST) all.short++; } all.warn = Math.min(all.warn, t - g.latch);
       if (g.open < DT) all.hidden++;
       if (g.was) all.elsewhere++; else if (a.pauses <= S.R.pauses) all.back = Math.min(all.back, t - g.back);
@@ -195,7 +205,7 @@ if (PART) for (const name of names) {
       if (c.type === 'free' && (LONG ? near.some((e) => e.cam === c.cam) : S.out && S.out.at === c.cam)) all.lies++;
       if (c.type === 'fake' && (reals.some((e) => e.who === c.who) || (LONG ? near.some((e) => e.who === c.who) : S.out && S.out.who === c.who))) all.lies++;
       if (c.type === 'quiet' && (reals.length || c.out.length)) all.lies++;
-      if (all.lies > lies && process.env.WHY) console.log(name, n, c.type, c.who, c.cam, JSON.stringify(c.out), JSON.stringify(reals), S.out?.who, S.out?.at);
+      if (all.lies > lies && process.env.WHY) console.error(name, n, 'lie', c.type, c.who, c.cam, JSON.stringify(c.out), JSON.stringify(reals), S.out?.who, S.out?.at);
     }
     all.reals[real] = (all.reals[real] || 0) + 1;
     if (!S.over) stuck++;
@@ -205,9 +215,9 @@ if (PART) for (const name of names) {
     }
     tempo.idle = Math.max(tempo.idle, longest); tempo.idles.push(+longest.toFixed(1));
     if (S.over === 'clear') { win++; tempo.tail += late > 530 ? 1 : 0; tempo.ends.push(Math.round(late)); if (S.missed) tempo.miss++; if (S.saved) saved++; wall.push(t); }
-    kicks += S.kicks; wrong += S.wrong; sent += S.sent; done += S.done; trips += S.trips; burned += S.burned;
+    kicks += S.kicks; wrong += S.wrong; sent += S.sent; done += S.done; moves += S.moves; trips += S.trips; burned += S.burned;
   }
-  raw[name] = { loose, caught, saved, win, stuck, kicks, wrong, sent, done, door, trips, burned, darkOut, uses, visits, lost, wall, tempo };
+  raw[name] = { loose, caught, saved, win, stuck, kicks, wrong, sent, done, door, moves, trips, burned, darkOut, uses, visits, lost, wall, tempo };
 }
 if (PART) { process.stdout.write(JSON.stringify({ raw, all })); process.exit(0); }
 const file = fileURLToPath(import.meta.url), queue = names.flatMap((name) => { const split = 4 * runs(name) / N; return Array.from({ length: split }, (_, i) => [name, i, split]); });
@@ -219,16 +229,17 @@ for (const g of got) {
     if (typeof v === 'object') for (const [q, n] of Object.entries(v)) all[k][q] = (all[k][q] || 0) + n;
     else all[k] = LOW.includes(k) ? Math.min(all[k], v) : k === 'wait' ? Math.max(all[k], v) : all[k] + v;
   }
-  for (const [name, r] of Object.entries(g.raw)) { const t = (raw[name] ||= { loose: 0, caught: 0, saved: 0, win: 0, stuck: 0, kicks: 0, wrong: 0, sent: 0, done: 0, door: 0, trips: 0, burned: 0, darkOut: 0, uses: 0, visits: 0, lost: [], wall: [], tempo: TEMPO() }); for (const [k, v] of Object.entries(r)) if (k === 'tempo') add(t[k], v); else t[k] = Array.isArray(v) ? t[k].concat(v) : t[k] + v; }
+  for (const [name, r] of Object.entries(g.raw)) { const t = (raw[name] ||= { loose: 0, caught: 0, saved: 0, win: 0, stuck: 0, kicks: 0, wrong: 0, sent: 0, done: 0, door: 0, moves: 0, trips: 0, burned: 0, darkOut: 0, uses: 0, visits: 0, lost: [], wall: [], tempo: TEMPO() }); for (const [k, v] of Object.entries(r)) if (k === 'tempo') add(t[k], v); else t[k] = Array.isArray(v) ? t[k].concat(v) : t[k] + v; }
 }
 for (const name of names) {
-  const { loose, caught, saved, win, stuck, kicks, wrong, sent, done, door, trips, burned, darkOut, uses, visits, lost, wall } = raw[name], G = runs(name);
+  const { loose, caught, saved, win, stuck, kicks, wrong, sent, done, door, moves, trips, burned, darkOut, uses, visits, lost, wall } = raw[name], G = runs(name);
   const mid = (a) => (a.length ? +a.sort((x, y) => x - y)[a.length >> 1].toFixed(1) : null);
-  table[name] = { shifts: G, win: +(100 * win / G).toFixed(1), caught: loose ? +(100 * caught / loose).toFixed(1) : null, savedWin: +(100 * saved / G).toFixed(1), stuck, real: +(sent / G).toFixed(1), atDoor: +(door / G).toFixed(2), kicks: +(kicks / G).toFixed(1), wrong: +(wrong / G).toFixed(1), jobs: +(done / G).toFixed(1), ...(NIGHT === 5 ? { trips: +(trips / G).toFixed(2), lamp: +(burned / G).toFixed(1), uses: +(uses / G).toFixed(1), visits: +(visits / G).toFixed(1), darkOut: +(100 * darkOut / G).toFixed(1) } : {}), lostAt: mid(lost), wonAt: mid(wall) };
+  table[name] = { shifts: G, win: +(100 * win / G).toFixed(1), caught: loose ? +(100 * caught / loose).toFixed(1) : null, savedWin: +(100 * saved / G).toFixed(1), stuck, real: +(sent / G).toFixed(1), atDoor: +(door / G).toFixed(2), kicks: +(kicks / G).toFixed(1), wrong: +(wrong / G).toFixed(1), jobs: +(done / G).toFixed(1), moves: +(moves / G).toFixed(1), ...(NIGHT === 5 ? { trips: +(trips / G).toFixed(2), lamp: +(burned / G).toFixed(1), uses: +(uses / G).toFixed(1), visits: +(visits / G).toFixed(1), darkOut: +(100 * darkOut / G).toFixed(1) } : {}), lostAt: mid(lost), wonAt: mid(wall) };
 }
 console.log(`stage ${STAGE}: ${CREW.team.join(' ')}, first out ${CREW.star || 'anyone'}`);
 console.table(table);
 console.log(`exits ${all.exits}, started and finished unseen ${all.hidden}, least time left after eyes came back ${all.back.toFixed(2)}s, least visible time on the last leg ${all.seen.toFixed(2)}s, left while the player was on another screen ${all.elsewhere}, least time from door sound to exit ${all.warn.toFixed(2)}s`);
+console.log(`left behind the player's own chair after ${CREW.ease?.shade ?? RULE.shade ?? RULES.shade}s ${all.shaded}`);
 console.log(`left after the player stayed zoomed elsewhere for ${RULES.linger}s ${all.glued}`);
 console.log(`longest wait to see a screen ${all.wait.toFixed(2)}s, jobs started during a last leg ${all.stuck}, clues ${all.clues} false ${all.lies}, planned escapes ${JSON.stringify(all.reals)}`);
 console.log(`disguised legs ${all.guised}, changed in plain sight ${all.bare}, disguise slid ${all.props}, raccoon escapes ${all.lone}, least time a raccoon could be told apart after the door sound ${all.plain.toFixed(2)}s`);
@@ -246,7 +257,7 @@ if (LONG) {
 if (!only && NIGHT) {
   const [low, high] = { 1: [85, 90], 2: [77, 83], 3: [69, 75], 5: [50, 65] }[NIGHT], lazy = Object.keys(table).filter((k) => /^(random|sweep|door|camper|glued|stay|nothing|starer$|trip)/.test(k));
   const worst = lazy.reduce((a, b) => (table[b].win > table[a].win ? b : a));
-  const checks = { careful: table.careful.win >= (NIGHT === 1 ? 99 : 95), ordinary: table.ordinary.win >= low && table.ordinary.win <= high, nothing: table.nothing.win === 0, lazy: table[worst].win <= 10, frozen: !all.moved && !all.twice && all.soon >= 3, disguise: !all.bare && !all.props && (NIGHT === 1 || all.guised > 0) && all.plain >= LEAST, seen: !all.hidden && all.back >= 3, jobs: !all.stuck && !all.lies, stuck: ['careful', 'ordinary', 'distracted'].every((k) => !table[k].stuck) };
+  const checks = { careful: table.careful.win >= (NIGHT === 1 ? 99 : 95), ordinary: table.ordinary.win >= low && table.ordinary.win <= high, nothing: table.nothing.win === 0, lazy: table[worst].win <= 10, frozen: !all.moved && !all.twice && all.soon >= 3, disguise: !all.bare && !all.props && (NIGHT === 1 || all.guised > 0) && all.plain >= LEAST, seen: !all.hidden && all.back >= 3, jobs: !all.stuck && !all.lies, seat: table.still.win < table.ordinary.win, stuck: ['careful', 'ordinary', 'still', 'direct', 'distracted'].every((k) => !table[k].stuck) };
   if (NIGHT === 5) Object.assign(checks, { leopard: all.den > 0 && !all.brief });
   if (NIGHT === 5 && LAMP) Object.assign(checks, { lamp: table.ordinaryLamp.win >= 50 && table.ordinaryLamp.win <= 65, optional: table.ordinary.win >= 45, always: table.alwaysOn.win < table.ordinary.win, trip: ['tripRepair', 'tripDoor', 'tripStall', 'tripLate'].every((k) => table[k].win < table.ordinary.win), outages: table.ordinaryLamp.trips <= 0.5 });
   if (LONG) {

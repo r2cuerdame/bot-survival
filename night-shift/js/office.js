@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mat, glow, box, soft, rod, ball, pill, ring, put, group, picture, speckle, grime, rand } from './stuff.js';
 import { makeGuard, poseGuard, makeReach } from './cast.js';
 import { W } from './layout.js';
+import { makeMood } from './mood.js';
 
 export const FAR = 7;
 const CHAIR = 3.35;
@@ -99,26 +100,29 @@ export function makeOffice() {
   const bites = [0, 1].map((n) => { const g = group(plate, 0, 0.07, 0), arc = PI * 2 * (2 - n) / 3; g.rotation.set(PI / 2, 0, 0.5); put(g, new THREE.TorusGeometry(0.12, 0.06, 10, 24, arc), icing); [0, arc].forEach((a) => ball(g, 0.056, dough, Math.cos(a) * 0.12, sin(a) * 0.12, 0, 1, 1, 0.98)); g.traverse((o) => { o.castShadow = false; }); g.visible = false; return g; });
   const crumbs = [[-0.09, 0.05], [0.03, 0.12], [0.11, 0.02], [-0.02, -0.03], [0.06, 0.07], [-0.13, 0.1]].map(([x, z], n) => { const o = ball(plate, 0.016 + (n % 3) * 0.005, n % 2 ? icing : dough, x, 0.025, z, 1, 0.7, 1); o.castShadow = false; o.visible = false; return o; });
   const mist = picture(64, 64, (g) => { const f = g.createRadialGradient(32, 32, 2, 32, 32, 31); f.addColorStop(0, 'rgba(255,255,255,.9)'); f.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = f; g.fillRect(0, 0, 64, 64); });
-  const steam = [0, 1, 2].map(() => { const o = put(mug, new THREE.PlaneGeometry(0.2, 0.34), new THREE.MeshBasicMaterial({ map: mist, transparent: true, opacity: 0, depthWrite: false }), 0, 0.5, 0); o.castShadow = false; o.receiveShadow = false; o.visible = false; return o; });
+  const flare = put(phone, new THREE.PlaneGeometry(2.5, 1.7), new THREE.MeshBasicMaterial({ map: mist, color: '#ff7a24', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }), 0.06, 0.2, 0.3); flare.castShadow = false; flare.receiveShadow = false; flare.visible = false;
   let eaten = 0;
-  const touched = { mug: -9, donut: -9, phone: -9 };
-  const refill = () => { eaten = 0; touched.mug = touched.donut = touched.phone = -9; serve(); };
+  const touched = { mug: -9, donut: -9, phone: -9, keys: -9, clock: -9 }, keys = [];
+  const refill = () => { eaten = 0; Object.keys(touched).forEach((k) => { touched[k] = -9; }); serve(); };
   const serve = () => { donut.visible = !eaten; bites.forEach((g, n) => { g.visible = eaten === n + 1; }); crumbs.forEach((o, n) => { o.visible = n < eaten * 2; }); };
-  function touch(what, t) { if (what === 'donut') { if (eaten < 3) { eaten++; serve(); } } touched[what] = t; return eaten; }
+  let typedLeft = false;
+  function touch(what, t, left = false) { if (what === 'keys') typedLeft = left; if (what === 'donut') { if (eaten < 3) { eaten++; serve(); } } touched[what] = t; return eaten; }
   function fiddle(t) {
-    const m = t - touched.mug, d = t - touched.donut, p = t - touched.phone, lift = m < 0.7 ? sin(m / 0.7 * PI) : 0, jump = p < 0.26 ? sin(p / 0.26 * PI) : 0;
-    mug.position.y = 0.08 + lift * 0.13; mug.rotation.z = -lift * 0.2;
-    steam.forEach((o, n) => { const u = (m * 0.55 + n / 3) % 1; o.visible = m < 3; o.material.opacity = m < 3 ? Math.min(1, m * 3) * Math.min(1, 3 - m) * sin(u * PI) * 0.6 : 0; o.position.set(0.06 + sin(t * 3.1 + n * 2.1) * 0.05 * (1 + u), 0.44 + u * 0.42, 0.02); });
+    const m = t - touched.mug, d = t - touched.donut, p = t - touched.phone, q = t - touched.keys, w = t - touched.clock, lift = m < 0.7 ? sin(m / 0.7 * PI) : 0, jump = p < 0.26 ? sin(p / 0.26 * PI) : 0;
+    mug.position.y = 0.08 + lift * 0.07; mug.rotation.z = -lift * 0.16;
     plate.rotation.z = d < 0.4 ? sin(d * 40) * 0.07 * (1 - d / 0.4) : 0; plate.position.y = 0.08 + (d < 0.16 ? sin(d / 0.16 * PI) * 0.05 : 0);
     handset.position.y = 0.29 + jump * 0.08; handset.rotation.z = jump * 0.16;
+    if (m > 0.7 && m < 1.0) mug.rotation.z = sin((m - 0.7) * 42) * 0.05 * (1 - (m - 0.7) / 0.3);
+    keys.forEach((o, n) => { const u = q - (n % 3) * 0.12, on = (n > 2) === typedLeft && u >= 0 && u < 0.11 ? 1 : 0; o.position.y = 0.14 - on * 0.022; o.material.emissiveIntensity = on * 0.55; });
+    wallClock.rotation.z = w < 0.7 ? sin(w * 24) * 0.05 * (1 - w / 0.7) : 0;
   }
-  soft(desk, 1.3, 0.05, 0.42, 0.02, mat('#27252c'), 0.1, 0.1, 0.9, 0.05); for (let r = 0; r < 3; r++) for (let i = 0; i < 9; i++) soft(desk, 0.11, 0.035, 0.09, 0.012, mat(r === 1 && i === 6 ? '#8e2a2a' : '#6d6a72'), -0.42 + i * 0.13, 0.14, 0.79 + r * 0.11);
+  soft(desk, 1.3, 0.05, 0.42, 0.02, mat('#27252c'), 0.1, 0.1, 0.9, 0.05); for (let r = 0; r < 3; r++) for (let i = 0; i < 9; i++) { const pick = r === 2 ? [1, 3, 2, 8, 6, 7].indexOf(i) : -1; const o = soft(desk, 0.11, 0.035, 0.09, 0.012, pick >= 0 ? mat('#6d6a72', { emissive: '#cfd8dc', emissiveIntensity: 0 }).clone() : mat(r === 1 && i === 6 ? '#8e2a2a' : '#6d6a72'), -0.42 + i * 0.13, 0.14, 0.79 + r * 0.11); if (pick >= 0) keys[pick] = o; }
   const cable = mat('#0f0d11', { roughness: 0.7 });
   for (let i = 0; i < 5; i++) { const x = -1.6 + i * 0.8; put(scene, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(x, 1.2, -0.42), new THREE.Vector3(x + 0.2, -0.6, -0.36), new THREE.Vector3(x - 0.12, -2.4, -0.38)]), 20, 0.028, 6), cable); }
 
   const wallClock = group(scene, 0, 0, 0), digits = document.createElement('canvas'); digits.width = 310; digits.height = 100;
   const face = new THREE.CanvasTexture(digits); face.colorSpace = THREE.SRGBColorSpace; face.anisotropy = 4;
-  soft(wallClock, 1, 0.34, 0.08, 0.03, mat('#3d3743', { roughness: 0.55, metalness: 0.2 }), 0, 0, -0.045); soft(wallClock, 0.4, 0.12, 0.42, 0.02, mat('#24212a', { roughness: 0.7 }), 0, 0, -0.29);
+  soft(wallClock, 1, 0.34, 0.08, 0.03, mat('#3d3743', { roughness: 0.55, metalness: 0.2 }), 0, 0, -0.045); soft(wallClock, 0.4, 0.12, 0.42, 0.02, mat('#24212a', { roughness: 0.7 }), 0, 0.09, -0.29);
   const plateGlass = put(wallClock, new THREE.PlaneGeometry(0.94, 0.28), new THREE.MeshBasicMaterial({ map: face, toneMapped: false }), 0, 0, 0); plateGlass.castShadow = false;
   let told = null;
   function tell(text) {
@@ -195,10 +199,15 @@ export function makeOffice() {
     poseGuard(guard, o);
   }
 
-  function ringing(t, on, taken) {
+  const sitter = () => { const q = guard.root.position, u = 100 * FAR / (FAR - q.z); return { x: W / 2 + q.x * u, y: layout.H / 2 - q.y * u, u: 0.545 * u }; };
+
+  let glare = 0;
+  function ringing(t, on, taken, behind) {
     phone.rotation.z = on ? sin(t * 60) * 0.03 * (t % 1.6 < 0.9 ? 1 : 0) : 0;
     bulb.material.emissiveIntensity = on && t % 0.8 < 0.4 ? 5 : 0;
     handset.visible = !taken;
+    glare += ((on ? (t % 0.8 < 0.4 ? 1 : 0.25) * (0.25 + 0.75 * behind) : 0) - glare) * 0.3;
+    flare.visible = glare > 0.01; flare.material.opacity = glare * 0.62;
   }
 
   const power = { wash: wash.intensity, top: top.intensity, rim: rim.intensity, ceiling: ceiling.intensity, hemi: hemi.intensity };
@@ -209,11 +218,12 @@ export function makeOffice() {
     camera.position.lerp(spot, k);
     camera.rotation.set(0, Math.sin(k * PI) * 0.5, 0);
   }
-  function dark(k, t) {
-    const live = 1 - k, buzz = 1 + sin(t * 9) * 0.04 - (sin(t * 0.7) * sin(t * 2.3 + 1) > 0.9 ? 0.25 : 0);
+  function dark(k, t, sag = 0) {
+    const live = (1 - k) * (1 - sag), buzz = 1 + sin(t * 9) * 0.04 - (sin(t * 0.7) * sin(t * 2.3 + 1) > 0.9 ? 0.25 : 0);
     wash.intensity = power.wash * live * buzz; top.intensity = power.top * (0.1 + 0.9 * live); rim.intensity = power.rim * live; ceiling.intensity = power.ceiling * live; hemi.intensity = power.hemi * (0.35 + 0.65 * live);
     alarm.intensity = k * (21 + sin(t * 2.2) * 3.5); torch.intensity = k * 26; pilot.material.emissiveIntensity = k > 0.1 && t % 1.1 < 0.55 ? 4 : 0.2;
   }
+  const mood = makeMood(desk, { wash, top, ceiling }, power);
   const deskY = () => desk.position.y;
   const grab = new THREE.Vector3();
   let hand = 0;
@@ -235,7 +245,7 @@ export function makeOffice() {
     reach.root.position.set(camera.position.x + 0.3 - hit * 0.07, camera.position.y - 0.1 - (1 - up) * 0.9 + hit * 0.15, 0.5 - hit * 0.27);
     reach.root.rotation.set(-0.12 - hit * 0.42, 0, 0.36); reach.curl(0.55);
   }
-  const expose = (on) => { steam.forEach((o) => { o.visible = on; }); bites.forEach((o) => { o.visible = on; }); crumbs.forEach((o) => { o.visible = on; }); if (!on) serve(); reach.root.visible = on; veil.visible = on; };
+  const expose = (on) => { flare.visible = on; bites.forEach((o) => { o.visible = on; }); crumbs.forEach((o) => { o.visible = on; }); if (!on) serve(); reach.root.visible = on; veil.visible = on; };
 
-  return { scene, camera, frames, guard, build, aim, turn, narrow, dark, tell, clockGlow, wallClock, touch, fiddle, refill, eaten: () => eaten, deskY, pull, rap, expose, size, seat, ringing, wash, top, phone };
+  return { scene, camera, frames, guard, build, aim, turn, narrow, dark, tell, clockGlow, wallClock, mood, touch, fiddle, refill, eaten: () => eaten, deskY, pull, rap, expose, size, seat, sitter, ringing, wash, top, phone };
 }

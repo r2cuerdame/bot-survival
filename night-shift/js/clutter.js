@@ -1,6 +1,8 @@
 import * as THREE from 'three';
-import { mat, box, soft, rod, ball, pill, ring, put, group, picture, speckle, grime, rand } from './stuff.js';
+import { mat, box, soft, rod, ball, pill, ring, put, group, picture, speckle, grime, rand, aside } from './stuff.js';
 import { PLAN } from './plan.js';
+import { swings } from './ambient.js';
+import { SWAP, swapped } from './swap.js';
 
 const { PI, sin, cos, max } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -35,10 +37,11 @@ function rack(p, x, z, w, h, ry = 0) {
   return g;
 }
 function strips(p, x, z, w, top, bottom, ry = 0) {
+  const bends = !!p.userData.swings;
   const g = group(p, x, 0, z); g.rotation.y = ry;
   rod(g, 0.025, 0.025, w + 0.2, mat('#4c4f55', { metalness: 0.5, roughness: 0.5 }), 0, top, 0, 0, 0, PI / 2);
   const n = Math.round(w / 0.17);
-  for (let i = 0; i < n; i++) { const len = top - bottom - rand() * 0.22; const m = put(g, new THREE.PlaneGeometry(0.19, len), vinyl(), -w / 2 + 0.085 + i * w / n, top - len / 2, (i % 2) * 0.03, 0, (rand() - 0.5) * 0.35, (rand() - 0.5) * 0.02); m.castShadow = false; m.name = 'loose'; }
+  for (let i = 0; i < n; i++) { const len = top - bottom - rand() * 0.22; const m = put(g, new THREE.PlaneGeometry(0.19, len, 1, bends ? 10 : 1), vinyl(), -w / 2 + 0.085 + i * w / n, top - len / 2, (i % 2) * 0.03, 0, (rand() - 0.5) * 0.35, (rand() - 0.5) * 0.02); m.castShadow = false; m.name = 'loose'; if (bends) m.userData.strip = i; }
   return g;
 }
 function sheet(p, x, z, w, top, bottom, ry = 0, c = '#8f8b7c') {
@@ -79,7 +82,7 @@ function counter(p, x, z, ry) {
   rod(g, 0.2, 0.18, 0.34, steel, -0.45, 1.12, 0); rod(g, 0.26, 0.24, 0.46, mat('#59606a', { metalness: 0.6, roughness: 0.45 }), 0.1, 1.18, -0.02); carton(g, 0.52, 0.94, 0, 0.34, 0.4, 0.3, 0.2);
 }
 function sacks(p, x, z, n) { const steel = mat('#7b8489', { metalness: 0.65, roughness: 0.4 }); for (let i = 0; i < n; i++) { rod(p, 0.012, 0.012, 0.5, steel, x + i * 0.5, 2.72, z); ball(p, 0.16, mat(i % 2 ? '#6a4634' : '#77604a', { roughness: 1 }), x + i * 0.5, 2.38, z, 0.8, 1.35, 0.8); } }
-function basket(p, x, z) { const g = group(p, x, 0, z); soft(g, 0.85, 0.5, 0.5, 0.05, mat('#6f6552', { roughness: 1 }), 0, 0.42, 0); for (let i = 0; i < 6; i++) ball(g, 0.17, mat(['#77736a', '#4a4650', '#6d5a55'][i % 3], { roughness: 1 }), -0.32 + i * 0.13, 0.7 + (i % 2) * 0.06, (i % 3) * 0.08 - 0.08); }
+function basket(p, x, z, ry = 0) { const g = group(p, x, 0, z); g.rotation.y = ry; soft(g, 0.85, 0.5, 0.5, 0.05, mat('#6f6552', { roughness: 1 }), 0, 0.42, 0); for (let i = 0; i < 6; i++) ball(g, 0.17, mat(['#77736a', '#4a4650', '#6d5a55'][i % 3], { roughness: 1 }), -0.32 + i * 0.13, 0.7 + (i % 2) * 0.06, (i % 3) * 0.08 - 0.08); }
 
 const felt = (c) => mat(c, { roughness: 1 });
 function heap(p, x, z, w, h, c = '#55524c') {
@@ -143,21 +146,34 @@ function wall(p, x, y, z, w, ry = 0, n = 7) {
 }
 function bundle(p, x, y, z, w, c = '#b3ad9f', ry = 0) { const g = group(p, x, y, z); g.rotation.y = ry; ball(g, w * 0.3, felt(c), -w * 0.18, w * 0.2, 0, 1.2, 0.75, 1); ball(g, w * 0.28, felt(c), w * 0.22, w * 0.18, 0.02, 1.1, 0.75, 1); pill(g, w * 0.11, w * 0.42, felt(c), 0, w * 0.5, 0, 0.2, 0, 0.5); return g; }
 
-const KIND = { carton, pile, rack, strips, sheet, coats, locker, drum, column, loops, tin, lint, duct, toy, line, counter, sacks, basket, heap, plush, chairs, sofa, hamper, board, ladder, rail, litter, wall, bundle };
+function snack(p, x, y, z, ry = 0) {
+  const g = group(p, x, y, z); g.rotation.y = ry; const lid = mat('#a58a63', { roughness: 0.9 }), red = mat('#7d2f28', { roughness: 0.8 });
+  box(g, 0.46, 0.05, 0.42, lid, -0.1, 0.025, 0, 0, 0.08); box(g, 0.45, 0.05, 0.41, lid, -0.1, 0.078, 0.01, 0, -0.12); box(g, 0.2, 0.004, 0.2, red, -0.1, 0.106, 0.01, 0, -0.12).castShadow = false;
+  rod(g, 0.085, 0.062, 0.2, mat('#c9c2b0', { roughness: 0.8 }), 0.25, 0.1, 0.06); rod(g, 0.088, 0.088, 0.02, red, 0.25, 0.2, 0.06); rod(g, 0.008, 0.008, 0.16, mat('#d9d3c4'), 0.27, 0.27, 0.06, 0, 0, -0.2);
+  return g;
+}
+
+const KIND = { snack,  carton, pile, rack, strips, sheet, coats, locker, drum, column, loops, tin, lint, duct, toy, line, counter, sacks, basket, heap, plush, chairs, sofa, hamper, board, ladder, rail, litter, wall, bundle };
 
 function fuse(root) {
   root.updateMatrixWorld(true);
   const kinds = new Map(), back = root.matrixWorld.clone().invert(), at = new THREE.Matrix4();
   root.traverse((o) => { if (!o.isMesh) return; const key = `${o.material.uuid}/${o.castShadow}/${o.receiveShadow}/${o.name}`; if (!kinds.has(key)) kinds.set(key, []); kinds.get(key).push(o); });
-  const out = new THREE.Group(); out.name = root.name;
+  const out = new THREE.Group(); out.name = root.name; out.userData.strips = [];
   for (const list of kinds.values()) {
     const parts = list.map((o) => { const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); return g.applyMatrix4(at.multiplyMatrices(back, o.matrixWorld)); });
     const geo = new THREE.BufferGeometry();
     for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]]) {
       const all = new Float32Array(parts.reduce((n, g) => n + g.attributes.position.count, 0) * size);
       let i = 0;
-      for (const g of parts) { all.set(g.attributes[name].array, i); i += g.attributes[name].array.length; }
-      geo.setAttribute(name, new THREE.BufferAttribute(all, size));
+      const at = new THREE.BufferAttribute(all, size);
+      parts.forEach((g, k) => {
+        const a = g.attributes[name].array, strip = list[k].userData.strip;
+        all.set(a, i);
+        if (name === 'position' && strip !== undefined) out.userData.strips.push({ at, from: i / 3, count: a.length / 3, rest: a, strip });
+        i += a.length;
+      });
+      geo.setAttribute(name, at);
     }
     parts.forEach((g) => g.dispose());
     const m = new THREE.Mesh(geo, list[0].material);
@@ -170,9 +186,12 @@ function fuse(root) {
 export function clutter(scene, id, merge = true) {
   const rows = PLAN[id]?.props;
   if (!rows) return null;
-  const g = new THREE.Group(); g.name = 'clutter';
-  for (const [, , , kind, ...at] of rows) KIND[kind](group(g), ...at);
+  const g = new THREE.Group(), own = {}; g.name = 'clutter';
+  for (const [row, , , kind, ...at] of rows) { const q = group(swapped(id, row) ? (own[row] = new THREE.Group()) : g); q.userData.swings = swings(id, row); KIND[kind](q, ...at); }
   const one = merge ? fuse(g) : g;
   scene.add(one);
+  const base = Object.entries(own).map(([row, q]) => { const m = fuse(q); one.add(m); return [row, m]; });
+  const sets = Object.entries(SWAP[id] || {}).map(([night, v]) => { const m = aside(() => { const q = new THREE.Group(); v.in.forEach(([kind, ...at]) => KIND[kind](group(q), ...at)); return fuse(q); }); m.visible = false; one.add(m); return [+night, m, v]; });
+  one.userData.wear = (night) => { let on = null; for (const [n, m, v] of sets) { m.visible = n === night; if (m.visible) on = v; } for (const [row, m] of base) m.visible = !on?.out.includes(row); return on; };
   return one;
 }
