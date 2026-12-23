@@ -15,7 +15,7 @@ const SEQ = {
 };
 const LADDER = CHORDS.map((ch) => {
   const pcs = new Set(ch.map((m) => m % 12));
-  return [...Array(24).keys()].map((i) => 67 + i).filter((m) => pcs.has(m % 12));
+  return [...Array(30).keys()].map((i) => 67 + i).filter((m) => pcs.has(m % 12));
 });
 const SHAPE = [1, 2, 3, 2, 4, 3, 5, 4];
 const NOTES = [...new Set(LADDER.flatMap((l) => l.slice(0, 7)))];
