@@ -46,7 +46,7 @@ function touch(sim, st, hd, c, jn) {
   const push = (back ? 1 : -1) * (c.nx * k - c.ny * s);
   const lever = Math.min(1, Math.max(0, back ? -along : along));
   const dir = Math.sign(push);
-  if (hd.side && dir !== hd.side) {
+  if ((hd.side || hd.dial.tail) && dir !== (hd.side || 1)) {
     if (sim.t - hd.loadAt > 0.4 && jn > 60) {
       hd.slipAt = sim.t;
       emit(sim, 'hand.load', 'T2', { jn: +jn.toFixed(1) });

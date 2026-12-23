@@ -3,7 +3,7 @@ import { emit, targetContact } from './physics.js';
 export const TOWER = {
   roof: [[22, 190], [110, 84], [270, 36], [430, 84], [518, 190]],
   shaft: { x0: 22, x1: 66, doorTop: 484, doorBottom: 566, base: 581 },
-  floor: { L: [74, 297], R: [422, 336], thick: 8, hang: 1.46 },
+  floor: { L: [74, 297], R: [422, 336], thick: 8, hang: Math.PI / 2 },
   stairs: {
     x0: 430, wallEnd: 522,
     steps: [[[518, 376], [466, 392]], [[430, 430], [482, 446]], [[518, 484], [466, 500]]],
@@ -99,7 +99,7 @@ function tickCar(sim, car, dt) {
 
 function buildWheel() {
   const K = TOWER.wheel;
-  const wh = { a: 0, w: 0, from: 0, tickAt: 0, hitAt: -9, count: 0, spin: { x: K.x, y: K.y, w: 0 } };
+  const wh = { z: 1, want: 1, a: 0, w: 0, from: 0, tickAt: 0, hitAt: -9, count: 0, spin: { x: K.x, y: K.y, w: 0 } };
   const onHit = (s, jn) => {
     if (s.t - wh.hitAt < 0.1) return;
     wh.hitAt = s.t;
@@ -120,6 +120,10 @@ function buildWheel() {
 }
 
 function tickWheel(sim, wh, dt) {
+  const b = sim.ball, parts = [wh.hub, ...wh.teeth];
+  if (wh.want < wh.z) wh.z = Math.max(0, wh.z - dt / 0.4);
+  else if (wh.want > wh.z && (wh.z > 0 || Math.hypot(b.x - TOWER.wheel.x, b.y - TOWER.wheel.y) > TOWER.wheel.tip + b.r + 4)) wh.z = Math.min(1, wh.z + dt / 0.4);
+  for (const t of parts) t.solid = wh.z > 0;
   const K = TOWER.wheel, span = Math.PI / K.teeth;
   if (sim.t - wh.tickAt >= K.tick) {
     wh.tickAt = sim.t;
@@ -192,7 +196,8 @@ function tickFloor(sim, fl, dt) {
 }
 
 export function foldFloor(sim, open) {
-  const fl = sim.movers.floor;
+  const { floor: fl, wheel } = sim.movers;
+  wheel.want = open ? 0 : 1;
   fl.want = open ? 1 : 0;
   emit(sim, open ? 'floor.fold' : 'floor.unfold', 'FL');
 }

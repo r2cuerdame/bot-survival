@@ -1,5 +1,6 @@
 import { createSim, step, setInput, mountSet, penetration, targetPenetration } from '../js/physics.js';
 import { foldFloor, TOWER } from '../js/tower.js';
+import { attachStage, jumpTo } from '../js/stage.js';
 import { SETS } from '../js/sets.js';
 import { STEP, MAX_SPEED, W } from '../js/table.js';
 import { makePlayer, rng } from './player.mjs';
@@ -42,6 +43,7 @@ function watch(sim, m, label) {
   if (m.slow >= 1.5) return bad('stuck');
   if (b.mode !== 'field' || sim.flippers.L.touch || sim.flippers.R.touch) m.since = sim.t;
   if (sim.t - m.since > 30) return bad('stall');
+  if (sim.stage && sim.events.at(-1)?.ev === 'transitionLoss') return bad('transitionLoss');
   zone[zoneOf(b)] += STEP;
   return false;
 }
@@ -83,8 +85,14 @@ function rain(seed) {
 }
 
 function soak(seed) {
-  const r = rng(seed), sim = createSim({ set: 2 }), play = makePlayer(r, setInput), m = { slow: 0, since: 0 };
-  for (let i = 0; i < SEC / STEP; i++) {
+  const r = rng(seed), sim = createSim({ set: 2 });
+  if (MODE === 'stage') {
+    attachStage(sim, 2);
+    const from = ['S1', 'S2', 'S3', 'S4', 'S4', 'S4'][seed % 6];
+    jumpTo(sim, from, from === 'S4' ? (seed % 6) - 2 : 1);
+  }
+  const play = makePlayer(r, setInput), m = { slow: 0, since: 0 };
+  for (let i = 0; i < SEC / STEP && !(sim.stage && sim.stage.trans.clears); i++) {
     play(sim);
     step(sim);
     if (watch(sim, m, `soak ${seed}`)) break;
