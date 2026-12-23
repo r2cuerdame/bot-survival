@@ -317,7 +317,7 @@ function finish() {
   } else {
     const again = save.miss.day === night;
     save.miss = { day: night, n: again ? save.miss.n + 1 : 1, last: again || three() ? save.miss.last : '' };
-    if (three()) { const h = nudgeFor(shift.loss, save.tried, save.miss.last, { dark: shift.gloomy(shift.out.at), prop: !!KNOCKS[CAMS[shift.out.at]] }); save.miss.last = h.kind; hint = h.text; }
+    if (three()) { const h = nudgeFor(shift.loss, save.tried, save.miss.last, save.hinted ||= {}, { dark: shift.gloomy(shift.out.at), prop: !!KNOCKS[CAMS[shift.out.at]] }); save.miss.last = h.kind; hint = h.text; if (h.kind) save.hinted[h.kind] = (save.hinted[h.kind] || 0) + 1; }
     else if (save.miss.n >= 2 && shift.loss) { const h = hintFor(shift.loss, save.miss.last, (c) => NAMES[CAMS[c]], (w) => KIND[w]); save.miss.last = h.kind; hint = h.text; }
     mode = 'out'; if (!shift.facing(shift.out.at)) zoomOn = shift.eyes[shift.out.at][0]; zoomK = Math.max(zoomK, 0.01); sound.gone(); store(); }
 }
@@ -775,7 +775,7 @@ function plainAt(p) {
   return shift.crew.some((a) => {
     if (a.at !== i || a.guise || !['cross', 'back', 'mop'].includes(a.state)) return false;
     const out = n?.cam === i && n.acts[a.who] === 'out' && n.t > SENSES.lag && a.stun > 0;
-    if (murkAt(i) > 0 && !out) return false;
+    if (murkAt(i) > 0 && !out && !a.ice) return false;
     const far = SENSES.come[set.id], at = out && far && a.p < far[0] ? far[1] : a.p;
     set.place(at, spotted); const low = spotted.clone().project(set.camera); spotted.y += 1.5; spotted.project(set.camera);
     const u = (p.x - L.big.x) / L.big.w * 2 - 1, v = 1 - (p.y - L.big.y) / L.big.h * 2, wide = Math.abs(spotted.y - low.y) * 0.3;

@@ -1,0 +1,74 @@
+const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
+const pw = require(process.env.PLAYWRIGHT || 'playwright');
+const [W = '390', H = '844', parts = 'title,overview,close,prop,overlap,lamp,hint', out = '', url = ''] = process.argv.slice(2), root = path.resolve(__dirname, '../..');
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
+let browser;
+(async () => {
+  const srv = http.createServer((q, r) => { let f = path.join(root, path.normalize(decodeURIComponent(q.url.split('?')[0]))); if (f.endsWith(path.sep)) f += 'index.html'; fs.readFile(f, (e, b) => { r.writeHead(e ? 404 : 200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); r.end(b); }); });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  browser = await pw.chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', '--use-angle=d3d11', '--enable-gpu'] });
+  const kill = setTimeout(async () => { console.log('FAIL timeout', W, parts); await browser.close(); process.exit(1); }, 90000);
+  const ok = {}, info = {}, errs = [];
+  const c = await browser.newContext({ viewport: { width: +W, height: +H }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, locale: 'ko-KR' }), p = await c.newPage(), cdp = await c.newCDPSession(p);
+  p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => ['error', 'warning'].includes(m.type()) && errs.push(m.text())); p.on('response', (r) => r.status() >= 400 && errs.push(r.status() + ' ' + r.url()));
+  await p.addInitScript(() => { window.__nightShiftProbe = (x) => { window.__p = x; }; });
+  await p.goto((url || `http://127.0.0.1:${srv.address().port}/night-shift/`) + '?qa=1&seed=77'); await p.waitForFunction(() => window.__p, null, { timeout: 30000 }); await p.waitForTimeout(500);
+  const send = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts }), at = async (x, y, ms = 0) => { await send('touchStart', [{ x, y }]); if (ms) await p.waitForTimeout(ms); await send('touchEnd', []); };
+  const rect = (k, i = 0) => p.evaluate(([k, i]) => { const l = window.__p.layout(), f = document.getElementById('frame').getBoundingClientRect(), z = f.width / l.W, r = k === 'mon' ? l.mon[i] : l[k]; return { x: f.left + r.x * z, y: f.top + r.y * z, w: r.w * z, h: r.h * z }; }, [k, i]);
+  const tap = async (k, i, ms) => { const r = await rect(k, i); await at(r.x + r.w / 2, r.y + (k === 'mon' ? 14 : r.h / 2), ms); };
+  const zone = async (id, prop) => { const z = await p.evaluate(async ([id, prop]) => (await import(new URL('js/senses.js', location.href))).SENSES.props[id][prop].zone, [id, prop]), r = await rect('big'); return [r.x + r.w * (z[0] + z[2]) / 2, r.y + r.h * (z[1] + z[3]) / 2]; };
+  const read = () => p.evaluate(() => { const { shift: s, mode, save } = window.__p.state(); return { mode, view: s.view, want: s.want, zoom: s.zoomLeft, lock: s.lock, time: s.time, kicks: s.kicks, wrong: s.wrong, power: s.power, lamp: s.lamp, scan: s.scan && { t: s.scan.t, done: s.scan.done, cam: s.scan.cam, hear: s.scan.hear }, nudge: s.nudge && { ...s.nudge }, rests: Object.keys(s.rests), used: { ...s.used }, tried: { ...save.tried }, gloom: s.cams.map((_, i) => s.gloomy(i)), crew: s.crew.map((a) => ({ who: a.who, at: a.at, state: a.state, p: a.p, stun: a.stun })) }; });
+  const until = async (fn, ms = 6000) => { const t = Date.now(); while (Date.now() - t < ms) { const s = await read(); if (fn(s)) return s; await p.waitForTimeout(12); } throw new Error('until ' + fn + ' ' + JSON.stringify(await read()).slice(0, 420)); };
+  const snap = (n) => out && p.screenshot({ path: path.join(out, `${n}-${W}.png`) });
+  const quiet = () => p.evaluate(() => { const s = window.__p.state().shift; s.plan = []; s.noise = s.chore = 1e9; s.night.splice(0, 99, { cam: 1, from: 0, to: 1e9, told: 2 }, { cam: 5, from: 0, to: 1e9, told: 2 }); s.fold = s.night; s.crew.forEach((a) => Object.assign(a, { state: 'idle', at: 0, rest: 0, stun: 0, guise: false, ice: null, move: null })); s.power = 100; });
+  const put = (cam, who, state = 'cross', stage = 1) => p.evaluate(async ([cam, who, state, stage]) => { const { PLAN } = await import(new URL('js/plan.js', location.href)), s = window.__p.state().shift, id = ['room', 'hall', 'vent', 'door', 'kitchen', 'laundry'][cam], stops = PLAN[id].stops.map(([q]) => ({ p: q, hold: 1e9 })); Object.assign(s.crew.find((a) => a.who === who), { state, at: cam, stage, stops, p: stops[stage].p, t: 0, stare: 0, last: false, leaving: false, halt: 0, move: null, guise: false, iced: false, ice: null, stun: 0, turn: -1, kind: 'real', route: [cam], trail: [{ cam, time: 0 }], seen: 0, held: 0, wait: 0, mercy: 2.5, big: 0, mask: 0, here: 0, chore: {} }); }, [cam, who, state, stage]);
+  const zoom = async (i) => { await p.waitForFunction(() => window.__p.state().shift.still()); await tap('mon', i); await until((s) => s.view === i && s.zoom <= 0); await p.waitForTimeout(80); };
+  const spot = async (who) => { const u = await p.evaluate((who) => { const { shift: s } = window.__p.state(), a = s.crew.find((x) => x.who === who), set = window.__p.sets[a.at], v = set.camera.position.clone(); set.place(a.p, v); v.y += 0.7; v.project(set.camera); return [(v.x + 1) / 2, (1 - v.y) / 2]; }, who), r = await rect('big'); return [r.x + r.w * u[0], r.y + r.h * u[1]]; };
+  const away = async () => { await until((s) => s.lock <= 0); await tap('third'); await until((s) => s.view === null && s.lock <= 0); };
+  const lines = [];
+  if (parts.includes('title')) await snap('title');
+  const go = await p.locator('#go').boundingBox(); await at(go.x + go.width / 2, go.y + go.height / 2);
+  await until((s) => s.mode === 'call', 14000); await p.waitForTimeout(250);
+  for (let i = 0; i < 40 && (await read()).mode === 'call'; i++) { const t = (await p.locator('#say').innerText().catch(() => '')).split('\n')[0].replace('톡 하면 넘기기', '').trim(); if (t && !/전화가 온다/.test(t) && !lines.includes(t)) lines.push(t); await at(+W / 2, +H * 0.9); await p.waitForTimeout(210); }
+  info.call = lines; ok.call = lines.length === 2; await until((s) => s.mode === 'play');
+  await p.evaluate(() => { window.__gaps = []; let last = 0; const f = (t) => { if (last) window.__gaps.push(t - last); last = t; requestAnimationFrame(f); }; requestAnimationFrame(f); }); await quiet();
+  const run = {
+    async title() {},
+    async overview() {
+      await quiet(); await put(1, 'rabbit'); await put(5, 'sheep', 'mop'); await until((s) => s.lock <= 0 && s.view === null); await p.waitForTimeout(300);
+      await tap('ear'); let s = await until((q) => q.scan); ok.scan = s.scan.cam === null; await tap('mon', 2); await p.waitForTimeout(900); s = await read(); ok.held = s.want === null && s.view === null && !s.scan.done; await snap('listen-all');
+      s = await until((q) => q.scan?.done); ok.rooms = s.scan.hear.map((v) => v.cam).sort().join() === '1,5' && s.scan.hear.every((v) => v.way === 0); ok.cost = Math.abs(s.power - 70) < 1.5; ok.tried = s.tried.ear === 1;
+    },
+    async close() {
+      for (const [who, state] of [['rabbit', 'cross'], ['raccoon', 'back'], ['sheep', 'mop']]) { await quiet(); await put(1, who, state); await zoom(1); await tap('ear'); let s = await until((q) => q.scan); await tap('big'); await tap('lamp', 0, 60); await p.waitForTimeout(100); s = await read(); ok[`shut_${who}`] = s.wrong === 0 && s.kicks === 0 && !s.lamp && !!s.scan; s = await until((q) => q.scan?.done); ok[`who_${who}`] = s.scan.hear.length === 1 && s.scan.hear[0].who === who; ok[`panel_${who}`] = await p.locator('#scope').isVisible(); await snap(`listen-${who}`); await away(); }
+      await quiet(); await zoom(1); const was = (await read()).used.scan; await tap('ear'); await until((q) => q.scan); await p.waitForTimeout(500); await tap('ear'); await p.waitForTimeout(80); let s = await read(); ok.cancel = !s.scan && s.power < 98; await p.evaluate(() => { window.__p.state().shift.power = 12; }); await tap('ear'); await p.waitForTimeout(80); s = await read(); ok.poor = !s.scan && s.used.scan === was + 1 && await p.evaluate(() => document.getElementById('listen').classList.contains('lack')); await snap('lack'); await away();
+    },
+    async prop() {
+      const seen = [];
+      for (const [cam, id, prop, who, state, want] of [[1, 'hall', 'boxes', 'rabbit', 'cross', 'out'], [1, 'hall', 'bucket', 'sheep', 'mop', 'sneeze'], [5, 'laundry', 'basket', 'raccoon', 'back', 'duck'], [5, 'laundry', 'washer', '', '', undefined]]) {
+        await quiet(); if (who) await put(cam, who, state); await zoom(cam); const b = await read(), z = await zone(id, prop); await at(...z); let s = await until((q) => q.nudge); ok[`act_${prop}`] = s.nudge.prop === prop && s.nudge.acts[who] === want; await p.waitForTimeout(700); await snap(`prop-${prop}`);
+        const t0 = Date.now(); await at(...z); await p.waitForTimeout(60); s = await read(); ok[`rest_${prop}`] = s.used.prod === b.used.prod + 1 && s.wrong === b.wrong && s.kicks === b.kicks; await until((q) => !q.rests.length); seen.push(Date.now() - t0); await until((q) => !q.nudge); await away();
+      }
+      info.rest = seen; ok.even = Math.max(...seen) - Math.min(...seen) < 220;
+    },
+    async overlap() {
+      await quiet(); await put(1, 'rabbit', 'cross', 0); await zoom(1); const b = await read(); await at(...await zone('hall', 'boxes')); await until((q) => q.nudge?.t > 0.9); await snap('out'); const r = await rect('big'); await at(r.x + r.w * 0.5, r.y + r.h * 0.3); const s = await until((q) => q.kicks > b.kicks || q.wrong > b.wrong); ok.kicked = s.kicks === b.kicks + 1; await p.waitForTimeout(1200); await away();
+      const over = await p.evaluate(async () => { const { shift: s } = window.__p.state(); return s.wrong; }); ok.clean = over === b.wrong;
+    },
+    async lamp() {
+      await quiet(); await put(1, 'raccoon'); await zoom(1); const r = await rect('lamp'); await send('touchStart', [{ x: r.x + r.w / 2, y: r.y + r.h / 2 }]); let s = await until((q) => q.lamp); ok.lampOnly = !s.scan; await p.waitForTimeout(700); await snap('lamp'); await send('touchEnd', []); s = await until((q) => !q.lamp); ok.lampTried = s.tried.lamp === 1; await at(...await spot('raccoon')); s = await until((q) => q.crew.some((a) => a.state === 'kicked')); ok.lampKick = true; await p.waitForTimeout(1200); await away();
+    },
+    async hint() {
+      const got = []; await p.evaluate(() => { const v = window.__p.state().save; v.tried = {}; v.hinted = {}; });
+      for (let i = 0; i < 5; i++) {
+        if (i === 3) await p.evaluate(() => { window.__p.state().save.tried = { ear: 1, prop: 1 }; });
+        await quiet(); await p.evaluate(() => { window.__p.state().shift.chanced = true; }); await put(2, 'rabbit', 'cross', 1); await p.evaluate(() => { const a = window.__p.state().shift.crew.find((x) => x.who === 'rabbit'); Object.assign(a, { last: true, leaving: true, p: 0.99, seen: 9, mercy: 0, held: 9 }); });
+        await until((s) => s.mode === 'out', 9000); await p.waitForTimeout(1100); const el = p.locator('#card .hint'); got.push(await el.count() ? await el.innerText() : ''); const card = await p.locator('#card').boundingBox(), again = await p.locator('#again').boundingBox(); ok[`fit${i}`] = card.x >= 0 && card.x + card.width <= +W && again.y + again.height <= +H; if (!i) await snap('hint'); await at(again.x + again.width / 2, again.y + again.height / 2); await until((s) => s.mode === 'play');
+      }
+      info.hints = got; ok.allThree = new Set(got.slice(0, 3)).size === 3; ok.oneEach = got.slice(0, 3).every(Boolean) && got.every((x, i) => !i || !x || x !== got[i - 1]); ok.rests = got[3] === '' || got[4] === '' || got[3] !== got[4];
+    }
+  };
+  for (const n of parts.split(',')) await run[n]();
+  const f = await p.evaluate(() => ({ max: +Math.max(...window.__gaps).toFixed(1), over50: window.__gaps.filter((x) => x > 50).length })), bad = Object.keys(ok).filter((k) => !ok[k]), pass = !bad.length && !errs.length;
+  console.log(pass ? 'PASS' : 'FAIL', `${W}x${H}`, parts, bad.length ? 'BAD ' + bad.join() : `${Object.keys(ok).length} ok`, JSON.stringify(info), JSON.stringify(f), errs.slice(0, 3).join(' | ')); clearTimeout(kill); await browser.close(); srv.close(); process.exit(pass ? 0 : 1);
+})().catch(async (e) => { console.log('FAIL', W, String(e).slice(0, 700)); await browser?.close(); process.exit(1); });
