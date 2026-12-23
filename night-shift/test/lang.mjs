@@ -1,0 +1,18 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { say, speak } from '../js/lang.js';
+import { hintsFor } from '../js/hint.js';
+speak('en');
+const dir = new URL('../js/', import.meta.url), bad = new Set(), korean = /[가-힣]/;
+let n = 0;
+const PART = /^(실종|야간|한국어|바로|바로 시작|전력 40|조명 있음|조명 없음|고장|정전|전화|기회|06시|엔딩|근무\d|(토끼|너구리|기린|표범|카멜레온|양)[이가]?|담장을 넘어|\S+로|세탁물 통로로|\} aria.*)$/;
+const check = (s, from) => { if (from !== 'hint.js' && PART.test(s)) return; n++; if (korean.test(say(s))) bad.add(`${from}: ${s}`); };
+for (const f of readdirSync(dir).filter((x) => x.endsWith('.js') && !['lang.js', 'hint.js', 'plan.js'].includes(x))) for (const [, a] of readFileSync(new URL(f, dir), 'utf8').matchAll(/'([^'\n]*[가-힣][^'\n]*)'/g)) check(a, f);
+const PLACE = ['공동 방', '복도', '환풍구', '뒷문', '주방', '세탁실'], KIND = { rabbit: '토끼', raccoon: '너구리', giraffe: '기린', leopard: '표범', chameleon: '카멜레온' }, seen = new Set();
+for (const who of Object.keys(KIND)) for (const cam of [1, 2, 3, 4, 5]) for (const trail of [[cam], [1, cam], [1, 4, cam]]) for (const facing of [null, 0, 1, 2, 3, 4, 5]) for (const big of [0, 2]) for (const mask of [0, 2]) for (const looked of [0, 1]) for (const here of [0, 2]) for (const chore of [{}, { phone: 3 }, { screen: 3 }, { power: 3 }]) hintsFor({ who, cam, trail, facing, big, mask, here, chore, dimmed: cam, looked: PLACE.map(() => looked), chance: true, tried: false }, (c) => PLACE[c], (w) => KIND[w]).forEach((x) => seen.add(x.text));
+seen.forEach((s) => check(s, 'hint.js'));
+const main = readFileSync(new URL('main.js', dir), 'utf8');
+main.match(/const WHO = \{(.*?)\}/)[1].match(/'(.*?)'/g).forEach((w) => check(`${w.slice(1, -1)} 나갔다`, 'who'));
+(main.match(/'[^' ]*로'|'세탁물 통로로'|'담장을 넘어'/g) || []).filter((w) => w !== "'바로'").forEach((w) => ['', '복도 지나 '].forEach((by) => check(`${by}${w.slice(1, -1)} 탈출`, 'way')));
+bad.forEach((s) => console.log(s));
+console.log(n, seen.size, bad.size ? 'LANG_CHECK' : 'LANG_PASS');
+process.exit(bad.size ? 1 : 0);

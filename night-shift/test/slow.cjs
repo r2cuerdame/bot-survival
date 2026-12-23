@@ -15,6 +15,7 @@ const stop = setTimeout(async () => { console.log('FAIL timeout', mode, W); awai
   p.on('console', (m) => ['error', 'warning'].includes(m.type()) && errs.push(m.text()));
   p.on('response', (r) => r.status() >= 400 && errs.push(r.status() + ' ' + r.url()));
   await p.addInitScript(() => { window.__nightShiftProbe = (x) => { window.__p = x; }; window.__buzz = 0; Navigator.prototype.vibrate = () => { window.__buzz++; return true; }; });
+  if (process.env.EN) await p.addInitScript(() => { localStorage.setItem('nightShift.options', '{"lang":"en","sound":"on"}'); window.__left = new Set(); window.__over = new Set(); const go = () => { const ui = document.getElementById('ui'); if (ui && window.__p) { const w = document.createTreeWalker(ui, 4); while (w.nextNode()) { const e = w.currentNode.parentElement; if (/[가-힣]/.test(w.currentNode.data) && e.checkVisibility() && !e.closest('#qa')) window.__left.add(w.currentNode.data); } ui.querySelectorAll('button, .go, #say, #tip, #card, #card h2, #card p, #here, #wide, #lead, #name').forEach((e) => { if (!e.checkVisibility() || !e.textContent) return; const r = e.getBoundingClientRect(); if (e.clientWidth && e.scrollWidth > e.clientWidth + 1 || r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) window.__over.add(`${e.id || e.tagName} ${e.textContent.slice(0, 40)}`); }); } requestAnimationFrame(go); }; requestAnimationFrame(go); });
   if (process.env.DAY) await p.addInitScript((n) => { if (!localStorage.getItem('nightShiftSlow.save')) localStorage.setItem('nightShiftSlow.save', JSON.stringify({ day: n })); }, +process.env.DAY);
   if (process.env.STAGE) await p.addInitScript((n) => { if (!localStorage.getItem('nightShiftSlow.save')) localStorage.setItem('nightShiftSlow.save', JSON.stringify({ tries: 1, clears: n, stage: n })); }, +process.env.STAGE);
   await p.goto((url || `http://127.0.0.1:${srv.address().port}/night-shift/`) + `?seed=${seed}${mode === 'clear' ? '' : '&qa=1'}`);
@@ -106,9 +107,10 @@ const stop = setTimeout(async () => { console.log('FAIL timeout', mode, W); awai
         if (run) { await shot(`near-${run[0]}`); await tap('big'); if (await until((q) => q.u > 0.05, 700)) await shot('kick'); } else { skip.set(s.place, Date.now() + 8000); await tap('low'); } }
       await p.waitForTimeout(60);
     }
-    const s1 = await read(); const rang = await until((q) => q.mode === 'call', 6000); await answer(); await until((q) => q.mode === 'clear' && q.since > 0.9, 4000); await shot('clear');
+    const s1 = await read(); const rang = await until((q) => q.mode === 'call', 9000); await answer(); await until((q) => q.mode === 'clear' && q.since > 0.9, 4000); await shot('clear');
     const e = await read(); info = { ...info, tries, lost, seen, kicks: s1.kicks, wrong: s1.wrong, power: Math.round(s1.power), trips: s1.trips, seconds: Math.round((Date.now() - t0) / 1000), end: e.mode, ...await frames() }; pass = !!rang && e.mode === 'clear' && !errs.length;
   }
+  if (process.env.EN) { Object.assign(info, await p.evaluate(() => ({ hangul: [...window.__left], spill: [...window.__over] }))); pass &&= !info.hangul.length && !info.spill.length; }
   console.log(pass ? 'PASS' : 'FAIL', mode, `${W}x${H}`, JSON.stringify(info), 'errors', errs.length, errs.slice(0, 3).join(' | '));
   clearTimeout(stop); await browser.close(); srv.close(); process.exit(pass ? 0 : 1);
 })().catch(async (e) => { await browser?.close(); console.log('FAIL', mode, W, String(e).slice(0, 500)); process.exit(1); });
