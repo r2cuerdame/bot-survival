@@ -22,7 +22,7 @@ const stop = setTimeout(async () => { console.log('FAIL timeout', mode, W); awai
   const cdp = await c.newCDPSession(p);
   const down = (x, y) => cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }), up = () => cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   const at = async (x, y) => { await down(x, y); await up(); };
-  const spot = (kind, i) => p.evaluate(([kind, i]) => { const l = window.__p.layout(), b = document.getElementById('frame').getBoundingClientRect(), k = b.width / l.W; const r = kind === 'mon' ? l.mon[i] : kind === 'place' ? l.mon[window.__p.state().shift.eyes[i][0]] : kind === 'big' ? l.big : kind === 'phone' ? l.phone : { x: 170, y: l.H - 50, w: 50, h: 20 }; return [b.left + (r.x + r.w / 2) * k, b.top + (r.y + r.h / 2) * k]; }, [kind, i]);
+  const spot = (kind, i) => p.evaluate(([kind, i]) => { const l = window.__p.layout(), b = document.getElementById('frame').getBoundingClientRect(), k = b.width / l.W; const r = kind === 'mon' ? l.mon[i] : kind === 'place' ? l.mon[window.__p.state().shift.eyes[i][0]] : kind === 'big' ? l.big : kind === 'phone' ? l.phone : { x: 170, y: l.H - 50, w: 50, h: 20 }; return [b.left + (r.x + r.w / 2) * k, b.top + (r.y + (kind === 'mon' || kind === 'place' ? 14 : r.h / 2)) * k]; }, [kind, i]);
   const tap = async (kind, i = 0) => at(...await spot(kind, i));
   const took = new Set();
   const shot = async (n) => { if (out && !took.has(n)) { took.add(n); await p.screenshot({ path: path.join(out, `${n}-${W}.png`) }); } };
