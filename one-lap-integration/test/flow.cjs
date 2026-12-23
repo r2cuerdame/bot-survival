@@ -76,12 +76,20 @@ async function run() {
         const p = window.gameProbe, g = p.game, t = p.heard(), k = Math.round(g.phaseAt(t));
         return { mode: p.mode(), phase: g.state.phase, k, t0: g.state.t0, count: g.slots(), bars: g.state.bars,
           due: g.duty(k), until: (g.slotTime(k) - t) * 1000, n: g.state.rounds.length, plan: !!g.state.plan,
-          from: g.state.plan?.from, to: g.state.plan?.bars, anchor: p.stage.v.low && [p.stage.v.low.x,p.stage.v.low.y,p.stage.v.u] };
+          from: g.state.plan?.from, to: g.state.plan?.bars, displaySlots: p.stage.v.N,
+          anchor: p.stage.v.low && [p.stage.v.low.x, p.stage.v.low.y, p.stage.v.u] };
       });
       if (now.mode === 'desk') break;
-      if (now.phase === 'drop' && now.to !== now.from && !seenGrowth.has(now.to)) {
-        seenGrowth.add(now.to);
-        await shot('growth-' + now.from + '-' + now.to);
+      if (now.phase === 'drop' && now.to !== now.from) {
+        assert.ok(now.anchor, 'low camera stays active during growth');
+        assert.ok(Math.abs(now.anchor[0] - W * 0.27) < 0.01 && Math.abs(now.anchor[1] - H * 0.57) < 0.01);
+        const progress = (now.displaySlots / 8 - now.from) / (now.to - now.from);
+        const moment = progress <= 0 ? 'before' : progress >= 1 ? 'after' : progress >= 0.35 && progress <= 0.65 ? 'during' : null;
+        const name = 'growth-' + now.from + '-' + now.to + '-' + moment;
+        if (moment && !seenGrowth.has(name)) {
+          seenGrowth.add(name);
+          await shot(name);
+        }
       }
       if (now.phase !== 'run' || now.k < 0 || now.until > 13) {
         await new Promise((resolve) => setTimeout(resolve, 6));
@@ -116,6 +124,7 @@ async function run() {
       }
     }
     await mode('desk');
+    assert.equal(seenGrowth.size, 6, 'both growths rendered before, during, and after expansion');
     const initial = (await saved()).desk;
     assert.ok(!initial.take && initial.rings.length >= 3 && metrics.buildTaps > 30);
     assert.deepEqual([...new Set(initial.rings.map((r) => r.bars))], [1, 2, 4]);

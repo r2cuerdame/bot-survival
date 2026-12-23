@@ -80,7 +80,7 @@ for (const [ms, live] of [[84, true], [-84, true], [86, false], [-86, false]]) {
   const watch = (g) => {
     const s = g.state;
     if (s.phase !== 'drop' || drops.at(-1)?.t === s.t0) return;
-    drops.push({ t: s.t0, bars: s.bars, land: [...s.land], slot: s.s0, total: s.total });
+    drops.push({ t: s.t0, bars: s.bars, land: [...s.land], notes: s.rings.at(-1).notes, slot: s.s0, total: s.total });
   };
   const a = run(BOTS['5개씩'], { seed: 3, watch });
   ok(a.end === 'done' && a.g.state.stats.falls === 0, `exact play finishes in ${a.t.toFixed(0)} s with rings ${drops.map((d) => d.bars).join(' ')}`);
@@ -88,7 +88,8 @@ for (const [ms, live] of [[84, true], [-84, true], [86, false], [-86, false]]) {
   ok(drops.every((d) => d.slot % BAR === 0), 'every drop starts at the first slot of a bar');
   ok(drops.every((d, i) => !i || drops[i - 1].land.every((n, j) => d.land[j] >= n)), 'old ground keeps its slot when the ring grows');
   const grew = drops.filter((d, i) => d.bars > (i ? drops[i - 1].bars : 1));
-  ok(grew.map((d) => d.bars).join() === '2,4' && grew.every((d, i) => d.land.slice(d.bars * 4).every((n) => n === 0)), 'rings go 1, 2, 4 bars and new ground is flat');
+  ok(grew.map((d) => d.bars).join() === '2,4' && grew.every((d) => d.land.slice(d.bars * BAR / 2).every((n, i) => n === d.land[i]) && d.land.some((n) => n > 0)), 'rings go 1, 2, 4 bars and repeat the settled terrain');
+  ok(grew.every((d) => d.notes.every(([slot]) => slot < d.bars * BAR / 2)), 'growth records only the notes actually played in the previous ring');
   ok(drops.at(-1).total >= GOAL && drops.at(-1).bars === 4, `ends on the 4-bar planet with ${drops.at(-1).total}`);
 }
 {

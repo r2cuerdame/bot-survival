@@ -619,7 +619,7 @@ function frame() {
     const size = Math.min(W * 0.11, 44, H * 0.075);
     const fell = rec.fail !== null;
     stage.word(rec.proven ? '완성 레코드' : fell ? '아직 시험판' : '내 코스 완성!', mid, Math.max(H * 0.13, 82), size, PAPER, { scale: Math.min(1, 0.4 + q * 4) });
-    stage.word(rec.proven ? '판을 톡 누르면 들려요' : '한 번에 다 넘으면 레코드가 돼요', mid, Math.max(H * 0.13, 82) + size * 1.05, Math.min(W * 0.05, 20), SUN);
+    stage.word(rec.proven ? '판을 톡 누르면 들려요' : fell ? '한 번에 다 넘으면 레코드가 돼요' : '커질 때 뛴 자리가 되풀이돼요', mid, Math.max(H * 0.13, 82) + size * 1.05, Math.min(W * 0.05, 20), SUN);
     zones.push({ x: cx - R, y: cy - R, w: R * 2, h: R * 2, go: () => listen(rec) });
     stage.word('판을 톡, 들어 보기', mid, Math.min(H * 0.755, cy + R + 28), Math.min(W * 0.046, 18), PAPER);
     zones.push({ ...stage.pill(fell ? '다시 녹음' : '한 번에 녹음', mid, H * 0.86, Math.min(W * 0.075, 30), CORAL), go: () => cut(8) });

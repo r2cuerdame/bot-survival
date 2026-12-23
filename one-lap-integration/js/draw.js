@@ -21,7 +21,7 @@ const TAU = Math.PI * 2;
 const PETAL = [CORAL, SUN, PINK, PAPER];
 export const OFF = AIR / 2 / SLOT;
 export const LAYER = 11;
-export const TALL = 3;
+export const TALL = 2;
 export const DIP = 0.55;
 export const JUMP = 52;
 export const SLOPE = JUMP * 0.15;
@@ -83,7 +83,7 @@ export function fang(size) {
 
 export function createStage(canvas) {
   const ctx = canvas.getContext('2d', { alpha: false });
-  const v = { W: 0, H: 0, dpr: 1, cx: 0, cy: 0, R: 0, u: 1, N: 8, pos: 0, rot: 0, scene: 'title', marks: null };
+  const v = { W: 0, H: 0, dpr: 1, cx: 0, cy: 0, R: 0, u: 1, N: 8, pos: 0, rot: 0, core: 0, wide: 0, scene: 'title', marks: null };
   let skies = [];
   let cam = null;
   let line = null;
@@ -94,7 +94,7 @@ export function createStage(canvas) {
   let shown = [];
   let owner = null;
   let hills = [0];
-  let old = [0];
+  let laps = [[1, 1]];
   let ease = 1;
   let from = 8;
   let gauge = 0;
@@ -184,7 +184,9 @@ export function createStage(canvas) {
     ease = go.e;
     v.N = from + (slots - from) * ease;
     const to = v.scene === 'play' ? mix(near(v.W, v.H, v.N), far(v.W, v.H, v.N, 'play'), go.wide) : far(v.W, v.H, v.N, v.scene);
-    if (!cam || cam.scene !== v.scene) cam = { scene: v.scene, from: cam ? { cx: v.cx, cy: v.cy, R: v.R, u: v.u } : to, at: s.now };
+    v.wide = v.scene === 'play' ? go.wide : 1;
+    if (!cam || cam.scene !== v.scene || v.N < cam.N) cam = { scene: v.scene, from: cam ? { cx: v.cx, cy: v.cy, R: v.R, u: v.u } : to, at: s.now };
+    cam.N = v.N;
     Object.assign(v, mix(cam.from, to, smooth((s.now - cam.at) / 0.5)));
     v.low = v.scene === 'play' && v.lowEnabled ? lowLens(v.W, v.H, v.N) : null;
     if (v.low) v.u = v.low.u;
@@ -195,7 +197,8 @@ export function createStage(canvas) {
     const n = G.phase === 'idle' ? BAR : s.game.slots();
     if (owner !== s.game || shown.length > n) shown = Array.from({ length: n }, (_, i) => (G.phase === 'idle' ? 0 : s.game.layer(i)));
     owner = s.game;
-    while (shown.length < n) shown.push(0);
+    const had = shown.length;
+    while (shown.length < n) shown.push(shown[shown.length % had]);
     const q = 1 - Math.exp(-s.dt * 15);
     shown = shown.map((h, i) => {
       const to = G.phase === 'idle' ? 0 : s.game.layer(i);
@@ -203,25 +206,24 @@ export function createStage(canvas) {
       return Math.abs(to - x) < 0.004 ? to : x;
     });
     hills = slopes(shown);
-    old = from < n ? slopes(shown.slice(0, from)) : hills;
+    laps = ease >= 1 ? [[n, 1]] : [[from, 1 - ease], [n, ease]];
   }
 
   function ground(x) {
-    const n = hills.length;
-    let q = mod(x, v.N);
-    if (ease >= 1) return heightAt(hills, q) * v.u;
-    if (q > from) q = from + ((q - from) * (n - from)) / Math.max(1e-6, v.N - from);
-    const a = heightAt(old, q < from ? q : 0);
-    return (a + (heightAt(hills, q) - a) * ease) * v.u;
+    let h = 0;
+    for (const [n, weight] of laps) h += heightAt(hills, v.pos + ((x - v.pos) * n) / v.N) * weight;
+    return h * v.u;
   }
 
-  const place = (i) => (i < from || ease >= 1 ? i : from + ((i - from) * (v.N - from)) / (hills.length - from));
+  const place = (i, n) => v.pos + ((i - v.pos) * v.N) / n;
 
   function turn(s) {
     const G = s.game.state;
     const k = G.phase === 'idle' ? 0 : s.game.phaseAt(s.t);
     const dead = G.phase === 'dead';
     const kd = dead ? s.game.phaseAt(G.deadAt) : 0;
+    const was = v.pos;
+    const seen = v.rot;
     v.pos = (G.s0 || 0) + (dead ? kd + brake(s.t - G.deadAt) : k);
     const base = -angle(v.pos);
     speed = dead || G.phase === 'idle' ? 0 : TAU / v.N / SLOT;
@@ -233,6 +235,7 @@ export function createStage(canvas) {
     v.slip = line.gap * (1 - q) * (1 - q) * (1 + 2 * q);
     if (v.low) v.slip = 0;
     v.rot = base + v.slip;
+    v.core += ease < 1 ? -angle(v.pos - was) : wrap(v.rot - seen);
   }
 
   const angle = (k) => (k / v.N) * TAU;
@@ -280,7 +283,7 @@ export function createStage(canvas) {
     g.save();
     g.translate(x, y);
     g.rotate(rot);
-    g.lineWidth = Math.max(1, s * 0.09);
+    g.lineWidth = Math.min(Math.max(1, s * 0.09), s * 0.18);
     g.strokeStyle = INK;
     g.fillStyle = color;
     for (let i = 0; i < n; i++) {
@@ -501,10 +504,9 @@ export function createStage(canvas) {
     ctx.fillStyle = light;
     ctx.fillRect(0, 0, v.W, v.H);
 
-    for (let i = 0; i < hills.length; i++) {
-      const factor = i < from ? 1 : ease;
+    for (const [n, factor] of laps) for (let i = 0; i < n; i++) {
       if (factor < 0.05) continue;
-      const k = place(i + OFF);
+      const k = place(i + OFF, n);
       const [x, y, scale] = lowSpot(k, -4 * v.u, v.rot, 0, 0.88);
       if (x < -28 || x > v.W + 28) continue;
       ctx.globalAlpha = factor * 0.65;
@@ -530,12 +532,10 @@ export function createStage(canvas) {
     ctx.translate(v.cx, v.cy);
     ctx.rotate(v.rot);
     const blade = new Path2D();
-    const count = hills.length;
-    for (let i = 0; i < count; i++) {
-      const z = i < from ? 1 : ease;
+    for (const [count, z] of laps) for (let i = 0; i < count; i++) {
       if (z < 0.05) continue;
       for (const b of decor[i].grass) {
-        const x = place(i + b.x);
+        const x = place(i + b.x, count);
         const a = angle(x) - Math.PI / 2;
         const r = v.R + ground(x);
         const c = Math.cos(a);
@@ -564,7 +564,7 @@ export function createStage(canvas) {
       const q = i < 2 ? Math.min(d, own * [0.27, 0.42][i]) : d;
       if (own - q < 44) return;
       ctx.save();
-      ctx.rotate(i * 1.3);
+      ctx.rotate(i * 1.3 + v.core - v.rot);
       ctx.scale(v.R - q * u, v.R - q * u);
       ctx.fillStyle = color;
       ctx.fill(rock[i % 2]);
@@ -578,14 +578,13 @@ export function createStage(canvas) {
     ctx.beginPath();
     ctx.arc(0, 0, lamp, 0, TAU);
     ctx.fill();
-    for (let i = 0; i < count; i++) {
-      const z = i < from ? 1 : ease;
+    for (const [count, z] of laps) for (let i = 0; i < count; i++) {
       if (z < 0.05) continue;
       const D = decor[i];
       for (const b of D.stones) {
         if (b.deep && b.d > own - 70) continue;
         ctx.save();
-        ctx.rotate(angle(place(i + b.x)));
+        ctx.rotate(angle(place(i + b.x, count)));
         ctx.translate(0, -v.R + Math.min(b.d * u, v.R * 0.5));
         ctx.rotate(b.t);
         ctx.fillStyle = b.c;
@@ -596,7 +595,7 @@ export function createStage(canvas) {
       }
       if (D.carrot) {
         ctx.save();
-        ctx.rotate(angle(place(i + D.carrot.x)));
+        ctx.rotate(angle(place(i + D.carrot.x, count)));
         ctx.translate(0, -v.R + 12 * u);
         const q = D.carrot.s * u * z;
         ctx.fillStyle = D.carrot.c;
@@ -619,13 +618,13 @@ export function createStage(canvas) {
 
   function garden(s) {
     const G = s.game.state;
-    for (let i = 0; i < hills.length; i++) {
+    for (const [count, z] of laps) for (let i = 0; i < count; i++) {
       const extra = Math.min(3, Math.floor(shown[i] + 0.02) - TALL);
-      if (extra < 1) continue;
-      const busy = G.spikes && G.spikes.has(i) ? 0.55 : 1;
-      for (let j = 0; j < extra; j++) onRim(i + OFF + [-0.24, 0.24, 0.02][j], 5 * v.u * busy, (g) => {
+      if (extra < 1 || z < 0.05) continue;
+      const busy = (G.spikes && G.spikes.has(i) ? 0.55 : 1) * z;
+      for (let j = 0; j < extra; j++) onRim(place(i + OFF + [-0.24, 0.24, 0.02][j], count), 5 * v.u * busy, (g) => {
         g.strokeStyle = LEAF;
-        g.lineWidth = 2 * v.u;
+        g.lineWidth = 2 * v.u * z;
         g.beginPath();
         g.moveTo(0, 6 * v.u);
         g.lineTo(0, 0);
@@ -969,9 +968,10 @@ export function createStage(canvas) {
     ctx.translate(...v.jolt);
     const zoom = v.low ? 1 : 1 + s.kick * (0.018 + s.party * 0.035) * calm;
     v.zoom = zoom;
-    ctx.translate(v.cx, v.cy - v.R);
+    const hold = v.R * (1 - v.wide);
+    ctx.translate(v.cx, v.cy - hold);
     ctx.scale(zoom, zoom);
-    ctx.translate(-v.cx, -v.cy + v.R);
+    ctx.translate(-v.cx, -v.cy + hold);
     if (!v.low && s.party > 0.02) {
       ctx.save();
       ctx.globalAlpha = s.party * 0.6;
@@ -989,16 +989,20 @@ export function createStage(canvas) {
     bloom = bloom.filter((b) => now - b.t < b.keep);
     for (const b of bloom) {
       const q = now - b.t;
-      const z = back(q / 0.3) * clamp((b.keep - q) / 0.3);
-      onRim(b.k, 8 * v.u * z, (g) => {
-        g.strokeStyle = LEAF;
-        g.lineWidth = 3 * v.u;
-        g.beginPath();
-        g.moveTo(0, 9 * v.u * z);
-        g.lineTo(0, 0);
-        g.stroke();
-        flowerAt(g, 0, -4 * v.u, b.s * v.u * z * (1 + s.kick * 0.18), 6, Math.sin(now * 3 + b.k) * 0.25, b.c, b.c === SUN ? CORAL : SUN);
-      });
+      const bloomSize = back(q / 0.3) * clamp((b.keep - q) / 0.3);
+      for (const [count, weight] of laps) for (let k = b.k; k < count; k += from) {
+        const z = bloomSize * weight;
+        if (z < 0.02) continue;
+        onRim(place(k, count), 8 * v.u * z, (g) => {
+          g.strokeStyle = LEAF;
+          g.lineWidth = 3 * v.u * Math.min(1, z);
+          g.beginPath();
+          g.moveTo(0, 9 * v.u * z);
+          g.lineTo(0, 0);
+          g.stroke();
+          flowerAt(g, 0, -4 * v.u, b.s * v.u * z * (1 + s.kick * 0.18), 6, Math.sin(now * 3 + b.k) * 0.25, b.c, b.c === SUN ? CORAL : SUN);
+        });
+      }
     }
 
     sinks = sinks.filter((q) => now - q.t < 0.2);
