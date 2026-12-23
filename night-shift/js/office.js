@@ -4,6 +4,7 @@ import { say } from './lang.js';
 import { makeGuard, poseGuard, makeReach } from './cast.js';
 import { W } from './layout.js';
 import { makeMood } from './mood.js';
+import { makeMap } from './map.js';
 
 export const FAR = 7;
 const CHAIR = 3.35;
@@ -170,6 +171,8 @@ export function makeOffice() {
   const date = (n, next) => { pad.print(pad.top, n); pad.print(pad.under, next); flip(0); };
   const flip = (u) => { pad.hinge.rotation.x = -(PI * 2 - 0.5) * u; };
 
+  const map = makeMap(desk);
+
   const frames = [];
   const casing = mat('#4b4853', { roughness: 0.5, metalness: 0.25 }), inner = mat('#121015', { roughness: 0.5 });
   let layout;
@@ -229,7 +232,7 @@ export function makeOffice() {
     phone.rotation.z = on ? sin(t * 60) * 0.03 * (t % 1.6 < 0.9 ? 1 : 0) : 0;
     bulb.material.emissiveIntensity = on && t % 0.8 < 0.4 ? 5 : 0;
     handset.visible = !taken;
-    glare += ((on ? (t % 0.8 < 0.4 ? 1 : 0.25) * (0.25 + 0.75 * behind) : 0) - glare) * 0.3;
+    glare += ((on ? (t % 0.8 < 0.4 ? 1 : 0.25 + 0.25 * behind) * (0.25 + 0.75 * behind) : 0) - glare) * 0.3;
     flare.visible = glare > 0.01; flare.material.opacity = glare * 0.62;
   }
 
@@ -270,5 +273,5 @@ export function makeOffice() {
   }
   const expose = (on) => { flare.visible = on; bites.forEach((o) => { o.visible = on; }); crumbs.forEach((o) => { o.visible = on; }); if (!on) serve(); reach.root.visible = on; veil.visible = on; blinds.visible = on; };
 
-  return { scene, camera, frames, guard, build, aim, turn, narrow, dark, tell, clockGlow, morning, date, flip, pad, wallClock, mood, touch, fiddle, refill, eaten: () => eaten, deskY, pull, rap, expose, size, seat, sitter, ringing, wash, top, phone };
+  return { scene, camera, frames, guard, build, aim, turn, narrow, dark, tell, clockGlow, morning, date, flip, pad, wallClock, mood, map, touch, fiddle, refill, eaten: () => eaten, deskY, pull, rap, expose, size, seat, sitter, ringing, wash, top, phone };
 }
