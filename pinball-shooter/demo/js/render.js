@@ -246,7 +246,7 @@ export function createRenderer(canvas) {
     if (walled) wall(st.trans, t);
     else gauge(st, t);
     scoopLamps(st.trans, t);
-    parts.gate(sim, t);
+    if (!walled) parts.gate(sim, t);
     parts.plunger(sim.plunger.held ? Math.min(1, sim.plunger.pull) : 0);
     if (sim.ball.mode !== 'drained' && !(walled && sim.ball.mode === 'held')) parts.ball(sim.ball);
     drawSteam(g, look.vent, st.boss, t);
