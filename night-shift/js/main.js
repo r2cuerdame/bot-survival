@@ -712,13 +712,17 @@ function report() {
 show(ui.card, true, `<h2 style="color:#3a2430">근무 끝</h2><p>제자리로 찬 횟수 <b>${shift.kicks}번</b></p><p>괜히 찬 횟수 ${shift.wrong}번</p>${tally()}`);
 }
 
+const DRILLS = ['lack', 'lack nudge', 'on nudge'];
+let drill = 0;
+function rehearse() { show(ui.listen, true, `<u id="heard"></u><b>듣기</b>`); ui.listen.className = `${DRILLS[Math.floor(drill++ / 12)]} drill`; }
+
 const scopeOf = ui.scope.getContext('2d');
 let traced = '';
 function listenHud(on, zoomed) {
   const s = shift.scan, live = !!s && !s.done, got = !!s && s.done;
   show(ui.listen, on, `<u id="heard"></u><b>${live ? '그만' : '듣기'}</b>`);
   if (!on) { show(ui.scope, false); traced = ''; return; }
-  const nudged = ui.listen.classList.contains('nudge') ? ' nudge' : '';
+  const nudged = ui.listen.classList.contains('nudge') && !ui.listen.classList.contains('drill') ? ' nudge' : '';
   ui.listen.className = (live ? 'on' : `${got ? 'got ' : ''}${starved() ? 'lack' : got || shift.scanable?.() ? '' : 'off'}`) + nudged;
   ui.listen.firstElementChild.style.transform = `scaleX(${live ? clamp(s.t / s.dur).toFixed(3) : 0})`;
   const panel = on && zoomed && !!s && s.cam !== null;
@@ -767,7 +771,7 @@ function hud() {
     else if (!shift.zoomLeft && shift.R.ice && !save.told.ice && shift.gloomy(placeOf(shift.view)) && !shift.lamp) tip = '어두우면 조명을 꾹';
     else if (!shift.zoomLeft) tip = save.kicks === 0 && shift.crew.some((a) => shift.facing(a.at) && a.state === 'cross') ? '지금 톡!' : '';
   }
-  if (mode !== 'play' || !three()) { show(ui.listen, false); show(ui.scope, false); }
+  if (mode === 'title' && drill < DRILLS.length * 12) rehearse(); else if (mode !== 'play' || !three()) { show(ui.listen, false); show(ui.scope, false); }
   if (mode !== 'play') { show(ui.lamp, false); show(ui.load, false); show(ui.wide, false); show(ui.here, false); }
   show(ui.tip, !!tip, tip);
   if (tip === SEAT_TIP && since - nudge > 7) { save.told.sit = 1; store(); } else if (tip !== SEAT_TIP) nudge = since;
