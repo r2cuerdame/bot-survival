@@ -290,9 +290,9 @@ function seatAnimal(i, a, t) {
     const c = costumeAt(CAMS[i]), p = waiting ? a.hitAt : a.p, eye = set.eyes.A.camera.position;
     if (root.parent !== set.scene) set.scene.add(root);
     set.place(p, root.position); root.visible = false;
-    const [, , side = 1, lift, off] = spotAt(CAMS[i], p) || []; if (off) root.position.add(X.set(...off));
+    const [, , side = 1, lift, off, tilt] = spotAt(CAMS[i], p) || []; if (off) root.position.add(X.set(...off));
     c.root.position.copy(root.position); c.root.rotation.y = Math.atan2(eye.x - root.position.x, eye.z - root.position.z);
-    c.pose(side, waiting ? 0 : twitch(a, t), lift); c.root.visible = true;
+    c.pose(side, waiting ? 0 : twitch(a, t), lift, tilt); c.root.visible = true;
     return;
   }
   if (waiting && root.parent === set.scene) { root.visible = true; return; }
