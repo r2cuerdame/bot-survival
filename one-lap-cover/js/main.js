@@ -116,15 +116,20 @@ const zoneAt = (x, y) => {
   return Math.hypot(u - 0.5, v - 0.5) < 0.25 ? 'center' : 'background';
 };
 
-const grab = (e, item) => {
-  if (press || e.button) return;
-  press = { id: e.pointerId, x: e.clientX, y: e.clientY, item, drag: false, up: e.pointerType === 'touch' ? 34 : 0 };
+let tapped = -1e9;
+const hold = (el, tap, item = () => null) => {
+  el.addEventListener('pointerdown', (e) => {
+    if (press || e.button || el.disabled) return;
+    if (e.target.hasPointerCapture?.(e.pointerId)) e.target.releasePointerCapture(e.pointerId);
+    press = { id: e.pointerId, x: e.clientX, y: e.clientY, el, tap, item: item(), drag: false, up: e.pointerType === 'touch' ? 34 : 0 };
+  });
+  el.addEventListener('click', (e) => { if (!e.detail || performance.now() - tapped > 400) tap(e); });
 };
 const endPress = () => { ghost?.remove(); ghost = press = null; };
 addEventListener('pointermove', (e) => {
   if (!press || e.pointerId !== press.id) return;
   if (!press.drag) {
-    if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 8) return;
+    if (!press.item || Math.hypot(e.clientX - press.x, e.clientY - press.y) < 8) return;
     press.drag = true;
     held = press.item;
     ghost = document.createElement('div');
@@ -138,10 +143,13 @@ addEventListener('pointermove', (e) => {
 });
 addEventListener('pointerup', (e) => {
   if (!press || e.pointerId !== press.id) return;
-  const { drag, item } = press;
+  const { drag, item, el, tap } = press;
   endPress();
-  if (!drag) return;
-  swallow = performance.now();
+  tapped = performance.now();
+  if (!drag) {
+    if (el.contains(document.elementFromPoint(e.clientX, e.clientY))) tap(e);
+    return;
+  }
   if (near) put(near);
   else if (item.from) change({ [item.from]: null });
   else { held = null; show(); }
@@ -149,27 +157,24 @@ addEventListener('pointerup', (e) => {
 addEventListener('pointercancel', (e) => {
   if (!press || e.pointerId !== press.id) return;
   if (press.drag) held = near = null;
+  tapped = performance.now();
   endPress();
   show();
 });
-let swallow = -1e9;
-const tap = (el, fn) => el.addEventListener('click', (e) => { if (performance.now() - swallow > 80) fn(e); });
-
 for (const c of chips) {
   const item = { word: c.dataset.word, from: null };
-  c.addEventListener('pointerdown', (e) => grab(e, item));
-  tap(c, () => lift(item));
+  hold(c, () => lift(item), () => item);
 }
 for (const k of SLOTS) {
   const [place, off] = slots[k].querySelectorAll('button');
-  place.addEventListener('pointerdown', (e) => state.words[k] && grab(e, { word: state.words[k], from: k }));
-  tap(place, () => {
+  const mine = () => (state.words[k] ? { word: state.words[k], from: k } : null);
+  hold(place, () => {
     if (held && held.from !== k) put(k);
-    else if (state.words[k]) lift({ word: state.words[k], from: k });
-  });
-  tap(off, () => change({ [k]: null }));
+    else if (mine()) lift(mine());
+  }, mine);
+  hold(off, () => change({ [k]: null }));
 }
-tap(cover, (e) => {
+hold(cover, (e) => {
   const k = held && zoneAt(e.clientX, e.clientY);
   if (k) held.from === k ? lift(held) : put(k);
 });
@@ -201,7 +206,7 @@ const finish = (live) => {
     [{ transform: 'translate(120%,-6%) scale(.8) rotate(-150deg)' }, { transform: 'translate(64%,0) scale(.8) rotate(-40deg)', offset: 0.55 }, { transform: 'translate(17%,0) scale(.8) rotate(0deg)' }],
     { duration: 950, easing: 'cubic-bezier(.3,.7,.3,1)' });
 };
-done.addEventListener('click', () => {
+hold(done, () => {
   if (count() < 2) return;
   held = near = null;
   state.finished = true;
@@ -209,7 +214,7 @@ done.addEventListener('click', () => {
   show();
   finish(true);
 });
-$('.edit').addEventListener('click', () => { state.finished = false; save(); show(); });
+hold($('.edit'), () => { state.finished = false; save(); show(); });
 
 const fit = () => {
   const next = Math.round(stage.offsetWidth * Math.min(3, devicePixelRatio || 1));
