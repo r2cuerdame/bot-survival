@@ -713,6 +713,7 @@ function spotOf(p) {
   if (j?.kind === 'power' && j.step === 'at') return 'lever';
   if (shift.away()) return j.kind === 'phone' ? 'peep' : '';
   if (shift.view !== null) return over(L.big, p, 8) ? 'big' : shift.R.lamp && over(L.lamp, p, 8) ? 'lamp' : over(shift.R.lamp ? L.half : L.wide, p, 8) ? 'wide' : '';
+  if (shift.R.ice && !j && shift.want !== null && over(L.lamp, p, 8)) return 'lamp';
   if (shift.R.hear && !j && over(L.lamp, p, 8)) return 'ear';
   if (office.map.up && over(L.held, p)) return 'paper';
   return hitAt(p, L, office.sitter(), ringing());
