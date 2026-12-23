@@ -8,7 +8,7 @@ const perspective = (z) => FAR / (FAR - z * FLAT);
 
 export function lowLens(W, H, slots) {
   const { R, u } = near(W, H, slots);
-  const angle = -1.17 + 0.35 * smooth((slots - 8) / 8);
+  const angle = -1.24 + 0.42 * smooth((slots - 8) / 8);
   const edge = TAU / slots;
   const f0 = perspective(Math.cos(angle));
   const edgeX = (a) => Math.sin(a) * perspective(Math.cos(a)) / f0;
