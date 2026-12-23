@@ -1,7 +1,7 @@
 import { W, WALL_L, WALL_R, LANE, E, FRICTION, RAILS, APRON } from './table.js';
 import { TOWER } from './tower.js';
 import { createSim, emit, targetContact, spawnBall } from './physics.js';
-import { PARTS, poseOf, place, BLOCK } from './morph-parts.js';
+import { PARTS, poseOf, place, BLOCK, ARCH2 } from './morph-parts.js';
 
 const seg = (id, a, b, o = {}) => ({ id, ax: a[0], ay: a[1], bx: b[0], by: b[1], e: o.e ?? E.wall, f: o.f ?? FRICTION.wall, kind: o.kind || 'wall', fixed: true });
 const chain = (id, pts, o) => pts.slice(1).map((p, i) => seg(`${id}.${i + 1}`, pts[i], p, o));
@@ -103,7 +103,38 @@ function setPart(part, pose, dt) {
   part.moving = vx !== 0 || vy !== 0 || w !== 0;
 }
 
+// A panel slides down from each arch foot to the block below it, so the opening board leaves no hole beside the arch.
+const SKIRT = { deep: 12, in: ARCH2.r, out: ARCH2.r + ARCH2.wall };
+const skirtX = (side) => [ARCH2.cx - side * SKIRT.in, ARCH2.cx - side * SKIRT.out].sort((a, b) => a - b);
+
+function buildSkirts(mo) {
+  mo.skirts = [1, -1].map((side) => {
+    const [l, r] = skirtX(side), y = ARCH2.foot;
+    return { id: `skirt${side > 0 ? 'L' : 'R'}`, side, group: side > 0 ? 'L' : 'R', poly: [[l, y], [r, y], [r, y], [l, y]], solid: false, e: 0.1, f: 0.01, svx: 0, svy: 0, spin: null };
+  });
+  return mo.skirts;
+}
+
+function setSkirts(mo) {
+  for (const t of mo.skirts) {
+    const x = (t.poly[0][0] + t.poly[1][0]) / 2;
+    let top = Infinity;
+    for (const p of mo.parts) {
+      if (p.group !== t.group) continue;
+      const q = p.bodyT[0].poly;
+      q.forEach(([ax, ay], i) => {
+        const [bx, by] = q[(i + 1) % q.length];
+        if ((ax - x) * (bx - x) < 0) top = Math.min(top, ay + ((x - ax) / (bx - ax)) * (by - ay));
+      });
+    }
+    const low = Number.isFinite(top) ? Math.max(ARCH2.foot, top + SKIRT.deep) : ARCH2.foot;
+    t.poly[2][1] = t.poly[3][1] = low;
+    t.solid = mo.g.top >= 1 && low > ARCH2.foot + 1;
+  }
+}
+
 export function cull(sim) {
+  setSkirts(sim.morph);
   const b = sim.ball;
   for (const p of sim.morph.parts) {
     const c = Math.cos(p.pose.a), s = Math.sin(p.pose.a);
@@ -132,6 +163,7 @@ export const gap = (mo) => { const [l, r] = tips(mo); return r[0] - l[0]; };
 
 export function behind(mo, b) {
   if (b.mode !== 'field') return false;
+  if (mo.g.top >= 1 && Math.abs(b.x - ARCH2.cx) < SKIRT.in && gap(mo) > 0) return false;
   return mo.parts.some((p) => {
     if (p.group !== 'L' && p.group !== 'R') return false;
     const c = Math.cos(p.pose.a), s = Math.sin(p.pose.a), dx = b.x - p.pose.x, dy = b.y - p.pose.y;
@@ -236,7 +268,7 @@ export function createMorph(opts = {}) {
   sim.set = FRAME;
   sim.bumpers = FRAME.bumpers;
   sim.morph = mo;
-  const targets = buildParts(mo);
+  const targets = [...buildParts(mo), ...buildSkirts(mo)];
   mo.spine = mo.parts.find((p) => p.id === 'spine');
   for (const p of mo.parts) setPart(p, p.pose, 0);
   sim.movers = { targets, tick: (s, dt) => tick(s, mo, dt) };
