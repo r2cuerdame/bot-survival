@@ -4,7 +4,7 @@ import { STEP, MAX_SPEED, W, H } from '../js/table.js';
 import { makePlayer, rng } from './player.mjs';
 
 const [mode = 'play', first = 1, count = 72, lag = 0] = process.argv.slice(2).map((v, i) => (i ? +v : v));
-const fails = [], took = [], tally = { drops: 0, skipped: 0, morphs: 0, drains: 0, pinchHolds: 0 };
+const fails = [], took = [], tally = { drops: 0, skipped: 0, morphs: 0, drains: 0, pinchHolds: 0, rescues: 0 };
 const PLAY = 60, STUCK = 2;
 
 function bad(kind, seed, sim, note = '') {
@@ -51,6 +51,7 @@ function playRun(seed) {
   took.push(...sim.morph.took);
   tally.morphs += sim.morph.took.length;
   tally.drains += sim.stats.drains;
+  tally.rescues += sim.morph.rescues;
   tally.pinchHolds += sim.morph.pinches;
 }
 
@@ -74,12 +75,14 @@ function dropRun(seed) {
   if (!ok) { tally.skipped++; return; }
   const v = r() * 1800, a = r() * 2 * Math.PI;
   Object.assign(b, { vx: v * Math.cos(a), vy: v * Math.sin(a), mode: 'field' });
+  if (b.y < Math.max(...tips(m).map((t) => t[1])) + 24) m.closing = false;
   tally.drops++;
   const go = drive(sim, r), start = sim.t;
   while (sim.t < start + 4 || (m.state !== 'rest' && sim.t < start + 34)) {
     go();
     if (check(seed, sim, mem)) break;
   }
+  tally.rescues += sim.morph.rescues;
   tally.pinchHolds += m.pinches;
   took.push(...m.took);
 }

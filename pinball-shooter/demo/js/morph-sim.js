@@ -197,6 +197,7 @@ function tick(sim, mo, dt) {
     mo.closing = false;
     emit(sim, 'morph.move', mo.next);
   }
+  mo.spine.group = mo.g.spine > 0 || mo.g.top >= 1 ? 'S' : 'T';
   const go = mo.state === 'move' ? goals(mo, sim.ball) : { L: mo.g.L, R: mo.g.R, S: mo.g.spine, T: mo.g.top };
   for (const id of ['T', 'L', 'R', 'S']) moveGroup(sim, mo, id, go[id], dt);
   cull(sim);
@@ -232,6 +233,7 @@ export function createMorph(opts = {}) {
   sim.bumpers = FRAME.bumpers;
   sim.morph = mo;
   const targets = buildParts(mo);
+  mo.spine = mo.parts.find((p) => p.id === 'spine');
   for (const p of mo.parts) setPart(p, p.pose, 0);
   sim.movers = { targets, tick: (s, dt) => tick(s, mo, dt) };
   sim.targets.push(...targets);
