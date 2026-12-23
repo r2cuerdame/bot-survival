@@ -1,3 +1,4 @@
+import { say } from './lang.js';
 import * as THREE from 'three';
 import { mat, glow, box, soft, rod, ball, pill, ring, cone, put, group, picture, speckle, grime, rand } from './stuff.js';
 import { clutter } from './clutter.js';
@@ -198,6 +199,9 @@ const SETS = {
   }
 };
 
+const SIGNS = [];
+const letters = (from) => picture(160, 62, (c, a, b) => { const s = say(NAMES[from]); c.fillStyle = '#e4e0d2'; c.fillRect(0, 0, a, b); c.fillStyle = '#23201f'; c.font = '44px Jua'; c.font = `${Math.min(44, 44 * (a - 14) / c.measureText(s).width)}px Jua`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s, a / 2, b / 2 + 2); });
+export const reletter = () => SIGNS.forEach(([sign, from]) => { sign.material.map.dispose(); sign.material.map = letters(from); });
 export const NAMES = { room: '공동 방', hall: '복도', vent: '환풍구', door: '뒷문', kitchen: '주방', laundry: '세탁실', stairs: '계단', storage: '창고', fence: '담장' };
 
 const shade = (who, part) => picture(192, 192, (g) => {
@@ -232,7 +236,7 @@ function pane(scene, id) {
   {
     const frame = mat('#3a3f42', { roughness: 0.6, metalness: 0.4 });
     [[0, h / 2, w + 0.12, 0.07], [0, -h / 2, w + 0.12, 0.07], [-w / 2, 0, 0.07, h], [w / 2, 0, 0.07, h], [0, 0, 0.035, h]].forEach(([x, y, a, b]) => box(g, a, b, 0.07, frame, x, y, 0.02));
-    const sign = put(g, new THREE.PlaneGeometry(0.62, 0.24), new THREE.MeshBasicMaterial({ color: '#8b9088', map: picture(160, 62, (c, a, b) => { c.fillStyle = '#e4e0d2'; c.fillRect(0, 0, a, b); c.fillStyle = '#23201f'; c.font = '44px Jua'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(NAMES[from], a / 2, b / 2 + 2); }) }), 0, (spot.sign || 1) * (h / 2 + 0.2), 0.03); sign.castShadow = false;
+    const sign = put(g, new THREE.PlaneGeometry(0.62, 0.24), new THREE.MeshBasicMaterial({ color: '#8b9088', map: letters(from) }), 0, (spot.sign || 1) * (h / 2 + 0.2), 0.03); sign.castShadow = false; SIGNS.push([sign, from]);
   }
   const size = Math.min(w, h * 1.25);
   const shades = Object.fromEntries(['rabbit', 'raccoon', 'giraffe', 'leopard', 'chameleon'].map((who) => { const m = put(g, new THREE.PlaneGeometry(size, h), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, map: shade(who, PLAN[from].pair.part), depthWrite: false }), 0, 0, 0.008); m.castShadow = false; m.visible = false; return [who, m]; }));

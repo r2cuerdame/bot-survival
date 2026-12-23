@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { mat, glow, box, soft, rod, ball, pill, ring, put, group, picture, speckle, grime, rand } from './stuff.js';
+import { mat, glow, box, soft, rod, ball, pill, ring, put, group, picture, speckle, grime, rand, aside } from './stuff.js';
+import { say } from './lang.js';
 import { makeGuard, poseGuard, makeReach } from './cast.js';
 import { W } from './layout.js';
 import { makeMood } from './mood.js';
@@ -120,20 +121,30 @@ export function makeOffice() {
   const cable = mat('#0f0d11', { roughness: 0.7 });
   for (let i = 0; i < 5; i++) { const x = -1.6 + i * 0.8; put(scene, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(x, 1.2, -0.42), new THREE.Vector3(x + 0.2, -0.6, -0.36), new THREE.Vector3(x - 0.12, -2.4, -0.38)]), 20, 0.028, 6), cable); }
 
-  const wallClock = group(scene, 0, 0, 0), digits = document.createElement('canvas'); digits.width = 310; digits.height = 100;
+  const wallClock = group(scene, 0, 0, 0), digits = document.createElement('canvas'); digits.width = 620; digits.height = 200;
   const face = new THREE.CanvasTexture(digits); face.colorSpace = THREE.SRGBColorSpace; face.anisotropy = 4;
   soft(wallClock, 1, 0.34, 0.08, 0.03, mat('#3d3743', { roughness: 0.55, metalness: 0.2 }), 0, 0, -0.045); soft(wallClock, 0.4, 0.12, 0.42, 0.02, mat('#24212a', { roughness: 0.7 }), 0, 0.09, -0.29);
   const plateGlass = put(wallClock, new THREE.PlaneGeometry(0.94, 0.28), new THREE.MeshBasicMaterial({ map: face, toneMapped: false }), 0, 0, 0); plateGlass.castShadow = false;
   let told = null;
-  function tell(text) {
-    if (told === text) return;
-    told = text; const g = digits.getContext('2d');
-    g.shadowBlur = 0; g.fillStyle = '#120b0c'; g.fillRect(0, 0, 310, 100);
-    g.font = '78px Jua'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = 'rgba(255,120,60,.8)'; g.shadowBlur = 16; g.fillStyle = '#ff9f6b'; if (text) g.fillText(text, 155, 55);
+  function tell(text, next = text, roll = 0) {
+    const key = `${text}${next}${roll}`;
+    if (told === key) return;
+    told = key; const g = digits.getContext('2d');
+    g.setTransform(2, 0, 0, 2, 0, 0); g.shadowBlur = 0; g.fillStyle = '#120b0c'; g.fillRect(0, 0, 310, 100);
+    g.font = '78px Jua'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = 'rgba(255,120,60,.8)'; g.shadowBlur = 16; g.fillStyle = '#ff9f6b'; [...text].forEach((c, i) => { const x = 155 + (i - 2) * 50 + (i < 2 ? -4 : i > 2 ? 4 : 0), same = c === next[i]; if (c !== ' ') g.fillText(c, x, 55 - (same ? 0 : roll * 100)); if (!same) g.fillText(next[i], x, 155 - roll * 100); });
     face.needsUpdate = true;
   }
   tell('');
   const clockGlow = (k) => { plateGlass.material.color.setScalar(k); };
+
+  const sun = new THREE.DirectionalLight('#ffbd80', 0); sun.position.set(3.4, 3.2, 5); scene.add(sun);
+  const sky = new THREE.HemisphereLight('#ffe0ba', '#5a4038', 0); scene.add(sky);
+  const blinds = put(scene, new THREE.PlaneGeometry(4.4, 6.4), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { k: { value: 0 } },
+    vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: 'precision mediump float; varying vec2 v; uniform float k; void main(){ vec2 p=vec2(v.x,v.y-(1.-v.x)*.16+(1.-k)*.12); float s=fract(p.y*15.); float bar=smoothstep(.1,.24,s)*(1.-smoothstep(.72,.86,s)); float win=smoothstep(.06,.12,v.x)*(1.-smoothstep(.88,.94,v.x))*smoothstep(.12,.18,p.y)*(1.-smoothstep(.84,.9,p.y))*(1.-(smoothstep(.485,.495,v.x)-smoothstep(.505,.515,v.x))); gl_FragColor=vec4(vec3(1.,.62,.32)*bar*win*k*.5,1.); }'
+  }), 0, 0.9, -0.47); blinds.castShadow = false; blinds.visible = false;
+  const morning = (k) => { sun.intensity = 1.7 * k; sky.intensity = 1.5 * k; blinds.visible = k > 0.003; blinds.material.uniforms.k.value = k; };
 
   const guard = makeGuard();
   scene.add(guard.root);
@@ -146,6 +157,18 @@ export function makeOffice() {
   }));
   veil.frustumCulled = false; veil.renderOrder = 99; veil.castShadow = false; veil.visible = false;
   function narrow(k, x, y, t) { dial.color.copy(ivory).multiplyScalar(1 - 0.47 * k); const u = veil.material.uniforms; veil.visible = k > 0.005; u.k.value = k; u.at.value.set(x, y); u.tel.value.set((layout.phone.x + layout.phone.w * 0.55) / W * 2 - 1, 1 - (layout.phone.y + layout.phone.h * 0.4) / layout.H * 2); u.ratio.value = 1 / camera.aspect; u.time.value = t; }
+
+  const pad = aside(() => {
+    const root = group(desk, 0, 0.08, 0.36), wide = 0.36, high = 0.27, paper = '#efe5c6', body = mat('#8c2431', { roughness: 0.7 });
+    root.rotation.x = -0.2; soft(root, wide + 0.03, high + 0.03, 0.02, 0.008, body, 0, high / 2 + 0.01, -0.02); const prop = group(root, 0, high, -0.02); prop.rotation.x = 0.62; soft(prop, wide + 0.03, high + 0.02, 0.012, 0.006, body, 0, -high / 2, 0);
+    const sheet = (p, y, z) => { const o = put(p, new THREE.PlaneGeometry(wide, high), new THREE.MeshStandardMaterial({ color: '#b3a88f', roughness: 0.95 }), 0, y, z); o.castShadow = false; return o; };
+    const under = sheet(root, high / 2 + 0.01, -0.006), hinge = group(root, 0, high + 0.01, 0), top = sheet(hinge, -high / 2, 0.004), back = put(hinge, new THREE.PlaneGeometry(wide, high), mat('#d9cda9', { roughness: 0.95 }), 0, -high / 2, 0.002); back.rotation.y = PI; back.castShadow = false;
+    [-0.12, -0.04, 0.04, 0.12].forEach((x) => ring(root, 0.02, 0.004, mat('#9aa1a6', { metalness: 0.7, roughness: 0.3 }), x, high + 0.012, -0.006, 0, PI / 2));
+    const print = (o, n) => { o.material.map?.dispose(); o.material.map = picture(288, 216, (g, w, h) => { g.fillStyle = paper; g.fillRect(0, 0, w, h); g.fillStyle = '#a8323a'; g.fillRect(0, 0, w, 58); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff3dc'; g.font = '38px Jua'; g.fillText(say('근무'), w / 2, 32); g.fillStyle = '#3a2430'; g.font = '142px Jua'; g.fillText(n, w / 2, 142); }); o.material.needsUpdate = true; };
+    return { root, hinge, wide, print, top, under, at: () => new THREE.Vector3(root.position.x, desk.position.y + root.position.y + high * 0.52, root.position.z) };
+  });
+  const date = (n, next) => { pad.print(pad.top, n); pad.print(pad.under, next); flip(0); };
+  const flip = (u) => { pad.hinge.rotation.x = -(PI * 2 - 0.5) * u; };
 
   const frames = [];
   const casing = mat('#4b4853', { roughness: 0.5, metalness: 0.25 }), inner = mat('#121015', { roughness: 0.5 });
@@ -245,7 +268,7 @@ export function makeOffice() {
     reach.root.position.set(camera.position.x + 0.3 - hit * 0.07, camera.position.y - 0.1 - (1 - up) * 0.9 + hit * 0.15, 0.5 - hit * 0.27);
     reach.root.rotation.set(-0.12 - hit * 0.42, 0, 0.36); reach.curl(0.55);
   }
-  const expose = (on) => { flare.visible = on; bites.forEach((o) => { o.visible = on; }); crumbs.forEach((o) => { o.visible = on; }); if (!on) serve(); reach.root.visible = on; veil.visible = on; };
+  const expose = (on) => { flare.visible = on; bites.forEach((o) => { o.visible = on; }); crumbs.forEach((o) => { o.visible = on; }); if (!on) serve(); reach.root.visible = on; veil.visible = on; blinds.visible = on; };
 
-  return { scene, camera, frames, guard, build, aim, turn, narrow, dark, tell, clockGlow, wallClock, mood, touch, fiddle, refill, eaten: () => eaten, deskY, pull, rap, expose, size, seat, sitter, ringing, wash, top, phone };
+  return { scene, camera, frames, guard, build, aim, turn, narrow, dark, tell, clockGlow, morning, date, flip, pad, wallClock, mood, touch, fiddle, refill, eaten: () => eaten, deskY, pull, rap, expose, size, seat, sitter, ringing, wash, top, phone };
 }
