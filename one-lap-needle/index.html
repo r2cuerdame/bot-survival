@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#69c9d6">
+<title>한 바퀴 · 바늘 시점 스케치</title>
+<link rel="icon" href="assets/icon.svg">
+<link rel="preload" href="assets/jua-subset.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Jua;src:url(assets/jua-subset.woff2) format("woff2");font-display:block}
+html,body{margin:0;height:100%;overflow:hidden;background:#69c9d6;overscroll-behavior:none}
+canvas{display:block;width:100vw;height:100dvh;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+nav{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:10px;pointer-events:none}
+button{pointer-events:auto;font-family:Jua,sans-serif;color:#3b1d3f;background:#fff4dc;border:2.5px solid #3b1d3f;border-radius:16px;box-shadow:0 4px 0 #3b1d3f;padding:0;width:92px;height:52px;font-size:22px;line-height:1;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button small{display:block;font-size:13px;margin-top:3px}
+button[aria-pressed=true]{background:#ffc53a;transform:translateY(3px);box-shadow:0 1px 0 #3b1d3f}
+button:focus-visible{outline:3px solid #ff5d45;outline-offset:3px}
+#sound{position:fixed;right:14px;top:calc(14px + env(safe-area-inset-top));width:auto;height:44px;padding:0 14px;font-size:16px;border-radius:22px}
+</style>
+</head>
+<body>
+<canvas id="stage" aria-label="한 바퀴 녹음 화면 스케치"></canvas>
+<button id="sound" aria-pressed="false">소리 켜기</button>
+<nav>
+<button data-view="a" aria-pressed="false">가<small>위에서</small></button>
+<button data-view="b" aria-pressed="false">나<small>비스듬히</small></button>
+<button data-view="c" aria-pressed="false">다<small>낮게</small></button>
+</nav>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
