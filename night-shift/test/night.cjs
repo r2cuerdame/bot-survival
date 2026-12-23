@@ -15,6 +15,7 @@ let browser;
   const send = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts }), down = (x, y) => send('touchStart', [{ x, y }]), up = () => send('touchEnd', []), at = async (x, y) => { await down(x, y); await up(); };
   const mid = (k, i = 0) => p.evaluate(([k, i]) => { const l = window.__p.layout(), f = document.getElementById('frame').getBoundingClientRect(), z = f.width / l.W, r = k === 'mon' ? l.mon[i] : l[k]; return [f.left + (r.x + r.w / 2) * z, f.top + (r.y + (k === 'mon' ? 14 : r.h / 2)) * z]; }, [k, i]);
   const tap = async (k, i) => at(...await mid(k, i)), page = async (s) => { const b = await p.locator(s).boundingBox(); await at(b.x + b.width / 2, b.y + b.height / 2); };
+  const apart = async (a, b) => { const x = await p.locator(a).boundingBox(), y = await p.locator(b).boundingBox(); return x.y + x.height <= y.y && y.y + y.height <= +H; };
   const read = () => p.evaluate(() => { const { shift: s, mode, since } = window.__p.state(); return { mode, since, view: s.view, want: s.want, zoom: s.zoomLeft, lock: s.lock, time: s.time, kicks: s.kicks, wrong: s.wrong, power: s.power, trips: s.trips, lamp: s.lamp, hear: s.hear, used: { ...s.used }, chance: s.chance?.step, places: s.screens.map((x) => x.place), dark: s.cams.map((x, i) => x.dark > 0), gloom: s.cams.map((_, i) => s.gloomy(i)), loud: s.cams.map((_, i) => s.audible(i)), crew: s.crew.map((a) => ({ who: a.who, state: a.state, at: a.at, last: a.last, p: a.p, iced: a.iced, ice: a.ice?.step || '' })) }; });
   const until = async (fn, ms = 6000) => { const t = Date.now(); while (Date.now() - t < ms) { const s = await read(); if (fn(s)) return s; await p.waitForTimeout(25); } return null; };
   const snap = (n) => out && p.screenshot({ path: path.join(out, `${n}-${v}-${W}.png`) });
@@ -22,7 +23,7 @@ let browser;
   await page(`#days [data-mode="${v}"]`); await p.waitForTimeout(200); await page('#go'); ok.call = await phone(); ok.play = !!await until((s) => s.mode === 'play', 5000);
   await p.evaluate(() => { window.__gaps = []; window.__slow = []; let last = 0; const go = (t) => { if (last) { window.__gaps.push(t - last); if (t - last > 50) { const s = window.__p.state(); window.__slow.push(`${s.mode}@${s.shift.time.toFixed(1)}=${Math.round(t - last)}`); } } last = t; requestAnimationFrame(go); }; requestAnimationFrame(go); });
   if (kind === 'lose') {
-    const lost = await until((s) => s.mode === 'out', 80000); ok.lost = !!lost; info.lostAt = lost && +lost.time.toFixed(1); await p.waitForTimeout(1400); await snap('out'); ok.tally = await p.locator('#card table').isVisible(); await page('#again'); const s = await until((q) => q.mode === 'play', 3000); ok.again = !!s && s.time < 2 && s.crew.every((a) => !a.ice) && s.power === 100;
+    const lost = await until((s) => s.mode === 'out', 80000); ok.lost = !!lost; info.lostAt = lost && +lost.time.toFixed(1); await p.waitForTimeout(1400); await snap('out'); ok.tally = await p.locator('#card table').isVisible(); ok.free = await apart('#card', '#again'); await page('#again'); const s = await until((q) => q.mode === 'play', 3000); ok.again = !!s && s.time < 2 && s.crew.every((a) => !a.ice) && s.power === 100;
   } else {
     const skip = new Map(), t0 = Date.now(); let seen = '', since = 0, ears = Date.now() + 9000, s;
     while (Date.now() - t0 < 170000 && !errs.length) {
@@ -45,7 +46,7 @@ let browser;
       await p.waitForTimeout(50);
     }
     const e = await read(); Object.assign(info, { time: +e.time.toFixed(1), kicks: e.kicks, wrong: e.wrong, trips: e.trips, used: e.used }); ok.calm = e.crew.every((a) => !a.ice || e.time >= 89);
-    ok.rang = await phone(); ok.clear = !!await until((q) => q.mode === 'clear', 5000); await p.waitForTimeout(1000); await snap('clear'); ok.tally = await p.locator('#card table').isVisible();
+    ok.rang = await phone(); ok.clear = !!await until((q) => q.mode === 'clear', 5000); await p.waitForTimeout(1000); await snap('clear'); ok.tally = await p.locator('#card table').isVisible(); ok.free = await apart('#card', '#again');
     const save = await p.evaluate((k) => JSON.parse(localStorage.getItem(k) || '{}'), KEY); ok.saved = save.cleared?.[v] === 1 && save.version === v; ok.used = v === 'a' ? !e.used.hear : e.used.lamp > 0 && (v !== 'c' || e.used.hear > 0);
     if (ok.clear) { await page('#leave'); await p.waitForTimeout(700); await snap('done'); ok.stamp = (await p.locator(`#days [data-mode="${v}"] i`).innerText()) === '06:00'; }
   }

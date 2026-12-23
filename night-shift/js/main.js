@@ -683,7 +683,7 @@ function hud() {
   if (mode !== 'play') { show(ui.lamp, false); show(ui.load, false); show(ui.wide, false); show(ui.here, false); }
   show(ui.tip, !!tip, tip);
   if (tip === SEAT_TIP && since - nudge > 7) { save.told.sit = 1; store(); } else if (tip !== SEAT_TIP) nudge = since;
-  ui.tip.style.top = `calc(var(--u)*${mode === 'play' && shift.view === null ? L.tip : L.big.y + L.big.h + 22})`;
+  ui.tip.style.top = `calc(var(--u)*${mode === 'play' && shift.view === null ? (shift.R.hear ? Math.min(L.tip, L.lamp.y - 72) : L.tip) : L.big.y + L.big.h + 22})`;
   show(ui.pow, !!impact && impact.hit && impact.u > 0 && impact.u < 0.5);
   if (mode === 'call') {
     const c = call;
@@ -696,7 +696,7 @@ function hud() {
     show(ui.again, since > 0.8, '다시 근무'); ui.again.style.top = `min(calc(var(--u)*${L.big.y + L.big.h + 34 + 14} + ${ui.card.offsetHeight}px), calc(var(--u)*${L.H - 66}))`;
   } else if (mode === 'clear') {
     ui.card.style.top = `calc(var(--u)*${L.H * 0.3})`;
-    show(ui.again, since > 0.7, level === null && save.day > night ? '다음 근무' : '한 번 더'); ui.again.style.top = `calc(var(--u)*${L.H * 0.3 + 206})`;
+    show(ui.again, since > 0.7, level === null && save.day > night ? '다음 근무' : '한 번 더'); ui.again.style.top = QA ? `calc(var(--u)*${L.H * 0.3 + 14} + ${ui.card.offsetHeight}px)` : `calc(var(--u)*${L.H * 0.3 + 206})`;
   } else { show(ui.card, false); show(ui.again, false); }
   show(ui.leave, !ui.again.hidden); ui.leave.style.top = ui.again.style.top;
   ui.night.style.opacity = mode === 'shift' ? ease(since / 0.26) : mode === 'call' && coming ? 1 - ease(since / 0.5) : 0;
