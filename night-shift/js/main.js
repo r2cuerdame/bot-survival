@@ -602,8 +602,9 @@ function drivePlay(dt) {
     if (shift.hear || shift.frozen(a)) continue;
     if (!['cross', 'back', 'mop'].includes(a.state) || shift.cams[a.at].dark > 0 || clock < (foley[a.who] || 0)) continue;
     if ((a.state !== 'mop' || shift.R.wool) && !(a.leaving && !(a.halt > 0)) && !(a.move && !a.move.jump)) continue;
-    foley[a.who] = clock + (a.who === 'sheep' && !shift.R.wool ? 1.1 : a.state === 'cross' ? 1.35 : 1.4) * (0.92 + Math.random() * 0.16);
-    sound.foley(a.who, panOf(a.at), shift.facing(a.at), CAMS[a.at] === 'vent', muffled());
+    const hush = shift.hush(a.at);
+    foley[a.who] = clock + (hush ? 1.38 : a.who === 'sheep' && !shift.R.wool ? 1.1 : a.state === 'cross' ? 1.35 : 1.4) * (0.92 + Math.random() * 0.16);
+    sound.foley(hush ? 'cloth' : a.who, panOf(a.at), shift.facing(a.at), CAMS[a.at] === 'vent', muffled());
   }
   for (const a of shift.crew) gaze[a.who] = a.at > 0 && (a.state === 'cross' || (shift.gloomy(a.at) && ['back', 'mop'].includes(a.state))) && shift.watched(a.at) ? (gaze[a.who] || 0) + (shift.frozen(a) ? 0 : dt / 2.8) : 0;
   if (j?.kind === 'phone' && j.step === 'talk' && call && !call.told && j.t > 2.3) { call.told = true; sound.murmur(call.clue.length); }

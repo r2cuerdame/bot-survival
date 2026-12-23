@@ -82,10 +82,10 @@ export const nightFor = (n, lamp = true) => (n === TRIAL ? { ...FIVE, ease: { ..
 export const GLOOM = { rooms: [1, 5], from: 12, lead: [0, 3], lag: [5, 8], off: [10, 15], on: [5, 8], warn: 0.8 };
 export const ICE = { hold: 2.5, still: 0.6, rush: 1, speed: 1.3, rest: 14 };
 export const HEAR = { drain: 10, rise: 1.0, step: 0.3 };
-export const WOOL = { night: GLOOM, first: [8, 20], gap: [12, 18], stay: [6.5, 8.5], worth: 7, at: { 1: [1, 3], 5: [2, 4] } };
+export const WOOL = { night: GLOOM, first: [14, 26], gap: [26, 34], early: 0.3, worth: 7, at: { 1: [1, 3], 5: [2, 4] } };
 export const STRONG = { ...LAMP, drain: 20, after: 15, cover: 8, total: 8 };
 export const MODES = { a: {}, b: { lamp: STRONG, gloom: GLOOM, ice: ICE }, c: { lamp: STRONG, gloom: GLOOM, ice: ICE, hear: HEAR } };
-export const choiceFor = (mode) => ({ shift: TRIAL, twice: false, team: ['rabbit', 'raccoon', 'giraffe'], star: null, kinds: [], sheep: true, ease: { jobs: [], dwellFrom: 3.05, dwellTo: 2.75, absorbed: 10, pauses: 1, lamp: LAMP, wool: WOOL, ...MODES[mode] } });
+export const choiceFor = (mode) => ({ shift: TRIAL, twice: false, team: ['rabbit', 'raccoon', 'giraffe'], star: null, kinds: [], sheep: true, ease: { jobs: [], dwellFrom: 3.1, dwellTo: 2.8, absorbed: 10, pauses: 1, lamp: LAMP, wool: WOOL, ...MODES[mode] } });
 const HIDE = { raccoon: spotAt, leopard: seatAt, chameleon: blendAt };
 
 const PATHS = {
@@ -175,6 +175,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
   const fits = (a, p) => R.disguise && a.state === 'cross' && !!HIDE[a.who]?.(CAMS[a.at], p);
   S.lampOn = (p) => S.lamp && S.facing(p);
   S.gloomy = (p) => S.night.some((n) => n.cam === p && S.time >= n.from && S.time < n.to);
+  S.hush = (p) => !!R.wool && !S.lampOn(p) && S.fold.some((n) => n.cam === p && S.time >= n.from && S.time < n.to);
   S.murk = (p) => {
     const n = S.night.find((x) => x.cam === p && S.time >= x.from - R.gloom.warn && S.time < x.to + 0.5);
     if (!n) return 0;
@@ -189,7 +190,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
   S.sheltered = () => S.job?.kind !== 'power' || !R.lamp || (S.dusk < R.lamp.total && (S.dim < R.lamp.cover || !['off', 'turn', 'at'].includes(S.job.step)));
   const mask = (a) => { blip(a.at); S.cams[a.at].crackle = R.blip; };
   const change = (a, to) => { a.flip = { to, t: 0 }; mask(a); emit('guise', { who: a.who, cam: a.at, to, near: S.watched(a.at) }); };
-  const dwell = () => mix(R.dwellFrom, R.dwellTo, pace()) * (0.85 + rnd() * 0.3);
+  const dwell = (r = rnd) => mix(R.dwellFrom, R.dwellTo, pace()) * (0.85 + r() * 0.3);
   const between = () => mix(...R.gap, rnd());
 
   function draft() {
@@ -379,19 +380,26 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
   function fold(a) {
     const cam = a.route[0], n = shade(cam, 4);
     if (!n || S.crew.some((b) => b !== a && b.at === cam)) { a.at = 0; a.route = null; S.chore = 3; set(a, 'idle'); return; }
-    const stops = STOPS[CAMS[cam]].stops.slice(...R.wool.at[cam]);
-    Object.assign(a, { at: cam, from: cam, stops: stops.map(([p]) => ({ p, hold: mix(R.dwellFrom, R.dwellTo, fleece()) })), stage: 0, p: stops[0][0], move: null, leaving: false, halt: 0, stare: 0, ice: null, iced: false, stay: Math.min(n.to - S.time - 0.3, mix(...R.wool.stay, fleece())) });
+    const here = STOPS[CAMS[cam]], [from, to] = R.wool.at[cam], spots = [...here.stops.map(([p]) => p), here.open].slice(from, to + 1);
+    Object.assign(a, { at: cam, from: cam, stops: spots.map((p) => ({ p, hold: dwell(fleece) })), stage: 0, p: spots[0], move: null, leaving: false, halt: 0, stare: 0, big: 0, mask: 0, ice: null, iced: false, bare: false });
     set(a, 'mop'); mask(a);
     emit('enter', { who: 'sheep', cam });
   }
 
   function dust(a, dt) {
     if (R.ice && chill(a, dt)) return;
-    a.stay -= dt;
+    const watched = S.watched(a.at), faced = S.facing(a.at);
+    a.bare ||= !shade(a.at, faced ? 0 : R.wool.early);
+    const dusk = !a.bare;
+    if (watched) a.big += dt;
     if (a.move) { glide(a, dt); return; }
-    a.t += dt;
-    if (a.stay <= 0) { a.from = a.at; leaveTo(a, 'home', 1.4); S.chore = mix(...R.wool.gap, fleece()); }
-    else if (a.stage < a.stops.length - 1 && a.t >= a.stops[a.stage].hold) moveTo(a, a.stops[++a.stage].p);
+    if (watched) a.stare += dt;
+    a.t += dt * (watched && dusk && !bored(a) ? (a.stare < R.still ? 0 : R.slow) : 1);
+    if (dusk || faced) {
+      if (a.t < a.stops[a.stage].hold) return;
+      if (dusk && a.stage < a.stops.length - (faced ? 1 : 2)) { moveTo(a, a.stops[++a.stage].p); return; }
+    }
+    a.from = a.at; leaveTo(a, 'home', 1.4); S.chore = mix(...R.wool.gap, fleece());
   }
 
   function step(a, dt) {

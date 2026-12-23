@@ -48,6 +48,7 @@ export function createSound() {
     rabbit: (t, g, p) => { tone({ t, f: 210, to: 120, d: 0.06, g: 0.3 * g, type: 'triangle', pan: p }); air({ t, f: 1500, to: 800, d: 0.05, g: 0.3 * g, q: 1.4, pan: p }); air({ t: t + 0.12, f: 1300, to: 700, d: 0.05, g: 0.22 * g, q: 1.4, pan: p }); },
     raccoon: (t, g, p) => { air({ t, f: 2100, to: 1200, d: 0.06, g: 0.3 * g, q: 1.6, pan: p }); [0, 0.05].forEach((d, k) => tone({ t: t + 0.08 + d, f: 2500 + k * 420, d: 0.07, g: 0.045 * g, type: 'triangle', pan: p })); },
     giraffe: (t, g, p) => { tone({ t, f: 330, to: 190, d: 0.07, g: 0.34 * g, type: 'triangle', pan: p }); air({ t, f: 1050, d: 0.035, g: 0.5 * g, q: 2.2, pan: p }); tone({ t: t + 0.17, f: 290, to: 170, d: 0.07, g: 0.26 * g, type: 'triangle', pan: p }); },
+    cloth: (t, g, p) => { tone({ t, f: 190, to: 115, d: 0.07, g: 0.28 * g, type: 'triangle', pan: p }); air({ t, f: 1200, to: 620, d: 0.17, a: 0.03, g: 0.3 * g, q: 1.1, pan: p }); },
     sheep: (t, g, p) => { air({ t, f: 900, to: 2300, d: 0.26, a: 0.1, g: 0.22 * g, q: 0.8, pan: p }); }
   };
   const duct = (t, g, p) => [1, 2.76].forEach((m, k) => tone({ t, f: 190 * m, d: 0.16 / (k + 1), g: 0.2 * g / (k + 1), type: 'triangle', pan: p }));

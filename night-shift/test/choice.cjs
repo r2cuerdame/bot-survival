@@ -1,6 +1,6 @@
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
 const pw = require(process.env.PLAYWRIGHT || 'playwright');
-const [W = '390', H = '844', parts = 'title,freeze,edge,hear,swap,misfire,sheep', out = '', url = ''] = process.argv.slice(2), root = path.resolve(__dirname, '../..');
+const [W = '390', H = '844', parts = 'title,freeze,edge,hear,swap,misfire,sheep,tell', out = '', url = ''] = process.argv.slice(2), root = path.resolve(__dirname, '../..');
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 let browser;
 (async () => {
@@ -70,12 +70,23 @@ let browser;
     },
     async sheep() {
       await open('b'); await go(); await meter();
-      const wool = (cam) => p.evaluate(async (cam) => { const { PLAN } = await import(new URL('js/plan.js', location.href)); const s = window.__p.state().shift, id = ['room', 'hall', 'vent', 'door', 'kitchen', 'laundry'][cam], stops = PLAN[id].stops.slice(...s.R.wool.at[cam]).map(([p]) => ({ p, hold: 1e9 })); Object.assign(s.crew.find((a) => a.who === 'sheep'), { state: 'mop', at: cam, stage: 0, stops, p: stops[0].p, t: 3, stay: 1e9, move: null, leaving: false, halt: 0, ice: null, iced: false }); }, cam);
+      const wool = (cam) => p.evaluate(async (cam) => { const { PLAN } = await import(new URL('js/plan.js', location.href)); const s = window.__p.state().shift, id = ['room', 'hall', 'vent', 'door', 'kitchen', 'laundry'][cam], stops = PLAN[id].stops.slice(...s.R.wool.at[cam]).map(([p]) => ({ p, hold: 1e9 })); Object.assign(s.crew.find((a) => a.who === 'sheep'), { state: 'mop', at: cam, stage: 0, stops, p: stops[0].p, t: 3, bare: false, move: null, leaving: false, halt: 0, ice: null, iced: false }); }, cam);
       for (const cam of [1, 5]) {
         await clear(); await wool(cam); await zoom(cam); await p.waitForTimeout(400); await snap(`sheep-dark-${cam}`); const [x, y] = await mid('lamp'); await down(x, y); await until((s) => cat(s, 'sheep').ice === 'hold', 1500); await p.waitForTimeout(450); await snap(`sheep-lit-${cam}`);
         if (cam === 1) ok.sheepTip = (await p.locator('#tip').innerText()) === '양은 그냥 넘기기'; await up(); await away(); const s = await read(); ok[`spared${cam}`] = s.used.spared === (cam === 1 ? 1 : 2) && s.used.pass === 0 && s.wrong === 0; await until((q) => !cat(q, 'sheep').ice, 4000);
       }
       await clear(); await wool(1); await zoom(1); await tap('big'); const w = await until((s) => s.wrong === 1, 1500); ok.sheepKick = w.used.sheep === 1 && w.kicks === 0; info.sheep = await frames(); ok.sheepFrames = out ? true : !info.sheep.over50;
+    },
+    async tell() {
+      const wool = (cam, o) => p.evaluate(async ([cam, o]) => { const { PLAN } = await import(new URL('js/plan.js', location.href)); const s = window.__p.state().shift, id = ['room', 'hall', 'vent', 'door', 'kitchen', 'laundry'][cam], stops = PLAN[id].stops.slice(...s.R.wool.at[cam]).map(([p]) => ({ p, hold: 1e9 })); Object.assign(s.crew.find((a) => a.who === 'sheep'), { state: 'mop', at: cam, stage: 0, stops, p: stops[0].p, t: 3, bare: false, move: null, leaving: false, halt: 0, ice: null, iced: false, ...o }); }, [cam, o]);
+      for (const v of ['b', 'a']) {
+        await open(v); await go(v === 'b' ? 'dark' : 'n5'); await p.evaluate(() => { const s = window.__p.state().shift, { sound } = window.__p, real = sound.foley; s.night.concat(s.fold).forEach((n) => { n.from = Math.min(n.from, s.time); n.to = 1e9; }); window.__steps = []; sound.foley = (...a) => { window.__steps.push(a[0]); real(...a); }; });
+        const heard = async (n, set) => { await clear(); await set(); await p.evaluate(() => { window.__steps = []; }); await p.waitForTimeout(1900); info[n] = [...new Set(await p.evaluate(() => window.__steps))].join(); };
+        const pace = { move: { from: 0.4, to: 0.6, t: 0, dur: 8, jump: false } };
+        for (const who of ['rabbit', 'raccoon', 'giraffe']) await heard(v + who, () => put(1, who, 1, pace));
+        await heard(v + 'sheep', () => wool(1, pace)); await heard(v + 'lit', () => put(4, 'rabbit', 1, pace));
+        ok[v + 'cloth'] = ['rabbit', 'raccoon', 'giraffe', 'sheep'].every((w) => info[v + w] === 'cloth'); ok[v + 'own'] = info[v + 'lit'] === 'rabbit';
+      }
     },
     async swap() {
       await open('c'); await go(); await put(1, 'rabbit', 1); await zoom(1); await tap('half'); const [x, y] = await mid('lamp'); await down(x, y); const s = await until((q) => q.hear, 2500); ok.early = s.view === null; await up(); await p.waitForTimeout(80); ok.earlyOff = !(await read()).hear;
