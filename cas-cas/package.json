@@ -1,1 +1,1 @@
-{ "name": "cas-cas", "private": true, "type": "module", "scripts": { "test": "node test/core.mjs" } }
+{ "name": "cas-cas", "private": true, "type": "module", "scripts": { "test": "node test/core.mjs && node test/motion.mjs && node test/sound.mjs" } }

@@ -4,7 +4,7 @@
 
 | 문서 | 내용 |
 |---|---|
-| `doc/design.md` | 한 줄, 규칙, 화면, 소리, 남은 일 |
+| `doc/design.md` | 한 줄, 규칙, 구조, 화면, 검사, 남은 일 |
 
 - 코드에 주석을 달지 않는다
-- `js/core.js` = 악보와 판정(순수 함수), 검사 = `node test/core.mjs`
+- 화면 문구를 바꾸면 `assets/jua-subset.woff2`(Jua, OFL)도 다시 만든다

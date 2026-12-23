@@ -54,6 +54,12 @@ for (const n of split.filter((x) => !x.len)) { s.press('R', n.t); s.release('R',
 expect(s.held.L !== null, 'right taps dropped the left hold');
 s.release('L', left.end);
 expect(s.phrase(6).good === s.phrase(6).total, `split ${JSON.stringify(s.phrase(6))}`);
+const mash = createJudge();
+for (let t = 0.3, i = 0; t < LENGTH; t += 0.11, i++) { mash.press(i % 2 ? 'L' : 'R', t); mash.release(i % 2 ? 'L' : 'R', t + 0.08); }
+mash.tick(LENGTH + 1);
+const mashed = PHRASES.reduce((a, _, k) => a + mash.rate(k), 0) / PHRASES.length;
+expect(mashed < 0.4, `mashing scores ${mashed.toFixed(2)}`);
+expect(PHRASES.every((_, k) => play(0).rate(k) === 1), 'exact play is not full rate');
 const demo = createJudge();
 demo.press('R', T[0].t);
 expect(demo.log.length === 0 && demo.stray === 0, 'press during the demo was judged');

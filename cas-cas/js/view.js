@@ -87,9 +87,17 @@ export function createView(canvas) {
       const floor = x.createLinearGradient(0, base, 0, H);
       floor.addColorStop(0, '#2b1426'); floor.addColorStop(0.2, '#23101f'); floor.addColorStop(1, '#0e0713');
       x.fillStyle = floor; x.fillRect(0, base, W, H - base);
-      x.strokeStyle = 'rgba(255,170,100,.07)'; x.lineWidth = 1;
-      for (let i = 1; i < 9; i++) { const y = base + (H - base) * (i / 9) ** 1.7; x.beginPath(); x.moveTo(0, y); x.lineTo(W, y); x.stroke(); }
-      for (let i = -8; i <= 8; i++) { x.beginPath(); x.moveTo(W / 2 + i * 26 * u, base); x.lineTo(W / 2 + i * 120 * u, H); x.stroke(); }
+      x.save();
+      x.translate(W / 2, H * 0.735); x.scale(1, 0.4);
+      const m = 186 * u;
+      x.fillStyle = '#12070f'; x.beginPath(); x.arc(0, 16 * u, m * 1.02, 0, 7); x.fill();
+      for (const [k, c] of [[1, '#6b2f35'], [0.93, '#c98a4b'], [0.88, '#54242f'], [0.66, '#1f5a5c'], [0.61, '#54242f'], [0.36, '#b8683c'], [0.31, '#421c2a']]) { x.fillStyle = c; x.beginPath(); x.arc(0, 0, m * k, 0, 7); x.fill(); }
+      x.strokeStyle = 'rgba(12,4,12,.35)'; x.lineWidth = 2 * u;
+      for (let i = 0; i < 48; i++) { const a = (i / 48) * Math.PI * 2; x.beginPath(); x.moveTo(Math.cos(a) * m * 0.31, Math.sin(a) * m * 0.31); x.lineTo(Math.cos(a) * m, Math.sin(a) * m); x.stroke(); }
+      x.fillStyle = '#e0b06a';
+      for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2, q = m * 0.77; x.save(); x.translate(Math.cos(a) * q, Math.sin(a) * q); x.rotate(a); x.beginPath(); x.moveTo(-9 * u, 0); x.lineTo(0, -9 * u); x.lineTo(9 * u, 0); x.lineTo(0, 9 * u); x.fill(); x.restore(); }
+      x.fillStyle = 'rgba(20,8,20,.42)'; x.beginPath(); x.arc(0, 0, m * 1.01, 0, 7); x.fill();
+      x.restore();
     });
   }
 
@@ -97,7 +105,7 @@ export function createView(canvas) {
     W = innerWidth; H = innerHeight; D = Math.min(2, devicePixelRatio || 1);
     canvas.width = Math.round(W * D); canvas.height = Math.round(H * D);
     u = Math.min(W / 390, H / 760);
-    const r = 33 * u, mid = Math.min(96 * u, W * 0.25);
+    const r = 30.5 * u, mid = Math.min(95 * u, W * 0.245);
     G = {
       r, mid, cx: W / 2,
       teachY: H * 0.215, playY: H * 0.665, padY: H - 66 * u, padR: 46 * u,
@@ -113,7 +121,7 @@ export function createView(canvas) {
     g.lineJoin = 'round'; g.lineWidth = size * 0.22; g.strokeStyle = edge; g.strokeText(s, x, y); g.fillStyle = fill; g.fillText(s, x, y); g.globalAlpha = 1;
   };
 
-  function face(x, y, r, look, p, tilt) {
+  function face(x, y, r, look, p, tilt, specs) {
     g.save(); g.translate(x, y); g.rotate(tilt);
     const ex = r * 0.34, ey = -r * 0.1;
     g.lineCap = 'round'; g.lineJoin = 'round';
@@ -132,6 +140,11 @@ export function createView(canvas) {
       if (p.shaking) { g.ellipse(0, r * 0.34, r * 0.2, r * 0.13, 0, 0, 7); g.fill(); }
       else { g.arc(0, r * 0.2, r * 0.17, 0.35, Math.PI - 0.35); g.stroke(); }
     }
+    if (specs) {
+      g.strokeStyle = '#ffd98a'; g.lineWidth = r * 0.075;
+      for (const s of [-1, 1]) { g.beginPath(); g.arc(s * ex * 1.04, ey, r * 0.335, 0, 7); g.stroke(); g.beginPath(); g.moveTo(s * (ex * 1.04 + r * 0.33), ey); g.lineTo(s * r * 0.93, ey - r * 0.1); g.stroke(); }
+      g.beginPath(); g.moveTo(-r * 0.02, ey); g.lineTo(r * 0.02, ey); g.stroke();
+    }
     g.restore();
   }
 
@@ -145,16 +158,16 @@ export function createView(canvas) {
     g.strokeStyle = lit > 0.5 ? '#f7dfae' : '#8d7364'; g.lineWidth = 3.4 * u; g.lineCap = 'round';
     g.beginPath(); g.moveTo(hx, hy); g.quadraticCurveTo((hx + bx) / 2 - Math.sin(a) * slack, (hy + by) / 2 + Math.abs(Math.cos(a)) * slack + slack * 0.3, bx, by); g.stroke();
     const roll = Math.atan2(q.x - p.x, q.y - p.y);
-    const one = (x, y, tilt, lx, ly, squash) => {
+    const one = (x, y, tilt, lx, ly, squash, specs) => {
       g.save(); g.translate(x, y); g.rotate(a); g.scale(1 - squash, 1 + squash * 0.7); g.rotate(-a + tilt);
       stamp(spr, 0, 0);
       if (lit < 1) { g.globalAlpha = 0.56 * (1 - lit); g.fillStyle = '#1b0c22'; g.beginPath(); g.arc(0, 0, r * 1.01, 0, 7); g.fill(); g.globalAlpha = 1; }
       g.restore();
-      face(x, y, r, { x: lx, y: ly }, p, tilt * 0.6);
+      face(x, y, r, { x: lx, y: ly }, p, tilt * 0.6, specs);
     };
     const sq = p.hit < 0.09 ? 0.16 * (1 - p.hit / 0.09) : 0, c = Math.cos(a), n = Math.sin(a);
     one(bx, by, clamp(-roll * 0.35, -0.7, 0.7), -c, -n, sq);
-    one(hx, hy, p.x * 0.3, c, n, sq);
+    one(hx, hy, p.x * 0.3, c, n, sq, who === 't');
     g.lineWidth = 7 * u; g.strokeStyle = who === 't' ? '#8a4a5c' : '#f2c07c'; g.globalAlpha = on;
     g.beginPath(); g.ellipse(hx, hy + r * 0.62, r * 0.86, r * 0.3, 0, 0.12, Math.PI - 0.12); g.stroke(); g.globalAlpha = 1;
     return { x: (hx + bx) / 2, y: (hy + by) / 2 };
@@ -263,7 +276,7 @@ export function createView(canvas) {
     if (f.scene === 'end') {
       const r = f.result;
       text(r.title, G.cx, H * 0.15, 40 * u, '#ffe9b8', 1, '#7d2a22');
-      text(`${r.total}번 중 ${r.good + r.okay}번 맞음`, G.cx, H * 0.15 + 46 * u, 22 * u, '#fff3d2');
+      text(`${r.total}번 중 ${r.good + r.okay}번 맞음${r.stray ? `, 헛손질 ${r.stray}번` : ''}`, G.cx, H * 0.15 + 46 * u, 22 * u, '#fff3d2');
       text(r.line, G.cx, H * 0.15 + 78 * u, 17 * u, '#ffd9a0');
       PHRASES.forEach((p, k) => {
         const x = G.cx + ((k % 4) - 1.5) * 74 * u, y = H * 0.335 + Math.floor(k / 4) * 58 * u, v = f.marks[k] ?? 0, hand = k % 2 ? 'L' : 'R';

@@ -20,13 +20,17 @@ setTimeout(async () => { console.log('PLAY_FAIL time limit'); await browser?.clo
   p.on('pageerror', (e) => errs.push(e.message));
   p.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
   p.on('response', (r) => r.status() >= 400 && errs.push(r.status() + ' ' + r.url()));
+  if (kit) await p.addInitScript(() => {
+    const part = () => ({ connect() {}, disconnect() {}, start() {}, stop() {}, gain: { value: 1, setTargetAtTime() {} }, pan: { value: 0 } });
+    window.AudioContext ??= class { constructor() { this.t = performance.now(); this.sampleRate = 44100; this.state = 'running'; } get currentTime() { return (performance.now() - this.t) / 1000; } resume() { return Promise.resolve(); } suspend() { return Promise.resolve(); } createGain() { return part(); } createStereoPanner() { return part(); } createBufferSource() { return part(); } createBuffer() { return { copyToChannel() {} }; } };
+  });
   await p.goto(url || `http://127.0.0.1:${srv.address().port}/`);
   await p.waitForFunction(() => window.__cas && document.fonts.status === 'loaded');
   await p.waitForTimeout(400);
   const geo = await p.evaluate(() => __cas.view.geo), shot = async (n) => out && p.screenshot({ path: `${out}/${W}x${H}-${mode}-${n}.png` });
   await shot('title');
   const before = await p.evaluate(() => __cas.deck.ctx?.state ?? 'none');
-  if (kit) { await p.touchscreen.tap(geo.cx, geo.buttonY); await p.waitForTimeout(1500); console.log(JSON.stringify({ W, H, kit, scene: await p.evaluate(() => __cas.scene), errs })); await shot('kit'); await browser.close(); process.exit(errs.length ? 1 : 0); }
+  if (kit) { await p.touchscreen.tap(geo.cx, geo.buttonY); await p.waitForTimeout(5400); console.log(JSON.stringify({ W, H, kit, note: 'audio stubbed', scene: await p.evaluate(() => __cas.scene), errs })); await shot('kit'); await browser.close(); process.exit(errs.length ? 1 : 0); }
   const cdp = await c.newCDPSession(p);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: geo.cx, y: geo.buttonY, id: 1 }] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
@@ -61,7 +65,7 @@ setTimeout(async () => { console.log('PLAY_FAIL time limit'); await browser?.clo
       const wait = (t - t0) * 1000 - (performance.now() - w0) - 6;
       if (wait > 0) await new Promise((r) => setTimeout(r, wait));
       if (k === 'touchStart') on.set(h, pt(h)); else on.delete(h);
-      await cdp.send('Input.dispatchTouchEvent', { type: k, touchPoints: k === 'touchStart' ? [...on.values()] : [pt(h)].filter(() => !on.size).slice(1).concat([...on.values()]) });
+      cdp.send('Input.dispatchTouchEvent', { type: k, touchPoints: k === 'touchStart' ? [...on.values()] : [pt(h)] });
     }
   }
   for (const b of shots) { await p.waitForFunction((b) => __cas.songTime() / 0.6 >= b || __cas.scene !== 'play', b); await shot(`b${b}`); }
@@ -73,9 +77,9 @@ setTimeout(async () => { console.log('PLAY_FAIL time limit'); await browser?.clo
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await p.waitForTimeout(700);
   const again = await p.evaluate(() => [__cas.scene, __cas.judge.log.length]);
-  const q = r.result, ok = !errs.length && before === 'none' && again[0] === 'play' && again[1] === 0 && { exact: q.good + q.okay === q.total && (touch || q.good === q.total), late: q.okay === q.total, early: q.okay === q.total, idle: q.miss === q.total, wild: q.open === 0 }[mode];
+  const q = r.result, ok = !errs.length && before === 'none' && again[0] === 'play' && again[1] === 0 && { exact: q.good + q.okay === q.total && (touch || q.good === q.total), late: q.okay === q.total, early: q.okay === q.total, idle: q.miss === q.total, wild: q.open === 0 && q.stray > 40 && q.title === '손이 너무 바쁘다' }[mode];
   console.log(JSON.stringify({ W, H, mode, touch, ...r, again, errs: errs.slice(0, 5) }));
   console.log(ok ? 'PLAY_PASS' : 'PLAY_FAIL');
-  await browser.close();
+  await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 4000))]);
   process.exit(ok ? 0 : 1);
 })().catch(async (e) => { console.log('PLAY_FAIL', e.message.slice(0, 600)); await browser?.close().catch(() => {}); process.exit(1); });

@@ -23,10 +23,10 @@ function begin() {
 
 function finish() {
   judge.tick(1e9);
-  const r = judge.total(), k = (r.good + r.okay) / r.total;
-  const title = r.good === r.total ? '한 치도 안 틀림' : k > 0.94 ? '선생님도 깜짝' : k > 0.75 ? '손이 풀렸다' : k > 0.45 ? '반은 왔다' : '한 번 더';
+  const r = judge.total(), k = PHRASES.reduce((a, _, i) => a + judge.rate(i), 0) / PHRASES.length;
+  const title = r.good === r.total && !judge.stray ? '한 치도 안 틀림' : k > 0.94 ? '선생님도 깜짝' : k > 0.75 ? '손이 풀렸다' : k > 0.5 ? '반은 왔다' : judge.stray > 40 ? '손이 너무 바쁘다' : '한 번 더';
   const split = judge.phrase(6), s = split.good + split.okay;
-  result = { ...r, title, line: s === split.total ? '두 손 따로 놀기 성공' : '어려운 곳은 일곱 번째, 두 손 따로' };
+  result = { ...r, title, stray: judge.stray, line: s === split.total && !judge.strays[6] ? '두 손 따로 놀기 성공' : '어려운 곳은 일곱 번째, 두 손 따로' };
   for (const h of ['L', 'R']) { deck.hush(h); hands[h].clear(); down[h] = null; }
   scene = 'end'; ended = performance.now();
 }
@@ -127,7 +127,7 @@ function frame(now) {
     if (d && !d.grip && t - d.t > GRIP) { d.grip = true; hands[h].grip(t); if (deck.ready) deck.grip(h); }
   }
   const demo = scene === 'play' ? moves : { L: [], R: [] }, say = SAY[turn.phrase];
-  const marks = PHRASES.map((_, k) => { const p = judge.phrase(k); return p.open === p.total || (scene === 'play' && p.open) ? null : (p.good + p.okay) / p.total; });
+  const marks = PHRASES.map((_, k) => { const p = judge.phrase(k); return p.open === p.total || (scene === 'play' && p.open) ? null : judge.rate(k); });
   const inTurn = turn.who === 'teacher' || turn.who === 'player';
   view.draw({
     scene: scene === 'resume' ? 'pause' : scene, beat, turn, light: light(beat), busy, down, marks, result, lanterns: inTurn ? lanterns(turn) : [],

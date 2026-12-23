@@ -49,7 +49,7 @@ export function createJudge(notes = score('player')) {
     log.push(e);
     return e;
   };
-  const judge = { list, held, log, stray: 0 };
+  const judge = { list, held, log, stray: 0, strays: PHRASES.map(() => 0) };
 
   judge.tick = (t) => {
     const out = [];
@@ -75,7 +75,8 @@ export function createJudge(notes = score('player')) {
       if (!best || Math.abs(t - n.t) < Math.abs(t - best.t)) best = n;
     }
     if (!best) {
-      if (turnAt(t / BEAT).who === 'player') judge.stray += 1;
+      const turn = turnAt(t / BEAT);
+      if (turn.who === 'player') { judge.stray += 1; judge.strays[turn.phrase] += 1; }
       return null;
     }
     if (best.len) held[hand] = best;
@@ -95,6 +96,7 @@ export function createJudge(notes = score('player')) {
     const rs = list.filter((n) => n.phrase === k).flatMap((n) => [n.press, n.release]).filter((r) => r !== 'none');
     return { total: rs.length, good: rs.filter((r) => r === 'good').length, okay: rs.filter((r) => r === 'okay').length, miss: rs.filter((r) => r === 'miss').length, open: rs.filter((r) => r === null).length };
   };
+  judge.rate = (k) => { const p = judge.phrase(k); return (p.good + p.okay) / (p.total + judge.strays[k]); };
   judge.total = () => PHRASES.map((_, k) => judge.phrase(k)).reduce((a, b) => Object.fromEntries(Object.keys(a).map((k) => [k, a[k] + b[k]])));
   return judge;
 }
