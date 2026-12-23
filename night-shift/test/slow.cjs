@@ -15,6 +15,7 @@ const stop = setTimeout(async () => { console.log('FAIL timeout', mode, W); awai
   p.on('console', (m) => ['error', 'warning'].includes(m.type()) && errs.push(m.text()));
   p.on('response', (r) => r.status() >= 400 && errs.push(r.status() + ' ' + r.url()));
   await p.addInitScript(() => { window.__nightShiftProbe = (x) => { window.__p = x; }; window.__buzz = 0; Navigator.prototype.vibrate = () => { window.__buzz++; return true; }; });
+  if (process.env.DAY) await p.addInitScript((n) => { if (!localStorage.getItem('nightShiftSlow.save')) localStorage.setItem('nightShiftSlow.save', JSON.stringify({ day: n })); }, +process.env.DAY);
   if (process.env.STAGE) await p.addInitScript((n) => { if (!localStorage.getItem('nightShiftSlow.save')) localStorage.setItem('nightShiftSlow.save', JSON.stringify({ tries: 1, clears: n, stage: n })); }, +process.env.STAGE);
   await p.goto((url || `http://127.0.0.1:${srv.address().port}/night-shift/`) + `?seed=${seed}${mode === 'clear' ? '' : '&qa=1'}`);
   await p.waitForFunction(() => window.__p, null, { timeout: 30000 });
@@ -44,7 +45,7 @@ const stop = setTimeout(async () => { console.log('FAIL timeout', mode, W); awai
       const [x, y] = await spot('big'); await down(x, y); await p.waitForTimeout(700); await up(); await p.waitForTimeout(500); const slip = (await read()).job; const early = slip?.step === 'at' && slip.held < 0.3;
       await down(x, y); await p.waitForTimeout(1300); await shot('power-4-lever'); await until((q) => q.job?.step !== 'at', 3000); await up();
       await until((q) => q.job?.step === 'light', 3000); await p.waitForTimeout(900); await shot('power-5-light'); const t1 = (await read()).time;
-      const q = await until((x) => !x.job, 5000); await p.waitForTimeout(500); await shot('power-6-back'); return !!q && early && Math.abs(t1 - t0) < 0.05;
+      const q = await until((x) => !x.job, 5000); await p.waitForTimeout(500); await shot('power-6-back'); return !!q && early && t1 - t0 > 3;
     },
     async phone() {
       await until((q) => q.job?.kind === 'phone', 8000); await p.waitForTimeout(600); await shot('phone-1-ring');

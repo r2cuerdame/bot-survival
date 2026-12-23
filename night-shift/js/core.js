@@ -67,7 +67,7 @@ export const LAST_DAY = 3;
 export const NIGHTS = {
   1: { team: ['rabbit'], star: 'rabbit', kinds: [], sheep: false, ease: { solo: true, reals: [3, 3], feints: [1, 1], first: 8, lastReal: 50, tail: [72, 76], noise: [1e9, 1e9], jobs: [], dwellFrom: 3.0, dwellTo: 2.8, after: 4.6, pauses: 2 } },
   2: { team: ['rabbit', 'raccoon'], star: 'raccoon', kinds: ['screen'], sheep: false, ease: { solo: true, reals: [4, 4], feints: [2, 2], first: 8, lastReal: 56, tail: [72, 76], jobs: [[24, 32], [54, 62]], dwellFrom: 2.6, dwellTo: 2.3, after: 3.4, pauses: 1 } },
-  3: { team: ['rabbit', 'raccoon'], star: null, kinds: ['phone'], sheep: true, ease: { solo: true, reals: [4, 4], feints: [2, 2], first: 8, lastReal: 58, tail: [72, 76], jobs: [[24, 32], [54, 62]], dwellFrom: 1.6, dwellTo: 1.4, open: 2.9, walkOut: 3.0, absorbed: 12, pauses: 1 } }
+  3: { team: ['rabbit', 'raccoon'], star: null, kinds: ['phone'], sheep: true, ease: { solo: true, reals: [4, 4], feints: [2, 2], first: 8, lastReal: 52, tail: [72, 76], jobs: [[24, 32], [54, 62]], dwellFrom: 1.6, dwellTo: 1.4, open: 2.6, absorbed: 10, pauses: 1 } }
 };
 export const nightFor = (n) => ({ shift: n, twice: false, ...NIGHTS[n] });
 const HIDE = { raccoon: spotAt, leopard: seatAt, chameleon: blendAt };
