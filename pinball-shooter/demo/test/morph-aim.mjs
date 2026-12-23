@@ -1,7 +1,7 @@
 import { step, setInput } from '../js/physics.js';
 import { createMorph, foeAt, foeWay } from '../js/morph-sim.js';
 import { FLIPPER } from '../js/table.js';
-import { RULE } from '../js/morph-game.js';
+import { RULE, WAVES } from '../js/morph-game.js';
 
 const STEP_MS = 10, SPEEDS = [40, 160, 280, 400];
 
@@ -30,13 +30,14 @@ function shot(shape, side, speed, wait) {
   return hit || 'none';
 }
 
-const rows = {}, turned = { same: 0, all: 0 };
+const rows = {}, turned = { same: 0, all: 0, live: 0 };
+const inB = new Set(WAVES.filter((w) => w.shape === 'B').flatMap((w) => w.foes));
 for (const side of ['L', 'R']) for (const v of SPEEDS) for (let ms = 0; ms <= 700; ms += STEP_MS) {
   const a = shot('A', side, v, ms / 1000);
   if (!a) break;
   const b = shot('B', side, v, ms / 1000);
   for (const [shape, id] of [['A', a], ['B', b]]) (rows[id] ??= { A: 0, B: 0 })[shape] += STEP_MS;
-  if (/\d/.test(a)) { turned.all++; if (a === b) turned.same++; }
+  if (/\d/.test(a)) { turned.all++; if (a === b) { turned.same++; if (inB.has(b)) turned.live++; } }
 }
 console.table(Object.fromEntries(Object.entries(rows).sort()));
 console.log(JSON.stringify(turned));
