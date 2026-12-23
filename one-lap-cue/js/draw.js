@@ -23,6 +23,12 @@ export const TALL = 3;
 export const DIP = 0.55;
 export const JUMP = 52;
 export const SLOPE = JUMP * 0.15;
+export const WAKE = 1.6;
+export const BIG = 0.5;
+const SLEEP = '#5b1f5c';
+const MARK = [5.5, 13];
+const NEXT = [10, 24];
+const HOT = ['#f0332b', PAPER];
 
 const DEEP = [[30, '#86404a'], [62, '#6d2f42'], [112, '#7d3a48'], [168, '#914a4c'], [228, '#a85c4c']];
 
@@ -30,6 +36,10 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const back = (x) => {
   const u = clamp(x) - 1;
   return Math.max(0, 1 + 2.7 * u * u * u + 1.7 * u * u);
+};
+const pounce = (x) => {
+  const u = clamp(x);
+  return u < 0.6 ? 1.2 * smooth(u / 0.6) : 1.2 - 0.2 * smooth((u - 0.6) / 0.4);
 };
 const mod = (a, n) => ((a % n) + n) % n;
 
@@ -58,6 +68,14 @@ export function heightAt(h, x) {
   const a = h[mod(i, n)];
   const b = h[mod(i + 1, n)];
   return a + (b - a) * smooth(f) - Math.min(a, b) * DIP * smooth((0.5 - Math.abs(f - 0.5)) / 0.42 - 0.19);
+}
+
+export const swell = (size, sing) => Math.max(1 + sing * 0.22, 1 + size * BIG);
+
+export function fang(size) {
+  const q = clamp(size);
+  const side = [[1, -0.08], [0.72 + q * 0.83, 0.34 + q * 0.24], [0.5, 0.36]];
+  return [...side.map(([x, y]) => [-x, y]), [0, 1.12], ...side.reverse()];
 }
 
 export function createStage(canvas) {
@@ -262,46 +280,83 @@ export function createStage(canvas) {
     g.restore();
   }
 
-  function thorn(k0, scale, sing, hurt, ahead, sink = 0) {
+  function comes(sp, k, n) {
+    const wait = mod(sp.slot - (owner.state.s0 || 0) - k, n);
+    const back = sp.born < k - 1;
+    return { wait: back && wait > n - OFF - 0.05 ? wait - n : wait, back };
+  }
+
+  function awake(sp, k, n) {
+    const { wait, back } = comes(sp, k, n);
+    return !back || wait >= WAKE ? { on: 0, size: 0 } : { on: 1, size: pounce((WAKE - wait) / 0.4) * smooth(wait / 0.3) };
+  }
+
+  function thorn(k0, scale, sing, hurt, wake, sink = 0) {
+    const { on, size } = wake;
     onRim(k0, (-2 - sink * 20) * v.u, (g) => {
-      const s = v.u * 27 * scale * (1 + sing * 0.22);
+      const s = v.u * 27 * scale * swell(size, sing);
       const wdt = s * (0.44 - sing * 0.05);
       g.fillStyle = 'rgba(59,29,63,.22)';
       g.beginPath();
       g.ellipse(s * 0.08, s * 0.05, wdt * 1.25, s * 0.12, 0, 0, TAU);
       g.fill();
-      g.lineWidth = 2.1 * v.u;
       g.lineJoin = 'round';
+      const body = new Path2D();
+      if (on || hurt) {
+        for (const [x, y] of fang(size)) body.lineTo(x * wdt, -y * s);
+      } else {
+        body.moveTo(-wdt, s * 0.08);
+        body.quadraticCurveTo(-wdt * 0.62, -s * 0.45, s * 0.06, -s * 1.12);
+        body.quadraticCurveTo(wdt * 0.72, -s * 0.45, wdt, s * 0.08);
+      }
+      body.closePath();
+      const thick = Math.min(1, size);
+      if (thick > 0.02) {
+        g.strokeStyle = PAPER;
+        g.lineWidth = (2.1 + 6.9 * thick) * v.u;
+        g.stroke(body);
+      }
+      g.lineWidth = (2.1 + 2.5 * thick) * v.u;
       g.strokeStyle = INK;
-      g.fillStyle = hurt ? CORAL : ahead ? '#a2307a' : '#7a2a72';
+      g.stroke(body);
+      g.fillStyle = hurt ? CORAL : on ? HOT[0] : SLEEP;
+      g.fill(body);
+      g.fillStyle = on ? HOT[1] : PINK;
       g.beginPath();
-      g.moveTo(-wdt, s * 0.08);
-      g.quadraticCurveTo(-wdt * 0.62, -s * 0.45, s * 0.06, -s * 1.12);
-      g.quadraticCurveTo(wdt * 0.72, -s * 0.45, wdt, s * 0.08);
+      if (on || hurt) {
+        g.moveTo(-wdt * 0.27, -s * 0.78);
+        g.lineTo(0, -s * 1.08);
+        g.lineTo(wdt * 0.27, -s * 0.78);
+      } else {
+        g.moveTo(-wdt * 0.17, -s * 0.72);
+        g.lineTo(s * 0.06, -s * 1.08);
+        g.lineTo(wdt * 0.36, -s * 0.66);
+      }
       g.closePath();
       g.fill();
-      g.stroke();
-      g.fillStyle = PINK;
+      if (on || hurt) {
+        g.fillStyle = PAPER;
+        for (const q of [-1, 1]) {
+          g.beginPath();
+          g.moveTo(q * s * 0.04, -s * 0.2);
+          g.lineTo(q * s * 0.25, -s * 0.38);
+          g.quadraticCurveTo(q * s * 0.28, -s * 0.12, q * s * 0.04, -s * 0.2);
+          g.fill();
+        }
+      } else {
+        g.strokeStyle = PAPER;
+        g.lineWidth = s * 0.06;
+        g.lineCap = 'round';
+        for (const q of [-0.15, 0.15]) {
+          g.beginPath();
+          g.arc(q * s, -s * 0.36, s * 0.085, 0.2, Math.PI - 0.2);
+          g.stroke();
+        }
+        g.fillStyle = PAPER;
+      }
       g.beginPath();
-      g.moveTo(-wdt * 0.17, -s * 0.72);
-      g.lineTo(s * 0.06, -s * 1.08);
-      g.lineTo(wdt * 0.36, -s * 0.66);
-      g.closePath();
-      g.fill();
-      const e = s * 0.075;
-      g.fillStyle = PAPER;
-      g.beginPath();
-      g.arc(-s * 0.13, -s * 0.36, e * 1.45, 0, TAU);
-      g.arc(s * 0.15, -s * 0.36, e * 1.45, 0, TAU);
-      g.fill();
-      g.fillStyle = INK;
-      g.beginPath();
-      g.arc(-s * 0.12, -s * 0.36, e * 0.85, 0, TAU);
-      g.arc(s * 0.16, -s * 0.36, e * 0.85, 0, TAU);
-      g.fill();
-      g.beginPath();
-      if (sing > 0.08) g.ellipse(s * 0.01, -s * 0.15, s * 0.1, s * (0.05 + sing * 0.12), 0, 0, TAU);
-      else g.ellipse(s * 0.01, -s * 0.17, s * 0.08, s * 0.025, 0, 0, TAU);
+      if (sing > 0.08) g.ellipse(s * 0.01, -s * (on ? 0.06 : 0.15), s * 0.1, s * (0.05 + sing * (on ? 0.05 : 0.12)), 0, 0, TAU);
+      else g.ellipse(s * 0.01, -s * (on ? 0.05 : 0.17), s * 0.08, s * 0.025, 0, 0, TAU);
       g.fill();
       if (sing > 0.15) {
         g.strokeStyle = PAPER;
@@ -457,7 +512,7 @@ export function createStage(canvas) {
     const G = s.game.state;
     const r = Math.min(v.R * 0.36, 40 * v.u);
     const w = r * 0.3;
-    v.heart = Math.min(v.cy, v.H - r - w * 0.5 - 19 * v.u);
+    v.heart = Math.min(v.cy, v.H - r - w * 0.5 - (NEXT[1] + 8) * v.u);
     gauge += ((G.total || 0) - gauge) * Math.min(1, s.dt * 4);
     if (Math.abs((G.total || 0) - gauge) < 0.02) gauge = G.total || 0;
     const full = G.phase === 'done' || gauge >= GOAL;
@@ -485,22 +540,31 @@ export function createStage(canvas) {
       arc(now, got, CORAL, w * (1 + s.kick * 0.25));
     }
     arc(0, now, SUN, w);
-    if (G.phase === 'run' && G.bars > 1) for (const sp of G.spikes.values()) {
-      ctx.save();
-      ctx.rotate(angle(sp.slot + OFF) + v.rot);
-      ctx.translate(0, -r - w * 0.5 - 3 * v.u);
-      ctx.fillStyle = '#b04fa6';
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 1.5 * v.u;
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-5 * v.u, 0);
-      ctx.lineTo(0, -12 * v.u);
-      ctx.lineTo(5 * v.u, 0);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
+    if (G.phase === 'run' && G.bars > 1) {
+      const k = s.game.phaseAt(s.t);
+      const line = [...G.spikes.values()].map((sp) => ({ sp, wait: comes(sp, k, s.game.slots()).wait })).sort((a, b) => b.wait - a.wait);
+      line.forEach(({ sp }, i) => {
+        const next = i === line.length - 1;
+        const [x, y] = next ? NEXT : MARK;
+        ctx.save();
+        ctx.rotate(angle(sp.slot + OFF) + v.rot);
+        ctx.translate(0, -r - w * 0.5 - 3 * v.u);
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-x * v.u, 0);
+        ctx.lineTo(0, -y * v.u);
+        ctx.lineTo(x * v.u, 0);
+        ctx.closePath();
+        ctx.strokeStyle = PAPER;
+        ctx.lineWidth = (next ? 7 : 3.4) * v.u;
+        ctx.stroke();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = (next ? 3.6 : 0) * v.u;
+        if (next) ctx.stroke();
+        ctx.fillStyle = next ? HOT[0] : SLEEP;
+        ctx.fill();
+        ctx.restore();
+      });
     }
     ctx.fillStyle = SUN;
     ctx.strokeStyle = INK;
@@ -793,9 +857,10 @@ export function createStage(canvas) {
     }
 
     sinks = sinks.filter((q) => now - q.t < 0.2);
-    for (const q of sinks) thorn(q.slot + OFF, 1 - (now - q.t) / 0.25, 0, false, false, (now - q.t) / 0.2);
+    for (const q of sinks) thorn(q.slot + OFF, 1 - (now - q.t) / 0.25, 0, false, { on: 1, size: 0 }, (now - q.t) / 0.2);
     if (G.phase === 'run' || G.phase === 'dead') {
       const k = game.phaseAt(t);
+      const still = G.phase === 'dead' ? game.phaseAt(G.deadAt) : k;
       for (const sp of G.spikes.values()) {
         const grow = back((t - sp.at - 0.04) / 0.22);
         if (grow <= 0) continue;
@@ -803,7 +868,7 @@ export function createStage(canvas) {
         const since = (game.slots() - wait) * SLOT;
         const sing = clamp(1 - since / 0.26);
         const shiver = game.crowd(Math.floor(sp.slot / BAR)) >= 6 ? Math.sin(now * 60 + sp.slot * 2) * 0.02 : 0;
-        thorn(sp.slot + OFF + shiver, grow, sing, G.phase === 'dead' && s.hurt === sp.slot, wait < 1.6 && sp.born < k - 1);
+        thorn(sp.slot + OFF + shiver, grow, sing, G.phase === 'dead' && s.hurt === sp.slot, awake(sp, still, game.slots()));
       }
     }
     petals(dt);

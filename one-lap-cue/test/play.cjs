@@ -49,7 +49,7 @@ let browser;
       if (window.__p.mode() === 'play' && view.game === game && s.phase === 'run') {
         const k = game.phaseAt(view.t), n = game.slots();
         L.flow.push([view.t, s.spikes.size, s.cleared, s.bars, s.total, s.stats.falls]);
-        const ringR = Math.min(v.R * 0.36, 40 * v.u) * 1.15 + 15 * v.u;
+        const ringR = Math.min(v.R * 0.36, 40 * v.u) * 1.15 + 31 * v.u;
         L.cut = Math.max(L.cut, (v.heart ?? v.cy) + ringR - v.H);
         for (const m of v.marks) if (m.text.length > 6) {
           L.hint[1]++;
@@ -62,7 +62,7 @@ let browser;
           const at = stage.spot(q.slot + 0.414, 14 * v.u), ahead = (((q.slot - s.s0 - k) % n) + n) % n;
           const inside = at[0] > 6 && at[0] < v.W - 6 && at[1] > 0 && at[1] < v.H;
           const over = Math.abs(((v.pos - q.slot - 0.414 + n * 1.5) % n) - n / 2);
-          const word = v.marks.some((m) => Math.abs(m.x - at[0]) < m.w / 2 + 8 * v.u && Math.abs(m.y - at[1]) < m.h / 2 + 8 * v.u);
+          const word = v.marks.some((m) => Math.abs(m.x - at[0]) < m.w / 2 + (ahead < 1.6 ? 24 : 8) * v.u && Math.abs(m.y - at[1]) < m.h / 2 + (ahead < 1.6 ? 24 : 8) * v.u);
           L.rows.push([view.t, q.slot, q.born, +ahead.toFixed(3), inside ? 1 : 0, +over.toFixed(3), +((foot - v.R - stage.ground(q.slot + 0.414)) / v.u - 28.2).toFixed(2), game.layer(q.slot), s.bars, word ? 1 : 0]);
         }
       }
