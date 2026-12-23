@@ -180,6 +180,7 @@ export function createSound() {
     sneeze: (t) => { air({ t, f: 700, to: 1900, d: 0.38, a: 0.3, g: 0.26, q: 1 }); air({ t: t + 0.4, f: 2600, to: 700, d: 0.24, g: 0.75, q: 0.7 }); tone({ t: t + 0.4, f: 420, to: 240, d: 0.2, g: 0.16, type: 'sawtooth' }); },
     duck: (t) => air({ t, f: 1100, to: 500, d: 0.2, a: 0.03, g: 0.34, q: 1.1 })
   };
+  api.stack = () => { if (!ready()) return; const t = at(); tone({ t, f: 132, to: 84, d: 0.1, g: 0.16, type: 'triangle' }); air({ t, f: 620, to: 380, d: 0.08, g: 0.26, q: 0.9 }); };
   api.prod = (prop, act) => { buzz.pulse([18]); if (!ready()) return; const t = at(); KNOCK[prop]?.(t); REPLY[act]?.(t + 0.26); };
 
   let want = 0, set = 0;

@@ -88,16 +88,16 @@ export const WOOL = { night: GLOOM, first: [14, 26], gap: [26, 34], early: 0.3, 
 export const STRONG = { ...LAMP, drain: 20, after: 15, cover: 8, total: 8 };
 export const MODES = { a: {}, b: { lamp: STRONG, gloom: GLOOM, ice: ICE }, c: { lamp: STRONG, gloom: GLOOM, ice: ICE, hear: HEAR } };
 export const choiceFor = (mode) => ({ shift: TRIAL, twice: false, team: ['rabbit', 'raccoon', 'giraffe'], star: null, kinds: [], sheep: true, ease: { jobs: [], dwellFrom: 3.1, dwellTo: 2.8, absorbed: 10, pauses: 1, lamp: LAMP, wool: WOOL, ...MODES[mode] } });
-export const SENSES = { ear: true, prop: true, stay: true, restack: false, cost: 30, dur: 2, keep: 3, rest: 3, busy: 3, hold: 4, lag: 0.26, out: 2.38, sneeze: 1.76, duck: 1.72, spur: 4, speed: 1.35, early: 2 };
+export const SENSES = { ear: true, prop: true, stay: true, restack: true, cost: 30, dur: 2, keep: 3, rest: 3, busy: 3, hold: 4, lag: 0.26, out: 2.38, sneeze: 1.76, duck: 1.72, spur: 4, speed: 1.35, early: 2, mend: [16, 24], haul: [6, 8], linger: 1.6, after: [1, 4] };
 export const DEEP = { rooms: [1, 5], from: 8, lead: [0, 2], lag: [3, 6], off: [14, 20], on: [4, 6], warn: 0.8 };
 const FLOCK = { ...WOOL, night: DEEP, first: [2, 8], gap: [9, 14] };
 export const KNOCKS = { hall: ['boxes', 'bucket'], laundry: ['basket', 'washer'] };
 export const WATCH = { 1: [0, 1, 3], 2: [0, 1, 2, 3], 3: [0, 1, 2, 3, 5], 4: [0, 1, 2, 3, 4, 5] };
-const QUIET = { ...SENSES, ear: false, prop: false, stay: false };
+const QUIET = { ...SENSES, ear: false, prop: false, stay: false, restack: false };
 const STEPS = {
   1: { team: ['rabbit'], sheep: false, ease: { ways: [[1, 3]], solo: true, feints: [1, 1], lastReal: 56, noise: [1e9, 1e9], dark: 5, dwellFrom: 2.4, dwellTo: 2.2, after: 4.6, pauses: 2, senses: QUIET } },
   2: { team: ['rabbit', 'raccoon'], sheep: false, ease: { ways: [[1, 3], [2]], reals: [5, 5], feints: [3, 3], first: 7, turned: 6, dark: 6, dwellFrom: 2.1, dwellTo: 1.8, pauses: 1, lamp: STRONG, gloom: { ...DEEP, rooms: [1] }, ice: ICE, senses: QUIET } },
-  3: { team: ['rabbit', 'raccoon'], sheep: true, ease: { ways: [[1, 3], [2], [1, 5]], dwellFrom: 2.6, dwellTo: 2.3, absorbed: 10, pauses: 1, lamp: STRONG, wool: FLOCK, gloom: DEEP, ice: ICE, senses: { ...SENSES, prop: false, stay: false } } },
+  3: { team: ['rabbit', 'raccoon'], sheep: true, ease: { ways: [[1, 3], [2], [1, 5]], dwellFrom: 2.6, dwellTo: 2.3, absorbed: 10, pauses: 1, lamp: STRONG, wool: FLOCK, gloom: DEEP, ice: ICE, senses: { ...SENSES, prop: false, stay: false, restack: false } } },
   4: { team: ['rabbit', 'raccoon'], sheep: true, ease: { ways: [[1, 5], [1, 3], [2], [1, 5], [4, 3]], dwellFrom: 2.5, dwellTo: 2.2, absorbed: 10, pauses: 1, lamp: STRONG, wool: FLOCK, gloom: DEEP, ice: ICE, senses: SENSES } }
 };
 export const LAST_STEP = 4;
@@ -134,7 +134,7 @@ export function random(seed) {
 
 export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUNNERS, star = null, ease = {}, twice = true, kinds = null, sheep = true, places = null } = {}) {
   const R = { ...RULES, ...ease, ...rules };
-  const rnd = random(seed), fleece = random(seed ^ 0x2545f491), roll = (who) => (R.wool && who === 'sheep' ? fleece() : rnd());
+  const rnd = random(seed), fleece = random(seed ^ 0x2545f491), hands = random(seed ^ 0x3c6ef372), roll = (who) => (R.wool && who === 'sheep' ? fleece() : rnd());
   const count = monitorsFor(shift);
   const routes = R.ways || PATHS[count];
   const screens = places ? places.map((place) => ({ place, eye: 'A' })) : screensFor(shift, twice);
@@ -152,10 +152,10 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     kicks: 0, wrong: 0, looked: Array(count).fill(0), loss: null, turns: 0, moves: 0, sent: 0, stayed: 0,
     plan: [], chore: 26 + rnd() * 8, noise: mix(...R.noise, rnd()),
     job: null, jobs: [], lit: 99, chance: null, chanced: !R.chance, saved: 0,
-    lamp: false, hear: false, heard: 0, listened: 0, beamed: false, used: { lamp: 0, kick: 0, pass: 0, hear: 0, spared: 0, sheep: 0, scan: 0, prod: 0 }, scan: null, nudge: null, rests: {}, props: R.senses?.stay ? { boxes: 'up' } : null, lift: null, night: [], fold: [], power: 100, spare: 99, tripped: false, trips: 0, burned: 0, dim: 0, dusk: 0,
+    lamp: false, hear: false, heard: 0, listened: 0, beamed: false, used: { lamp: 0, kick: 0, pass: 0, hear: 0, spared: 0, sheep: 0, scan: 0, prod: 0 }, scan: null, nudge: null, rests: {}, props: R.senses?.stay ? { boxes: 'up' } : null, lift: null, mend: null, night: [], fold: [], power: 100, spare: 99, tripped: false, trips: 0, burned: 0, dim: 0, dusk: 0,
     events: [],
     cams: Array.from({ length: count }, () => ({ dark: 0, blip: 0, crackle: 0 })),
-    crew: crew.map((who, i) => ({ who, slot: i, state: 'idle', at: 0, p: 0, t: 0, dur: 0, route: null, leg: 0, last: false, kind: null, turn: -1, rest: 0, act: roll(who) < 0.5 ? 0 : 1, actLeft: 3 + roll(who) * 5, trail: [], stops: [], stage: 0, move: null, leaving: false, stare: 0, guise: false, flip: null, lid: 0, big: 0, mask: 0, shut: false, dimmed: -1, here: 0, chore: {}, ice: null, iced: false, stun: 0, spur: 0 }))
+    crew: crew.map((who, i) => ({ who, slot: i, state: 'idle', at: 0, p: 0, t: 0, dur: 0, route: null, leg: 0, last: false, kind: null, turn: -1, rest: 0, act: roll(who) < 0.5 ? 0 : 1, actLeft: 3 + roll(who) * 5, trail: [], stops: [], stage: 0, move: null, leaving: false, stare: 0, guise: false, flip: null, lid: 0, big: 0, mask: 0, shut: false, dimmed: -1, here: 0, chore: {}, ice: null, iced: false, stun: 0, spur: 0, task: null }))
   };
   const order = kinds || ['screen', 'power', 'phone'].map((k) => [rnd(), k]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   S.jobs = R.jobs.map(([from, to], i) => ({ kind: order[i % order.length], at: mix(from, to, rnd()) }));
@@ -252,7 +252,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
 
   function enter(a) {
     const to = a.route[a.leg];
-    if (S.crew.some((b) => b !== a && b.at === to && (R.wool || b.who !== 'sheep'))) { a.t = a.dur - 0.4; return; }
+    if (S.crew.some((b) => b !== a && !b.task && b.at === to && (R.wool || b.who !== 'sheep'))) { a.t = a.dur - 0.4; return; }
     a.at = to;
     a.last = a.kind === 'real' && a.leg === a.route.length - 1;
     const here = STOPS[CAMS[to]];
@@ -420,7 +420,30 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     a.from = a.at; leaveTo(a, 'home', 1.4); S.chore = mix(...R.wool.gap, fleece());
   }
 
+  const helper = S.crew.find((a) => a.who === 'sheep'), HALL = CAMS.indexOf('hall');
+  function tidy(dt) {
+    const E = R.senses, a = helper, L = S.lift, k = a.task;
+    if (L) {
+      const was = L.t / L.dur; L.t = Math.min(L.dur, L.t + dt);
+      for (const u of [0.338, 0.598, 0.858]) if (was < u && L.t / L.dur >= u) emit('stack', { cam: HALL });
+      if (L.t >= L.dur) { S.lift = null; S.props[L.prop] = 'up'; a.task = { step: 'stay', t: 0 }; }
+    } else if (k?.step === 'stay') {
+      if ((k.t += dt) < E.linger) return;
+      a.task = null; leaveTo(a, 'home', 1.4); S.chore = mix(...E.after, hands());
+    } else if (k) {
+      if ((k.t += dt) < 1.4 || S.nudge) return;
+      if (a.at !== HALL) { a.p = last(STOPS.hall.stops)[0]; a.at = HALL; mask(a); emit('enter', { who: 'sheep', cam: HALL }); }
+      Object.assign(a, { from: HALL, route: [HALL], leg: 0, stops: [{ p: a.p, hold: 0 }], stage: 0, move: null, leaving: false, halt: 0, stare: 0, big: 0, mask: 0, ice: null, iced: false, stun: 0, bare: true });
+      set(a, 'mop'); k.step = 'lift'; S.mend = null;
+      S.props.boxes = 'lifting'; S.lift = { prop: 'boxes', t: 0, dur: mix(...E.haul, hands()) };
+    } else if (S.mend !== null && (S.mend -= dt) <= 0 && !(a.at > HALL && S.facing(a.at))) {
+      if (a.at !== HALL) leaveTo(a, 'gap', 1.4);
+      Object.assign(a, { route: [HALL], leg: 0, move: null, task: { step: 'come', t: 0 } });
+    }
+  }
+
   function step(a, dt) {
+    if (a.task) return;
     const dark = a.at >= 0 && S.cams[a.at].dark > 0;
     if (dark && a.state !== 'kicked' && (S.wrong < R.patience || (a.last && a.state === 'cross' && a.stage >= a.stops.length - 1))) { a.blinded = a.shut = true; a.dimmed = a.at; if (a.ice) chill(a, dt); return; }
     a.rest = Math.max(0, a.rest - dt);
@@ -568,13 +591,14 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     const cam = screens[S.view].place, acts = {}, E = R.senses, state = S.props?.[prop];
     if (state && state !== 'up') { S.nudge = { cam, prop, t: 0, acts }; emit('prod', { cam, prop, acts }); return true; }
     for (const a of S.on(cam)) {
+      if (a.task) continue;
       const act = { cross: 'out', mop: 'sneeze', back: 'duck' }[a.state];
       if (!act) continue;
       acts[a.who] = act; a.stun = E.lag + E[act]; a.ice = null;
       if (act === 'out') { a.guise = false; a.flip = null; }
     }
     S.nudge = { cam, prop, t: 0, acts, ...(state ? { fell: true } : {}) }; S.used.prod++;
-    if (state) S.props[prop] = 'down'; else S.rests[prop] = { t: 0, dur: E.rest };
+    if (state) { S.props[prop] = 'down'; if (E.restack && helper) S.mend = mix(...E.mend, hands()); } else S.rests[prop] = { t: 0, dur: E.rest };
     stirUp(cam);
     emit('prod', { cam, prop, acts });
     return true;
@@ -592,6 +616,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     }
     if (n && (n.t += dt) >= E.hold) S.nudge = null;
     for (const [k, v] of Object.entries(S.rests)) if ((v.t += dt) >= v.dur) delete S.rests[k];
+    if (E.restack && S.props && helper) tidy(dt);
   }
 
   function burn(dt) {
@@ -645,6 +670,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     if (here.some((a) => a.state === 'kicked')) return null;
     const victim = here.find((a) => a.state === 'back') || here.find((a) => a.state === 'mop') || (i === 0 ? here.find((a) => a.state === 'hint') || here[0] : null);
     S.lock = R.kickWrong; S.wrong++; if (victim?.who === 'sheep') S.used.sheep++;
+    if (S.lift && victim === helper) { S.props[S.lift.prop] = 'down'; S.lift = null; helper.task = { step: 'stay', t: 0 }; S.mend = mix(...R.senses.mend, hands()); }
     if (S.beamed) S.used.kick++;
     S.beamed = false;
     S.cams[i].dark = R.dark + R.kickWrong;

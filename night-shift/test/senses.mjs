@@ -35,7 +35,7 @@ const person = (o) => (r) => {
       if (S.scanning()) return;
       if (S.scan?.done && S.scan.cam === null && !S.scan.read) { S.scan.read = true; const rooms = [...new Set(S.scan.hear.map((v) => v.cam))].filter((i) => (skip.get(i) || 0) <= t && r() < G.scan); rumour.push(...rooms.map((c) => [c, t, 1])); if (rooms.length) heard = [rooms[Math.floor(r() * rooms.length)], t, 1]; }
       if (!S.still() || t < shift) return;
-      if (o.topple && !felled && target < 0) target = S.eyes[1][0];
+      if (o.topple && !felled && target < 0 && t > (o.when ?? 0)) target = S.eyes[1][0];
       if (target >= 0) { S.look(target); target = -1; return; }
       const fresh = heard && t - heard[1] < 3.2;
       if (o.sweep && !fresh && t > sweep && S.power > (o.tool === 'mix' ? 50 : 45) && S.scanable()) { S.listenIn(); sweep = t + o.sweep * (0.8 + r() * 0.4); return; }
@@ -48,8 +48,8 @@ const person = (o) => (r) => {
     }
     if (S.zoomLeft > 0 || S.lock > 0) return;
     if (o.topple && !felled) { felled = true; if (S.prod('boxes')) knocked = t; z = null; return; }
-    const cam = S.screens[S.view].place, here = S.on(cam).filter(out), a = here.find((x) => x.state === 'cross') || here[0], dusk = S.gloomy(cam);
-    if (!z) z = { t, lump: r() < G.lump, spot: r() < 1 - G.duped * 0.5, step: '', until: t + G.stay * (0.8 + r() * 0.4), at: null, kick: null, tries: 0 };
+    const cam = S.screens[S.view].place, here = S.on(cam).filter((x) => out(x) && !(x.task && (z?.knows ?? true))), a = here.find((x) => x.state === 'cross') || here[0], dusk = S.gloomy(cam);
+    if (!z) z = { t, lump: r() < G.lump, spot: r() < 1 - G.duped * 0.5, knows: r() < G.scan, step: '', until: t + G.stay * (0.8 + r() * 0.4), at: null, kick: null, tries: 0 };
     const leave = (k = 5) => { if (S.lamp) S.shine(false); skip.set(cam, t + k); S.back(); };
     if (S.scanning()) return;
     if (z.step === 'ear') { if (!S.scan?.done) return; const who = S.scan.hear[0]?.who, right = r() < G.scan; z.step = 'done'; z.kick = right ? !!who && who !== 'sheep' : r() < 0.5; z.at = t + 0.4 * (0.7 + r() * 0.6); if (!z.kick) z.at = t; }
@@ -74,20 +74,20 @@ const blind = (act) => (r) => { const grab = catcher(r); return (S, t) => { if (
 const BOTS = {
   none: person({}), kickLump: person({ guess: 1 }), kickAll: person({ tool: 'kick' }),
   ear: person({ tool: 'ear', sweep: 8 }), prop: person({ tool: 'prop' }), lamp: person({ tool: 'lamp' }), mix: person({ tool: 'mix', sweep: 8 }),
-  propSave: person({ tool: 'prop', save: true }), mixSave: person({ tool: 'mix', sweep: 8, save: true }), propTopple: person({ tool: 'prop', topple: true }), mixTopple: person({ tool: 'mix', sweep: 8, topple: true }), noneTopple: person({ topple: true }),
+  propSave: person({ tool: 'prop', save: true }), mixSave: person({ tool: 'mix', sweep: 8, save: true }), propTopple: person({ tool: 'prop', topple: true }), mixTopple: person({ tool: 'mix', sweep: 8, topple: true }), noneTopple: person({ topple: true }), mixTopple8: person({ tool: 'mix', sweep: 8, topple: true, when: 8 }), mixTopple16: person({ tool: 'mix', sweep: 8, topple: true, when: 16 }), propTopple12: person({ tool: 'prop', topple: true, when: 12 }),
   mash: (() => { let i = 0; return blind((S) => { if (S.view === null) { if (S.still()) S.look(1 + i++ % 5); } else if (S.kick()) S.back(); }); })(),
   prodMash: (() => { let i = 0; return blind((S) => { if (S.view === null) { if (S.still()) S.look([1, 5][i++ % 2]); } else { const cam = S.screens[S.view].place; if (S.nudge?.t > 0.4 && Object.values(S.nudge.acts).includes('out')) S.kick(); else for (const k of KNOCKS[CAMS[cam]] || []) S.prod(k); if (S.stayed > 3) S.back(); } }); })(),
   scanMash: blind((S, t, r) => { if (S.view !== null) { if (S.zoomLeft <= 0 && !S.scanning()) { if (S.on(S.screens[S.view].place).some((a) => a.state === 'cross')) S.kick(); S.back(); } } else if (S.scan?.done && S.scan.hear.length && S.still()) S.look(S.scan.hear[Math.floor(r() * S.scan.hear.length)].cam); else S.listenIn(); }),
   nothing: () => () => {}
 };
 const names = Object.keys(BOTS).filter((k) => !only || only.split(',').includes(k)), L = arrange(WATCH[NIGHT].length);
-const blank = () => ({ n: 0, win: 0, stuck: 0, kicks: 0, wrong: 0, sheep: 0, back: 0, empty: 0, scan: 0, prod: 0, lamp: 0, trips: 0, sent: 0, dimout: 0, loose: 0, wool: 0 });
+const blank = () => ({ n: 0, win: 0, stuck: 0, kicks: 0, wrong: 0, sheep: 0, back: 0, empty: 0, scan: 0, prod: 0, lamp: 0, trips: 0, sent: 0, dimout: 0, loose: 0, wool: 0, lift: 0, drop: 0, both: 0 });
 if (PART) {
   const T = blank(), name = names[0];
   for (let n = PART[0]; n < N; n += PART[1]) {
-    const crew = senseFor(NIGHT, EXTRA), S = createShift({ seed: n * 7919 + 13, cover: L.cover, ...crew, rules: RULE }), act = BOTS[name](random(n + 99));
+    const crew = senseFor(NIGHT, EXTRA), S = createShift({ seed: n * 7919 + Number(process.env.SALT || 13), cover: L.cover, ...crew, rules: RULE }), act = BOTS[name](random(n + 99));
     let t = 0;
-    while (!S.over && t < 400) { act(S, t); S.update(DT); t += DT; for (const e of S.take()) { if (e.type === 'wrong') { if (e.why === 'back') T.back++; if (e.why === 'mop') T.sheep++; if (e.why === 'empty') T.empty++; } if (e.type === 'loose') T.loose++; if (e.type === 'enter' && e.who === 'sheep') T.wool++; } }
+    let up = null; while (!S.over && t < 400) { act(S, t); S.update(DT); if (S.lift && S.lift !== up) { T.lift++; if (S.on(1).some((a) => a.who !== 'sheep')) T.both++; } if (up && !S.lift && S.props.boxes === 'down') T.drop++; up = S.lift; t += DT; for (const e of S.take()) { if (e.type === 'wrong') { if (e.why === 'back') T.back++; if (e.why === 'mop') T.sheep++; if (e.why === 'empty') T.empty++; } if (e.type === 'loose') T.loose++; if (e.type === 'enter' && e.who === 'sheep') T.wool++; } }
     T.n++; if (!S.over) T.stuck++; if (S.over === 'clear') T.win++; else if (S.out && S.gloomy(S.out.at)) T.dimout++;
     T.kicks += S.kicks; T.wrong += S.wrong; T.scan += S.used.scan; T.prod += S.used.prod; T.lamp += S.used.lamp; T.trips += S.trips; T.sent += S.sent;
   }
@@ -96,7 +96,7 @@ if (PART) {
 const file = fileURLToPath(import.meta.url), W = Math.max(4, Math.floor(cpus().length * 0.6)), split = Math.max(1, Math.ceil(W / names.length) * 2), queue = names.flatMap((k) => Array.from({ length: split }, (_, i) => [k, i])), got = Object.fromEntries(names.map((k) => [k, blank()]));
 const one = ([k, i]) => new Promise((ok, no) => { const c = spawn(process.execPath, [file, String(N), k], { env: { ...process.env, PART: `${i}/${split}` } }); let s = ''; c.stdout.on('data', (d) => { s += d; }); c.stderr.pipe(process.stderr); c.on('close', (code) => { if (code) return no(new Error(`${k} ${code}`)); const r = JSON.parse(s); for (const q in r) got[k][q] += r[q]; ok(); }); });
 await Promise.all(Array.from({ length: W }, async () => { while (queue.length) await one(queue.shift()); }));
-const table = Object.fromEntries(names.map((k) => { const g = got[k], p = (x) => +(x / g.n).toFixed(2); return [k, { win: +(100 * g.win / g.n).toFixed(1), stuck: g.stuck, sent: p(g.sent), kicks: p(g.kicks), wrong: p(g.wrong), sheep: p(g.sheep), back: p(g.back), empty: p(g.empty), scan: p(g.scan), prod: p(g.prod), lamp: p(g.lamp), trips: p(g.trips), loose: p(g.loose), wool: p(g.wool), dimout: +(100 * g.dimout / g.n).toFixed(1) }]; }));
+const table = Object.fromEntries(names.map((k) => { const g = got[k], p = (x) => +(x / g.n).toFixed(2); return [k, { win: +(100 * g.win / g.n).toFixed(1), stuck: g.stuck, sent: p(g.sent), kicks: p(g.kicks), wrong: p(g.wrong), sheep: p(g.sheep), back: p(g.back), empty: p(g.empty), scan: p(g.scan), prod: p(g.prod), lamp: p(g.lamp), trips: p(g.trips), loose: p(g.loose), wool: p(g.wool), lift: p(g.lift), drop: p(g.drop), both: p(g.both), dimout: +(100 * g.dimout / g.n).toFixed(1) }]; }));
 if (process.env.TERSE) console.log(process.env.TERSE, names.map((k) => `${k} ${table[k].win} (w${table[k].wrong} s${table[k].sheep} b${table[k].back} l${table[k].loose})`).join(' | ')); else console.table(table);
 if (!only) {
   const w = (k) => table[k].win, best = Math.max(w('ear'), w('prop'), w('lamp')), base = Math.max(w('none'), w('kickLump'));

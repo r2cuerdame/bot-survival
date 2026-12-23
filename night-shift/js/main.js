@@ -342,6 +342,7 @@ function handle(e) {
   else if (e.type === 'unscan') sound.unscan();
   else if (e.type === 'heard') { sound.unscan(); if (!save.tried.ear) { save.tried.ear = 1; store(); } }
   else if (e.type === 'prod') { sound.prod(e.prop, Object.values(e.acts)[0]); if (!save.tried.prop) { save.tried.prop = 1; store(); } }
+  else if (e.type === 'stack') { if (shift.watched(e.cam)) sound.stack(); }
   else if (e.type === 'hear') { sound.ear(true); heard = []; }
   else if (e.type === 'deaf') { sound.ear(false); if (!save.told.ear && shift.listened > 1.5) { save.told.ear = 1; store(); } }
   else if (e.type === 'flicker') sound.tick(panOf(e.cam) * (shift.facing(e.cam) ? 0 : 1));
