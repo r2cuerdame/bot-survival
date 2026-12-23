@@ -1,7 +1,9 @@
 import { emit, mountSet } from './physics.js';
 import { SETS, PLAY_SETS } from './sets.js';
 import { createTurntable, startTurntable, tickTurntable } from './turntable.js';
-import { createHand, startHand, tickHand, handOff } from './clock-hand.js';
+import { createHand, startHand, tickHand, handOff, LOFT_DIAL } from './clock-hand.js';
+import { createDolls, startDolls, tickDolls, dollsCleared, dollsOff } from './dolls.js';
+import { foldFloor } from './tower.js';
 import { createTransition, startTransition, tickTransition } from './transition.js';
 import { createBoss, startBoss, tickBoss, bossTargetsOff, KINDS } from './boss.js';
 
@@ -17,6 +19,8 @@ const CENTERS = [
   { start: startTurntable, tick: tickTurntable, cleared: (tt) => !tt.turning && tt.cards.every((c) => c.down) },
   { start: startHand, tick: tickHand, cleared: (hd) => hd.done && hd.z <= 0 },
 ];
+CENTERS.push(CENTERS[1]);
+const isTower = (st) => !!SETS[st.set].tower;
 
 export function applySet(sim, n) {
   const st = sim.stage, layout = SETS[n];
@@ -80,11 +84,13 @@ export function attachStage(sim, set = 0) {
     pc.target = tg;
     sim.targets.push(tg);
   }
-  st.tables = [createTurntable(sim, st), createHand(sim, st)];
-  st.bosses = KINDS.map((kind) => createBoss(sim, st, kind));
+  st.tables = [createTurntable(sim, st), createHand(sim, st), createHand(sim, st, LOFT_DIAL)];
+  st.bosses = [...KINDS, KINDS[1]].map((kind) => createBoss(sim, st, kind));
+  st.dolls = createDolls(sim, st);
   st.trans = createTransition();
   sim.listeners.push((e) => {
     if (e.ev === 'rollover.01.pass' && st.state === 'S0') startWave1(sim);
+    if (e.ev === 'lift.throw' && st.state === 'S2' && isTower(st)) st.loft = true;
     if (e.ev.endsWith('.hit') && e.jn) st.score += e.ev.startsWith('bumper') ? 100 : e.ev.startsWith('sling') ? 30 : 0;
   });
   sim.tickers.push(tickStage);
@@ -95,6 +101,7 @@ export function attachStage(sim, set = 0) {
 function startWave1(sim) {
   const st = sim.stage;
   st.state = 'S1';
+  if (isTower(st)) return startDolls(sim, st.dolls);
   for (const sh of st.shutters) {
     sh.down = false;
     sh.want = 1;
@@ -104,6 +111,10 @@ function startWave1(sim) {
 function startWave2(sim) {
   const st = sim.stage;
   st.state = 'S2';
+  if (isTower(st)) {
+    st.loft = false;
+    return CENTERS[st.set].start(sim, st.table);
+  }
   for (const pc of st.pistons) {
     pc.hp = 3;
     pc.broken = false;
@@ -114,6 +125,7 @@ function startWave2(sim) {
 
 function startWave3(sim) {
   sim.stage.state = 'S3';
+  if (isTower(sim.stage) && sim.stage.table.want) return;
   CENTERS[sim.stage.set].start(sim, sim.stage.table);
 }
 
@@ -121,6 +133,7 @@ function startBossWave(sim) {
   const st = sim.stage;
   st.state = 'S4';
   st.gauge = 1;
+  if (isTower(st)) foldFloor(sim, true);
   startBoss(sim, st.boss);
 }
 
@@ -139,6 +152,8 @@ export function jumpTo(sim, state, phase = 1) {
     o.target.solid = false;
   }
   handOff(st.tables[1]);
+  handOff(st.tables[2]);
+  dollsOff(st.dolls);
   for (const bo of st.bosses) {
     bossTargetsOff(bo);
     bo.mode = 'off';
@@ -214,7 +229,11 @@ function tickStage(sim, dt) {
     if (prev < 1 && sh.z === 1) sh.lockAt = sim.t;
   }
   tickPistons(sim, dt);
-  if (st.state === 'S1' && st.shutters.every((s) => s.down)) {
+  tickDolls(sim, st.dolls, dt);
+  const tower = isTower(st);
+  if (tower) sim.movers.car.aim = st.state === 'S4' ? 0 : st.table.level;
+  if (st.state === 'S1' && (tower ? dollsCleared(st.dolls) : st.shutters.every((s) => s.down))) {
+    dollsOff(st.dolls);
     st.state = 'S1>S2';
     st.gauge = 1 / 3;
     st.waveClears++;
@@ -223,7 +242,11 @@ function tickStage(sim, dt) {
     st.drumAt = sim.t;
     emit(sim, 'drum.advance', 'D1', { to: st.drum + 1 });
   }
-  if (st.state === 'S2' && st.pistons.every((p) => p.broken)) {
+  if (st.state === 'S2' && tower && st.loft) {
+    st.waveClears++;
+    startWave3(sim);
+  }
+  if (st.state === 'S2' && !tower && st.pistons.every((p) => p.broken)) {
     st.state = 'S2>S3';
     st.gauge = 2 / 3;
     st.waveClears++;

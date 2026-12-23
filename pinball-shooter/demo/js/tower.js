@@ -18,12 +18,12 @@ export const TOWER = {
   wheel: { x: 248, y: 514, hub: 25, tip: 46, teeth: 6, tick: 0.55, turn: 0.09 },
 };
 
-const CAR = { up: TOWER.floor.L[1] - 3, down: TOWER.shaft.doorBottom, tilt: 6, speed: 230, slow: 160, wait: 0.12, stay: 0.8 };
+const CAR = { up: TOWER.floor.L[1] - 3, down: TOWER.shaft.doorBottom, tilt: 6, speed: 230, slow: 160, wait: 0.12, stay: 0.8, throws: [[430, -383], [1000, -400], [300, -550], [400, -400], [430, -383]] };
 const FOLD = { speed: 0.8, wedge: 0.75 };
 
 function buildCar() {
   const S = TOWER.shaft;
-  const car = { y: CAR.down, v: 0, mode: 'down', since: 0, inside: false };
+  const car = { y: CAR.down, v: 0, mode: 'down', since: 0, inside: false, aim: 0 };
   car.target = { id: 'EL1', poly: [], e: 0.05, f: 0.02, solid: true, svy: 0 };
   car.place = () => {
     const lean = CAR.tilt * Math.max(-1, Math.min(1, (CAR.down - 60 - car.y) / 40));
@@ -68,7 +68,13 @@ function tickCar(sim, car, dt) {
       v = 0;
       car.mode = 'top';
       car.since = sim.t;
-      emit(sim, 'lift.arrive', 'EL1');
+      const aboard = live && b.x < S.x1 && b.y > car.y - 40 && b.y < car.y + CAR.tilt;
+      emit(sim, 'lift.arrive', 'EL1', { ball: aboard });
+      if (aboard) {
+        const [vx, vy] = CAR.throws[car.aim];
+        Object.assign(b, { vx, vy });
+        emit(sim, 'lift.throw', 'EL1');
+      }
     }
   } else if (car.mode === 'top') {
     const waiting = live && b.x - b.r < S.x1 + 4 && b.y < TOWER.floor.L[1] + 4;

@@ -87,6 +87,7 @@ export const SETS = [
     shutters: shutters([[150, 400], [270, 390], [370, 400]]),
     pistons: pistons([[170, 420], [350, 430]]),
     movers: buildTower,
+    tower: true,
   },
 ];
 
