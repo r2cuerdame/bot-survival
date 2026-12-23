@@ -9,8 +9,9 @@ const LANG = (navigator.language || 'en').startsWith('ko') ? 'ko' : 'en';
 const FONT = '"Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
 
 const canvas = document.getElementById('board');
-const sim = createSim();
-attachStage(sim);
+const first = new URLSearchParams(location.search).get('stage') === '2' ? 1 : 0;
+const sim = createSim({ set: first });
+attachStage(sim, first);
 const audio = createAudio(sim);
 audio.prepare();
 const render = createRenderer(canvas);
@@ -179,7 +180,7 @@ function ring(g, x, y, r) {
 }
 
 function drawIntro(g) {
-  if (sim.stats.launches || sim.ball.mode !== 'lane' || !render.art.sets[1] || !render.art.common) return;
+  if (sim.stats.launches || sim.ball.mode !== 'lane' || !render.art.sets[first + 1] || !render.art.common) return;
   const dpr = view.scale / view.css;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const k = Math.max(0.8, Math.min(1.25, view.css / 0.72));
@@ -248,7 +249,7 @@ function drawControls(g) {
   g.font = `600 13px ${FONT}`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText(hintFor(sim, LANG, true), view.cw * 0.5, top + 38);
+  g.fillText(hintFor(sim, LANG, true), view.cw * 0.5, top + 38, view.cw - 20);
   g.fillStyle = '#2A0808';
   g.fillRect(view.cw * 0.5 - 40, view.ch - 8, 80, 5);
   if (sim.stage) {

@@ -1,6 +1,7 @@
 import { emit } from './physics.js';
 
 export const DIAL = { id: 'T2', x: 270, y: 230, r: 118, hub: 28, len: 120, marks: 101 };
+export const LOFT_DIAL = { ...DIAL, y: 165, r: 92, hub: 24, len: 90, tail: true, most: 1 };
 export const HOURS = 4;
 export const HAND_SHAPE = [[-14, 0], [-17, 96], [-5, 120], [5, 120], [17, 96], [14, 0]];
 const HOUR = Math.PI / HOURS;
@@ -12,13 +13,17 @@ const SWING = 7;
 const SINK = 1.6;
 const RETURN = 1;
 const RETURN_WAIT = 0.25;
+const REST = 0.5;
 
-export function createHand(sim, st) {
+export function createHand(sim, st, dial = DIAL) {
   const hd = {
-    phi: 0, w: 0, side: 0, level: 0, z: 0, want: 0, down: false, done: false, hitAt: -9, loadAt: -9, slipAt: -9, doneAt: -9, loaded: false,
-    spin: { x: DIAL.x, y: DIAL.y, w: 0 },
+    dial,
+    phi: 0, w: 0, side: 0, level: 0, z: 0, want: 0, down: false, done: false, hitAt: -9, loadAt: -9, restAt: -9, restFrom: 0, slipAt: -9, doneAt: -9, loaded: false,
+    spin: { x: dial.x, y: dial.y, w: 0 },
   };
-  hd.hub = { id: 'T2.hub', x: DIAL.x, y: DIAL.y, cr: DIAL.hub, e: 0.45, solid: false };
+  hd.shape = HAND_SHAPE.map(([u, v]) => [u, (v * dial.len) / DIAL.len]);
+  if (dial.tail) hd.shape = [...hd.shape.slice(2, 4), [9, 0], [5, -dial.len], [-5, -dial.len], [-9, 0]].map(([u, v]) => [u, v]);
+  hd.hub = { id: 'T2.hub', x: hd.dial.x, y: hd.dial.y, cr: hd.dial.hub, e: 0.45, solid: false };
   hd.arm = {
     id: 'T2.hand', poly: [], e: 0.45, solid: false, spin: hd.spin,
     onTouch(s, c, jn) { touch(s, st, hd, c, jn); },
@@ -30,17 +35,19 @@ export function createHand(sim, st) {
 
 function place(hd) {
   const s = Math.sin(hd.phi), c = Math.cos(hd.phi);
-  hd.arm.poly = HAND_SHAPE.map(([u, v]) => [DIAL.x + u * c + v * s, DIAL.y - u * s + v * c]).reverse();
+  hd.arm.poly = hd.shape.map(([u, v]) => [hd.dial.x + u * c + v * s, hd.dial.y - u * s + v * c]).reverse();
   hd.spin.w = -hd.w;
 }
 
 function touch(sim, st, hd, c, jn) {
   if (hd.done || hd.z < 0.9) return;
   const b = sim.ball, s = Math.sin(hd.phi), k = Math.cos(hd.phi);
-  const push = -(c.nx * k - c.ny * s);
-  const lever = Math.min(1, Math.max(0, ((b.x - DIAL.x) * s + (b.y - DIAL.y) * k) / DIAL.len));
+  const along = ((b.x - hd.dial.x) * s + (b.y - hd.dial.y) * k) / hd.dial.len;
+  const back = hd.dial.tail && along < 0;
+  const push = (back ? 1 : -1) * (c.nx * k - c.ny * s);
+  const lever = Math.min(1, Math.max(0, back ? -along : along));
   const dir = Math.sign(push);
-  if (hd.side && dir !== hd.side) {
+  if ((hd.side || hd.dial.tail) && dir !== (hd.side || 1)) {
     if (sim.t - hd.loadAt > 0.4 && jn > 60) {
       hd.slipAt = sim.t;
       emit(sim, 'hand.load', 'T2', { jn: +jn.toFixed(1) });
@@ -50,7 +57,11 @@ function touch(sim, st, hd, c, jn) {
     return;
   }
   const force = jn * Math.abs(push) * lever;
-  const step = PUSH.filter((v) => force >= v).length;
+  if (sim.t - hd.restAt > 0.1) hd.restFrom = sim.t;
+  hd.restAt = sim.t;
+  const rested = sim.t - hd.restFrom > REST ? 1 : 0;
+  if (rested) hd.restFrom = sim.t;
+  const step = Math.min(hd.dial.most || PUSH.length, Math.max(rested, PUSH.filter((v) => force >= v).length));
   if (!step || sim.t - hd.hitAt < HIT_GAP) return;
   hd.hitAt = sim.t;
   hd.loaded = false;
@@ -73,20 +84,20 @@ export function handOff(hd) {
   hd.hub.solid = hd.arm.solid = false;
 }
 
-function ballOnDial(sim) {
+function ballOnDial(sim, hd) {
   const b = sim.ball;
-  return b.mode !== 'drained' && Math.hypot(b.x - DIAL.x, b.y - DIAL.y) < DIAL.len + b.r + 6;
+  return b.mode !== 'drained' && Math.hypot(b.x - hd.dial.x, b.y - hd.dial.y) < hd.dial.len + b.r + 6;
 }
 
 export function tickHand(sim, hd, dt) {
   if (hd.want > hd.z) {
-    if (hd.z > 0 || !ballOnDial(sim)) {
+    if (hd.z > 0 || !ballOnDial(sim, hd)) {
       if (hd.z === 0) emit(sim, 'hand.rise', 'T2');
       hd.z = Math.min(1, hd.z + dt / RISE);
     }
   } else if (hd.want < hd.z) hd.z = Math.max(0, hd.z - dt / DROP);
   hd.hub.solid = hd.arm.solid = hd.z > 0 && !hd.done;
-  if (hd.loaded && !ballOnDial(sim)) {
+  if (hd.loaded && !ballOnDial(sim, hd)) {
     hd.loaded = false;
     hd.loadAt = sim.t;
   }

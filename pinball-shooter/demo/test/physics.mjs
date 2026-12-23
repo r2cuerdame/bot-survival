@@ -4,6 +4,7 @@ import { SCOOP } from '../js/transition.js';
 import { STEP, MAX_SPEED, FLIPPER, W, H, BALL_R } from '../js/table.js';
 
 const SET = +(process.env.SET || 0);
+const [FLIP_PART, FLIP_PARTS] = (process.env.FLIP_PART || '0/1').split('/').map(Number);
 const fails = [];
 const counts = { runs: 0, steps: 0 };
 
@@ -20,7 +21,7 @@ function monitor(sim, st, label) {
   if (sim.stage && sim.events.at(-1)?.ev === 'transitionLoss') return fail('transitionLoss', sim, label);
   if (![b.x, b.y, b.vx, b.vy].every(Number.isFinite)) return fail('nan', sim, label);
   if (b.x < 0 || b.x > W || b.y < -10) return fail('out', sim, label);
-  const pen = Math.max(penetration(b, sim.bumpers), targetPenetration(sim, b));
+  const pen = Math.max(penetration(sim, b), targetPenetration(sim, b));
   if (pen > 0.5) return fail('tunnel', sim, label, `pen ${pen.toFixed(2)}`);
   for (const f of Object.values(sim.flippers)) {
     const p = flipperPose(f);
@@ -102,6 +103,7 @@ function placeOnFlipper(sim, side, ratio, speed) {
 const hitStats = { runs: 0, upward: 0, reachedStage: 0, scoop: 0 };
 for (const side of (process.env.SKIP_FLIP ? [] : process.env.FLIP_SIDE ? [process.env.FLIP_SIDE] : ['L', 'R'])) {
   for (let ri = 0; ri < 31; ri++) {
+    if (ri % FLIP_PARTS !== FLIP_PART) continue;
     const ratio = 0.1 + (0.9 * ri) / 30;
     for (let vi = 0; vi < 7; vi++) {
       const speed = vi * 100;
@@ -191,7 +193,7 @@ for (const [name, state, phase] of [['S1', 'S1'], ['S2', 'S2'], ['S3', 'S3'], ['
       for (let k = 0; k < 50; k++) {
         b.x = 60 + r() * 420;
         b.y = r() < 0.5 ? 60 + r() * 100 : 380 + r() * 60;
-        if (targetPenetration(s, b) <= 0 && penetration(b, s.bumpers) <= 0 && Math.hypot(b.x - 270, b.y - 268) < 230) break;
+        if (targetPenetration(s, b) <= 0 && penetration(s, b) <= 0 && Math.hypot(b.x - 270, b.y - 268) < 230) break;
       }
       const a = Math.atan2(230 - b.y, 270 + (r() - 0.5) * 180 - b.x);
       const v = r() * 1600;

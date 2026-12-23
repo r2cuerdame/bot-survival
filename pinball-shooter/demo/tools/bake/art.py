@@ -108,5 +108,35 @@ def label(name, t, w, h, bg, fg, size, sub=None):
     im.save(f'{OUT}/{name}.png')
 
 
+def tower():
+    base, deep, glow, cream, gold, rose = (44, 26, 78), (25, 14, 48), (78, 48, 126), (238, 226, 196), (226, 158, 52), (176, 84, 118)
+    im = Image.new('RGB', (W * K, H * K), base)
+    d = ImageDraw.Draw(im)
+    P = lambda pts: [(x * K, y * K) for x, y in pts]
+    D = T['LOFT_DIAL']
+    cx, cy = D['x'], D['y']
+    for i in range(32):
+        a0, a1 = (i - 0.25) / 32 * math.tau, (i + 0.25) / 32 * math.tau
+        d.polygon(P([(cx, cy), (cx + math.cos(a0) * 1100, cy + math.sin(a0) * 1100), (cx + math.cos(a1) * 1100, cy + math.sin(a1) * 1100)]), fill=deep)
+    for r, w, c in ((D['r'] + 16, 3, gold), (D['r'] + 24, 1.4, cream)):
+        d.ellipse([(cx - r) * K, (cy - r) * K, (cx + r) * K, (cy + r) * K], outline=c, width=int(w * K))
+    d.polygon(P([(22, 640), (120, 612), (270, 604), (420, 612), (494, 640), (494, 870), (22, 870)]), fill=deep)
+    for i in range(5):
+        a = math.radians(8 + i * 17)
+        x, y = 66 + 130 * math.cos(a), 598 - 88 * math.sin(a)
+        dx, dy = -130 * math.sin(a), -88 * math.cos(a)
+        n = math.hypot(dx, dy)
+        u, v = (dx / n, dy / n), (-dy / n, dx / n)
+        q = lambda f, s: (x + u[0] * f + v[0] * s, y + u[1] * f + v[1] * s)
+        d.polygon(P([q(9, 0), q(-3, 11), q(-10, 11), q(1, 0), q(-10, -11), q(-3, -11)]), fill=gold if i % 2 else cream)
+    f = lambda s: ImageFont.truetype(FONT, int(s * K))
+    d.text((270 * K, 768 * K), 'CLOCK TOWER', font=f(30), fill=cream, anchor='mm')
+    d.text((270 * K, 795 * K), 'No.2', font=f(18), fill=gold, anchor='mm')
+    d.text((270 * K, 836 * K), 'RAISE THE HOUR', font=f(13), fill=gold, anchor='mm')
+    for y in (742, 813):
+        d.rectangle([196 * K, y * K, 344 * K, (y + 2) * K], fill=rose)
+    im.filter(ImageFilter.GaussianBlur(0.8)).save(f'{OUT}/art2.png')
+
+
 make(1)
-make(2)
+tower()

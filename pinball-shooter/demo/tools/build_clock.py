@@ -54,6 +54,24 @@ def door_shut():
     return R.mix([(0, R.squeak(V, 900, 560, 0.13, 0.22)), (0.13, R.thump(V, 80, 0.3, 0.06, 1)), (0.13, R.modal(V, 290, 0.35, 0.11, 0.5)), (0.13, R.modal(V, 980, 0.25, 0.07, 0.7)), (0.13, R.burst(V, 0.08, 900, 4500, 0.02, 0.6)), (0.21, R.click(V, 0.7)), (0.21, R.modal(V, 1300, 0.08, 0.025, 0.45))])
 
 
+def floor_fold():
+    parts = [(0, R.click(V, 1)), (0, R.thump(V, 90, 0.25, 0.05, 0.9)), (0, R.modal(V, 1150, 0.25, 0.07, 0.7))]
+    t, k = 0.09, 0
+    while t < 1.86:
+        a = 0.75 + 0.25 * t / 1.86
+        parts += [(t, R.modal(V, (1720, 2050)[k % 2], 0.12, 0.028, a)), (t, R.click(V, 0.8 * a)), (t, R.thump(V, 130, 0.08, 0.018, 0.4 * a))]
+        t += 0.155 - 0.05 * t / 1.86
+        k += 1
+    return R.mix(parts + [(0.1, R.squeak(V, 640, 400, 0.8, 0.16)), (1.0, R.squeak(V, 720, 430, 0.85, 0.2))], 1.95)
+
+
+def lift_down():
+    parts = [(0, R.click(V, 0.9)), (0, R.modal(V, 1500, 0.12, 0.03, 0.5))]
+    for i in range(14):
+        parts += [(0.1 + i * 0.123, R.modal(V, (2350, 2700)[i % 2], 0.06, 0.014, 0.8)), (0.1 + i * 0.123, R.click(V, 0.6))]
+    return R.mix(parts, 1.82)
+
+
 ITEMS = {
     "hand.rise": (hand_rise, 1.4),
     "hand.hit": (hand_hit, 1.6),
@@ -65,6 +83,8 @@ ITEMS = {
     "chime.swat": (swat, 1.6),
     "chime.open": (door_open, 1.3),
     "chime.shut": (door_shut, 1.4),
+    "floor.fold": (floor_fold, 1.3),
+    "lift.down": (lift_down, 1.0),
 }
 parts, index, t = [], {}, 0.5
 for name, (fn, g) in ITEMS.items():

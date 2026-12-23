@@ -1,7 +1,7 @@
 import { emit } from './physics.js';
+import { PLUNGER } from './table.js';
 
 export const SCOOP = { id: 'KS', x: 60, y: 640, r: 13 };
-export const WALL = { x0: 50, x1: 490, y0: 40, y1: 440 };
 const CATCH_WAIT = 20;
 const CLOSE_TIME = 1;
 const SWAP_TIME = 1.5;
@@ -24,8 +24,24 @@ function setMode(sim, tr, mode) {
   tr.since = sim.t;
 }
 
+function onLift(sim) {
+  const car = sim.movers && sim.movers.car, b = sim.ball;
+  return !!car && car.hold && car.inside && car.mode === 'board' && Math.hypot(b.vx, b.vy) < 40;
+}
+
+function onPlunger(b) {
+  return b.mode === 'lane' && b.y > PLUNGER.rest - 12 && Math.abs(b.vy) < 40;
+}
+
 function tryCatch(sim, tr) {
   const b = sim.ball;
+  if (b.mode === 'field' && onLift(sim)) {
+    Object.assign(b, { mode: 'held', vx: 0, vy: 0 });
+    tr.caught = true;
+    tr.catchAt = sim.t;
+    emit(sim, 'scoop.catch', 'EL1');
+    return true;
+  }
   if (b.mode === 'field' && Math.hypot(b.x - SCOOP.x, b.y - SCOOP.y) < SCOOP.r) {
     Object.assign(b, { mode: 'held', x: SCOOP.x, y: SCOOP.y, vx: 0, vy: 0 });
     tr.caught = true;
@@ -33,7 +49,7 @@ function tryCatch(sim, tr) {
     emit(sim, 'scoop.catch', 'KS');
     return true;
   }
-  if (b.mode === 'drained' || b.mode === 'lane') {
+  if (b.mode === 'drained' || onPlunger(b)) {
     tr.empty = true;
     return true;
   }
@@ -61,6 +77,7 @@ export function tickTransition(sim, tr, swapSet) {
       setMode(sim, tr, 'swap');
       emit(sim, 'wall.shutter.latch', 'W1');
       swapSet();
+      if (tr.caught) Object.assign(sim.ball, { x: SCOOP.x, y: SCOOP.y });
     }
   } else if (tr.mode === 'swap' && age >= SWAP_TIME && !tr.hold) {
     tr.latched = false;

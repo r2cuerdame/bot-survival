@@ -1,10 +1,5 @@
-import {
-  W, H, BALL_R, GRAVITY, STEP, MAX_SPEED, ARCH, LANE, FLIPPER, E, FRICTION, KICK,
-  LAYOUTS, RO1, DRAIN, PLUNGER, GATE, staticSegments,
-} from './table.js';
-
-const SEGS = staticSegments();
-const RO1_ANG = Math.atan2(RO1.y - ARCH.cy, RO1.x - ARCH.cx);
+import { H, BALL_R, GRAVITY, STEP, MAX_SPEED, LANE, FLIPPER, E, FRICTION, KICK, DRAIN, PLUNGER } from './table.js';
+import { SETS } from './sets.js';
 
 export function createSim(opts = {}) {
   const sim = {
@@ -20,7 +15,6 @@ export function createSim(opts = {}) {
     respawnAt: 0,
     holdBall: false,
     stats: { launches: 0, drains: 0 },
-    bumpers: LAYOUTS[opts.set || 0].bumpers,
     bumperFlash: [0, 0, 0],
     bumperJn: [0, 0, 0],
     slingFlash: { SL: 0, SR: 0 },
@@ -28,9 +22,20 @@ export function createSim(opts = {}) {
     targets: [],
     tickers: [],
     listeners: [],
+    movers: null,
   };
+  mountSet(sim, opts.set || 0);
   spawnBall(sim);
   return sim;
+}
+
+export function mountSet(sim, n) {
+  const set = SETS[n];
+  if (sim.movers) sim.targets = sim.targets.filter((t) => !sim.movers.targets.includes(t));
+  sim.set = set;
+  sim.bumpers = set.bumpers;
+  sim.movers = set.movers ? set.movers(sim) : null;
+  if (sim.movers) sim.targets.push(...sim.movers.targets);
 }
 
 export function spawnBall(sim) {
@@ -148,9 +153,12 @@ function railContact(sim, jn, x, y) {
   emit(sim, 'rail.hit', 'WALL', { jn: +jn.toFixed(1), x: +x.toFixed(1), y: +y.toFixed(1) });
 }
 
+const PERCH = 20;
+const perched = (b, corner) => corner && Math.hypot(b.vx, b.vy) < PERCH;
+
 function collideStatic(sim, b) {
-  for (const s of SEGS) {
-    const [cx, cy] = closest(b.x, b.y, s.ax, s.ay, s.bx, s.by);
+  for (const s of sim.set.segments) {
+    const [cx, cy, at] = closest(b.x, b.y, s.ax, s.ay, s.bx, s.by);
     const n = pushFrom(b, cx, cy, b.r, -(s.by - s.ay), s.bx - s.ax);
     if (!n) continue;
     if (s.kind === 'sling') {
@@ -160,9 +168,10 @@ function collideStatic(sim, b) {
         sim.slingFlash[id] = sim.t;
         emit(sim, `sling.${id === 'SL' ? 'L' : 'R'}.hit`, id, { jn: +jn.toFixed(1), x: +cx.toFixed(1), y: +cy.toFixed(1) });
       }
-    } else railContact(sim, resolve(b, n[0], n[1], { e: s.e, f: s.f }), cx, cy);
+    } else railContact(sim, resolve(b, n[0], n[1], { e: s.e, f: perched(b, at === 0 || at === 1) ? 0 : s.f }), cx, cy);
   }
-  if (b.y < ARCH.cy) {
+  const ARCH = sim.set.arch;
+  if (ARCH && b.y < ARCH.cy) {
     const dx = b.x - ARCH.cx, dy = b.y - ARCH.cy;
     const d = Math.hypot(dx, dy);
     const lim = ARCH.r - b.r;
@@ -176,12 +185,12 @@ function collideStatic(sim, b) {
 }
 
 function collideGate(sim, b) {
-  const g = GATE;
+  const g = sim.set.gate, laneTop = sim.set.laneTop;
   const ex = g.b[0] - g.a[0], ey = g.b[1] - g.a[1];
   const l = Math.hypot(ex, ey);
   const nx = ey / l, ny = -ex / l;
   const side = (b.x - g.a[0]) * nx + (b.y - g.a[1]) * ny;
-  if (b.x > LANE.inner - 2 && b.y < LANE.top - 2 && !b.gatePassed && b.mode === 'field') {
+  if (b.x > LANE.inner - 2 && b.y < laneTop - 2 && !b.gatePassed && b.mode === 'field') {
     b.gatePassed = true;
     sim.gateAt = sim.t;
     emit(sim, 'gate.lane.pass', 'GT');
@@ -244,12 +253,12 @@ export function targetContact(tg, b) {
     const nx = (by - ay) / l, ny = -(bx - ax) / l;
     const side = (b.x - ax) * nx + (b.y - ay) * ny;
     if (!face || side > face.side) face = { side, nx, ny };
-    const [cx, cy] = closest(b.x, b.y, ax, ay, bx, by);
+    const [cx, cy, at] = closest(b.x, b.y, ax, ay, bx, by);
     const d = Math.hypot(b.x - cx, b.y - cy);
-    if (!near || d < near.d) near = { d, cx, cy };
+    if (!near || d < near.d) near = { d, cx, cy, corner: at === 0 || at === 1 };
   }
   if (face.side <= 1e-6) return { depth: b.r - face.side, nx: face.nx, ny: face.ny };
-  return { depth: b.r - near.d, nx: (b.x - near.cx) / near.d, ny: (b.y - near.cy) / near.d };
+  return { depth: b.r - near.d, nx: (b.x - near.cx) / near.d, ny: (b.y - near.cy) / near.d, corner: near.corner };
 }
 
 function collideTargets(sim, b) {
@@ -260,26 +269,37 @@ function collideTargets(sim, b) {
     b.x += c.nx * c.depth;
     b.y += c.ny * c.depth;
     const vIn = Math.hypot(b.vx, b.vy);
-    let svx = tg.svx || 0, svy = 0;
+    let svx = tg.svx || 0, svy = tg.svy || 0;
     if (tg.spin) {
       svx = -tg.spin.w * (b.y - c.ny * b.r - tg.spin.y);
       svy = tg.spin.w * (b.x - c.nx * b.r - tg.spin.x);
     }
-    const jn = resolve(b, c.nx, c.ny, { e: tg.e ?? 0.45, f: 0.05, svx, svy, kick: tg.kick });
+    const jn = resolve(b, c.nx, c.ny, { e: tg.e ?? 0.45, f: perched(b, c.corner) ? 0 : tg.f ?? 0.05, svx, svy, kick: tg.kick });
     if (tg.onTouch) tg.onTouch(sim, c, jn);
     if (jn > 30 && tg.onHit) tg.onHit(sim, jn, vIn);
   }
 }
 
+function passRollover(sim, b) {
+  b.roPassed = true;
+  sim.roFlash = sim.t;
+  emit(sim, 'rollover.01.pass', 'RO1');
+}
+
 function checkRollover(sim, b) {
+  const { arc, line } = sim.set.rollover;
+  if (line) {
+    const prev = b.linePrev;
+    b.linePrev = b.x;
+    if (prev >= line.x && b.x < line.x && b.y > line.y0 && b.y < line.y1) passRollover(sim, b);
+    return;
+  }
+  const ARCH = sim.set.arch;
+  const RO1_ANG = Math.atan2(arc.y - ARCH.cy, arc.x - ARCH.cx);
   const dx = b.x - ARCH.cx, dy = b.y - ARCH.cy;
   if (dy >= 0 || Math.hypot(dx, dy) < 180) { b.angPrev = null; return; }
   const ang = Math.atan2(dy, dx);
-  if (b.angPrev !== null && b.angPrev > RO1_ANG && ang <= RO1_ANG) {
-    b.roPassed = true;
-    sim.roFlash = sim.t;
-    emit(sim, 'rollover.01.pass', 'RO1');
-  }
+  if (b.angPrev !== null && b.angPrev > RO1_ANG && ang <= RO1_ANG) passRollover(sim, b);
   b.angPrev = ang;
 }
 
@@ -298,8 +318,8 @@ function stepBall(sim, b, dt) {
     b.vx *= MAX_SPEED / sp;
     b.vy *= MAX_SPEED / sp;
   }
-  if (b.mode === 'lane' && b.y < LANE.top - 20) b.mode = 'field';
-  if (b.mode === 'field' && b.x > LANE.inner + b.r && b.y > LANE.top + 20) b.mode = 'lane';
+  if (b.mode === 'lane' && b.y < sim.set.laneTop - 20) b.mode = 'field';
+  if (b.mode === 'field' && b.x > LANE.inner + b.r && b.y > sim.set.laneTop + 20) b.mode = 'lane';
   checkRollover(sim, b);
   if (b.y > H + 30) {
     b.mode = 'drained';
@@ -314,6 +334,7 @@ export function step(sim, dt = STEP) {
   for (const f of Object.values(sim.flippers)) updateFlipper(f, dt);
   const pl = sim.plunger;
   if (pl.held) pl.pull = Math.min(1, pl.pull + dt);
+  if (sim.movers) sim.movers.tick(sim, dt);
   const b = sim.ball;
   if (b.mode === 'drained') {
     if (!sim.holdBall && sim.t >= sim.respawnAt) spawnBall(sim);
@@ -326,14 +347,14 @@ export function advance(sim, seconds) {
   for (let i = 0; i < n; i++) step(sim);
 }
 
-export function penetration(b, bumpers = LAYOUTS[0].bumpers) {
+export function penetration(sim, b) {
   let worst = 0;
-  for (const s of SEGS) {
+  for (const s of sim.set.segments) {
     const [cx, cy] = closest(b.x, b.y, s.ax, s.ay, s.bx, s.by);
     const d = Math.hypot(b.x - cx, b.y - cy);
     worst = Math.max(worst, b.r - d);
   }
-  for (const bp of bumpers) worst = Math.max(worst, bp.r + b.r - Math.hypot(b.x - bp.x, b.y - bp.y));
+  for (const bp of sim.bumpers) worst = Math.max(worst, bp.r + b.r - Math.hypot(b.x - bp.x, b.y - bp.y));
   return worst;
 }
 
@@ -343,5 +364,4 @@ export function targetPenetration(sim, b) {
   return worst;
 }
 
-export const SEGMENTS = SEGS;
 export { DRAIN };

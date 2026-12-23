@@ -1,5 +1,6 @@
 import { soundsFor, matFor } from './sound-map.js';
 import { createBgm } from './bgm.js';
+import { bossPips } from './boss.js';
 
 const MASTER = 0.95;
 const BGM = 0.36;
@@ -233,7 +234,7 @@ export function createAudio(sim) {
       play({ name: 'knock', x: 100 + Math.random() * 340, s: Math.min(1, 0.1 + 0.45 * gv) }, mat);
     }
     if (fighting && t >= dieselAt) {
-      const rate = 6 + (10 - bo.hp) * 0.6;
+      const rate = 6 + (10 - bossPips(bo)) * 0.6;
       dieselAt = Math.max(t, dieselAt) + 1 / rate;
       const o = c.createOscillator(), g = c.createGain();
       const f = mat === 'B' ? 36 : 60;

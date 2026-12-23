@@ -1,10 +1,14 @@
-import { SLINGS, FLIPPER, GATE, PLUNGER, GAUGE, RO1, ARCH, LANE } from './table.js';
+import { FLIPPER, PLUNGER, ARCH, LANE } from './table.js';
+import { SLINGS, RO1 } from './sets.js';
 import { TABLE } from './turntable.js';
-import { BOSS, COVER_HW, CORE_R } from './boss.js';
+import { BOSS, COVER_HW, CORE_R, bossPips } from './boss.js';
 import { sprite, frameOf, SHEETS } from './art.js';
 import { lamp, gearSpin, lift } from './render-kit.js';
 import { puff } from './render-steam.js';
 import { createClock } from './render-clock.js';
+import { createTowerParts } from './render-tower.js';
+import { TOWER } from './tower.js';
+import { LOOK } from './look.js';
 
 const TAU = Math.PI * 2;
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
@@ -15,7 +19,8 @@ export function createParts(g, art) {
   const C = SHEETS.common;
   const put = (name, x, y, s) => sprite(g, set.sheet, F, name, x, y, s);
   const com = (name, x, y, s) => sprite(g, art.common.sheet, C, name, x, y, s);
-  const clock = createClock(g, put);
+  const tower = createTowerParts(g, put, (name, x, y, rot) => gearSpin(g, set.sheet, F[name], x, y, 1, rot));
+  const clock = createClock(g, put, tower);
   const cog = (x, y, r, rot) => gearSpin(g, set.sheet, F.gear, x, y, r / 16, rot);
   const spin = (name, x, y, rot) => {
     g.save();
@@ -87,7 +92,7 @@ export function createParts(g, art) {
     const x = BOSS.x, y = 194 - lift(30);
     const hurt = t - bo.hitAt < 0.16;
     const dx = ball.x - x, dy = ball.y - y, d = Math.hypot(dx, dy) || 1;
-    const angry = bo.hp <= 5;
+    const angry = bossPips(bo) <= 5;
     for (const s of [-1, 1]) {
       const ex = x + s * 15 + (dx / d) * 5, ey = y + 0.5 + (dy / d) * 2.4;
       g.fillStyle = angry ? '#6A0E06' : '#54290A';
@@ -116,7 +121,7 @@ export function createParts(g, art) {
     if (bo.mode === 'off' || bo.mode === 'vent' || bo.z <= 0) return;
     const { x, y } = BOSS;
     const recoil = clamp01(1 - (t - bo.hitAt) / 0.18);
-    const idle = Math.sin(t * (40 + (10 - bo.hp) * 6)) * (0.3 + (10 - bo.hp) * 0.05);
+    const idle = Math.sin(t * (40 + (10 - bossPips(bo)) * 6)) * (0.3 + (10 - bossPips(bo)) * 0.05);
     const m = bo.mode === 'morph' ? clamp01((t - bo.since - 0.2) / 0.35) : 0;
     g.save();
     if (bo.z < 1) {
@@ -127,7 +132,7 @@ export function createParts(g, art) {
       g.globalAlpha = Math.min(1, bo.z * 5);
     }
     g.translate(idle, -recoil * Math.min(4, 1 + bo.hitJn / 250));
-    const spinRate = t * (1 + (10 - bo.hp) * 0.4);
+    const spinRate = t * (1 + (10 - bossPips(bo)) * 0.4);
     if (bo.phase === 1) {
       const drop = (fn) => {
         for (const f of bo.forks) {
@@ -216,6 +221,8 @@ export function createParts(g, art) {
       set = next;
       F = SHEETS[next.n];
     },
+    under: tower.under,
+    over: tower.over,
     targets(st, t) {
       for (const sh of st.shutters) rising('target', sh, t, st.state === 'S1');
       for (const pc of st.pistons) piston(pc, t, st.state === 'S2');
@@ -237,7 +244,7 @@ export function createParts(g, art) {
       sim.bumpers.forEach((bp, i) => bumper(bp, sim.bumperFlash[i] ? t - sim.bumperFlash[i] : 9, sim.bumperJn[i]));
     },
     gate(sim, t) {
-      com(`gate${frameOf(sim.gateAt ? Math.max(0, 1 - (t - sim.gateAt) / 0.27) : 0, 6)}`, GATE.b[0], GATE.b[1]);
+      (set.n === 1 ? com : put)(`gate${frameOf(sim.gateAt ? Math.max(0, 1 - (t - sim.gateAt) / 0.27) : 0, 6)}`, LOOK[set.n].gate[0], LOOK[set.n].gate[1]);
     },
     plunger(pull) {
       com(`plunger${frameOf(pull, 9)}`, LANE.x, LANE.floor);
@@ -264,11 +271,12 @@ export function createParts(g, art) {
       g.fill();
     },
     rollover(k) {
+      if (set.n === 2) return lamp(g, TOWER.mouth.line.x + 13, 628, 5, k);
       const a = Math.atan2(RO1.y - ARCH.cy, RO1.x - ARCH.cx);
       lamp(g, ARCH.cx + Math.cos(a) * 197, ARCH.cy + Math.sin(a) * 197, 5, k);
     },
     needle(value, t) {
-      const x = GAUGE.x, y = GAUGE.y + 1.6;
+      const { gauge } = LOOK[set.n], x = gauge.x, y = gauge.y + 1.6;
       const a = -Math.PI / 2 + ((-120 + value * 240 + Math.sin(t * 31) * 0.6) / 180) * Math.PI;
       g.lineCap = 'round';
       for (const [dx, dy, col] of [[1.4, 1.8, 'rgba(0,0,0,0.35)'], [0, 0, '#C5200F']]) {
