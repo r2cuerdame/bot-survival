@@ -13,11 +13,12 @@ const SWING = 7;
 const SINK = 1.6;
 const RETURN = 1;
 const RETURN_WAIT = 0.25;
+const REST = 0.5;
 
 export function createHand(sim, st, dial = DIAL) {
   const hd = {
     dial,
-    phi: 0, w: 0, side: 0, level: 0, z: 0, want: 0, down: false, done: false, hitAt: -9, loadAt: -9, slipAt: -9, doneAt: -9, loaded: false,
+    phi: 0, w: 0, side: 0, level: 0, z: 0, want: 0, down: false, done: false, hitAt: -9, loadAt: -9, restAt: -9, restFrom: 0, slipAt: -9, doneAt: -9, loaded: false,
     spin: { x: dial.x, y: dial.y, w: 0 },
   };
   hd.shape = HAND_SHAPE.map(([u, v]) => [u, (v * dial.len) / DIAL.len]);
@@ -56,7 +57,11 @@ function touch(sim, st, hd, c, jn) {
     return;
   }
   const force = jn * Math.abs(push) * lever;
-  const step = Math.min(hd.dial.most || PUSH.length, PUSH.filter((v) => force >= v).length);
+  if (sim.t - hd.restAt > 0.1) hd.restFrom = sim.t;
+  hd.restAt = sim.t;
+  const rested = sim.t - hd.restFrom > REST ? 1 : 0;
+  if (rested) hd.restFrom = sim.t;
+  const step = Math.min(hd.dial.most || PUSH.length, Math.max(rested, PUSH.filter((v) => force >= v).length));
   if (!step || sim.t - hd.hitAt < HIT_GAP) return;
   hd.hitAt = sim.t;
   hd.loaded = false;

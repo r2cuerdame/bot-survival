@@ -153,9 +153,12 @@ function railContact(sim, jn, x, y) {
   emit(sim, 'rail.hit', 'WALL', { jn: +jn.toFixed(1), x: +x.toFixed(1), y: +y.toFixed(1) });
 }
 
+const PERCH = 20;
+const perched = (b, corner) => corner && Math.hypot(b.vx, b.vy) < PERCH;
+
 function collideStatic(sim, b) {
   for (const s of sim.set.segments) {
-    const [cx, cy] = closest(b.x, b.y, s.ax, s.ay, s.bx, s.by);
+    const [cx, cy, at] = closest(b.x, b.y, s.ax, s.ay, s.bx, s.by);
     const n = pushFrom(b, cx, cy, b.r, -(s.by - s.ay), s.bx - s.ax);
     if (!n) continue;
     if (s.kind === 'sling') {
@@ -165,7 +168,7 @@ function collideStatic(sim, b) {
         sim.slingFlash[id] = sim.t;
         emit(sim, `sling.${id === 'SL' ? 'L' : 'R'}.hit`, id, { jn: +jn.toFixed(1), x: +cx.toFixed(1), y: +cy.toFixed(1) });
       }
-    } else railContact(sim, resolve(b, n[0], n[1], { e: s.e, f: s.f }), cx, cy);
+    } else railContact(sim, resolve(b, n[0], n[1], { e: s.e, f: perched(b, at === 0 || at === 1) ? 0 : s.f }), cx, cy);
   }
   const ARCH = sim.set.arch;
   if (ARCH && b.y < ARCH.cy) {
@@ -250,12 +253,12 @@ export function targetContact(tg, b) {
     const nx = (by - ay) / l, ny = -(bx - ax) / l;
     const side = (b.x - ax) * nx + (b.y - ay) * ny;
     if (!face || side > face.side) face = { side, nx, ny };
-    const [cx, cy] = closest(b.x, b.y, ax, ay, bx, by);
+    const [cx, cy, at] = closest(b.x, b.y, ax, ay, bx, by);
     const d = Math.hypot(b.x - cx, b.y - cy);
-    if (!near || d < near.d) near = { d, cx, cy };
+    if (!near || d < near.d) near = { d, cx, cy, corner: at === 0 || at === 1 };
   }
   if (face.side <= 1e-6) return { depth: b.r - face.side, nx: face.nx, ny: face.ny };
-  return { depth: b.r - near.d, nx: (b.x - near.cx) / near.d, ny: (b.y - near.cy) / near.d };
+  return { depth: b.r - near.d, nx: (b.x - near.cx) / near.d, ny: (b.y - near.cy) / near.d, corner: near.corner };
 }
 
 function collideTargets(sim, b) {
@@ -271,7 +274,7 @@ function collideTargets(sim, b) {
       svx = -tg.spin.w * (b.y - c.ny * b.r - tg.spin.y);
       svy = tg.spin.w * (b.x - c.nx * b.r - tg.spin.x);
     }
-    const jn = resolve(b, c.nx, c.ny, { e: tg.e ?? 0.45, f: tg.f ?? 0.05, svx, svy, kick: tg.kick });
+    const jn = resolve(b, c.nx, c.ny, { e: tg.e ?? 0.45, f: perched(b, c.corner) ? 0 : tg.f ?? 0.05, svx, svy, kick: tg.kick });
     if (tg.onTouch) tg.onTouch(sim, c, jn);
     if (jn > 30 && tg.onHit) tg.onHit(sim, jn, vIn);
   }

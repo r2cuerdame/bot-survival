@@ -38,8 +38,8 @@ cases.forEach(([state, phase, setup, beat = 0], n) => {
       const b = Object.assign(sim.ball, { mode: 'field', x, y, vx: 0, vy: 0, gatePassed: true, angPrev: null, linePrev: undefined });
       if (targetPenetration(sim, b) > 0 || penetration(sim, b) > 0) continue;
       drops++;
-      const t0 = sim.t;
-      while (b.y < 600 && b.mode === 'field' && sim.t - t0 < LIMIT) {
+      const t0 = sim.t, hour = st.table.level;
+      while (b.y < 600 && b.mode === 'field' && st.table.level === hour && sim.t - t0 < LIMIT) {
         step(sim);
         const pen = Math.max(penetration(sim, b), targetPenetration(sim, b));
         if (pen > 0.5) {
