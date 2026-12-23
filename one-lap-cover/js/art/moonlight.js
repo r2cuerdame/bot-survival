@@ -18,7 +18,7 @@ export const center = (P, p) => {
     P.cut(crescent(218, 128, 166), p.pop, { lift: 1.3 });
     for (const [x, y, r] of [[-60, -164, 17], [-176, 46, 13], [-28, 176, 20], [-112, 134, 10]]) P.cut(oval(x, y, r, r * 0.86), mix(p.pop, p.light, 0.42), { lift: 0.25 });
   });
-  P.at(-112, -8, -0.06, 0.98, () => P.face(0, 0, 47, p, { cheek: mix(p.pop, '#f0705a', 0.42), mouth: 'smile' }));
+  P.at(-124, -4, -0.06, 0.9, () => P.face(0, 0, 43, p, { cheek: mix(p.pop, '#f0705a', 0.42), mouth: 'smile' }));
   const thread = mix(p.deep, p.ground, 0.4);
   P.cut(ribbon([[58, -176], [60, -90]], 5), thread, { lift: 0.2 });
   P.cut(move(star(44), 60, -56, 0.16), p.deep);
@@ -38,7 +38,7 @@ export const border = (P, p) => {
   P.around(50, 8, (x, y, i) => {
     const t = ((i % 14) + 0.5) / 14;
     P.at(x, y, 0.22, 1, () => {
-      P.cut(oval(0, 0, 36), mix(p.deep, p.ground, 0.45), { lift: 0.5 });
+      P.cut(oval(0, 0, 36), mix(p.deep, p.light, 0.2), { lift: 0.5 });
       P.cut(lit(36, t), mix(p.pop, p.light, 0.2), { lift: 0.4, step: 11 });
     });
   });

@@ -6,7 +6,8 @@ const [out, list, px = '640', cols = '3'] = process.argv.slice(2);
   try {
     const p = await b.newPage({ viewport: { width: +px * +cols + 10 * (+cols + 1), height: 600 } });
     p.on('pageerror', (e) => { console.log('ERR', e.message); process.exitCode = 1; });
-    await p.goto(`${s.url}all.html?words=none`).catch(() => {});
+    await p.goto(`${s.url}all.html?words=strawberry`);
+    await p.waitForFunction(() => window.__sheet);
     await p.evaluate(async ({ list, px }) => {
       const { drawCover } = await import('./js/cover.js');
       await document.fonts.load('40px Jua', '가');
