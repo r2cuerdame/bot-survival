@@ -85,6 +85,7 @@ const SCENES = {
 
 const made = new Map();
 export function dress(set, night) {
+  set.wear(night);
   const c = SCENES[set.id];
   if (!c || (night < c.from && !made.has(set.id))) return null;
   if (!made.has(set.id)) { const g = group(set.scene); c.make(g); made.set(set.id, g); }

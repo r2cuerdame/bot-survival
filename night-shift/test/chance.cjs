@@ -32,30 +32,27 @@ let browser;
   async zoom() { await start(); await at(...await spot('mon', 1)); await until((s) => s.view === 1 && s.zoom <= 0, 5000); await flee(); const s = await read(); ok.zoomLeft = s.view === null; const w = await when(0.02); const z = await read(); ok.zoomBack = z.zoomK === 0; await when(0.44); await at(...await mid()); ok.zoomThen = !!(await until((q) => q.saved === 1, 5000)); info.zoom = await frames(); } };
   const twice = async () => { await p.waitForTimeout(300); await p.evaluate(() => { const s = window.__p.state().shift; s.back(); const a = s.crew.find((x) => x.who === 'rabbit'); s.plan = []; s.jobs = []; Object.assign(a, { state: 'cross', at: 3, p: 0.97, route: [1, 3], leg: 1, last: true, kind: 'real', leaving: true, stage: 0, stops: [{ p: 0.9, hold: 0 }], seen: 9, mercy: 0, halt: 0, held: 0, guise: false, flip: null, move: null, trail: [{ cam: 1, time: 0 }, { cam: 3, time: 0 }] }); }); let again = false; const s = await until((q) => { again ||= !!q.chance; return q.mode === 'out'; }, 6000); ok.twice = !again && s.saved === 1; };
   run.skip = async () => { await start(); for (const n of [1, 2]) { await flee(); await when(0.44); await at(...await mid()); await until((q) => q.chance?.step === 'scene', 900); await p.waitForTimeout(500); const t = Date.now(); await at(...await mid()); await until((q) => !q.chance, 5000); ok[`skip${n}`] = n === 1 ? Date.now() - t > 1500 : Date.now() - t < 400; await p.waitForTimeout(300); } info.skip = await frames(); };
-  run.shadow = async () => {
-    await start(); info.shadow = {};
-    for (const w of ['rabbit', 'raccoon', 'giraffe', 'leopard', 'chameleon']) for (const from of [-1, 1]) {
-      await p.evaluate(([w, from]) => { const { shift: s } = window.__p.state(); s.flee(w); s.chance.from = from; }, [w, from]);
-      await until((s) => s.chance?.step === 'pass', 4000);
-      const rows = await p.evaluate(async () => {
-        const { state, chase, renderer, office } = window.__p, { shift: s } = state(), gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, n = w * h, back = chase.onBack, live = s.update, out = [];
-        const grab = () => { renderer.setRenderTarget(null); renderer.render(office.scene, office.camera); const b = new Uint8Array(n * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; };
-        const lum = (b, i) => b[i * 4] * 0.3 + b[i * 4 + 1] * 0.59 + b[i * 4 + 2] * 0.11, next = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
-        let hold = 0.2, plate = 0; s.update = () => { if (s.chance) s.chance.t = hold; }; await next();
-        const beasts = office.scene.children.filter((o) => o.isGroup && o.visible && Math.abs(o.scale.x - 0.56) < 0.02 && Math.abs(o.position.z - 4.45) < 0.2), m = back.material, was = back.visible;
-        back.material = new m.constructor({ vertexShader: m.vertexShader, fragmentShader: 'void main(){gl_FragColor=vec4(1.,0.,1.,1.);}', uniforms: { size: m.uniforms.size }, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); back.visible = true; beasts.forEach((o) => { o.visible = false; });
-        const P = grab(); back.material = m; back.visible = was; beasts.forEach((o) => { o.visible = true; }); for (let i = 0; i < n; i++) if (P[i * 4] > 240 && P[i * 4 + 1] < 20 && P[i * 4 + 2] > 240) plate++;
-        for (let k = 25; k <= 85; k++) {
-          hold = k / 100; await next(); const on = back.visible, A = grab(); back.visible = false; const B = grab(); back.visible = on; let dark = 0;
-          for (let i = 0; i < n; i++) { const b = lum(B, i); if (b > 14 && b - lum(A, i) > b * 0.3) dark++; }
-          out.push([hold, dark / plate * 100]);
+  run.cover = async () => {
+    await start(); info.cover = {}; await flee('rabbit'); await until((s) => s.chance?.step === 'pass', 4000);
+    const all = await p.evaluate(async () => {
+      const T = await import('three'), { state, chase, renderer, office, layout } = window.__p, { shift: s } = state(), { scene, camera, guard } = office, L = layout(), W = Math.round(L.W), H = Math.round(L.H), out = {};
+      s.update = () => {}; await new Promise((r) => setTimeout(r, 900));
+      const film = new T.WebGLRenderTarget(W, H, { samples: 0 }), white = new T.MeshBasicMaterial({ color: '#ffffff', fog: false }), black = new T.MeshBasicMaterial({ color: '#000000', fog: false }), n = W * H;
+      const shoot = () => { const b = new Uint8Array(n * 4); renderer.setRenderTarget(film); renderer.render(scene, camera); renderer.readRenderTargetPixels(film, 0, 0, W, H, b); renderer.setRenderTarget(null); return b; };
+      const lum = (b, i) => b[i * 4] * 0.3 + b[i * 4 + 1] * 0.59 + b[i * 4 + 2] * 0.11, under = (o, a) => { for (; o; o = o.parent) if (o === a) return true; return false; };
+      const mask = (body) => { const was = [], bg = scene.background; scene.background = null; scene.traverse((o) => { if (!o.isMesh) return; was.push([o, o.material, o.visible]); const chair = under(o, guard.root) && !under(o, guard.man) && !guard.legs.some((l) => under(o, l)), beast = under(o, body); o.visible = o.visible && (chair || beast); o.material = body.lit === beast ? white : black; }); const b = shoot(); was.forEach(([o, m, v]) => { o.material = m; o.visible = v; }); scene.background = bg; return b; };
+      for (const who of ['rabbit', 'raccoon', 'giraffe', 'leopard', 'chameleon']) for (const from of [-1, 1]) {
+        const rows = []; let gap = 0, seen = 0;
+        for (let k = 0; k <= 110; k++) {
+          const t = k / 100; chase.draw(L, { who, from, step: 'pass', t, tried: false }, s.R.chance, 5); const body = scene.children.find((o) => o.isGroup && o.visible && Math.abs(o.position.z - 4.45) < 0.01 && Math.abs(o.scale.x - 0.56) < 0.001);
+          if (!body) continue; body.lit = false; const A = mask(body); body.visible = false; const B = mask(body); body.visible = true; let chair = 0, hid = 0; for (let i = 0; i < n; i++) if (B[i * 4] > 128) { chair++; if (A[i * 4] < 128) hid++; } rows.push([t, hid / chair * 100]);
+          if (k === 55) { body.lit = true; const M = mask(body), on = shoot(); body.visible = false; const off = shoot(); body.visible = true; let px = 0, d = 0, clear = 0; for (let i = 0; i < n; i++) if (M[i * 4] > 128) { const q = Math.abs(lum(on, i) - lum(off, i)); px++; d += q; if (q > 12) clear++; } gap = d / px; seen = clear / px * 100; }
         }
-        s.update = live; return { rows: out, plate, beasts: beasts.length };
-      });
-      const on = rows.rows.filter((r) => r[1] >= 5).map((r) => r[0]), key = `${w}${from}`, want = w === 'giraffe' ? +W < 360 ? 0.4 : 0.38 : 0.35, top = rows.rows.reduce((a, b) => b[1] > a[1] ? b : a);
-      ok[key] = rows.beasts === 1 && rows.plate > 1000 && Math.abs(on[0] - want) < 0.026 && Math.abs(on.at(-1) - 0.75) < 0.026; info.shadow[key] = [on[0], on.at(-1), Math.round(top[1]), top[0]];
-      await until((s) => s.mode === 'out', 2000); await p.waitForTimeout(900); await at(...await mid()); await until((s) => s.mode === 'play' && !s.chance, 2000); await p.evaluate(() => { const s = window.__p.state().shift; s.plan = []; s.jobs = []; s.noise = s.chore = 1e9; });
-    }
+        out[who + from] = { rows, gap, seen };
+      }
+      return out;
+    });
+    for (const [k, { rows, gap, seen }] of Object.entries(all)) { const top = Math.max(...rows.map((r) => r[1])), over = (x) => { const q = rows.filter((r) => r[1] >= x); return q.length ? [q[0][0], q.at(-1)[0]] : null; }; info.cover[k] = { any: over(1), five: over(5), half: over(top / 2), top: +top.toFixed(1), at: rows.find((r) => r[1] === top)[0], gap: +gap.toFixed(1), seen: Math.round(seen) }; const { five, half } = info.cover[k]; ok[k] = five[0] >= 0.25 && five[0] <= 0.35 && five[1] >= 0.62 && five[1] <= 0.8 && half[0] >= 0.325 && half[1] <= 0.75 && top > 20 && gap > 15 && seen > 35; }
   };
   for (const k of parts.split(',')) if (run[k]) await run[k]();
   if (out && parts.includes('look')) {
