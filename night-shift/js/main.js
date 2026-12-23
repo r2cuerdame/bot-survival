@@ -9,6 +9,8 @@ import { makeCostume } from './costume.js';
 import { DISGUISE, spotAt } from './disguise.js';
 import { seatAt, lidAt } from './lurk.js';
 import { makeLurker } from './lurker.js';
+import { strainAt, CALM } from './strain.js';
+import { mark } from './mark.js';
 import { blendAt } from './blend.js';
 import { makeCamo } from './camo.js';
 import { makeChase, BEAT } from './chase.js';
@@ -174,7 +176,7 @@ function layout() {
   const y = (L.H / 2 - L.base) / 100;
   mirrorCam.position.set(0.0, y * 0.5 + 1.5, 9.2); mirrorCam.lookAt(0, y * 0.5 + 0.1, 2);
   ui.tip.style.top = `calc(var(--u)*${L.big.y + L.big.h + 26})`;
-  ui.wide.style.top = `calc(var(--u)*${L.wide.y})`; ui.here.style.top = ui.load.style.top = `calc(var(--u)*${L.wide.y - 44})`; ui.load.style.top = `calc(var(--u)*${L.lamp.y - 62})`; ui.lamp.style.top = `calc(var(--u)*${L.lamp.y})`;
+  ui.wide.style.top = `calc(var(--u)*${L.wide.y})`; ui.here.style.top = `calc(var(--u)*${L.wide.y - 62})`; ui.load.style.top = `calc(var(--u)*${L.lamp.y - 86})`; ui.lamp.style.top = `calc(var(--u)*${L.lamp.y})`;
   ui.pow.style.top = `calc(var(--u)*${L.big.y + 8})`;
 }
 
@@ -294,7 +296,7 @@ function seatAnimal(i, a, t) {
     [root, lurker.root].forEach((o) => { if (o.parent !== set.scene) set.scene.add(o); });
     root.position.set(...at); root.visible = false;
     lurker.root.position.copy(root.position); lurker.root.scale.setScalar(set.crawl ? 0.98 : 1.32); lurker.root.rotation.y = Math.atan2(eye.x - at[0], eye.z - at[2]);
-    const beam = shift.lampOn(i) ? glare : 0; lurker.look(waiting ? 1 : Math.max(lidAt(a.lid), beam), (tone[set.camera === set.eyes.A.camera ? 0 : 1] ?? tone[0]) * (1 + beam * 0.4), size * (1 + beam * 0.18), beam); lurker.root.visible = true;
+    const beam = shift.lampOn(i) ? glare : 0; lurker.look(waiting ? 1 : Math.max(lidAt(a.lid), beam), tone[set.camera === set.eyes.A.camera ? 0 : 1] ?? tone[0], size, beam); lurker.root.visible = true;
     return;
   }
   if (a.who === 'chameleon') {
@@ -399,7 +401,7 @@ function placeBoot(i) {
 
 const shown = {};
 const strained = () => (mode === 'play' && shift.R.lamp && !shift.job && !shift.chance ? shift.power <= shift.R.lamp.crit ? 2 : shift.power <= shift.R.lamp.low ? 1 : 0 : 0);
-const flicker = () => { const s = strained(); return s ? (Math.sin(clock * (s > 1 ? 47 : 26)) * Math.sin(clock * 9.1) > (s > 1 ? 0.1 : 0.45) ? 0.35 : 1) : 1; };
+const wear = { stage: 0, from: 0, now: CALM, office: 0 };
 function renderFeed(screen, rt) {
   const set = viewAt(screen), i = placeOf(screen);
   Object.values(cast).forEach((m) => { if (m.root.parent === set.scene) m.root.visible = false; });
@@ -425,15 +427,17 @@ function renderFeed(screen, rt) {
   placeBoot(screen);
   if (i === 0 && c?.step === 'scene' && zoomOn === 0) { set.punch(1.25, P.set(1.72, 1.12, -1.9)); set.camera.fov = 29; set.camera.updateProjectionMatrix(); }
   if (i === 0 && tallyFor !== save.kicks) paintTally(set);
-  set.tick(clock + i * 1.7, open);
+  set.tick(clock + i * 1.7, open, wear.stage > 0);
   const lit = mode === 'play' && shift.view === screen ? glare : 0;
-  set.shine(lit * flicker());
-  set.sag(mode === 'play' && shift.R.lamp && shift.power <= shift.R.lamp.crit && !shift.job ? 0.25 + 0.75 * Math.abs(Math.sin(clock * 13) * Math.sin(clock * 5.3)) : 1);
+  const beam = () => set.shine(lit * (0.45 + 0.55 * wear.now.room), wear.now.tilt, wear.now.warm);
+  beam(); mark(lit);
+  set.sag(wear.now);
   if (veiled) {
+    set.shine(0);
     const beside = shift.crew.some((b) => b !== veiled && b.at === i && !['gap', 'home'].includes(b.state)), dusky = !!set.glass && Object.values(set.glass.shades).some((m) => m.visible);
-    camo.copy(rt, set, [cast.chameleon.root, boot], shift, `${veiled.p} ${open}`, beside || dusky);
+    camo.copy(rt, set, [cast.chameleon.root, boot], shift, `${veiled.p} ${open}`, beside || dusky); beam();
   }
-  renderer.setRenderTarget(rt); renderer.render(set.scene, set.camera); renderer.setRenderTarget(null);
+  renderer.setRenderTarget(rt); renderer.render(set.scene, set.camera); renderer.setRenderTarget(null); mark(0);
 }
 
 const BEFORE = 17;
@@ -566,7 +570,7 @@ function hud() {
     const lampish = zoomed && !!shift.R.lamp && !shift.away();
     show(ui.wide, zoomed); ui.wide.classList.toggle('half', !!shift.R.lamp);
     show(ui.lamp, lampish); show(ui.load, lampish && !shift.zoomLeft && !save.told.lamp && !!save.told.wide);
-    if (lampish) { const s = strained(); ui.lamp.className = `${shift.lamp ? 'on ' : ''}${s > 1 ? 'crit' : s ? 'low' : ''}${shift.lampable() || shift.zoomLeft ? '' : ' off'}`; ui.fill.style.transform = `scaleX(${(shift.power / 100).toFixed(3)})`; }
+    if (lampish) { const s = strained(); ui.lamp.className = `${shift.lamp ? 'on ' : ''}${s > 1 ? 'crit' : s ? 'low' : ''}${shift.lampable() || shift.zoomLeft ? '' : ' off'}`; ui.fill.style.transform = `translateX(${(shift.power - 100).toFixed(1)}%)`; }
     ui.wide.classList.toggle('held', zoomed && shift.leaving);
     show(ui.here, zoomed && !shift.zoomLeft && !save.told.wide);
     if (shift.chance) tip = !save.told.chance && shift.chance.step !== 'scene' ? '지나갈 때 톡' : '';
@@ -699,7 +703,7 @@ function drive(dt) {
   if (mode === 'title') shift.crew.forEach((a) => { a.t += dt; });
   if (mode !== 'play' && Math.abs(chair - chairGoal) > 0.001) { const d = chairGoal - chair, s = dt * 2 / 0.75; chair = Math.abs(d) <= s ? chairGoal : chair + Math.sign(d) * s; }
   glare = clamp(glare + (mode === 'play' && shift.lamp ? dt * 9 : -dt * 7)); flash = Math.max(0, flash - dt * 3);
-  { const s = strained(); sound.whine(s && shift.lamp ? (s > 1 ? 1 : 0.5) : s ? 0.18 * s : 0); if (s > 1 && clock > clacked) { clacked = clock + (shift.lamp ? 0.24 : 0.7); sound.clack(); } }
+  { const s = strained(); if (s !== wear.stage) { wear.stage = s; wear.from = clock; } wear.now = strainAt(s, clock - wear.from, glare, shift.lamp ? (shift.power - shift.R.lamp.crit) / shift.R.lamp.drain : 9); wear.office += (wear.now.office - wear.office) * Math.min(1, dt * (wear.now.office > wear.office ? 25 : 2.5)); sound.whine(s && shift.lamp ? (s > 1 ? 1 : 0.5) : s ? 0.18 * s : 0); if (s > 1 && clock > clacked) { clacked = clock + (shift.lamp ? 0.24 : 0.7); sound.clack(); } }
   const inView = mode === 'play' ? shift.view !== null : mode === 'out';
   if (!(mode === 'play' && shift.chance?.step === 'scene')) zoomK = clamp(zoomK + (inView ? dt / shift.R.zoom : -dt / shift.R.leave));
   const j = mode === 'play' ? shift.job : null;
@@ -737,7 +741,7 @@ function draw(dt) {
     if (added && added.cam === i) snow = added.at < 0 ? 1 : Math.max(snow, clamp(1 - (clock - added.at) / 0.4));
     const crack = mode === 'play' && shift.broken(i) ? (shift.crew.some((a) => a.at === placeOf(i) && a.last && a.stage === a.stops.length - 1) ? 0.4 : 1) : mode === 'play' && zoomOn === i && clock < knockEnd ? 1 : 0;
     f.u.glitch.value += (crack * (clock - knockAt < 0.14 ? 0.35 : 1) - f.u.glitch.value) * Math.min(1, dt * 9);
-    const tired = strained(); if (tired && shift.lit > i) { const beat = Math.sin(clock * (tired > 1 ? 37 : 17) + i) * Math.sin(clock * 7.3 + i * 2); if (beat > (tired > 1 ? 0.35 : 0.6)) { dim = Math.max(dim, tired > 1 ? 0.5 : 0.28); snow = Math.max(snow, tired > 1 ? 0.22 : 0.1); } }
+    if (shift.lit > i) dim = Math.max(dim, wear.now.dim);
     f.u.snow.value = snow; f.u.dim.value = dim;
     f.led.material.emissiveIntensity = snow > 0.5 || dim > 0.95 ? 0 : 2;
   });
@@ -747,7 +751,7 @@ function draw(dt) {
   office.turn(s1);
   office.narrow(mode === 'play' ? ease(lift) : 0, peep.x, peep.y, clock);
   ui.blink.style.opacity = side > 0 && side < 1 ? Math.min(1, Math.sin(Math.PI * clamp((side - 0.6) / 0.34)) * 1.7) : 0;
-  office.dark(hush, clock);
+  office.dark(hush, clock, wear.office);
   office.pull(lever, mode === 'play' && !!shift.job?.grip, clock);
   office.rap((clock - knockAt) / 0.4, k, zoomOn !== null && mode === 'play' && (shift.broken(zoomOn) || clock - knockAt < 0.6) ? 1 : 0, dt);
   if (mode === 'ending' && (ending.step === 'turn' || ending.step === 'stare')) { const q = ease(ending.step === 'stare' ? 1 : ending.t / 5); const g = office.guard.root.position; office.camera.position.x += (g.x - office.camera.position.x) * q * 0.62; office.camera.position.y += (g.y + 0.15 - office.camera.position.y) * q * 0.5; office.camera.position.z = FAR - q * 1.3; }

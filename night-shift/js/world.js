@@ -264,8 +264,8 @@ export function makeSet(id) {
     scene.add(camera); camera.updateMatrixWorld();
     return [k, { camera, fov: v.fov, light: v.light ?? 1, rest: camera.quaternion.clone() }];
   }));
-  const beam = new THREE.SpotLight('#fff1cf', 0, 0, 0.3, 0.55, 1.4); scene.add(beam, beam.target);
-  const ray = new THREE.Vector3();
+  const beam = new THREE.SpotLight('#fff1cf', 0, 0, 0.36, 0.8, 1.4); scene.add(beam, beam.target);
+  const ray = new THREE.Vector3(), across = new THREE.Vector3(), home = { at: s.L.key.position.clone(), aim: s.L.key.target.position.clone(), tint: ['key', 'hemi', 'fill'].map((k) => s.L[k].color.clone()) }, BROWN = new THREE.Color('#ff5a14'), RAY = beam.color.clone();
   let { camera, fov: wide, rest, light } = eyes.A;
   const toward = new THREE.Quaternion(), look = new THREE.Matrix4();
   const curve = s.path ? new THREE.CatmullRomCurve3(s.path, false, 'centripetal') : null;
@@ -273,12 +273,16 @@ export function makeSet(id) {
   return {
     id, scene, eyes, get camera() { return camera; }, props, glass, open: PLAN[id]?.open, curve, slots: s.slots, lamp: s.L.key, get bright() { return s.L.power * light; }, crawl: !!s.crawl, tally: s.tally,
     use(k = 'A') { ({ camera, fov: wide, rest, light } = eyes[k] || eyes.A); s.L.hemi.intensity = lamps[0] * light; s.L.fill.intensity = lamps[1] * light; return this; },
-    shine(k) {
-      beam.intensity = k * 46;
+    shine(k, tilt = 0, warm = 0) {
+      beam.intensity = k * 34; beam.color.copy(RAY).lerp(BROWN, warm * 0.8);
       if (k <= 0) return;
-      camera.getWorldDirection(ray); beam.position.copy(camera.position); beam.position.y += 0.35; beam.target.position.copy(camera.position).addScaledVector(ray, 5); beam.target.updateMatrixWorld();
+      camera.getWorldDirection(ray); beam.position.copy(camera.position); beam.position.y += 0.35; beam.target.position.copy(camera.position).addScaledVector(ray, 5).addScaledVector(across.setFromMatrixColumn(camera.matrixWorld, 0), tilt * 1.5); beam.target.updateMatrixWorld();
     },
-    sag(k) { s.L.key.intensity *= k; s.L.hemi.intensity = lamps[0] * light * (0.55 + 0.45 * k); },
+    sag({ room, tilt, warm }) {
+      const { key, hemi, fill } = s.L;
+      key.intensity *= room; hemi.intensity = lamps[0] * light * (0.4 + 0.6 * room); fill.intensity = lamps[1] * light * room;
+      [key, hemi, fill].forEach((l, n) => l.color.copy(home.tint[n]).lerp(BROWN, warm * (n ? 0.5 : 0.8))); key.position.copy(home.at); key.position.x += tilt * 0.9; key.target.position.copy(home.aim); key.target.position.x -= tilt * 0.9; key.target.updateMatrixWorld();
+    },
     place(p, out) { curve.getPointAt(Math.max(0, Math.min(1, p)), out); return out; },
     heading(p) { const t = curve.getTangentAt(Math.max(0.001, Math.min(0.999, p))); return Math.atan2(t.x, t.z); },
     punch(k, spot) {
@@ -288,10 +292,10 @@ export function makeSet(id) {
       if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
       camera.updateMatrixWorld();
     },
-    wear(night) { const v = props?.userData.wear?.(night); s.L.key.color.copy(tint[0]); s.L.fill.color.copy(tint[1]); if (v?.key) s.L.key.color.set(v.key); if (v?.fill) s.L.fill.color.set(v.fill); },
-    tick(t, open = 0) {
+    wear(night) { const v = props?.userData.wear?.(night); s.L.key.color.copy(tint[0]); s.L.fill.color.copy(tint[1]); if (v?.key) s.L.key.color.set(v.key); if (v?.fill) s.L.fill.color.set(v.fill); home.tint[0].copy(s.L.key.color); home.tint[2].copy(s.L.fill.color); },
+    tick(t, open = 0, steady = false) {
       const bad = sin(t * 0.61 + s.fov) * sin(t * 0.23 + 2) > 0.62;
-      const f = bad ? (sin(t * 31) * sin(t * 11.3) > 0.1 ? 0.22 : 0.75) : sin(t * 7.7) * sin(t * 2.1 + 1) > 0.93 ? 0.6 : 1;
+      const f = steady ? 1 : bad ? (sin(t * 31) * sin(t * 11.3) > 0.1 ? 0.22 : 0.75) : sin(t * 7.7) * sin(t * 2.1 + 1) > 0.93 ? 0.6 : 1;
       s.L.key.intensity = s.L.power * light * f * (0.97 + 0.03 * sin(t * 40));
       if (s.hinge) s.hinge.rotation.y = swing - open * 1.25;
       spin(id, s, t); if (props?.userData.strips) sway(id, props.userData.strips, t);
