@@ -27,7 +27,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff
           show(v);
           window.__raf ??= window.requestAnimationFrame.bind(window);
           window.requestAnimationFrame = () => 0;
-          await new Promise((r) => setTimeout(r, 60));
+          for (let i = 0; i < 4; i++) await new Promise((r) => window.__raf(r));
           const beat = (((c / 2) % 1) + 1) % 1;
           stage.render({ ...view, view: v, c, now: 50, dt: 0, kick: Math.pow(1 - beat, 3), still: true });
           await new Promise((r) => window.__raf(() => window.__raf(r)));

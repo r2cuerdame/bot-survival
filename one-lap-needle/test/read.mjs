@@ -44,7 +44,8 @@ function look(W, H, tilt, side, phase) {
       all++;
       if (!covered(p, x, y)) open++;
     }
-    return { high: p.size * p.stand, open: all ? open / all : 0 };
+    const o = row[row.indexOf(p) + 1];
+    return { high: p.size * p.stand, open: all ? open / all : 0, gap: o ? Math.hypot(o.x - p.x, o.y - p.y) : 99 };
   });
 }
 
@@ -57,9 +58,9 @@ const reach = (list) => {
 console.log(`every slot filled, worst of phases; readable = ${need.high}px tall and ${need.open * 100}% uncovered`);
 for (const [W, H] of [[390, 844], [320, 568]]) for (const [name, tilt] of Object.entries(VIEWS)) for (const side of tilt === null ? ['-'] : ['left', 'right']) {
   const runs = [0.75, 1].map((ph) => look(W, H, tilt, side, ph));
-  const list = runs[0].map((_, i) => ({ high: Math.min(...runs.map((r) => r[i].high)), open: Math.min(...runs.map((r) => r[i].open)) }));
+  const list = runs[0].map((_, i) => ({ high: Math.min(...runs.map((r) => r[i].high)), open: Math.min(...runs.map((r) => r[i].open)), gap: Math.min(...runs.map((r) => r[i].gap)) }));
   const n = reach(list);
-  console.log(`${W} ${name} ${side.padEnd(5)} readable ${String(n).padStart(2)} slots = ${(n * 0.2778).toFixed(1)}s | far(8) ${list[7].high.toFixed(1)}px | open% ${list.slice(0, 12).map((x) => Math.round(x.open * 100)).join(' ')}`);
+  console.log(`${W} ${name} ${side.padEnd(5)} readable ${String(n).padStart(2)} slots = ${(n * 0.2778).toFixed(1)}s | far(8) ${list[7].high.toFixed(1)}px | tightest gap ${Math.min(...list.slice(0, 9).map((x) => x.gap)).toFixed(0)}px | open% ${list.slice(0, 12).map((x) => Math.round(x.open * 100)).join(' ')}`);
 }
 for (const [W, H] of [[390, 844], [320, 568]]) for (const N of [8, 16, 32]) {
   const v = near(W, H, N);
