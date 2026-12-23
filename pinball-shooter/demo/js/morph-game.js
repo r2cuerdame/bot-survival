@@ -9,7 +9,7 @@ export const WAVES = [
   { shape: 'B', foes: ['DL1', 'DL2', 'DR1', 'DR2', 'WL1', 'WR1', 'SL1', 'SR2'] },
 ];
 export const LATCHES = { A: [['WL1'], ['DL2', 'DR2'], ['WR1']], B: [['WL1'], ['SL2', 'SR2'], ['WR1']] };
-export const RULE = { grow: 6, foe: 500, sweep: 1000, latch: 800, shell: 100, tell: 0.55, gap: { A: 1.7, B: 1.3 }, speed: { A: 165, B: 130 }, r: 8, kick: 190, leaks: 6, near: 34, help: 5, line: 905, pop: 2 };
+export const RULE = { grow: 6, foe: 500, sweep: 1000, latch: 800, shell: 100, tell: 0.55, gap: { A: 1.7, B: 1.3 }, speed: { A: 165, B: 130 }, r: 8, kick: 190, leaks: 6, backs: 2, near: 34, help: 5, line: 905, pop: 2 };
 
 const otherOf = (s) => (s === 'A' ? 'B' : 'A');
 
@@ -35,6 +35,7 @@ function enter(game, state) {
 
 function deploy(game, n) {
   game.wave = n;
+  game.backs = 0;
   for (const t of Object.values(game.foes)) {
     t.want = WAVES[n] && WAVES[n].foes.includes(t.id) ? 'foe' : null;
     if (!t.want) hide(t);
@@ -189,9 +190,11 @@ function leak(game) {
   emit(sim, 'shell.leak', 'LN', { n: game.leaks });
   if (game.leaks < RULE.leaks) return;
   game.leaks = 0;
+  if (game.backs >= RULE.backs) return;
   const back = WAVES[game.wave].foes.map((id) => game.foes[id]).filter((t) => !t.want).sort((p, q) => p.downAt - q.downAt)[0];
   if (!back) return;
   back.want = 'foe';
+  game.backs += 1;
   game.slips += 1;
   game.slipAt = sim.t;
   emit(sim, 'foe.back', back.id);
