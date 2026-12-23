@@ -1,7 +1,7 @@
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 const [W = '390', H = '844', parts = 'fresh,dawn,replay,options,reset,old,qa,english,overlap,hidden', out = '', url = ''] = process.argv.slice(2), root = path.resolve(__dirname, '../..');
-const T = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' }, KEY = 'nightShiftSlow.save', OPT = 'nightShift.options';
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' }, KEY = 'nightShiftLight.save', OPT = 'nightShift.options';
 let browser;
 (async () => {
   const srv = http.createServer((q, r) => { let f = path.join(root, path.normalize(decodeURIComponent(q.url.split('?')[0]))); if (f.endsWith(path.sep)) f += 'index.html'; fs.readFile(f, (e, b) => { r.writeHead(e ? 404 : 200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); r.end(b); }); });
@@ -104,6 +104,30 @@ let browser;
     async qa() {
       await open({ day: 1, kicks: 3 }, '?seed=7&qa=1'); await snap('qa'); const b = JSON.stringify(await saved()); await tap('#qa span[data-n="n3"]'); await until((s) => s.mode === 'play'); ok.trial = (await read()).trial; await clear(); ok.qaKeeps = JSON.stringify(await saved()) === b;
       await tap('#leave'); await until((s) => s.mode === 'title'); const s = await read(); ok.qaBack = s.save.kicks === 3 && s.save.day === 1 && !s.trial && await days() === 'o* x x';
+    },
+    async trial5() {
+      await open(null); await snap('t5-menu'); ok.noDays = await days() === '' && (await read()).night === 5; await big('t5MenuSize'); await at(+W / 2, +H * 0.4); await p.waitForTimeout(400); ok.outsideStays = (await read()).mode === 'title';
+      await begin(); await p.waitForTimeout(500); await meter(); await finish(); await until((s) => s.mode === 'dawn'); for (const t of [0.4, 1.4, 2.5, 3.1, 3.9, 4.8]) { await until((s) => s.dawn >= t || s.mode !== 'dawn'); if (out) await snap(`t5-dawn-${t}`); }
+      await until((s) => s.mode === 'call'); info.dawn5 = await frames(); await until((s) => s.step === 'ring'); for (let i = 0; i < 40 && (await read()).mode === 'call'; i++) { await at(+W / 2, +H * 0.9); await p.waitForTimeout(210); } await until((s) => s.mode === 'clear'); await p.waitForTimeout(900); await snap('t5-clear'); await big('t5ClearSize'); ok.clears = (await saved()).clears === 1;
+      await tap('#leave'); await until((s) => s.mode === 'title'); await p.reload(); await ready(); ok.reload5 = (await saved()).clears === 1 && (await read()).night === 5; await begin(); await clear(); await at(...await mid('#again')); ok.again5 = (await until((q) => q.mode !== 'clear')).night === 5; ok.clears2 = (await saved()).clears === 2;
+    },
+    async wipe5() {
+      await open({ kicks: 12, tries: 4, clears: 2 }, '?seed=7', { lang: 'ko', sound: 'low' }); const same = async () => { const v = await saved(); return v.kicks === 12 && v.clears === 2; };
+      await tap('#open'); await tap('#sheet .line'); await tap('#wipe'); await p.waitForTimeout(1600); ok.tapKeeps = await same(); const [x, y] = await mid('#wipe'); await touch('touchStart', [{ x, y }]); await p.waitForTimeout(800); await touch('touchEnd', []); await p.waitForTimeout(900); ok.shortKeeps = await same();
+      await touch('touchStart', [{ x, y }]); await p.waitForTimeout(1700); await touch('touchEnd', []); await p.waitForTimeout(300); await tap('#sheet .shut'); const v = await saved(), o = await saved(OPT); ok.erased = v.kicks === 0 && v.clears === 0; ok.optKept = o.sound === 'low' && o.lang === 'ko'; await p.reload(); await ready(); ok.eraseStays = (await saved()).kicks === 0;
+    },
+    async qa5() {
+      await open({ kicks: 3, clears: 1 }, '?seed=7&qa=1'); await snap('t5-qa'); const b = JSON.stringify(await saved()); await tap('#qa span[data-n="n5"]'); await until((s) => s.mode === 'play'); await clear(); ok.qaKeeps = JSON.stringify(await saved()) === b; await tap('#leave'); ok.qaBack = (await until((s) => s.mode === 'title')).save.kicks === 3;
+      await open(null, '?seed=7&qa=1'); await tap('#qa span[data-n="six"]'); await until((s) => s.mode === 'dawn', 5000); ok.six = !(await saved())?.clears;
+    },
+    async dark5() {
+      const left = (n) => p.evaluate((n) => { const s = window.__p.state().shift; s.time = s.R.length - n; }, n), calm = () => p.evaluate(() => { const s = window.__p.state().shift; s.plan = []; s.jobs = []; s.noise = s.chore = 1e9; });
+      const spot = (k, i) => p.evaluate(([k, i]) => { const l = window.__p.layout(), f = document.getElementById('frame').getBoundingClientRect(), z = f.width / l.W, r = k === 'mon' ? l.mon[i] : l[k]; return [f.left + (r.x + r.w / 2) * z, f.top + (k === 'mon' ? r.y * z + 12 : (r.y + r.h / 2) * z)]; }, [k, i]);
+      const home = async (k) => { await until((s) => s.mode === 'dawn'); for (const t of [0.5, 1.5, 3.4, 4.8]) { await until((s) => s.dawn >= t || s.mode !== 'dawn'); await snap(`${k}-${t}`); } await until((s) => s.mode === 'call'); for (let i = 0; i < 40 && (await read()).mode === 'call'; i++) { await at(+W / 2, +H * 0.9); await p.waitForTimeout(210); } await until((s) => s.mode === 'clear'); return p.evaluate(() => !window.__p.state().shift.lamp); };
+      for (const trip of [false, true]) {
+        await open(null); await begin(); await calm(); await p.waitForFunction(() => window.__p.state().shift.still(), null, { timeout: 5000 }); await at(...await spot('mon', 1)); await p.waitForFunction(() => window.__p.state().shift.view === 1 && window.__p.state().shift.zoomLeft <= 0, null, { timeout: 5000 }); await p.waitForTimeout(150); if (trip) await p.evaluate(() => { window.__p.state().shift.power = 5; });
+        const [x, y] = await spot('lamp'); await touch('touchStart', [{ x, y }]); if (trip) await p.waitForFunction(() => window.__p.state().shift.job?.kind === 'power', null, { timeout: 5000 }); else await p.waitForFunction(() => window.__p.state().shift.lamp, null, { timeout: 3000 }); await p.waitForTimeout(300); await left(0.3); await until((s) => s.mode === 'dawn'); await p.waitForTimeout(200); await touch('touchEnd', []); ok[trip ? 'tripped' : 'lampOn'] = await home(trip ? 't5-trip' : 't5-lamp');
+      }
     },
     async english() {
       await open({ day: 3 }, '?seed=7', { lang: 'en', sound: 'on' }); const hangul = () => p.evaluate(() => { const w = document.createTreeWalker(document.getElementById('ui'), 4), out = []; while (w.nextNode()) { const e = w.currentNode.parentElement; if (/[가-힣]/.test(w.currentNode.data) && e.checkVisibility() && !e.closest('#qa')) out.push(w.currentNode.data); } return out; });
