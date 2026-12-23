@@ -44,6 +44,8 @@ canvas{display:block;width:100%;height:100%}
 #card p.hint{margin-top:calc(var(--u)*9);padding-top:calc(var(--u)*8);border-top:1px solid #cdbf98;color:#3a2430}
 #card p b{font-weight:400;color:#a8323a}
 #again{z-index:2}
+#hold{inset:0;z-index:4;background:rgba(5,4,8,.72)}
+#hold span{position:absolute;left:0;right:0;top:46%;font-size:calc(var(--u)*28)}
 #shade{inset:0;background:#040307;opacity:0}
 #last{top:45%;font-size:calc(var(--u)*27);opacity:0}
 #qa{top:calc(var(--u)*122);display:flex;flex-wrap:wrap;justify-content:center;gap:calc(var(--u)*6);width:calc(var(--u)*370);pointer-events:auto}
@@ -67,6 +69,7 @@ canvas{display:block;width:100%;height:100%}
 <div id="again" class="go" hidden></div>
 <div id="title" hidden><h1>야간 근무</h1><p id="lead"></p><div id="go" class="go"></div></div>
 <div id="qa" hidden></div>
+<div id="hold" hidden><span>톡 하면 이어서</span></div>
 <div id="shade"></div>
 <div id="last">내일도 출근하세요</div>
 </div>

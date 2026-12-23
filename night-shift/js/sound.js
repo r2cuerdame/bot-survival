@@ -1,7 +1,7 @@
 import { createAudio, createHaptics } from '../../shared-audio/js/index.js';
 
 export function createSound() {
-  const audio = createAudio({ theme: 'paper' });
+  const audio = createAudio({ theme: 'paper', autoSuspend: false });
   const buzz = createHaptics({ storageKey: 'nightShift.haptics' });
   const ready = () => audio.ready && audio.state === 'running';
   const at = () => audio.now() + 0.004;
@@ -83,6 +83,8 @@ export function createSound() {
 
   const api = {
     whine,
+    hold() { const c = audio.context; if (c && c.state !== 'closed') c.suspend().catch(() => {}); },
+    free() { if (audio.context) audio.unlock(); },
     lampOn() { buzz.pulse([10]); if (!ready()) return; const t = at(); air({ t, f: 2600, d: 0.03, g: 0.45, q: 2 }); tone({ t, f: 700, to: 980, d: 0.1, g: 0.06, type: 'triangle' }); },
     lampOff() { if (!ready()) return; const t = at(); air({ t, f: 1700, d: 0.03, g: 0.3, q: 2 }); },
     clack() { buzz.pulse([14]); if (!ready()) return; const t = at(); air({ t, f: 1500, to: 700, d: 0.045, g: 0.6, q: 1.6 }); tone({ t, f: 310, to: 170, d: 0.06, g: 0.2, type: 'triangle' }); },

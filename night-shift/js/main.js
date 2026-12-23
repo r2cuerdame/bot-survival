@@ -23,9 +23,9 @@ const STAGE = QA && query.get('stage') ? (query.get('stage') === 'all' ? 'all' :
 const $ = (id) => document.getElementById(id);
 const box = $('frame');
 const canvas = $('stage');
-const ui = Object.fromEntries(['here', 'wide', 'lamp', 'fill', 'load', 'tip', 'pow', 'say', 'card', 'again', 'title', 'qa', 'shade', 'last', 'lead', 'go', 'blink'].map((k) => [k, $(k)]));
+const ui = Object.fromEntries(['here', 'wide', 'lamp', 'fill', 'load', 'tip', 'pow', 'say', 'card', 'again', 'title', 'qa', 'shade', 'last', 'lead', 'go', 'blink', 'hold'].map((k) => [k, $(k)]));
 const sound = createSound();
-const KEY = 'nightShiftLight.save';
+const KEY = 'nightShiftNine.save';
 const NIGHT = 3;
 const save = { caught: 0, kicks: 0, tries: 0, clears: 0, night: NIGHT, day: 1, told: {}, miss: { day: 0, n: 0, last: '' } };
 try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { save.kicks = 0; }
@@ -55,9 +55,9 @@ const WRONG = { mop: '청소하던 양이었다', back: '돌아가는 중이었�
 
 const HINT = {
   next: (c) => `${WHO[c.who]} 아까부터 ${NAMES[CAMS[c.cam]]} 쪽을 봐요.`,
-  free: (c) => `${NAMES[CAMS[c.cam]]} 쪽은 잠갔어요. 거긴 아무도 못 나가요.`,
-  fake: (c) => `${WHO[c.who]} 나와도 그냥 두세요. 금방 들어가요.`,
-  quiet: () => '이제 나갈 애는 없어요. 시계만 보세요.'
+  free: (c) => `${NAMES[CAMS[c.cam]]} 쪽은 한 시간 잠가 뒀어요. 거긴 아무도 못 나가요.`,
+  fake: (c) => `한 시간 안에는 ${WHO[c.who]} 나와도 그냥 두세요. 금방 들어가요.`,
+  quiet: () => '한 시간은 아무도 안 나갈 거예요. 시계만 보세요.'
 };
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -152,8 +152,13 @@ let glare = 0;
 let finger = null;
 let clacked = 0;
 let flash = 0;
+let paused = false;
+let still = 0;
+let lock = null;
+let locking = false;
 
 function layout() {
+  still = 4;
   const vw = innerWidth, vh = innerHeight;
   const ratio = clamp(vh / vw, 1.72, 2.3);
   const cw = Math.min(vw, vh / ratio);
@@ -215,17 +220,19 @@ function connect() { if (added && added.at < 0) { added.at = clock; sound.signal
 function phoneCall(lines, then) { mode = 'call'; since = 0; call = { lines, i: -1, t: 0, k: 0, step: 'ring', then, rung: -1 }; }
 
 function begin(n) {
+  keepAwake();
   save.tries++; store();
   fresh(n); prepare(n);
   sound.start();
   phoneCall(n >= LAST ? CALLS.final : level === null ? (save.done ? CALLS.again : CALLS[`day${n}`]) : CALLS[STARS[level]] || CALLS.again, play);
 }
 function play() { connect(); mode = 'play'; since = 0; call = null; shift.chair = chair; shift.side = chairGoal = chair < 0 ? -1 : 1; sound.start(); }
-function retry() { save.tries++; store(); fresh(night, level); chairGoal = chair < 0 ? -1 : 1; play(); sound.back(); }
+function retry() { keepAwake(); save.tries++; store(); fresh(night, level); chairGoal = chair < 0 ? -1 : 1; play(); sound.back(); }
 
 function fall() { mode = 'ending'; Object.assign(ending, { step: 'fall', t: 0 }); sound.drone(14); if (chair < 1) { chairGoal = 1; sound.slide(); } }
 
 function finish() {
+  if (shift.over !== 'clear') letSleep();
   since = 0; impact = null; sound.stop(); sound.whine(0);
   if (shift.over === 'clear') {
     save.clears++; save.miss = { day: 0, n: 0, last: '' };
@@ -394,7 +401,8 @@ function placeBoot(i) {
 }
 
 const shown = {};
-const strained = () => (mode === 'play' && shift.R.lamp && !shift.job && !shift.chance ? shift.power <= shift.R.lamp.crit ? 2 : shift.power <= shift.R.lamp.low ? 1 : 0 : 0);
+const charge = () => (mode === 'play' && shift.R.lamp && !shift.job && !shift.chance ? shift.power <= shift.R.lamp.crit ? 2 : shift.power <= shift.R.lamp.low ? 1 : 0 : 0);
+const strained = () => (shift.lamp || shift.spare < 2.5 ? charge() : 0);
 const flicker = () => { const s = strained(); return s ? (Math.sin(clock * (s > 1 ? 47 : 26)) * Math.sin(clock * 9.1) > (s > 1 ? 0.1 : 0.45) ? 0.35 : 1) : 1; };
 function renderFeed(screen, rt) {
   const set = viewAt(screen), i = placeOf(screen);
@@ -424,7 +432,7 @@ function renderFeed(screen, rt) {
   set.tick(clock + i * 1.7, open);
   const lit = mode === 'play' && shift.view === screen ? glare : 0;
   set.shine(lit * flicker());
-  set.sag(mode === 'play' && shift.R.lamp && shift.power <= shift.R.lamp.crit && !shift.job ? 0.25 + 0.75 * Math.abs(Math.sin(clock * 13) * Math.sin(clock * 5.3)) : 1);
+  set.sag(strained() > 1 ? 0.25 + 0.75 * Math.abs(Math.sin(clock * 13) * Math.sin(clock * 5.3)) : 1);
   if (veiled) {
     const beside = shift.crew.some((b) => b !== veiled && b.at === i && !['gap', 'home'].includes(b.state)), dusky = !!set.glass && Object.values(set.glass.shades).some((m) => m.visible);
     camo.copy(rt, set, [cast.chameleon.root, boot], shift, `${veiled.p} ${open}`, beside || dusky);
@@ -541,11 +549,13 @@ function driveEnding(dt) {
 }
 
 function report() {
-  mode = 'clear'; since = 0;
+  mode = 'clear'; since = 0; letSleep();
 show(ui.card, true, `<h2 style="color:#3a2430">${level === null ? `근무 ${night}` : '근무'} 끝</h2><p>제자리로 찬 횟수 <b>${shift.kicks}번</b></p><p>괜히 찬 횟수 ${shift.wrong}번</p>`);
 }
 
+const lasted = () => { const h = Math.min(5, Math.floor(shift.time / shift.R.length * 6 + 1e-6)); return h ? `0${h}:00까지 버텼다` : '한 시간을 못 버텼다'; };
 function hud() {
+  show(ui.hold, paused);
   const h = Math.floor(shift.time / shift.R.length * 6 + 1e-6);
   const running = ['play', 'out', 'clear', 'wait'].includes(mode) || (mode === 'call' && since >= 0);
   office.wallClock.visible = mode !== 'ending'; office.tell(running ? `0${h}:00` : '');
@@ -559,7 +569,7 @@ function hud() {
     const lampish = zoomed && !!shift.R.lamp && !shift.away();
     show(ui.wide, zoomed); ui.wide.classList.toggle('half', !!shift.R.lamp);
     show(ui.lamp, lampish); show(ui.load, lampish && !shift.zoomLeft && !save.told.lamp && !!save.told.wide);
-    if (lampish) { const s = strained(); ui.lamp.className = `${shift.lamp ? 'on ' : ''}${s > 1 ? 'crit' : s ? 'low' : ''}${shift.lampable() || shift.zoomLeft ? '' : ' off'}`; ui.fill.style.transform = `scaleX(${(shift.power / 100).toFixed(3)})`; }
+    if (lampish) { const s = charge(); ui.lamp.className = `${shift.lamp ? 'on ' : ''}${s > 1 ? 'crit' : s ? 'low' : ''}${shift.lampable() || shift.zoomLeft ? '' : ' off'}`; ui.fill.style.transform = `scaleX(${(shift.power / 100).toFixed(3)})`; }
     ui.wide.classList.toggle('held', zoomed && shift.leaving);
     show(ui.here, zoomed && !shift.zoomLeft && !save.told.wide);
     if (shift.chance) tip = !save.told.chance && shift.chance.step !== 'scene' ? '지나갈 때 톡' : '';
@@ -580,7 +590,7 @@ function hud() {
   } else show(ui.say, mode === 'play' && shift.job?.kind === 'phone' && shift.job.step === 'talk', call?.told ? call.clue : call?.line);
   if (mode === 'out') {
     const a = shift.out;
-    show(ui.card, since > 0.5, `<h2>${WHO[a.who]} 나갔다</h2><p>${[...a.trail.slice(0, -1).map((x) => `${NAMES[CAMS[x.cam]]} 지나`), WAY[CAMS[a.at]]].join(' ')} 탈출</p>${hint ? `<p class="hint">${hint}</p>` : ''}`);
+    show(ui.card, since > 0.5, `<h2>${WHO[a.who]} 나갔다</h2><p>${[...a.trail.slice(0, -1).map((x) => `${NAMES[CAMS[x.cam]]} 지나`), WAY[CAMS[a.at]]].join(' ')} 탈출</p><p>${lasted()}</p>${hint ? `<p class="hint">${hint}</p>` : ''}`);
     ui.card.style.top = `calc(var(--u)*${L.big.y + L.big.h + 34})`;
     show(ui.again, since > 0.8, '다시 근무'); ui.again.style.top = `calc(var(--u)*${L.big.y + L.big.h + 190})`;
   } else if (mode === 'clear') {
@@ -634,9 +644,10 @@ function press(p, id = 0) {
 box.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   if (!e.isPrimary) return;
+  if (paused) { resume(); return; }
   const chip = e.target.closest?.('#qa span');
   if (chip?.dataset.n === 'lamp') { sound.touch(); lampRule = !lampRule; lampChip(); return; }
-  if (chip) { sound.touch(); if (chip.dataset.n === 'end') { fresh(LAST); prepare(LAST); ending = {}; fall(); } else { const day = /^n(\d)$/.exec(chip.dataset.n)?.[1]; if (day) fresh(+day, null); else fresh(TRIAL, null); chairGoal = chair < 0 ? -1 : 1; play(); if (['raccoon', 'leopard', 'chameleon'].includes(chip.dataset.n)) { shift.jobs = []; shift.chore = 1e9; const e = shift.plan.find((x) => x.kind === 'real' && x.route.length > 1); Object.assign(e, { who: chip.dataset.n, at: 0.5 }); shift.plan = [e, ...shift.plan.filter((x) => x !== e && x.at > 30)]; } else if (chip.dataset.n === 'chance') { shift.jobs = []; shift.chore = 1e9; setTimeout(() => { if (mode === 'play') { shift.flee(['raccoon', 'rabbit', 'giraffe', 'leopard'][turnOf++ % 4]); shift.take().forEach(handle); } }, 700); } else if (chip.dataset.n === 'drain') shift.power = 40; } return; }
+  if (chip) { sound.touch(); if (chip.dataset.n === 'end') { fresh(LAST); prepare(LAST); ending = {}; fall(); } else { const day = /^n(\d)$/.exec(chip.dataset.n)?.[1], hour = /^h(\d)$/.exec(chip.dataset.n)?.[1]; keepAwake(); if (day) fresh(+day, null); else fresh(TRIAL, null); chairGoal = chair < 0 ? -1 : 1; if (hour) shift.jump(+hour); play(); if (['raccoon', 'leopard', 'chameleon'].includes(chip.dataset.n)) { shift.jobs = []; shift.chore = 1e9; const e = shift.plan.find((x) => x.kind === 'real' && x.route.length > 1); Object.assign(e, { who: chip.dataset.n, at: 0.5, rest: 0, join: false, fixed: false }); shift.plan = [e, ...shift.plan.filter((x) => x !== e && x.at > 30)]; } else if (chip.dataset.n === 'chance') { shift.jobs = []; shift.chore = 1e9; setTimeout(() => { if (mode === 'play') { shift.flee(['raccoon', 'rabbit', 'giraffe', 'leopard'][turnOf++ % 4]); shift.take().forEach(handle); } }, 700); } else if (chip.dataset.n === 'drain') shift.power = 40; } return; }
   const b = box.getBoundingClientRect();
   press({ x: (e.clientX - b.left) / b.width * W, y: (e.clientY - b.top) / b.height * L.H }, e.pointerId);
 });
@@ -645,12 +656,24 @@ box.addEventListener('pointermove', (e) => {
   const b = box.getBoundingClientRect();
   if (!over(L.lamp, { x: (e.clientX - b.left) / b.width * W, y: (e.clientY - b.top) / b.height * L.H }, 18)) { shift.shine(false); shift.take().forEach(handle); }
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
+const flowing = () => ['play', 'call', 'wait', 'ending'].includes(mode);
+const letSleep = () => { const l = lock; lock = null; l?.release().catch(() => {}); };
+async function keepAwake() {
+  if (lock || locking || document.hidden || !navigator.wakeLock) return;
+  locking = true;
+  try { const l = await navigator.wakeLock.request('screen'); l.addEventListener('release', () => { if (lock === l) lock = null; }); lock = l; } catch { lock = null; }
+  locking = false;
+  if (lock && !flowing()) letSleep();
+}
+function pause() { release(); sound.hold(); still = 4; if (flowing()) paused = true; }
+function resume() { paused = false; sound.free(); keepAwake(); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); else { still = 4; if (!paused) sound.free(); } });
+addEventListener('pagehide', pause);
 const release = () => { if (mode === 'play') { shift.grip(false); shift.shine(false); shift.take().forEach(handle); } };
 ['pointerup', 'pointercancel', 'blur'].forEach((n) => addEventListener(n, release));
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('resize', layout);
-const wake = () => { if (sound.audio.state !== 'running') sound.audio.unlock(); };
+const wake = () => { if (!paused && !document.hidden && sound.audio.state !== 'running') sound.audio.unlock(); };
 ['pointerup', 'touchend', 'mousedown', 'keydown'].forEach((n) => document.addEventListener(n, wake, true));
 
 function drive(dt) {
@@ -733,7 +756,9 @@ let load = false;
 let last = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000 || 0);
-  last = now; clock += dt; since += dt;
+  last = now;
+  if (paused) { if (still-- > 0) { draw(0); hud(); } requestAnimationFrame(frame); return; }
+  clock += dt; since += dt;
   shake = Math.max(0, shake - dt * 4.5);
   drive(dt); if (mode !== 'play') jobs.shift()?.(); sound.pump(); draw(dt); hud();
   requestAnimationFrame(frame);
@@ -750,7 +775,7 @@ function warm() {
   warmed = true;
 }
 
-if (QA) ui.qa.innerHTML = [['n5', '바로 시작'], ['lamp', ''],  ['drain', '전력 40'], ['raccoon', '너구리'], ['leopard', '표범'], ['chance', '기회']].map(([n, t]) => `<span data-n="${n}">${t}</span>`).join('');
+if (QA) ui.qa.innerHTML = [['h0', '0시'], ['h1', '1시'], ['h2', '2시'], ['h3', '3시'], ['h4', '4시'], ['h5', '5시'], ['n5', '바로 시작'], ['lamp', ''],  ['drain', '전력 40'], ['raccoon', '너구리'], ['leopard', '표범'], ['chance', '기회']].map(([n, t]) => `<span data-n="${n}">${t}</span>`).join('');
 const lampChip = () => { const c = ui.qa.querySelector('[data-n="lamp"]'); if (c) c.textContent = lampRule ? '조명 있음' : '조명 없음'; };
 lampChip();
 document.fonts.load('20px Jua', '야간').finally(() => {
@@ -758,5 +783,5 @@ document.fonts.load('20px Jua', '야간').finally(() => {
   chair = chairGoal;
   warm();
   requestAnimationFrame(frame);
-  window.__nightShiftProbe?.({ sets, sound, renderer, office, chase, layout: () => L, state: () => ({ mode, night, shift, ending, since, impact, call, zoomK, chair, warmed, side, lift, turn }) });
+  window.__nightShiftProbe?.({ sets, sound, renderer, office, chase, layout: () => L, state: () => ({ mode, night, shift, ending, since, impact, call, zoomK, chair, warmed, side, lift, turn, paused, clock, awake: !!lock }) });
 });

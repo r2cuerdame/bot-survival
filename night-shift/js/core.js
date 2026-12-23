@@ -56,6 +56,7 @@ export const RULES = {
   jobs: [[20, 27], [44, 52], [66, 73]],
   jobsUntil: 82,
   lamp: null,
+  hours: null,
   chance: { warn: 1.2, pass: 1.1, grip: 0.4, quiet: 0.45, scene: 3.2, gone: 0.2, skip: 0.35 }
 };
 
@@ -73,7 +74,17 @@ export const NIGHTS = {
 export const TRIAL = 5;
 export const LAMP = { drain: 18, regen: 2, rest: 1, low: 35, crit: 15, after: 40, cover: 12, total: 20 };
 const FIVE = { shift: TRIAL, twice: false, team: ['rabbit', 'raccoon', 'giraffe', 'leopard'], star: 'leopard', kinds: [], sheep: true, ease: { jobs: [], dwellFrom: 3.2, dwellTo: 2.9, absorbed: 10, pauses: 1 } };
-export const nightFor = (n, lamp = true) => (n === TRIAL ? { ...FIVE, ease: { ...FIVE.ease, lamp: lamp ? LAMP : null } } : { shift: n, twice: false, ...NIGHTS[n] });
+export const HOURS = [
+  { dwell: 4.3, rest: [18, 24], ways: [[['real', 20, 25], ['feint', 62, 70]]] },
+  { dwell: 4.8, rest: [18, 24], ways: [[['real', 14, 22], ['phone', 48, 54], ['feint', 62, 70]], [['feint', 12, 20], ['phone', 42, 48], ['real', 58, 66]]] },
+  { dwell: 6.0, rest: [15, 21], ways: [[['real', 8, 14], ['screen', 40, 46], ['feint', 42, 50], ['real', 72, 78]], [['real', 8, 14], ['real', 42, 50], ['screen', 66, 72], ['feint', 72, 78]]] },
+  { dwell: 4.2, rest: [12, 18], ways: [[['phone', 2, 6], ['real', 18, 24], ['feint', 5, 8, true], ['real', 72, 78]], [['phone', 2, 6], ['feint', 18, 24], ['real', 5, 8, true], ['real', 72, 78]]] },
+  { dwell: 4.1, rest: [11, 16], ways: [[['feint', 14, 20], ['screen', 44, 50], ['real', 50, 56], ['real', 9, 13, true]], [['real', 18, 24], ['real', 9, 13, true], ['screen', 54, 60], ['peek', 62, 68]]] },
+  { dwell: 4.6, rest: [6, 10], ways: [[['real', 2, 5], ['real', 21, 24], ['peek', 7, 10, true], ['last', 0, 0]], [['real', 2, 5], ['real', 13, 17, true], ['peek', 34, 37], ['last', 0, 0]]] }
+];
+export const NINE = { length: 540, hours: HOURS, last: { 1: [46, 49], 2: [31, 34] }, brisk: 0.85, miss: 34, dawn: 522, pull: 45, late: [16, 16, 16, 16, 12, 11], idle: 27, ahead: 90, jobs: [], jobsUntil: 520, patience: 12, again: null, after: 8, open: 6.2, absorbed: 10, pauses: 1 };
+export const LAMP9 = { ...LAMP, regen: 2.2, regenTo: 0.6, after: 60, usual: [100, 76, 75, 54, 53, 38] };
+export const nightFor = (n, lamp = true, long = true) => (n === TRIAL ? { ...FIVE, ease: { ...(long ? NINE : FIVE.ease), lamp: lamp ? (long ? LAMP9 : LAMP) : null } } : { shift: n, twice: false, ...NIGHTS[n] });
 const HIDE = { raccoon: spotAt, leopard: seatAt, chameleon: blendAt };
 
 const PATHS = {
@@ -122,7 +133,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     side: rnd() < 0.5 ? -1 : 1, chair: 0,
     busy: false, leaving: false, over: null, out: null, done: 0,
     kicks: 0, wrong: 0, looked: Array(count).fill(0), loss: null, turns: 0, sways: 0, sent: 0, stayed: 0,
-    plan: [], chore: 26 + rnd() * 8, noise: mix(...R.noise, rnd()),
+    calm: 0, plan: [], chore: 26 + rnd() * 8, noise: mix(...R.noise, rnd()),
     job: null, jobs: [], lit: 99, chance: null, chanced: !R.chance, saved: 0,
     lamp: false, power: 100, spare: 99, tripped: false, trips: 0, burned: 0, dim: 0, dusk: 0,
     events: [],
@@ -160,10 +171,52 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
   S.sheltered = () => S.job?.kind !== 'power' || !R.lamp || (S.dusk < R.lamp.total && (S.dim < R.lamp.cover || !['off', 'turn', 'at'].includes(S.job.step)));
   const mask = (a) => { blip(a.at); S.cams[a.at].crackle = R.blip; };
   const change = (a, to) => { a.flip = { to, t: 0 }; mask(a); emit('guise', { who: a.who, cam: a.at, to, near: S.watched(a.at) }); };
-  const dwell = () => mix(R.dwellFrom, R.dwellTo, pace()) * (0.85 + rnd() * 0.3);
+  const slow = () => (R.hours ? R.hours[Math.min(R.hours.length - 1, Math.floor(pace() * R.hours.length))].dwell : mix(R.dwellFrom, R.dwellTo, pace()));
+  const dwell = () => slow() * (0.85 + rnd() * 0.3);
   const between = () => mix(...R.gap, rnd());
 
+  function rota() {
+    const list = [], count = Object.fromEntries(team.map((w) => [w, 0])), span = R.length / R.hours.length;
+    let prev = 0, met = false;
+    S.jobs = [];
+    const cast = (kind, h) => {
+      let pool = team.filter((w) => (met || w !== star) && !list.slice(-2).some((e) => e.who === w));
+      if (h >= 2 && !met && (kind === 'real' || kind === 'last')) { met = true; pool = [star]; }
+      const least = Math.min(...pool.map((w) => count[w]));
+      const some = pool.filter((w) => count[w] <= least + 1), who = some[Math.floor(rnd() * some.length)];
+      count[who]++;
+      return who;
+    };
+    R.hours.forEach(({ rest, ways }, h) => {
+      const way = ways[Math.floor(rnd() * ways.length)];
+      way.forEach(([kind, from, to, join]) => {
+        if (kind === 'phone' || kind === 'screen') { S.jobs.push({ kind, at: h * span + mix(from, to, rnd()) }); return; }
+        const real = kind === 'real' || kind === 'last', who = cast(kind, h), e = { kind: real ? 'real' : kind, who, hour: h, rest: mix(...rest, rnd()), join: !!join };
+        if (real) {
+          const open = routes.filter((r) => last(r) !== prev);
+          e.route = list.length ? open[Math.floor(rnd() * open.length)] : routes[0];
+          prev = last(e.route);
+        } else Object.assign(e, { route: [routes[Math.floor(rnd() * routes.length)][0]], turn: rnd() < 0.5 ? 0 : 1 });
+        if (kind === 'last') { e.fixed = true; e.at = h * span + mix(...R.last[e.route.length], rnd()); }
+        else e.at = (join ? list[list.length - 1].at : h * span) + mix(from, to, rnd());
+        if (join) e.lag = e.at - list[list.length - 1].at;
+        list.push(e);
+      });
+    });
+    return list;
+  }
+
+  function due(e) {
+    const busy = S.crew.filter((x) => x.who !== 'sheep' && !['idle', 'kicked', 'home'].includes(x.state)).length;
+    if (busy > 1) return false;
+    if (e.fixed) return S.time >= e.at;
+    if (e.join && S.begun) return S.time >= S.begun + e.lag;
+    if (S.time >= e.at) return S.calm >= e.rest || S.time >= e.at + R.late[e.hour];
+    return S.calm >= R.idle && !S.job && e.at - S.time < R.pull;
+  }
+
   function draft() {
+    if (R.hours) return rota();
     const some = ([a, b]) => a + Math.floor(rnd() * (b - a + 1));
     const n = some(R.reals), m = some(R.feints), list = [];
     let prev = 0;
@@ -189,17 +242,33 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
       const calm = S.cams.map((_, i) => i).filter((i) => i > 0 && !S.facing(i) && S.cams[i].dark <= 0 && !S.failing(i) && !S.on(i).length);
       if (calm.length && !S.away()) { const cam = calm[Math.floor(rnd() * calm.length)]; blip(cam); emit('noise', { cam }); }
     }
+    const final = R.hours ? S.plan.findIndex((x) => x.fixed && S.time >= x.at) : -1;
+    if (final > 0) S.plan.splice(0, final);
     const e = S.plan[0];
-    if (!e || S.time < e.at || S.cams[0].dark > 0) return;
+    if (e?.fixed && S.time >= e.at) {
+      if (S.time > R.length - R.miss) { S.plan.shift(); S.missed = true; return; }
+      if (S.time > e.at + 6 && e.route.length > 1) e.route = routes.find((x) => x.length === 1);
+      const fit = (w) => { const x = S.crew.find((c) => c.who === w); return x.state === 'idle' && x.rest <= 0; };
+      if (!fit(e.who)) e.who = team.find(fit) || e.who;
+    }
+    if (!e || (R.hours ? !due(e) : S.time < e.at) || S.cams[0].dark > 0) return;
     const a = S.crew.find((x) => x.who === e.who);
     if (a.state !== 'idle' || a.rest > 0) return;
     if (R.solo && S.crew.some((x) => x.who !== 'sheep' && x.state !== 'idle')) return;
     S.plan.shift();
-    Object.assign(a, { kind: e.kind, route: e.route, turn: e.turn ?? -1, leg: 0, trail: [], move: null, leaving: false, big: 0, mask: 0, shut: false });
+    S.begun = S.time;
+    Object.assign(a, { kind: e.kind, route: e.route, turn: e.turn ?? -1, brisk: e.fixed ? R.brisk : 1, leg: 0, trail: [], move: null, leaving: false, big: 0, mask: 0, shut: false });
     set(a, 'hint', R.hint);
     blip(0);
     emit('hint', { who: a.who, to: a.route[0] });
     if (e.kind === 'real') S.sent++;
+  }
+
+  function dawn() {
+    for (const a of S.crew) {
+      if (a.kind !== 'real' || (a.last && (a.leaving || S.time < R.length - 12))) continue;
+      if (a.state === 'hint') { a.kind = 'peek'; a.t = a.dur; } else if (a.state === 'gap') { a.kind = null; set(a, 'home', 1.2); } else if (a.state === 'cross' && a.turn < 0 && !a.move) { a.kind = 'feint'; a.turn = a.stage; a.last = false; a.stops[a.stage].hold = Math.min(a.stops[a.stage].hold, a.t + 0.5); }
+    }
   }
 
   function enter(a) {
@@ -208,7 +277,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     a.at = to;
     a.last = a.kind === 'real' && a.leg === a.route.length - 1;
     const here = STOPS[CAMS[to]];
-    a.stops = here.stops.map(([p]) => ({ p, hold: dwell() }));
+    a.stops = here.stops.map(([p]) => ({ p, hold: dwell() * (a.brisk || 1) }));
     if (a.last) a.stops.push({ p: here.open, hold: R.open });
     Object.assign(a, { p: a.stops[0].p, stage: 0, move: null, leaving: false, stare: 0, seen: 0, held: 0, halt: 0, mercy: R.mercy, wait: 0, pauses: 0, blinded: false, flip: null });
     set(a, 'cross', a.stops.reduce((k, x) => k + x.hold, 0));
@@ -388,17 +457,25 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
   }
 
   S.clue = () => {
-    const goal = (e) => last(e.route), reals = S.plan.filter((e) => e.kind === 'real');
+    const until = S.time + (R.ahead || 1e9), ahead = S.plan.filter((e) => e.at <= until + (R.ahead ? R.pull : 0));
+    const goal = (e) => last(e.route), reals = ahead.filter((e) => e.kind === 'real'), soon = reals.filter((e) => e.at <= until - (R.ahead ? 20 : 0));
     const out = S.crew.filter((a) => a.kind === 'real' && ['hint', 'gap', 'cross'].includes(a.state));
     const used = [...reals, ...out].map(goal);
     const all = [];
-    if (reals.length) all.push({ type: 'next', who: reals[0].who, cam: goal(reals[0]) });
+    if (soon.length) all.push({ type: 'next', who: soon[0].who, cam: goal(soon[0]) });
     const spare = [];
     [...new Set(routes.map(last))].filter((c) => !used.includes(c)).forEach((cam) => spare.push({ type: 'free', cam }));
-    team.filter((w) => S.plan.some((e) => e.who === w && e.kind === 'feint') && !reals.some((e) => e.who === w) && !out.some((a) => a.who === w)).forEach((who) => spare.push({ type: 'fake', who }));
+    team.filter((w) => ahead.some((e) => e.at <= until && e.who === w && e.kind === 'feint') && !reals.some((e) => e.who === w) && !out.some((a) => a.who === w)).forEach((who) => spare.push({ type: 'fake', who }));
     if (all.length && (!spare.length || rnd() < 0.6)) return all[0];
     if (!spare.length && out.length) return { type: 'next', who: out[0].who, cam: goal(out[0]) };
     return spare.length ? spare[Math.floor(rnd() * spare.length)] : { type: 'quiet' };
+  };
+
+  S.jump = (h) => {
+    S.time = h * R.length / 6; S.calm = 0;
+    S.plan = S.plan.filter((e) => e.at >= S.time && !(e.join && e.at - e.lag < S.time));
+    S.jobs = S.jobs.filter((j) => j.at >= S.time);
+    if (R.lamp?.usual) S.power = R.lamp.usual[h];
   };
 
   const steer = (i) => {
@@ -430,7 +507,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
   };
 
   function burn(dt) {
-    const { drain, regen, rest, low, crit } = R.lamp, was = S.power;
+    const { drain, rest, low, crit } = R.lamp, was = S.power, regen = mix(R.lamp.regen, R.lamp.regenTo ?? R.lamp.regen, pace());
     if (S.lamp && !S.lampable()) dark();
     if (S.lamp) {
       S.power = Math.max(0, S.power - drain * dt); S.burned += dt;
@@ -590,7 +667,10 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     const stuck = S.crew.find((a) => a.held > 0.35 && a.state === 'cross');
     if (stuck && !S.away() && settled() && S.want === null && S.view === null && S.lock <= 0) { stuck.held = -1; S.side = -S.side; S.sways++; emit('sway', { cam: stuck.at }); }
     if (S.cams.every((c) => c.dark <= 0)) S.time = Math.min(R.length, S.time + dt);
+    S.calm = S.crew.some((x) => x.who !== 'sheep' && x.state !== 'idle') ? 0 : S.calm + dt;
+    if (R.again !== null && R.again !== undefined && S.time >= R.again && !S.renewed) { S.renewed = true; S.chanced = false; }
     direct(dt);
+    if (R.dawn && S.time >= R.dawn) dawn();
     if (S.time >= R.length) { if (S.job?.kind === 'power') relight(); else { S.over = 'clear'; emit('clear'); } }
   };
 
