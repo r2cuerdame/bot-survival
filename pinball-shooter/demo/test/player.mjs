@@ -6,7 +6,10 @@ export function rng(seed) {
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
 }
 
-export function makePlayer(r, input = setInput) {
+export const ANY_AIM = { L: [0.45, 0.95], R: [0.45, 0.95] };
+
+export function makePlayer(r, input = setInput, aim = ANY_AIM) {
+  const pick = (side) => aim[side][0] + r() * (aim[side][1] - aim[side][0]);
   const p = { L: { at: 0, up: false }, R: { at: 0, up: false }, pull: 0 };
   return (sim) => {
     const b = sim.ball, t = sim.t;
@@ -32,13 +35,13 @@ export function makePlayer(r, input = setInput) {
       const ux = (q.tx - q.px) / FLIPPER.len, uy = (q.ty - q.py) / FLIPPER.len;
       const along = ((b.x - q.px) * ux + (b.y - q.py) * uy) / FLIPPER.len;
       const off = Math.abs((b.x - q.px) * uy - (b.y - q.py) * ux) - BALL_R - 8;
-      me.aim ??= 0.45 + r() * 0.5;
+      me.aim ??= pick(side);
       const along2 = along + (Math.abs(b.vx) * 0.03) / FLIPPER.len;
       const lead = Math.max(6, b.vy * 0.03);
       if (along2 > me.aim && along < 1.1 && off < lead) {
         me.up = true;
         me.at = t + r() * 0.03;
-        me.aim = 0.45 + r() * 0.5;
+        me.aim = pick(side);
       }
     }
   };
