@@ -1,7 +1,9 @@
+import { say } from './lang.js';
 import * as THREE from 'three';
 import { mat, glow, box, soft, rod, ball, pill, ring, cone, put, group, picture, speckle, grime, rand } from './stuff.js';
 import { clutter } from './clutter.js';
 import { PLAN } from './plan.js';
+import { AMBIENT, sway, spin } from './ambient.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const { PI, sin, cos } = Math;
@@ -119,7 +121,9 @@ const SETS = {
       box(s, wide, 0.07, 0.07, rib, 0, 0.03, z + 0.6); box(s, wide, 0.07, 0.07, rib, 0, tall - 0.03, z + 0.6); box(s, 0.07, tall, 0.07, rib, -wide / 2 + 0.03, tall / 2, z + 0.6); box(s, 0.07, tall, 0.07, rib, wide / 2 - 0.03, tall / 2, z + 0.6);
       for (let k = 0; k < 4; k++) ball(s, 0.022, rib, -0.6 + k * 0.4, 0.075, z + 0.6);
     }
-    const fan = group(s, 0, tall / 2, -5.4); ring(fan, 0.55, 0.05, mat('#3c4248')); for (let i = 0; i < 5; i++) { const b = group(fan); b.rotation.z = i / 5 * PI * 2; soft(b, 0.2, 0.5, 0.03, 0.01, mat('#23282d'), 0, 0.27, 0, 0.5); }
+    const W = AMBIENT.vent.fan, mount = group(s, ...W.at); mount.rotation.y = W.face; mount.scale.setScalar(W.size);
+    put(mount, new THREE.CircleGeometry(0.6, 32), mat('#050608'), 0, 0, 0.01).castShadow = false; ring(mount, 0.6, 0.06, mat('#454d53', { metalness: 0.3, roughness: 0.7 }), 0, 0, 0.05);
+    const fan = group(mount, 0, 0, 0.05); for (let i = 0; i < 5; i++) { const b = group(fan); b.rotation.z = i / 5 * PI * 2; soft(b, 0.2, 0.46, 0.03, 0.01, mat('#4f585f', { roughness: 0.8 }), 0, 0.31, 0, 0.5).castShadow = false; } ball(fan, 0.1, mat('#2b3035'), 0, 0, 0.02);
     const glare = put(s, new THREE.PlaneGeometry(wide, tall), new THREE.MeshBasicMaterial({ color: '#7a3a22' }), 0, tall / 2, -5.7); glare.castShadow = false;
     return { L, fan, crawl: true, eye: [-0.52, 1.13, 2.35], aim: [0.12, 0.35, -1.2], fov: 66, roll: 0.1, path: [V(-0.4, 0.03, -3.7), V(-0.36, 0.03, -2.7), V(0.36, 0.03, -1.85), V(0.36, 0.03, -1.1), V(-0.3, 0.03, -0.45), V(0.0, 0.03, 0.5), V(0.62, 0.03, 1.6)] };
   },
@@ -195,6 +199,9 @@ const SETS = {
   }
 };
 
+const SIGNS = [];
+const letters = (from) => picture(160, 62, (c, a, b) => { const s = say(NAMES[from]); c.fillStyle = '#e4e0d2'; c.fillRect(0, 0, a, b); c.fillStyle = '#23201f'; c.font = '44px Jua'; c.font = `${Math.min(44, 44 * (a - 14) / c.measureText(s).width)}px Jua`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s, a / 2, b / 2 + 2); });
+export const reletter = () => SIGNS.forEach(([sign, from]) => { sign.material.map.dispose(); sign.material.map = letters(from); });
 export const NAMES = { room: '공동 방', hall: '복도', vent: '환풍구', door: '뒷문', kitchen: '주방', laundry: '세탁실', stairs: '계단', storage: '창고', fence: '담장' };
 
 const shade = (who, part) => picture(192, 192, (g) => {
@@ -229,7 +236,7 @@ function pane(scene, id) {
   {
     const frame = mat('#3a3f42', { roughness: 0.6, metalness: 0.4 });
     [[0, h / 2, w + 0.12, 0.07], [0, -h / 2, w + 0.12, 0.07], [-w / 2, 0, 0.07, h], [w / 2, 0, 0.07, h], [0, 0, 0.035, h]].forEach(([x, y, a, b]) => box(g, a, b, 0.07, frame, x, y, 0.02));
-    const sign = put(g, new THREE.PlaneGeometry(0.62, 0.24), new THREE.MeshBasicMaterial({ color: '#8b9088', map: picture(160, 62, (c, a, b) => { c.fillStyle = '#e4e0d2'; c.fillRect(0, 0, a, b); c.fillStyle = '#23201f'; c.font = '44px Jua'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(NAMES[from], a / 2, b / 2 + 2); }) }), 0, (spot.sign || 1) * (h / 2 + 0.2), 0.03); sign.castShadow = false;
+    const sign = put(g, new THREE.PlaneGeometry(0.62, 0.24), new THREE.MeshBasicMaterial({ color: '#8b9088', map: letters(from) }), 0, (spot.sign || 1) * (h / 2 + 0.2), 0.03); sign.castShadow = false; SIGNS.push([sign, from]);
   }
   const size = Math.min(w, h * 1.25);
   const shades = Object.fromEntries(['rabbit', 'raccoon', 'giraffe', 'leopard', 'chameleon'].map((who) => { const m = put(g, new THREE.PlaneGeometry(size, h), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, map: shade(who, PLAN[from].pair.part), depthWrite: false }), 0, 0, 0.008); m.castShadow = false; m.visible = false; return [who, m]; }));
@@ -253,6 +260,7 @@ export function makeSet(id) {
     s.L.power = s.L.key.intensity = glow.key[0]; s.L.key.angle = glow.key[1]; s.L.key.position.set(...glow.key[2]); s.L.key.target.position.set(...glow.key[3]);
   }
   if (PLAN[id]?.seats) s.slots = Object.fromEntries(Object.entries(PLAN[id].seats).map(([k, v]) => [k, V(...v)]));
+  const tint = [s.L.key.color.clone(), s.L.fill.color.clone()];
   const props = clutter(scene, id), glass = pane(scene, id);
   const eyes = Object.fromEntries(['A', 'B'].filter((k) => k === 'A' || views[k]).map((k) => {
     const v = { ...s, ...views[k] }, camera = new THREE.PerspectiveCamera(v.fov, 4 / 3, 0.1, 40);
@@ -276,11 +284,13 @@ export function makeSet(id) {
       if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
       camera.updateMatrixWorld();
     },
+    wear(night) { const v = props?.userData.wear?.(night); s.L.key.color.copy(tint[0]); s.L.fill.color.copy(tint[1]); if (v?.key) s.L.key.color.set(v.key); if (v?.fill) s.L.fill.color.set(v.fill); },
     tick(t, open = 0) {
       const bad = sin(t * 0.61 + s.fov) * sin(t * 0.23 + 2) > 0.62;
       const f = bad ? (sin(t * 31) * sin(t * 11.3) > 0.1 ? 0.22 : 0.75) : sin(t * 7.7) * sin(t * 2.1 + 1) > 0.93 ? 0.6 : 1;
       s.L.key.intensity = s.L.power * light * f * (0.97 + 0.03 * sin(t * 40));
       if (s.hinge) s.hinge.rotation.y = swing - open * 1.25;
+      spin(id, s, t); if (props?.userData.strips) sway(id, props.userData.strips, t);
     }
   };
 }

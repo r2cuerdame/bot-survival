@@ -1,7 +1,10 @@
 import * as THREE from 'three';
-import { mat, glow, box, soft, rod, ball, pill, ring, put, group, picture, speckle, grime, rand } from './stuff.js';
+import { mat, glow, box, soft, rod, ball, pill, ring, put, group, picture, speckle, grime, rand, aside } from './stuff.js';
+import { say } from './lang.js';
 import { makeGuard, poseGuard, makeReach } from './cast.js';
 import { W } from './layout.js';
+import { makeMood } from './mood.js';
+import { makeMap } from './map.js';
 
 export const FAR = 7;
 const CHAIR = 3.35;
@@ -95,10 +98,54 @@ export function makeOffice() {
   ball(phone, 0.045, mat('#5b3b22', { roughness: 0.45 }), 0.07, 0.088, 0.245);
   nameplate(phone, '1', 0.11, 0.095, -0.09, 0.087, 0.243); nameplate(phone, '10', 0.13, 0.095, 0.195, 0.087, 0.243);
   const mug = group(desk, -1.55, 0.08, 0.98); rod(mug, 0.17, 0.15, 0.36, mat('#e2d8c2', { roughness: 0.4 }), 0, 0.18, 0); ring(mug, 0.1, 0.025, mat('#e2d8c2', { roughness: 0.4 }), -0.19, 0.18, 0); rod(mug, 0.145, 0.145, 0.02, mat('#2a1710', { roughness: 0.2 }), 0, 0.355, 0);
-  const plate = group(desk, -0.98, 0.08, 1.05); rod(plate, 0.24, 0.18, 0.03, mat('#cfc8b8')); const donut = ring(plate, 0.12, 0.06, mat('#d98094', { roughness: 0.4 }), 0, 0.07, 0, PI / 2); donut.castShadow = false;
-  soft(desk, 1.3, 0.05, 0.42, 0.02, mat('#27252c'), 0.1, 0.1, 0.9, 0.05); for (let r = 0; r < 3; r++) for (let i = 0; i < 9; i++) soft(desk, 0.11, 0.035, 0.09, 0.012, mat(r === 1 && i === 6 ? '#8e2a2a' : '#6d6a72'), -0.42 + i * 0.13, 0.14, 0.79 + r * 0.11);
+  const plate = group(desk, -0.98, 0.08, 1.05); rod(plate, 0.24, 0.18, 0.03, mat('#cfc8b8')); const icing = mat('#d98094', { roughness: 0.4 }), dough = mat('#e3b97c', { roughness: 0.9 }); const donut = ring(plate, 0.12, 0.06, icing, 0, 0.07, 0, PI / 2); donut.castShadow = false;
+  const bites = [0, 1].map((n) => { const g = group(plate, 0, 0.07, 0), arc = PI * 2 * (2 - n) / 3; g.rotation.set(PI / 2, 0, 0.5); put(g, new THREE.TorusGeometry(0.12, 0.06, 10, 24, arc), icing); [0, arc].forEach((a) => ball(g, 0.056, dough, Math.cos(a) * 0.12, sin(a) * 0.12, 0, 1, 1, 0.98)); g.traverse((o) => { o.castShadow = false; }); g.visible = false; return g; });
+  const crumbs = [[-0.09, 0.05], [0.03, 0.12], [0.11, 0.02], [-0.02, -0.03], [0.06, 0.07], [-0.13, 0.1]].map(([x, z], n) => { const o = ball(plate, 0.016 + (n % 3) * 0.005, n % 2 ? icing : dough, x, 0.025, z, 1, 0.7, 1); o.castShadow = false; o.visible = false; return o; });
+  const mist = picture(64, 64, (g) => { const f = g.createRadialGradient(32, 32, 2, 32, 32, 31); f.addColorStop(0, 'rgba(255,255,255,.9)'); f.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = f; g.fillRect(0, 0, 64, 64); });
+  const flare = put(phone, new THREE.PlaneGeometry(2.5, 1.7), new THREE.MeshBasicMaterial({ map: mist, color: '#ff7a24', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }), 0.06, 0.2, 0.3); flare.castShadow = false; flare.receiveShadow = false; flare.visible = false;
+  let eaten = 0;
+  const touched = { mug: -9, donut: -9, phone: -9, keys: -9, clock: -9 }, keys = [];
+  const refill = () => { eaten = 0; Object.keys(touched).forEach((k) => { touched[k] = -9; }); serve(); };
+  const serve = () => { donut.visible = !eaten; bites.forEach((g, n) => { g.visible = eaten === n + 1; }); crumbs.forEach((o, n) => { o.visible = n < eaten * 2; }); };
+  let typedLeft = false;
+  function touch(what, t, left = false) { if (what === 'keys') typedLeft = left; if (what === 'donut') { if (eaten < 3) { eaten++; serve(); } } touched[what] = t; return eaten; }
+  function fiddle(t) {
+    const m = t - touched.mug, d = t - touched.donut, p = t - touched.phone, q = t - touched.keys, w = t - touched.clock, lift = m < 0.7 ? sin(m / 0.7 * PI) : 0, jump = p < 0.26 ? sin(p / 0.26 * PI) : 0;
+    mug.position.y = 0.08 + lift * 0.07; mug.rotation.z = -lift * 0.16;
+    plate.rotation.z = d < 0.4 ? sin(d * 40) * 0.07 * (1 - d / 0.4) : 0; plate.position.y = 0.08 + (d < 0.16 ? sin(d / 0.16 * PI) * 0.05 : 0);
+    handset.position.y = 0.29 + jump * 0.08; handset.rotation.z = jump * 0.16;
+    if (m > 0.7 && m < 1.0) mug.rotation.z = sin((m - 0.7) * 42) * 0.05 * (1 - (m - 0.7) / 0.3);
+    keys.forEach((o, n) => { const u = q - (n % 3) * 0.12, on = (n > 2) === typedLeft && u >= 0 && u < 0.11 ? 1 : 0; o.position.y = 0.14 - on * 0.022; o.material.emissiveIntensity = on * 0.55; });
+    wallClock.rotation.z = w < 0.7 ? sin(w * 24) * 0.05 * (1 - w / 0.7) : 0;
+  }
+  soft(desk, 1.3, 0.05, 0.42, 0.02, mat('#27252c'), 0.1, 0.1, 0.9, 0.05); for (let r = 0; r < 3; r++) for (let i = 0; i < 9; i++) { const pick = r === 2 ? [1, 3, 2, 8, 6, 7].indexOf(i) : -1; const o = soft(desk, 0.11, 0.035, 0.09, 0.012, pick >= 0 ? mat('#6d6a72', { emissive: '#cfd8dc', emissiveIntensity: 0 }).clone() : mat(r === 1 && i === 6 ? '#8e2a2a' : '#6d6a72'), -0.42 + i * 0.13, 0.14, 0.79 + r * 0.11); if (pick >= 0) keys[pick] = o; }
   const cable = mat('#0f0d11', { roughness: 0.7 });
   for (let i = 0; i < 5; i++) { const x = -1.6 + i * 0.8; put(scene, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(x, 1.2, -0.42), new THREE.Vector3(x + 0.2, -0.6, -0.36), new THREE.Vector3(x - 0.12, -2.4, -0.38)]), 20, 0.028, 6), cable); }
+
+  const wallClock = group(scene, 0, 0, 0), digits = document.createElement('canvas'); digits.width = 620; digits.height = 200;
+  const face = new THREE.CanvasTexture(digits); face.colorSpace = THREE.SRGBColorSpace; face.anisotropy = 4;
+  soft(wallClock, 1, 0.34, 0.08, 0.03, mat('#3d3743', { roughness: 0.55, metalness: 0.2 }), 0, 0, -0.045); soft(wallClock, 0.4, 0.12, 0.42, 0.02, mat('#24212a', { roughness: 0.7 }), 0, 0.09, -0.29);
+  const plateGlass = put(wallClock, new THREE.PlaneGeometry(0.94, 0.28), new THREE.MeshBasicMaterial({ map: face, toneMapped: false }), 0, 0, 0); plateGlass.castShadow = false;
+  let told = null;
+  function tell(text, next = text, roll = 0) {
+    const key = `${text}${next}${roll}`;
+    if (told === key) return;
+    told = key; const g = digits.getContext('2d');
+    g.setTransform(2, 0, 0, 2, 0, 0); g.shadowBlur = 0; g.fillStyle = '#120b0c'; g.fillRect(0, 0, 310, 100);
+    g.font = '78px Jua'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = 'rgba(255,120,60,.8)'; g.shadowBlur = 16; g.fillStyle = '#ff9f6b'; [...text].forEach((c, i) => { const x = 155 + (i - 2) * 50 + (i < 2 ? -4 : i > 2 ? 4 : 0), same = c === next[i]; if (c !== ' ') g.fillText(c, x, 55 - (same ? 0 : roll * 100)); if (!same) g.fillText(next[i], x, 155 - roll * 100); });
+    face.needsUpdate = true;
+  }
+  tell('');
+  const clockGlow = (k) => { plateGlass.material.color.setScalar(k); };
+
+  const sun = new THREE.DirectionalLight('#ffbd80', 0); sun.position.set(3.4, 3.2, 5); scene.add(sun);
+  const sky = new THREE.HemisphereLight('#ffe0ba', '#5a4038', 0); scene.add(sky);
+  const blinds = put(scene, new THREE.PlaneGeometry(4.4, 6.4), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { k: { value: 0 } },
+    vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: 'precision mediump float; varying vec2 v; uniform float k; void main(){ vec2 p=vec2(v.x,v.y-(1.-v.x)*.16+(1.-k)*.12); float s=fract(p.y*15.); float bar=smoothstep(.1,.24,s)*(1.-smoothstep(.72,.86,s)); float win=smoothstep(.06,.12,v.x)*(1.-smoothstep(.88,.94,v.x))*smoothstep(.12,.18,p.y)*(1.-smoothstep(.84,.9,p.y))*(1.-(smoothstep(.485,.495,v.x)-smoothstep(.505,.515,v.x))); gl_FragColor=vec4(vec3(1.,.62,.32)*bar*win*k*.5,1.); }'
+  }), 0, 0.9, -0.47); blinds.castShadow = false; blinds.visible = false;
+  const morning = (k) => { sun.intensity = 1.7 * k; sky.intensity = 1.5 * k; blinds.visible = k > 0.003; blinds.material.uniforms.k.value = k; };
 
   const guard = makeGuard();
   scene.add(guard.root);
@@ -111,6 +158,20 @@ export function makeOffice() {
   }));
   veil.frustumCulled = false; veil.renderOrder = 99; veil.castShadow = false; veil.visible = false;
   function narrow(k, x, y, t) { dial.color.copy(ivory).multiplyScalar(1 - 0.47 * k); const u = veil.material.uniforms; veil.visible = k > 0.005; u.k.value = k; u.at.value.set(x, y); u.tel.value.set((layout.phone.x + layout.phone.w * 0.55) / W * 2 - 1, 1 - (layout.phone.y + layout.phone.h * 0.4) / layout.H * 2); u.ratio.value = 1 / camera.aspect; u.time.value = t; }
+
+  const pad = aside(() => {
+    const root = group(desk, 0, 0.08, 0.36), wide = 0.36, high = 0.27, paper = '#efe5c6', body = mat('#8c2431', { roughness: 0.7 });
+    root.rotation.x = -0.2; soft(root, wide + 0.03, high + 0.03, 0.02, 0.008, body, 0, high / 2 + 0.01, -0.02); const prop = group(root, 0, high, -0.02); prop.rotation.x = 0.62; soft(prop, wide + 0.03, high + 0.02, 0.012, 0.006, body, 0, -high / 2, 0);
+    const sheet = (p, y, z) => { const o = put(p, new THREE.PlaneGeometry(wide, high), new THREE.MeshStandardMaterial({ color: '#b3a88f', roughness: 0.95 }), 0, y, z); o.castShadow = false; return o; };
+    const under = sheet(root, high / 2 + 0.01, -0.006), hinge = group(root, 0, high + 0.01, 0), top = sheet(hinge, -high / 2, 0.004), back = put(hinge, new THREE.PlaneGeometry(wide, high), mat('#d9cda9', { roughness: 0.95 }), 0, -high / 2, 0.002); back.rotation.y = PI; back.castShadow = false;
+    [-0.12, -0.04, 0.04, 0.12].forEach((x) => ring(root, 0.02, 0.004, mat('#9aa1a6', { metalness: 0.7, roughness: 0.3 }), x, high + 0.012, -0.006, 0, PI / 2));
+    const print = (o, n) => { o.material.map?.dispose(); o.material.map = picture(288, 216, (g, w, h) => { g.fillStyle = paper; g.fillRect(0, 0, w, h); g.fillStyle = '#a8323a'; g.fillRect(0, 0, w, 58); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff3dc'; g.font = '38px Jua'; g.fillText(say('근무'), w / 2, 32); g.fillStyle = '#3a2430'; g.font = '142px Jua'; g.fillText(n, w / 2, 142); }); o.material.needsUpdate = true; };
+    return { root, hinge, wide, print, top, under, at: () => new THREE.Vector3(root.position.x, desk.position.y + root.position.y + high * 0.52, root.position.z) };
+  });
+  const date = (n, next) => { pad.print(pad.top, n); pad.print(pad.under, next); flip(0); };
+  const flip = (u) => { pad.hinge.rotation.x = -(PI * 2 - 0.5) * u; };
+
+  const map = makeMap(desk);
 
   const frames = [];
   const casing = mat('#4b4853', { roughness: 0.5, metalness: 0.25 }), inner = mat('#121015', { roughness: 0.5 });
@@ -129,6 +190,7 @@ export function makeOffice() {
       screen.castShadow = false;
       frames.push({ node, screen, led, u: screen.material.uniforms });
     });
+    const c = L.clock; wallClock.position.set((c.x + c.w / 2 - W / 2) / 100, (L.H / 2 - c.y - c.h / 2) / 100, 0); wallClock.scale.set(c.w / 100, c.h / 34, 1);
     desk.position.set(0, (L.H / 2 - L.base) / 100 - 0.42, 0);
   }
 
@@ -163,10 +225,15 @@ export function makeOffice() {
     poseGuard(guard, o);
   }
 
-  function ringing(t, on, taken) {
+  const sitter = () => { const q = guard.root.position, u = 100 * FAR / (FAR - q.z); return { x: W / 2 + q.x * u, y: layout.H / 2 - q.y * u, u: 0.545 * u }; };
+
+  let glare = 0;
+  function ringing(t, on, taken, behind) {
     phone.rotation.z = on ? sin(t * 60) * 0.03 * (t % 1.6 < 0.9 ? 1 : 0) : 0;
     bulb.material.emissiveIntensity = on && t % 0.8 < 0.4 ? 5 : 0;
     handset.visible = !taken;
+    glare += ((on ? (t % 0.8 < 0.4 ? 1 : 0.25 + 0.25 * behind) * (0.25 + 0.75 * behind) : 0) - glare) * 0.3;
+    flare.visible = glare > 0.01; flare.material.opacity = glare * 0.62;
   }
 
   const power = { wash: wash.intensity, top: top.intensity, rim: rim.intensity, ceiling: ceiling.intensity, hemi: hemi.intensity };
@@ -182,7 +249,7 @@ export function makeOffice() {
     wash.intensity = power.wash * live * buzz; top.intensity = power.top * (0.1 + 0.9 * live); rim.intensity = power.rim * live; ceiling.intensity = power.ceiling * live; hemi.intensity = power.hemi * (0.35 + 0.65 * live);
     alarm.intensity = k * (21 + sin(t * 2.2) * 3.5); torch.intensity = k * 26; pilot.material.emissiveIntensity = k > 0.1 && t % 1.1 < 0.55 ? 4 : 0.2;
   }
-  function spill(k) { if (k <= 0) return; top.intensity *= 1 + 2.4 * k; wash.intensity *= 1 - 0.45 * k; rim.intensity *= 1 - 0.3 * k; }
+  const mood = makeMood(desk, { wash, top, ceiling }, power);
   const deskY = () => desk.position.y;
   const grab = new THREE.Vector3();
   let hand = 0;
@@ -204,7 +271,7 @@ export function makeOffice() {
     reach.root.position.set(camera.position.x + 0.3 - hit * 0.07, camera.position.y - 0.1 - (1 - up) * 0.9 + hit * 0.15, 0.5 - hit * 0.27);
     reach.root.rotation.set(-0.12 - hit * 0.42, 0, 0.36); reach.curl(0.55);
   }
-  const expose = (on) => { reach.root.visible = on; veil.visible = on; };
+  const expose = (on) => { flare.visible = on; bites.forEach((o) => { o.visible = on; }); crumbs.forEach((o) => { o.visible = on; }); if (!on) serve(); reach.root.visible = on; veil.visible = on; blinds.visible = on; };
 
-  return { scene, camera, frames, guard, build, aim, turn, narrow, dark, spill, deskY, pull, rap, expose, size, seat, ringing, wash, top, phone };
+  return { scene, camera, frames, guard, build, aim, turn, narrow, dark, tell, clockGlow, morning, date, flip, pad, wallClock, mood, map, touch, fiddle, refill, eaten: () => eaten, deskY, pull, rap, expose, size, seat, sitter, ringing, wash, top, phone };
 }
