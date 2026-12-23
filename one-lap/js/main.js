@@ -2,6 +2,7 @@ import { createAudio, createHaptics, createCalibration, tap as tick, hit, miss, 
 import { createGame, SETS, SLOTS, AIR, slotDur } from './core.js';
 import { bake, createMusic } from './music.js';
 import { createStage, PAPER, CORAL, SUN, PINK, INK } from './draw.js';
+import { VIEWS, FIRST } from './view.js';
 
 const canvas = document.getElementById('stage');
 const stage = createStage(canvas);
@@ -34,6 +35,8 @@ let reason = '';
 let lastFrame = sec();
 const best = Number(localStorage.getItem('oneLap.best') ?? -1);
 let record = Number.isFinite(best) ? best : -1;
+let look = localStorage.getItem('oneLap.view');
+if (!VIEWS[look]) look = FIRST;
 
 const view = { game: demo, t: 0, now: 0, dt: 0, sky: 0, prev: 0, mix: 1, turn: 0, party: 0, kick: 0, shake: 0, flash: 0, petals: 0, petalAt: [0, 0, 0, 0], hurt: -1, smile: 0, auto: undefined };
 
@@ -187,13 +190,27 @@ function jumped(r, loud) {
 
 const layout = () => {
   const { W, H } = stage.v;
-  return { buzz: [W - 34, 36], cal: [34, 36], H, W };
+  const w = Math.min(W - 124, 210);
+  return { buzz: [W - 34, 36], cal: [34, 36], tabs: { x: (W - w) / 2, y: 21, w, h: 30 }, H, W };
 };
+const scene = () => (mode === 'play' || mode === 'result' ? mode : 'title');
+
+function choose(x, y) {
+  const b = layout().tabs;
+  if (x === null || y > b.y + b.h + 8 || x < b.x - 4 || x > b.x + b.w + 4) return false;
+  look = Object.keys(VIEWS)[Math.max(0, Math.min(2, Math.floor(((x - b.x) / b.w) * 3)))];
+  try {
+    localStorage.setItem('oneLap.view', look);
+  } catch (err) {}
+  tick(audio, { ui: true });
+  return true;
+}
 const inside = (x, y, p) => Math.hypot(x - p[0], y - p[1]) < 28;
 
 function press(x, y, stamp) {
   if (mode === 'load') return;
   if (audio.context && audio.context.state !== 'running') audio.unlock();
+  if (choose(x, y)) return;
   const L = layout();
   if (x !== null && (mode === 'title' || mode === 'result') && inside(x, y, L.buzz)) {
     buzz.toggle();
@@ -273,7 +290,9 @@ function frame() {
   const now = sec();
   const dt = Math.min(0.05, now - lastFrame);
   lastFrame = now;
-  const { W, H, u, cx, cy, R } = stage.v;
+  stage.look(look, scene());
+  const { W, H } = stage.v;
+  const mid = W / 2;
   view.now = now;
   view.dt = dt;
   let t;
@@ -321,50 +340,55 @@ function frame() {
   view.turn += dt * (0.05 + view.party * 0.9);
   view.shake = Math.max(0, view.shake - dt * 3.4);
   view.flash = Math.max(0, view.flash - dt * 3.2);
+  stage.look(look, scene());
   stage.render(view);
+  const { u, cx, cy, R, spin } = stage.v;
 
   for (const p of pops) {
     const q = (now - p.t) / 0.7;
     if (q > 1) continue;
-    const a = (p.k / SLOTS) * Math.PI * 2 - Math.PI / 2;
-    const r = R + (p.h + q * 14) * u;
-    const half = p.text.length * p.size * u * 0.42;
-    stage.word(p.text, Math.max(half + 6, Math.min(W - half - 6, cx + Math.cos(a) * r)), cy + Math.sin(a) * r, p.size * u, p.color, { scale: Math.min(1, 0.5 + q * 5), alpha: Math.min(1, (1 - q) * 3) });
+    const size = p.size * Math.min(u, 1.4);
+    const long = p.text.length > 3;
+    const at = spin ? [cx - (long ? 0 : 52) * u, cy - R - (long ? 116 : 70 + q * 14) * u] : stage.spot(p.k, (p.h + q * 14) * u);
+    const half = p.text.length * size * 0.42;
+    stage.word(p.text, Math.max(half + 6, Math.min(W - half - 6, at[0])), at[1], size, p.color, { scale: Math.min(1, 0.5 + q * 5), alpha: Math.min(1, (1 - q) * 3) });
   }
 
   if (mode === 'load' || mode === 'title') {
     const big = Math.min(W * 0.24, H * 0.13);
-    const y = Math.max(H * 0.16, 62 + big * 0.6);
+    const y = Math.max(H * 0.16, 52 + big * 0.55);
     [...'한바퀴'].forEach((ch, i) => {
-      const x = cx + [-1.18, 0.12, 1.12][i] * big;
+      const x = mid + [-1.18, 0.12, 1.12][i] * big;
       stage.word(ch, x, y + Math.sin(now * 2.6 + i) * big * 0.05, big, [PAPER, SUN, CORAL][i], { rot: [-0.09, 0.05, 0.1][i] });
     });
-    stage.word('뛴 자리마다 가시가 노래해요', cx, Math.max(H * 0.255, y + big * 0.86), Math.min(W * 0.052, 21), PAPER);
+    stage.word('뛴 자리마다 가시가 노래해요', mid, Math.max(H * 0.25, y + big * 0.78), Math.min(W * 0.052, 21), PAPER);
     if (mode === 'title') {
-      stage.word('탭해서 한 바퀴', cx, H * 0.865, Math.min(W * 0.08, 32), PAPER, { scale: 1 + view.kick * 0.05 });
-      if (record >= 0) stage.word(`가장 적게 넘어진 기록 ${record}번`, cx, H * 0.925, Math.min(W * 0.045, 17), SUN);
+      stage.word('탭해서 한 바퀴', mid, H * 0.865, Math.min(W * 0.08, 32), PAPER, { scale: 1 + view.kick * 0.05 });
+      if (record >= 0) stage.word(`가장 적게 넘어진 기록 ${record}번`, mid, H * 0.925, Math.min(W * 0.045, 17), SUN);
       const L = layout();
       stage.icon('buzz', ...L.buzz, buzz.enabled);
       stage.icon('cal', ...L.cal, true);
-    } else stage.word('토끼 깨우는 중', cx, H * 0.865, Math.min(W * 0.06, 24), PAPER, { alpha: 0.6 + 0.4 * Math.sin(now * 5) });
+    } else stage.word('토끼 깨우는 중', mid, H * 0.865, Math.min(W * 0.06, 24), PAPER, { alpha: 0.6 + 0.4 * Math.sin(now * 5) });
   }
 
   if (mode === 'play') {
     const w = Math.min(W * 0.05, 19);
+    const side = look === 'c' ? W * 0.6 : mid;
+    const top = Math.max(H * 0.17, 118);
     SETS.forEach((q, i) => {
-      const x = cx + (i - 1.5) * W * 0.17;
-      stage.word(q.name, x, 32, i === s.set ? w * 1.35 : w * 0.95, i === s.set ? SUN : PAPER, { alpha: i === s.set ? 1 : i < s.set ? 0.85 : 0.45 });
+      const x = mid + (i - 1.5) * W * 0.17;
+      stage.word(q.name, x, 72, i === s.set ? w * 1.35 : w * 0.95, i === s.set ? SUN : PAPER, { alpha: i === s.set ? 1 : i < s.set ? 0.85 : 0.45 });
     });
-    if (s.phase === 'dead') stage.word(reason, cx, H * 0.175, Math.min(W * 0.1, 40), PAPER, { rot: -0.04 });
+    if (s.phase === 'dead') stage.word(reason, side, top, Math.min(W * 0.1, 40), PAPER, { rot: -0.04 });
     else if (banner && now - banner.t < banner.keep) {
       const q = now - banner.t;
       const z = Math.min(1, q * 6) * (1 + Math.max(0, 0.25 - q) * 1.4);
-      stage.word(banner.text, cx, H * 0.17, Math.min(W * 0.19, 76), banner.text === '활짝!' ? SUN : PAPER, { scale: z, rot: -0.05, alpha: Math.min(1, (banner.keep - q) * 4) });
+      stage.word(banner.text, side, top, Math.min(W * 0.19, H * 0.09, 76), banner.text === '활짝!' ? SUN : PAPER, { scale: z, rot: -0.05, alpha: Math.min(1, (banner.keep - q) * 4) });
     }
     if (s.phase === 'run' && (s.set === 0 || idleBars > 1)) {
       const due = nextDue(t);
-      stage.hand(cx, H * 0.83, due < 0.25);
-      if (idleBars > 1) stage.word('꽃 아래에서 톡!', cx, H * 0.95, Math.min(W * 0.055, 21), PAPER);
+      stage.hand(mid, H * 0.83, due < 0.25);
+      if (idleBars > 1) stage.word('꽃 아래에서 톡!', mid, H * 0.95, Math.min(W * 0.055, 21), PAPER);
     }
   }
 
@@ -374,17 +398,17 @@ function frame() {
     const row = LINES.find((l) => st.falls <= l[0]);
     const pct = st.jumps ? Math.round((st.perfect / st.jumps) * 100) : 0;
     const e = Math.min(1, q / 0.6);
-    stage.word('한 바퀴 완주', cx, H * 0.09, Math.min(W * 0.115, 46), PAPER, { scale: Math.min(1, q * 4) });
-    stage.word(row[2], cx, H * 0.165, Math.min(W * 0.075, 30), SUN, { alpha: e });
-    stage.word(row[1], cx, H * 0.222, Math.min(W * 0.05, 19), PAPER, { alpha: e });
+    stage.word('한 바퀴 완주', mid, Math.max(H * 0.1, 78), Math.min(W * 0.115, 46), PAPER, { scale: Math.min(1, q * 4) });
+    stage.word(row[2], mid, Math.max(H * 0.17, 116), Math.min(W * 0.075, 30), SUN, { alpha: e });
+    stage.word(row[1], mid, Math.max(H * 0.222, 142), Math.min(W * 0.05, 19), PAPER, { alpha: e });
     const y = H * 0.8;
     const n = Math.min(W * 0.13, 50);
     stage.word(String(Math.round(st.falls * e)), W * 0.27, y, n, CORAL);
     stage.word('넘어진 횟수', W * 0.27, y + n * 0.85, n * 0.34, PAPER);
     stage.word(Math.round(pct * e) + '%', W * 0.73, y, n, SUN);
     stage.word('딱 맞춘 점프', W * 0.73, y + n * 0.85, n * 0.34, PAPER);
-    game.state.loops.forEach((l, i) => stage.loopRing(l, cx + (i - 1.5) * W * 0.21, H * 0.292, W * 0.052, now, [PINK, SUN, CORAL, PAPER][i]));
-    if (q > 0.8) stage.word('탭해서 다시 한 바퀴', cx, H * 0.945, Math.min(W * 0.065, 26), PAPER, { scale: 1 + 0.03 * Math.sin(now * 6) });
+    game.state.loops.forEach((l, i) => stage.loopRing(l, mid + (i - 1.5) * W * 0.21, Math.max(H * 0.285, 172), W * 0.045, now, [PINK, SUN, CORAL, PAPER][i]));
+    if (q > 0.8) stage.word('탭해서 다시 한 바퀴', mid, H * 0.945, Math.min(W * 0.065, 26), PAPER, { scale: 1 + 0.03 * Math.sin(now * 6) });
     stage.icon('buzz', ...layout().buzz, buzz.enabled);
   }
 
@@ -394,10 +418,11 @@ function frame() {
     const i = b.findIndex((x) => x > h);
     const since = i === 0 ? 9 : h - (i < 0 ? b[b.length - 1] : b[i - 1]);
     if (!cal.out && cal.done) cal.out = cal.apply();
-    stage.word(cal.out ? (cal.out.ok ? '맞췄어요' : '다시 해 볼까요') : '소리에 맞춰 톡톡', cx, H * 0.13, Math.min(W * 0.09, 36), PAPER);
-    stage.word(cal.out ? (cal.out.ok ? `소리 늦음 ${Math.round(cal.out.offset * 1000)}ms 보정` : '소리가 들릴 때마다 탭하세요') : `${Math.min(cal.n, 12)} / 12`, cx, H * 0.2, Math.min(W * 0.055, 22), SUN, { scale: 1 + Math.max(0, 0.16 - since) });
-    if (cal.out) stage.word('탭해서 돌아가기', cx, H * 0.9, Math.min(W * 0.06, 24), PAPER);
+    stage.word(cal.out ? (cal.out.ok ? '맞췄어요' : '다시 해 볼까요') : '소리에 맞춰 톡톡', mid, H * 0.13, Math.min(W * 0.09, 36), PAPER);
+    stage.word(cal.out ? (cal.out.ok ? `소리 늦음 ${Math.round(cal.out.offset * 1000)}ms 보정` : '소리가 들릴 때마다 탭하세요') : `${Math.min(cal.n, 12)} / 12`, mid, H * 0.2, Math.min(W * 0.055, 22), SUN, { scale: 1 + Math.max(0, 0.16 - since) });
+    if (cal.out) stage.word('탭해서 돌아가기', mid, H * 0.9, Math.min(W * 0.06, 24), PAPER);
   }
+  if (mode !== 'load') stage.tabs(layout().tabs, look);
   requestAnimationFrame(frame);
 }
 
@@ -405,6 +430,9 @@ addEventListener('resize', () => stage.resize());
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   press(e.clientX, e.clientY, e.timeStamp);
+});
+for (const type of ['pointerup', 'touchend']) addEventListener(type, () => {
+  if (audio.context && audio.context.state !== 'running') audio.unlock();
 });
 addEventListener('keydown', (e) => {
   if (e.repeat || !['Space', 'Enter', 'ArrowUp'].includes(e.code)) return;
@@ -422,6 +450,6 @@ async function boot() {
   audio.prepare();
   music = createMusic(audio, bank);
   mode = 'title';
-  globalThis.__oneLapProbe?.({ game, audio, view, heard, press, mode: () => mode, startedAt: () => startedAt });
+  globalThis.__oneLapProbe?.({ stage, look: () => look, game, audio, view, heard, press, mode: () => mode, startedAt: () => startedAt });
 }
 boot();

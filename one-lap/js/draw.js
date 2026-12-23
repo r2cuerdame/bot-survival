@@ -1,4 +1,5 @@
 import { SLOTS, AIR, SETS, LAPS, slotDur } from './core.js';
+import { VIEWS, cameraFor, mixCamera, wrap, brake } from './view.js';
 
 export const INK = '#3b1d3f';
 export const PAPER = '#fff4dc';
@@ -31,9 +32,12 @@ function seeded(a) {
 
 export function createStage(canvas) {
   const ctx = canvas.getContext('2d', { alpha: false });
-  const v = { W: 0, H: 0, dpr: 1, cx: 0, cy: 0, R: 0, u: 1 };
+  const v = { W: 0, H: 0, dpr: 1, cx: 0, cy: 0, R: 0, u: 1, rot: 0, spin: false, view: 'b', scene: 'title', marks: null };
   let skies = [];
-  let planet = null;
+  let planets = {};
+  let cam = null;
+  let line = null;
+  let speed = 0;
   let parts = [];
   let bloom = [];
   const rnd = seeded(77);
@@ -83,26 +87,22 @@ export function createStage(canvas) {
     });
   }
 
-  function paintPlanet() {
-    const R = v.R;
+  function wob(rad, amp, n, seed) {
+    const p = new Path2D();
+    for (let i = 0; i <= 120; i++) {
+      const a = (i / 120) * TAU;
+      const q = rad + Math.sin(a * n + seed) * amp + Math.sin(a * (n + 3) - seed) * amp * 0.6;
+      i ? p.lineTo(Math.cos(a) * q, Math.sin(a) * q) : p.moveTo(q, 0);
+    }
+    p.closePath();
+    return p;
+  }
+
+  function paintPlanet(R) {
     const S = R * 2.5;
     const r = seeded(91);
     return layer(S, S, (g) => {
       g.translate(S / 2, S / 2);
-      const wob = (rad, amp, n, seed) => {
-        const p = new Path2D();
-        for (let i = 0; i <= 120; i++) {
-          const a = (i / 120) * TAU;
-          const q = rad + Math.sin(a * n + seed) * amp + Math.sin(a * (n + 3) - seed) * amp * 0.6;
-          i ? p.lineTo(Math.cos(a) * q, Math.sin(a) * q) : p.moveTo(q, 0);
-        }
-        p.closePath();
-        return p;
-      };
-      g.fillStyle = 'rgba(59,29,63,.2)';
-      g.beginPath();
-      g.arc(R * 0.05, R * 0.09, R * 1.02, 0, TAU);
-      g.fill();
       g.fillStyle = INK;
       g.beginPath();
       g.arc(0, 0, R + 1.5, 0, TAU);
@@ -166,6 +166,13 @@ export function createStage(canvas) {
         g.stroke();
         g.restore();
       }
+    });
+  }
+
+  function paintCave(R) {
+    const S = R;
+    return layer(S, S, (g) => {
+      g.translate(S / 2, S / 2);
       const cave = wob(R * 0.44, R * 0.012, 6, 3);
       g.fillStyle = INK;
       g.save();
@@ -186,36 +193,67 @@ export function createStage(canvas) {
     v.dpr = Math.min(devicePixelRatio || 1, 2);
     canvas.width = Math.round(v.W * v.dpr);
     canvas.height = Math.round(v.H * v.dpr);
-    v.R = Math.min(v.W * 0.31, v.H * 0.2);
-    v.u = v.R / 100;
-    v.cx = v.W / 2;
-    v.cy = v.H * 0.53;
     skies = SKY.map((_, i) => paintSky(i));
-    planet = paintPlanet();
+    const far = cameraFor('a', 'play', v.W, v.H).R;
+    const near = cameraFor('c', 'play', v.W, v.H).R;
+    planets = { far: { R: far, body: paintPlanet(far), cave: paintCave(far) }, near: { R: near, body: paintPlanet(near), cave: paintCave(near) } };
+    cam = null;
+    aim(0);
+  }
+
+  function aim(now) {
+    const key = v.view + v.scene;
+    if (!cam || cam.key !== key) {
+      const to = cameraFor(v.view, v.scene, v.W, v.H);
+      const from = cam && !(v.view === 'a' && cam.view === 'a') ? { cx: v.cx, cy: v.cy, R: v.R, u: v.u } : to;
+      cam = { key, view: v.view, from, to, at: now };
+    }
+    Object.assign(v, mixCamera(cam.from, cam.to, clamp((now - cam.at) / 0.4)));
+  }
+
+  function turn(s, k) {
+    const G = s.game.state;
+    const d = slotDur(G.set);
+    v.spin = VIEWS[v.view].spin;
+    const dead = G.phase === 'dead';
+    const kd = dead ? s.game.phaseAt(G.deadAt) : 0;
+    const base = v.spin && G.phase !== 'idle' ? -angle(dead ? kd + brake(s.t - G.deadAt, d) : k) : 0;
+    speed = !v.spin ? 0 : dead ? 0 : TAU / SLOTS / d;
+    const same = line && line.game === s.game && line.t0 === G.t0 && line.view === v.view;
+    if (!same) {
+      const gap = line ? wrap(v.rot - base) : 0;
+      const flip = line && line.view !== v.view;
+      line = { game: s.game, t0: G.t0, view: v.view, at: s.now, gap: v.spin || flip ? gap : 0, all: flip, keep: 0.15 + 0.3 * Math.min(1, Math.abs(gap)) };
+    }
+    const q = clamp((s.now - line.at) / line.keep);
+    const left = line.gap * (1 - q) * (1 - q) * (1 + 2 * q);
+    v.rot = base + left;
+    v.lean = line.all ? base + left : base;
   }
 
   const angle = (k) => (k / SLOTS) * TAU;
 
-  function onRim(k, h, fn) {
+  function onRim(k, h, fn, rot = v.rot) {
     ctx.save();
     ctx.translate(v.cx, v.cy);
-    ctx.rotate(angle(k));
+    ctx.rotate(angle(k) + rot);
     ctx.translate(0, -v.R - h);
     fn(ctx);
     ctx.restore();
   }
 
   function spot(k, h) {
-    const a = angle(k) - Math.PI / 2;
+    const a = angle(k) + v.rot - Math.PI / 2;
     return [v.cx + Math.cos(a) * (v.R + h), v.cy + Math.sin(a) * (v.R + h), a];
   }
 
   function burst(k, h, n, colors = PETAL, speed = 1, spread = TAU) {
     const [x, y, a] = spot(k, h);
+    const drag = speed * v.R * 0.7;
     for (let i = 0; i < n && parts.length < 260; i++) {
       const b = a + (rnd() - 0.5) * spread;
       const s = (60 + rnd() * 170) * speed * v.u;
-      parts.push({ x, y, vx: Math.cos(b) * s, vy: Math.sin(b) * s, r: rnd() * TAU, w: (rnd() - 0.5) * 12, life: 0, max: 0.5 + rnd() * 0.9, s: (3 + rnd() * 5) * v.u, c: colors[(rnd() * colors.length) | 0] });
+      parts.push({ x, y, vx: Math.cos(b) * s + Math.sin(a) * drag, vy: Math.sin(b) * s - Math.cos(a) * drag, r: rnd() * TAU, w: (rnd() - 0.5) * 12, life: 0, max: 0.5 + rnd() * 0.9, s: (3 + rnd() * 5) * v.u, c: colors[(rnd() * colors.length) | 0] });
     }
   }
 
@@ -454,7 +492,7 @@ export function createStage(canvas) {
       g.arc(18.4, -5, 1.9, 0, TAU);
       g.arc(7, -2.6, 2.3, 0, TAU);
       g.fill();
-    });
+    }, v.lean);
   }
 
   function word(text, x, y, size, fill, o = {}) {
@@ -476,6 +514,7 @@ export function createStage(canvas) {
     }
     ctx.fillStyle = fill;
     ctx.fillText(text, 0, 0);
+    if (v.marks) v.marks.push({ text, x, y, w: ctx.measureText(text).width * (o.scale || 1), h: size * (o.scale || 1) });
     ctx.restore();
   }
 
@@ -533,10 +572,16 @@ export function createStage(canvas) {
     const d = slotDur(G.set);
     const k = game.phaseAt(t);
     const off = AIR / 2 / d;
+    const calm = VIEWS[v.view].calm;
+    if (v.marks) v.marks.length = 0;
+    aim(now);
+    turn(s, k);
     backdrop(s, now);
     ctx.save();
-    if (s.shake > 0) ctx.translate((rnd() - 0.5) * s.shake * 14 * v.u, (rnd() - 0.5) * s.shake * 14 * v.u);
-    const zoom = 1 + s.kick * (0.018 + s.party * 0.035);
+    v.jolt = s.shake > 0 ? [(rnd() - 0.5) * s.shake * 14 * v.u * calm, (rnd() - 0.5) * s.shake * 14 * v.u * calm] : [0, 0];
+    ctx.translate(...v.jolt);
+    const zoom = 1 + s.kick * (0.018 + s.party * 0.035) * calm;
+    v.zoom = zoom;
     ctx.translate(v.cx, v.cy);
     ctx.scale(zoom, zoom);
     ctx.translate(-v.cx, -v.cy);
@@ -552,7 +597,17 @@ export function createStage(canvas) {
       ctx.restore();
     }
     const S = v.R * 2.5;
-    ctx.drawImage(planet, v.cx - S / 2, v.cy - S / 2, S, S);
+    const skin = v.R > planets.far.R * 1.15 ? planets.near : planets.far;
+    ctx.fillStyle = 'rgba(59,29,63,.2)';
+    ctx.beginPath();
+    ctx.arc(v.cx + v.R * 0.05, v.cy + v.R * 0.09, v.R * 1.02, 0, TAU);
+    ctx.fill();
+    ctx.save();
+    ctx.translate(v.cx, v.cy);
+    ctx.rotate(v.rot);
+    ctx.drawImage(skin.body, -S / 2, -S / 2, S, S);
+    ctx.restore();
+    ctx.drawImage(skin.cave, v.cx - v.R / 2, v.cy - v.R / 2, v.R, v.R);
 
     bloom = bloom.filter((b) => now - b.t < b.keep);
     for (const b of bloom) {
@@ -625,7 +680,7 @@ export function createStage(canvas) {
     if (G.phase === 'dead') {
       const q = t - G.deadAt;
       const kd = game.phaseAt(G.deadAt);
-      rabbit(kd - q * 1.6, 26 * v.u + (q * 330 - q * q * 520) * v.u, 0, 0, false, -q * 11, 1);
+      rabbit(kd - q * (v.spin ? 0.7 : 1.6), 26 * v.u + (q * 330 - q * q * 520) * v.u, 0, 0, false, -q * 11, 1);
     } else if (G.phase !== 'idle') {
       let h = game.height(t);
       let last = G.taps[G.taps.length - 1];
@@ -661,12 +716,69 @@ export function createStage(canvas) {
     }
     parts = parts.filter((p) => p.life < p.max);
     ctx.restore();
+    if (VIEWS[v.view].map && v.scene === 'play' && G.phase === 'run') chart(G, off);
     if (s.flash > 0) {
       ctx.fillStyle = PAPER;
       ctx.globalAlpha = s.flash * 0.75;
       ctx.fillRect(0, 0, v.W, v.H);
       ctx.globalAlpha = 1;
     }
+  }
+
+  function chart(G, off) {
+    const x = v.W - 42;
+    const y = v.H * 0.3;
+    const r = Math.min(v.W * 0.066, 26);
+    const dot = (k, size, color) => {
+      const a = angle(k) + v.rot - Math.PI / 2;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, size, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+    };
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,244,220,.55)';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    ctx.lineWidth = 1.5;
+    if (G.dropAt === null) for (const o of G.offers) dot(o + off, r * 0.17, PINK);
+    for (const sp of G.spikes.values()) dot(sp.slot + off, r * 0.2, '#7a2a72');
+    ctx.fillStyle = PAPER;
+    ctx.beginPath();
+    ctx.moveTo(x, y - r + 3);
+    ctx.lineTo(x - 6, y - r - 9);
+    ctx.lineTo(x + 6, y - r - 9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function tabs(at, on) {
+    const w = at.w / 3;
+    ctx.save();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = INK;
+    ctx.fillStyle = PAPER;
+    ctx.beginPath();
+    ctx.roundRect(at.x, at.y, at.w, at.h, at.h / 2);
+    ctx.fill();
+    ctx.stroke();
+    Object.keys(VIEWS).forEach((id, i) => {
+      if (id === on) {
+        ctx.fillStyle = SUN;
+        ctx.beginPath();
+        ctx.roundRect(at.x + i * w + 2, at.y + 2, w - 4, at.h - 4, at.h / 2 - 2);
+        ctx.fill();
+      }
+      word(VIEWS[id].label, at.x + (i + 0.5) * w, at.y + at.h / 2, 13, INK, { shadow: false, alpha: id === on ? 1 : 0.7 });
+    });
+    ctx.restore();
   }
 
   function icon(kind, x, y, on) {
@@ -716,8 +828,10 @@ export function createStage(canvas) {
 
   function hand(x, y, down) {
     ctx.save();
-    ctx.translate(x, y + (down ? 0 : 9 * v.u));
-    ctx.scale(v.u * (down ? 0.94 : 1), v.u * (down ? 0.94 : 1));
+    const z = Math.min(v.u, 1.3);
+    ctx.translate(x, y + (down ? 0 : 9 * z));
+    ctx.scale(z * (down ? 0.94 : 1), z * (down ? 0.94 : 1));
+    if (v.marks) v.marks.push({ text: 'hand', x, y: y + 17 * z, w: 34 * z, h: 50 * z });
     if (down) {
       ctx.strokeStyle = PAPER;
       ctx.lineWidth = 4;
@@ -761,6 +875,8 @@ export function createStage(canvas) {
     resize,
     render,
     burst,
+    spot,
+    tabs,
     word,
     icon,
     hand,
@@ -768,6 +884,10 @@ export function createStage(canvas) {
     clearParts() {
       parts = [];
       bloom = [];
+    },
+    look(view, scene) {
+      v.view = view;
+      v.scene = scene;
     },
     bloomAll(slots, off, now, keep) {
       bloom = [];
