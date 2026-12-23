@@ -72,6 +72,16 @@ let browser;
       }
       ok.stackSound = await S(() => window.__k) > 0;
     },
+    async aim() {
+      const S = (f, a) => p.evaluate(f, a), point = (who) => S(async (who) => { const { BOXES } = await import(new URL('js/boxes.js', location.href)), set = window.__p.sets[1], v = set.camera.position.clone(); if (who === 'sheep') v.set(...BOXES.lift.stand); else set.place(window.__p.state().shift.crew.find((a) => a.who === who).p, v); v.y += 1; v.project(set.camera); return [(v.x + 1) / 2, (1 - v.y) / 2]; }, who), got = {};
+      for (const [name, state, target, want] of [['cross', 'cross', 'sheep', 'wrong down'], ['back', 'back', 'sheep', 'wrong down'], ['other', 'cross', 'rabbit', 'kick lifting']]) {
+        await quiet(); await S(() => { const s = window.__p.state().shift; s.props.boxes = 'up'; s.nudge = s.lift = null; s.night.splice(0, 99); s.fold = s.night; s.cams.forEach((c) => { c.dark = 0; }); });
+        await zoom(1); await at(...await zone('hall', 'boxes')); await until((q) => q.nudge); await p.waitForTimeout(1300); await S(() => { window.__p.state().shift.mend = 0.05; }); await p.waitForFunction(() => window.__p.state().shift.lift?.t > 1.4, null, { timeout: 9000 });
+        await put(1, 'rabbit', state, 3); await S(() => { const s = window.__p.state().shift; s.crew.find((a) => a.who === 'rabbit').dur = 1e9; s.lift.dur = 8; }); await p.waitForTimeout(80); const b = await read(), u = await point(target), r = await rect('big'); await at(r.x + r.w * u[0], r.y + r.h * u[1]);
+        const q = await until((q) => q.kicks > b.kicks || q.wrong > b.wrong || q.used.prod > b.used.prod); got[name] = `${q.kicks > b.kicks ? 'kick' : q.wrong > b.wrong ? 'wrong' : 'box'} ${await S(() => window.__p.state().shift.props.boxes)}`; ok[`aim_${name}`] = got[name] === want; await snap(`aim-${name}`); await p.waitForTimeout(3400); if ((await read()).view !== null) await away();
+      }
+      info.aim = got;
+    },
     async snack() {
       await quiet(); await p.evaluate(() => { const s = window.__p.sound; window.__s = []; for (const k of ['sip', 'bite', 'crumb']) { const f = s[k]; s[k] = (...a) => { window.__s.push([k, performance.now()]); return f(...a); }; } const x = window.__p.state().shift; x.side = x.chair = 1; }); await until((s) => s.view === null && s.lock <= 0); await p.waitForTimeout(500);
       const heard = () => p.evaluate(() => window.__s.splice(0)), desk = async (k) => { const r = await rect(k); await at(r.x + r.w * (k === 'mug' ? 0.15 : 0.5), r.y + r.h / 2); return p.evaluate(() => performance.now()); }, got = {};

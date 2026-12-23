@@ -642,7 +642,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     return true;
   };
 
-  S.kick = () => {
+  S.kick = (aim = null) => {
     if (S.over || S.lock > 0 || S.view === null || S.zoomLeft > 0 || S.away() || S.lamp || S.scanning()) return null;
     const screen = S.view, i = screens[screen].place;
     if (S.cams[i].dark > 0) return null;
@@ -656,7 +656,8 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
       return 'knock';
     }
     const here = S.on(i);
-    const runner = here.filter((a) => a.state === 'cross').sort((a, b) => b.p - a.p)[0];
+    const only = aim && helper?.who === aim && helper.task && helper.at === i && helper.state === 'mop' ? helper : null;
+    const runner = !only && here.filter((a) => a.state === 'cross').sort((a, b) => b.p - a.p)[0];
     if (runner) {
       runner.hitAt = runner.p; runner.move = null; runner.leaving = false; runner.kind = null;
       runner.dizzy = !!runner.ice; runner.flip = null; runner.ice = null; runner.stun = 0;
@@ -668,7 +669,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
       return 'hit';
     }
     if (here.some((a) => a.state === 'kicked')) return null;
-    const victim = here.find((a) => a.state === 'back') || here.find((a) => a.state === 'mop') || (i === 0 ? here.find((a) => a.state === 'hint') || here[0] : null);
+    const victim = only || here.find((a) => a.state === 'back') || here.find((a) => a.state === 'mop') || (i === 0 ? here.find((a) => a.state === 'hint') || here[0] : null);
     S.lock = R.kickWrong; S.wrong++; if (victim?.who === 'sheep') S.used.sheep++;
     if (S.lift && victim === helper) { S.props[S.lift.prop] = 'down'; S.lift = null; helper.task = { step: 'stay', t: 0 }; S.mend = mix(...R.senses.mend, hands()); }
     if (S.beamed) S.used.kick++;

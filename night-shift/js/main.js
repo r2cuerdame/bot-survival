@@ -793,20 +793,23 @@ function hud() {
 }
 
 const spotted = new THREE.Vector3();
-function plainAt(p, prop) {
+function bodiesAt(p, prop = null) {
   const i = placeOf(shift.view), set = viewAt(shift.view), n = shift.nudge;
-  return shift.crew.some((a) => {
-    if (a.at !== i || a.guise || !['cross', 'back', 'mop'].includes(a.state)) return false;
+  const gap = (a) => {
+    if (a.at !== i || a.guise || !['cross', 'back', 'mop'].includes(a.state)) return 9;
     const out = n?.cam === i && n.acts[a.who] === 'out' && n.t > SENSES.lag && a.stun > 0;
-    if (murkAt(i) > 0 && !out && !a.ice) return false;
-    if (a.who === 'sheep' && !shift.lift && murkAt(i) <= 0 && prop === BOXES.prop && shift.props?.boxes === 'up') return false;
+    if (murkAt(i) > 0 && !out && !a.ice) return 9;
+    if (a.who === 'sheep' && !shift.lift && murkAt(i) <= 0 && prop === BOXES.prop && shift.props?.boxes === 'up') return 9;
     const far = SENSES.come[set.id], at = out && far && a.p < far[0] ? far[1] : a.p;
     set.place(at, spotted); const hand = set.pokes?.loose && spill.hand(shift, a.who, CAMS[i]); if (hand) toil(set.pokes.loose, hand, spotted, folk(set, i)); const low = spotted.clone().project(set.camera); spotted.y += 1.5; spotted.project(set.camera);
     const u = (p.x - L.big.x) / L.big.w * 2 - 1, v = 1 - (p.y - L.big.y) / L.big.h * 2, wide = Math.abs(spotted.y - low.y) * 0.3;
-    return Math.abs(u - spotted.x) < wide && v > low.y - 0.04 && v < spotted.y + 0.04;
-  });
+    return v > low.y - 0.04 && v < spotted.y + 0.04 ? Math.abs(u - spotted.x) / wide : 9;
+  };
+  return shift.crew.map((a) => ({ who: a.who, gap: gap(a) })).filter((a) => a.gap < 1).sort((a, b) => a.gap - b.gap);
 }
 
+const plainAt = (p, prop) => bodiesAt(p, prop).length > 0;
+const aimAt = (p) => (shift.crew.some((a) => a.task) ? bodiesAt(p)[0]?.who ?? null : null);
 const ringing = () => shift.job?.kind === 'phone' && shift.job.step === 'ring';
 function spotOf(p) {
   const j = shift.job;
@@ -834,7 +837,7 @@ const DO = {
   leave: () => shift.act(),
   lever: () => shift.grip(true),
   peep: (p) => { peep.tx = clamp(p.x / W * 2 - 1, -0.7, 0.7); peep.ty = 1 - p.y / L.H * 2; },
-  big: () => shift.kick(),
+  big: (p) => shift.kick(aimAt(p)),
   lamp: (p, id) => { const lit = shift.shine(true); if (lit || shift.R.ice) { finger = id; arm = { on: 'lamp' }; } },
   ear: (p, id) => { office.map.drop(); finger = id; arm = { on: 'ear' }; shift.listen(true); },
   wide: () => { if (shift.back()) { sound.touch(); if (!save.told.wide) { save.told.wide = 1; store(); } } },
