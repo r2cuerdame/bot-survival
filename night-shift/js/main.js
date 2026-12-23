@@ -21,6 +21,7 @@ import { makeDawn } from './dawn.js';
 import { makeMenu } from './menu.js';
 import { say } from './lang.js';
 import { GLOOM, makeLump, gloomAt, jolted, sink, lift as rise } from './gloom.js';
+import { SENSES, drawScope, propAt, resting, startle, makePuff } from './senses.js';
 import { dress, mudBoot, LINES, PLEA_FROM, MUD_FROM } from './clues.js';
 
 const query = new URLSearchParams(location.search);
@@ -30,7 +31,7 @@ const STAGE = QA && query.get('stage') ? (query.get('stage') === 'all' ? 'all' :
 const $ = (id) => document.getElementById(id);
 const box = $('frame');
 const canvas = $('stage');
-const ui = Object.fromEntries(['here', 'wide', 'lamp', 'fill', 'load', 'tip', 'pow', 'say', 'card', 'again', 'title', 'qa', 'shade', 'last', 'lead', 'go', 'blink', 'aim', 'safe', 'leave', 'night'].map((k) => [k, $(k)]));
+const ui = Object.fromEntries(['here', 'wide', 'lamp', 'fill', 'load', 'tip', 'pow', 'say', 'card', 'again', 'title', 'qa', 'shade', 'last', 'lead', 'go', 'blink', 'aim', 'safe', 'leave', 'night', 'listen', 'scope'].map((k) => [k, $(k)]));
 const sound = createSound();
 const KEY = 'nightShiftChoice.save';
 const NIGHT = 3;
@@ -54,6 +55,10 @@ function recall() {
   version ||= MODES.some((m) => m.id === save.version) ? save.version : 'a';
   trial = false;
 }
+const three = () => !!shift?.R.senses?.ear;
+let denied = null;
+const starved = () => !!shift.R.senses.cost && shift.power < shift.R.senses.cost;
+const scanning = () => mode === 'play' && !!shift.scan && !shift.scan.done;
 const store = () => { if (trial) return; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { return; } };
 
 const KIND = { rabbit: '토끼', raccoon: '너구리', giraffe: '기린', leopard: '표범', chameleon: '카멜레온' };
@@ -120,6 +125,7 @@ const chase = makeChase(office);
 const dawn = makeDawn(office);
 const lurker = aside(() => makeLurker());
 const lump = aside(() => makeLump());
+const puff = SENSES.on ? aside(() => makePuff()) : null;
 const camo = makeCamo(renderer);
 let veiled = null;
 const costumes = {};
@@ -223,6 +229,7 @@ function layout() {
   ui.tip.style.top = `calc(var(--u)*${L.big.y + L.big.h + 26})`;
   ui.wide.style.top = `calc(var(--u)*${L.wide.y})`; ui.here.style.top = `calc(var(--u)*${L.wide.y - 62})`; ui.load.style.top = `calc(var(--u)*${L.lamp.y - 86})`; ui.lamp.style.top = `calc(var(--u)*${L.lamp.y})`;
   ui.pow.style.top = `calc(var(--u)*${L.big.y + 8})`;
+  ui.listen.style.top = `calc(var(--u)*${L.ear.y})`; ui.scope.style.top = `calc(var(--u)*${L.big.y + L.big.h + 12})`;
 }
 
 const show = (el, on, text) => { el.hidden = !on; if (!on || text === undefined) return; const html = say(text); if (el.dataset.v !== html) { el.dataset.v = html; el.innerHTML = html; } };
@@ -393,15 +400,18 @@ function seatAnimal(i, a, t) {
       return;
     }
   }
-  if (!set.crawl && (waiting || ['cross', 'back', 'mop'].includes(a.state)) && (waiting ? bows[a.who]?.k ?? 0 : tuckAt(i, a, true)) > GLOOM.lump.until) {
+  const jump = shift.nudge?.cam === i && !waiting && a.state !== 'kicked' ? startle(shift.nudge, a.who) : null, bare = jump?.kind === 'out' && jump.bare;
+  if (!bare && !set.crawl && (waiting || ['cross', 'back', 'mop'].includes(a.state)) && (waiting ? bows[a.who]?.k ?? 0 : tuckAt(i, a, true)) > GLOOM.lump.until) {
     const p = waiting ? a.hitAt : a.p, walking = !waiting && ((a.leaving && !(a.halt > 0)) || (a.move && !a.move.jump));
     if (lump.root.parent !== set.scene) set.scene.add(lump.root);
     set.place(p, lump.root.position); const off = a.guise && nookAt(i, a, p); if (off) lump.root.position.add(X.set(...off));
     if (root.parent !== set.scene) set.scene.add(root); root.position.copy(lump.root.position);
     lump.body.rotation.z = waiting ? 0 : walking ? Math.sin(t * 5) * GLOOM.lump.waddle : Math.sin(twitch(a, t) * Math.PI) * GLOOM.nod;
+    if (SENSES.on) cloak(set, jump);
     lump.root.visible = true; return;
   }
-  if (a.guise && a.who === 'raccoon' && (waiting || a.state === 'cross')) {
+  const caught = waiting && shift.nudge?.cam === i && shift.nudge.acts?.[a.who] === 'out' && shift.nudge.t < SENSES.lag + SENSES.out.up + SENSES.out.stay;
+  if (!bare && !caught && a.guise && a.who === 'raccoon' && (waiting || a.state === 'cross')) {
     const c = costumeAt(CAMS[i]), p = waiting ? a.hitAt : a.p, eye = set.eyes.A.camera.position;
     if (root.parent !== set.scene) set.scene.add(root);
     set.place(p, root.position); root.visible = false;
@@ -459,6 +469,8 @@ function seatAnimal(i, a, t) {
   root.rotation.y = head;
   if (flying) { hop(root, m, t); return; }
   const slow = ['crawl', 'back'].includes(pose) && still;
+  if (bare) { leap(set, m, i, a, jump); return; }
+  if (jump?.tall) { root.scale.y *= jump.tall; if (jump.kind === 'sneeze') { if (puff.root.parent !== set.scene) set.scene.add(puff.root); puff.look(jump.puff, root.position, set.camera.position); } }
   if (cold && a.state === 'cross' && !set.crawl) { const k = ease((clock - (iced[a.who] || clock)) / 0.09); poseAnimal(m, { mode: 'sneak', t: 0.44 }); m.lean.rotation.x = 0.34 - 0.26 * k; m.arms.forEach((x, i) => { x.g.rotation.x = -1.35 - 0.75 * k; x.g.rotation.z = (i ? 1 : -1) * (0.12 + 0.5 * k); }); m.legs[0].g.rotation.x = -0.95 * k; m.legs[0].g.position.y = 0.36 + 0.1 * k; root.position.y += Math.max(0, Math.sin(Math.min(1, (clock - (iced[a.who] || clock)) / 0.2) * Math.PI)) * 0.14; }
   else poseAnimal(m, { mode: dart && !set.crawl ? 'sneak' : pose, t: dart ? t * 2.6 + phase : slow ? phase + 0.6 + Math.sin(t * 0.6) * 0.05 : walking ? t * 0.62 + phase : t + phase, act: a.act });
   const bow = set.crawl ? 0 : tuckAt(i, a, still);
@@ -468,6 +480,26 @@ function seatAnimal(i, a, t) {
     const to = Math.atan2(set.camera.position.x - root.position.x, set.camera.position.z - root.position.z) - head;
     m.head.rotation.y += (clamp(Math.atan2(Math.sin(to), Math.cos(to)), -1.45, 1.45) - m.head.rotation.y) * k;
   }
+}
+
+function cloak(set, jump) {
+  const e = set.camera.position, o = lump.root.position, s = GLOOM.lump.size, rise = jump?.kind === 'out' ? 0.2 + 0.8 * jump.rise : 1, tall = (jump?.tall ?? 1) * rise, wide = (jump?.wide ?? 1) * (1 + (1 - rise) * 0.35);
+  lump.root.scale.set(s * wide, s * tall, s * wide); lump.root.rotation.set(0, Math.atan2(e.x - o.x, e.z - o.z), 0); lump.body.rotation.x = jump?.bow || 0;
+  if (jump?.kind !== 'sneeze') { lump.root.rotation.y = 0; return; }
+  if (puff.root.parent !== set.scene) set.scene.add(puff.root);
+  puff.look(jump.puff, o, e);
+}
+function leap(set, m, i, a, jump) {
+  const root = m.root, e = set.camera.position, dark = gloomAt(set.id, murkAt(i));
+  tuckAt(i, a, false);
+  const far = SENSES.come[set.id], spot = far && a.p < far[0] ? a.p + (far[1] - a.p) * ease(jump.fall) : a.p;
+  set.place(spot, root.position); root.position.y += jump.hop; root.rotation.y = Math.atan2(e.x - root.position.x, e.z - root.position.z);
+  poseAnimal(m, { mode: 'sneak', t: 0.44 }); m.lean.rotation.x = 0.08; m.head.rotation.y = 0;
+  m.arms.forEach((x, n) => { x.g.rotation.x = -1.35 - 0.75 * jump.arms; x.g.rotation.z = (n ? 1 : -1) * (0.12 + 0.5 * jump.arms); });
+  if (!dark || lump.root.visible) return;
+  if (lump.root.parent !== set.scene) set.scene.add(lump.root);
+  set.place(spot, lump.root.position); const f = 1 - 0.8 * ease(jump.fall), s = GLOOM.lump.size;
+  lump.root.scale.set(s * (1 + (1 - f) * 0.35), s * f, s * (1 + (1 - f) * 0.35)); lump.root.rotation.set(0, 0, 0); lump.body.rotation.set(0, 0, 0); lump.root.visible = true;
 }
 
 function hop(root, m, t) {
@@ -500,7 +532,8 @@ function renderFeed(screen, rt) {
   const set = viewAt(screen), i = placeOf(screen);
   Object.values(cast).forEach((m) => { if (m.root.parent === set.scene) m.root.visible = false; });
   if (costumes[set.id]) costumes[set.id].root.visible = false;
-  lurker.root.visible = lump.root.visible = false; veiled = null;
+  lurker.root.visible = lump.root.visible = false; veiled = null; if (puff) puff.root.visible = false;
+  if (set.pokes) { const n = mode === 'play' && shift.nudge?.cam === i ? shift.nudge : null; set.pokes.pose(n?.prop, n?.t ?? 9); set.pokes.tape(!!shift.R.senses?.prop, mode === 'play' ? shift.rests : null, denied && { prop: denied.prop, t: clock - denied.at }); }
   let open = 0;
   const c = mode === 'play' ? shift.chance : null;
   if (mode === 'out' && screen === zoomOn) {
@@ -654,6 +687,24 @@ function report() {
 show(ui.card, true, `<h2 style="color:#3a2430">근무 끝</h2><p>제자리로 찬 횟수 <b>${shift.kicks}번</b></p><p>괜히 찬 횟수 ${shift.wrong}번</p>${tally()}`);
 }
 
+const scopeOf = ui.scope.getContext('2d');
+let traced = '';
+function listenHud(on, zoomed) {
+  const s = shift.scan, live = !!s && !s.done, got = !!s && s.done;
+  show(ui.listen, on, `<u id="heard"></u><b>${live ? '그만' : '듣기'}</b>`);
+  const nudged = ui.listen.classList.contains('nudge') ? ' nudge' : '';
+  ui.listen.className = (live ? 'on' : `${got ? 'got ' : ''}${starved() ? 'lack' : got || shift.scanable?.() ? '' : 'off'}`) + nudged;
+  ui.listen.firstElementChild.style.transform = `scaleX(${live ? clamp(s.t / s.dur).toFixed(3) : 0})`;
+  const panel = on && zoomed && !!s && s.cam !== null;
+  show(ui.scope, panel);
+  if (!panel) { traced = ''; return; }
+  const k = Math.min(2, devicePixelRatio || 1) * box.offsetWidth / W, w = Math.round(358 * k), h = Math.round(66 * k);
+  if (ui.scope.width !== w || ui.scope.height !== h) { ui.scope.width = w; ui.scope.height = h; traced = ''; }
+  const upto = live ? clamp(s.t / s.dur) : 1, key = live ? '' : `${s.cam} ${s.hear.map((v) => v.who + v.way)}`;
+  if (key && key === traced) return;
+  traced = key; drawScope(scopeOf, w, h, s.hear.filter((v) => v.cam === s.cam), upto, live);
+}
+
 const SEAT_TIP = '의자를 톡 하면 자리를 옮겨요';
 const seatTip = () => !save.told.sit && !shift.job && shift.still() && since > 1.2 && !shift.crew.some((a) => a.who !== 'sheep' && a.at > 0);
 
@@ -669,10 +720,11 @@ function hud() {
     const j = shift.job;
     const zoomed = shift.view !== null && !shift.chance;
     const lampish = zoomed && !!shift.R.lamp && !shift.away(), earish = !!shift.R.hear && !zoomed && !shift.chance && !shift.job && shift.want === null;
-    show(ui.wide, zoomed); ui.wide.classList.toggle('half', !!shift.R.lamp);
+    show(ui.wide, zoomed); ui.wide.classList.toggle('half', !!shift.R.lamp); ui.wide.classList.toggle('third', three()); ui.wide.classList.toggle('shut', scanning());
     show(ui.lamp, lampish || earish); $('lampword').textContent = say(earish ? '듣기' : '조명'); show(ui.load, lampish && !shift.zoomLeft && !save.told.lamp && !!save.told.wide);
     if (lampish) { const s = strained(); ui.lamp.className = `${shift.lamp ? 'on ' : ''}${s > 1 ? 'crit' : s ? 'low' : ''}${shift.lampable() || shift.zoomLeft ? '' : ' off'}`; ui.fill.style.transform = `translateX(${(shift.power - 100).toFixed(1)}%)`; }
     if (earish) { const s = strained(); ui.lamp.className = `ear ${shift.hear ? 'on ' : ''}${s > 1 ? 'crit' : s ? 'low' : ''}`; ui.fill.style.transform = `translateX(${(shift.power - 100).toFixed(1)}%)`; }
+    if (three()) { const flat = !zoomed && !shift.chance && !shift.away() && !shift.job && shift.want === null; if (flat) { const s = strained(); show(ui.lamp, true); ui.lamp.className = `bar ${s > 1 ? 'crit' : s ? 'low' : ''}`; ui.fill.style.transform = `translateX(${(shift.power - 100).toFixed(1)}%)`; } else if (zoomed && scanning()) ui.lamp.classList.add('off'); listenHud(zoomed || flat, zoomed); }
     ui.wide.classList.toggle('held', zoomed && shift.leaving);
     show(ui.here, zoomed && !shift.zoomLeft && !save.told.wide);
     if (shift.chance) tip = !save.told.chance && shift.chance.step !== 'scene' ? '지나갈 때 톡' : '';
@@ -688,10 +740,11 @@ function hud() {
     else if (!shift.zoomLeft && shift.R.ice && !save.told.ice && shift.gloomy(placeOf(shift.view)) && !shift.lamp) tip = '어두우면 조명을 꾹';
     else if (!shift.zoomLeft) tip = save.kicks === 0 && shift.crew.some((a) => shift.facing(a.at) && a.state === 'cross') ? '지금 톡!' : '';
   }
+  if (mode !== 'play' || !three()) { show(ui.listen, false); show(ui.scope, false); }
   if (mode !== 'play') { show(ui.lamp, false); show(ui.load, false); show(ui.wide, false); show(ui.here, false); }
   show(ui.tip, !!tip, tip);
   if (tip === SEAT_TIP && since - nudge > 7) { save.told.sit = 1; store(); } else if (tip !== SEAT_TIP) nudge = since;
-  ui.tip.style.top = `calc(var(--u)*${mode === 'play' && shift.view === null ? (shift.R.hear ? Math.min(L.tip, L.lamp.y - 72) : L.tip) : L.big.y + L.big.h + 22})`;
+  ui.tip.style.top = `calc(var(--u)*${mode === 'play' && shift.view === null ? (shift.R.hear ? Math.min(L.tip, L.lamp.y - 72) : L.tip) : L.big.y + L.big.h + (ui.scope.hidden ? 22 : 92)})`;
   show(ui.pow, !!impact && impact.hit && impact.u > 0 && impact.u < 0.5);
   if (mode === 'call') {
     const c = call;
@@ -720,6 +773,13 @@ function spotOf(p) {
   if (j?.kind === 'power' && j.step === 'off') return 'leave';
   if (j?.kind === 'power' && j.step === 'at') return 'lever';
   if (shift.away()) return j.kind === 'phone' ? 'peep' : '';
+  if (three()) {
+    if (scanning()) return over(L.ear, p, 5) ? 'listen' : 'wait';
+    if ((shift.view !== null || (!j && shift.want === null)) && over(L.ear, p, 5)) return 'listen';
+    if (shift.view !== null && !over(L.big, p, 8)) return shift.R.lamp && over(L.lamp, p, 5) ? 'lamp' : over(L.third, p, 5) ? 'wide' : '';
+    const prop = shift.R.senses.prop && shift.view !== null && screens[shift.view].eye !== 'B' && propAt(CAMS[placeOf(shift.view)], (p.x - L.big.x) / L.big.w, (p.y - L.big.y) / L.big.h);
+    if (prop && !shift.broken(shift.view)) return `prop ${prop}`;
+  }
   if (shift.view !== null) return over(L.big, p, 8) ? 'big' : shift.R.lamp && over(L.lamp, p, 8) ? 'lamp' : over(shift.R.lamp ? L.half : L.wide, p, 8) ? 'wide' : '';
   if (shift.R.ice && !j && shift.want !== null && over(L.lamp, p, 8)) return 'lamp';
   if (shift.R.hear && !j && over(L.lamp, p, 8)) return 'ear';
@@ -772,6 +832,9 @@ function press(p, id = 0) {
   if (mode === 'play') {
     const on = spotOf(p), i = /^mon(\d)$/.exec(on)?.[1];
     if (i) shift.look(+i);
+    else if (on === 'listen') { office.map.drop(); if (!scanning() && starved()) { ui.listen.classList.remove('nudge'); void ui.listen.offsetWidth; ui.listen.classList.add('nudge'); } shift.listenIn?.(); }
+    else if (on === 'wait') { ui.listen.classList.remove('nudge'); void ui.listen.offsetWidth; ui.listen.classList.add('nudge'); }
+    else if (on.startsWith('prop ')) { const prop = on.slice(5); if (resting(shift, prop)) denied = { prop, at: clock }; else shift.prod?.(prop); }
     else if (on && (!PROPS.includes(on) || shift.still())) DO[on](p, id);
     else if (!on && shift.view !== null && !shift.leaving) { ui.wide.classList.remove('nudge'); void ui.wide.offsetWidth; ui.wide.classList.add('nudge'); }
     shift.take().forEach(handle);
@@ -846,7 +909,7 @@ function draw(dt) {
   const n = office.frames.length, k = ease(zoomK);
   const close = zoomOn !== null && zoomK > 0;
   const live = mode === 'ending' && ending.step !== 'fall';
-  ear = clamp(ear + (mode === 'play' && shift.hear ? dt * 4 : -dt * 6));
+  ear = clamp(ear + (mode === 'play' && (shift.hear || (shift.scan && shift.scan.cam === null && shift.view === null && shift.scan.t < shift.scan.dur + 0.8)) ? dt * 4 : -dt * 6));
   office.frames.forEach((f, i) => { f.u.feed.value = close && i === zoomOn ? large.texture : smallAt(i).texture; f.u.lines.value = close && i === zoomOn ? 110 + 70 * k : 110; f.u.time.value = clock + i * 3.1; });
   if (close) { renderFeed(zoomOn, large); if (tick % 2 === 0) { const i = (tick >> 1) % n; if (i !== zoomOn) renderFeed(i, smallAt(i)); } }
   else if (!live) { const each = n > 6 ? 3 : 2; for (let j = 0; j < each; j++) { const i = (tick * each + j) % n; renderFeed(i, smallAt(i)); } }
@@ -862,7 +925,7 @@ function draw(dt) {
     const crack = mode === 'play' && shift.broken(i) ? (shift.crew.some((a) => a.at === placeOf(i) && a.last && a.stage === a.stops.length - 1) ? 0.4 : 1) : mode === 'play' && zoomOn === i && clock < knockEnd ? 1 : 0;
     f.u.glitch.value += (crack * (clock - knockAt < 0.14 ? 0.35 : 1) - f.u.glitch.value) * Math.min(1, dt * 9);
     if (shift.lit > i) dim = Math.max(dim, wear.now.dim);
-    const loud = mode === 'play' && shift.audible(placeOf(i)) ? 1 : 0; waves[i] = (waves[i] || 0) + (loud - (waves[i] || 0)) * Math.min(1, dt * (loud ? 26 : 3.2));
+    const loud = mode === 'play' && (shift.audible(placeOf(i)) || (shift.scan?.cam === null && shift.scan.t > 0.5 && shift.scan.hear.some((v) => v.cam === placeOf(i)))) ? 1 : 0; if (close && i === zoomOn && scanning()) dim = Math.max(dim, SENSES.dim * Math.min(1, shift.scan.t * 6)); waves[i] = (waves[i] || 0) + (loud - (waves[i] || 0)) * Math.min(1, dt * (loud ? 26 : 3.2));
     f.u.ear.value = ear; f.u.wave.value = waves[i];
     f.u.snow.value = snow * (1 - ear); f.u.dim.value = dim;
     f.led.material.emissiveIntensity = snow > 0.5 || dim > 0.95 ? 0 : 2;

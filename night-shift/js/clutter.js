@@ -3,6 +3,7 @@ import { mat, box, soft, rod, ball, pill, ring, put, group, picture, speckle, gr
 import { PLAN } from './plan.js';
 import { swings } from './ambient.js';
 import { SWAP, swapped } from './swap.js';
+import { poked } from './senses.js';
 
 const { PI, sin, cos, max } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -187,10 +188,11 @@ export function clutter(scene, id, merge = true) {
   const rows = PLAN[id]?.props;
   if (!rows) return null;
   const g = new THREE.Group(), own = {}; g.name = 'clutter';
-  for (const [row, , , kind, ...at] of rows) { const q = group(swapped(id, row) ? (own[row] = new THREE.Group()) : g); q.userData.swings = swings(id, row); KIND[kind](q, ...at); }
+  for (const [row, , , kind, ...at] of rows) { const q = group(swapped(id, row) || poked(id, row) ? (own[row] = new THREE.Group()) : g); q.userData.swings = swings(id, row); KIND[kind](q, ...at); }
   const one = merge ? fuse(g) : g;
   scene.add(one);
   const base = Object.entries(own).map(([row, q]) => { const m = fuse(q); one.add(m); return [row, m]; });
+  one.userData.rows = Object.fromEntries(base);
   const sets = Object.entries(SWAP[id] || {}).map(([night, v]) => { const m = aside(() => { const q = new THREE.Group(); v.in.forEach(([kind, ...at]) => KIND[kind](group(q), ...at)); return fuse(q); }); m.visible = false; one.add(m); return [+night, m, v]; });
   one.userData.wear = (night) => { let on = null; for (const [n, m, v] of sets) { m.visible = n === night; if (m.visible) on = v; } for (const [row, m] of base) m.visible = !on?.out.includes(row); return on; };
   return one;

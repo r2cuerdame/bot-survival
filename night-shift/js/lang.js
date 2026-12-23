@@ -3,7 +3,7 @@ const WHO = { 토끼: 'rabbit', 너구리: 'raccoon', 기린: 'giraffe', 표범:
 const WAY = { 복도로: 'the hallway', 주방으로: 'the kitchen', 계단으로: 'the stairs', 창고로: 'the storage room', 환풍구로: 'the vent', 뒷문으로: 'the back door', '세탁물 통로로': 'the laundry chute', 세탁실로: 'the laundry', '담장을 넘어': 'over the fence' };
 const LINE = {
   '야간 근무': 'Night Shift', 근무: 'Shift', '한 마리도 내보내지 말 것': 'Let no one out', '근무 시작': 'Start shift', '내일도 출근하세요': 'See you again tomorrow',
-  '다른 화면은 여기를 눌러서 보세요': 'Tap here to see the other screens', 전체보기: 'All screens', '뻥!': 'Bam!', '다시 근무': 'Try again', '다음 근무': 'Next shift', '한 번 더': 'Once more',
+  '다른 화면은 여기를 눌러서 보세요': 'Tap here to see the other screens', 전체보기: 'All screens', 그만: 'Stop', '뻥!': 'Bam!', '다시 근무': 'Try again', '다음 근무': 'Next shift', '한 번 더': 'Once more',
   '자정부터 여섯 시까지예요.': 'Midnight to six.', '애들이 방에서 나오면 화면을 열고 발로 차 넣으세요.': 'If one leaves the room, open that screen and kick it back in.', '한 마리도 나가면 안 됩니다.': 'Not one of them gets out.',
   '오늘부터 너구리도 있어요.': 'There is a raccoon from tonight.', '오늘부터 양도 있어요. 양은 차지 마세요.': 'There is a sheep from tonight. Do not kick the sheep.', '오늘부터 기린도 있어요.': 'There is a giraffe from tonight.', '오늘부터 표범도 있어요.': 'There is a leopard from tonight.', '오늘부터 카멜레온도 있어요.': 'There is a chameleon from tonight.',
   '지금 화면 보고 있죠?': 'You are watching the screens, right?', '방금 문소리 안 났어요?': 'Did you hear a door just now?', '여보세요? 여보세요?': 'Hello? Hello?', '어제 일은 못 본 걸로 할게요.': 'I never saw what happened yesterday.',

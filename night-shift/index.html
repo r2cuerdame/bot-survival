@@ -103,6 +103,25 @@ button:focus-visible{outline:calc(var(--u)*2) solid #ffe2a6;outline-offset:calc(
 #lamp.crit #gauge q{border-bottom-color:#fffbe6}
 #lamp.crit #gauge{animation:tug .5s steps(1) infinite}
 @keyframes tug{0%{transform:translateX(calc(var(--u)*-1.5))}50%{transform:translateX(calc(var(--u)*1.5))}}
+#wide.third{width:calc(var(--u)*102);font-size:calc(var(--u)*20)}
+#wide.shut{opacity:.45;box-shadow:none}
+#lamp.bar{background:none!important;box-shadow:none!important}
+#lamp.bar b{visibility:hidden}
+#listen{left:calc(var(--u)*128);right:auto;margin:0;overflow:hidden;width:calc(var(--u)*104);height:calc(var(--u)*60);background:#1d3a52;color:#d6ecff;border-radius:calc(var(--u)*30);box-shadow:0 calc(var(--u)*4) 0 #0d1c29}
+#listen b{position:relative;display:block;font-weight:400;font-size:calc(var(--u)*22);line-height:calc(var(--u)*62)}
+#listen b:before{content:"";display:inline-block;width:calc(var(--u)*4);height:calc(var(--u)*16);margin:0 calc(var(--u)*14) calc(var(--u)*-2) calc(var(--u)*6);border-radius:calc(var(--u)*2);background:currentColor;box-shadow:calc(var(--u)*-7) 0 0 calc(var(--u)*-1) currentColor,calc(var(--u)*7) 0 0 calc(var(--u)*-1) currentColor}
+#listen u{position:absolute;inset:0;background:#8fd0ff;transform:scaleX(0);transform-origin:0 50%}
+#listen.on{background:#4c86ad;color:#071521;box-shadow:0 calc(var(--u)*1) 0 #0d1c29}
+#listen.on b{transform:translateY(calc(var(--u)*3))}
+#listen.on b:before{width:calc(var(--u)*13);height:calc(var(--u)*13);margin:0 calc(var(--u)*9) calc(var(--u)*-1) 0;box-shadow:none}
+#listen.got{box-shadow:0 calc(var(--u)*4) 0 #0d1c29,inset 0 0 0 calc(var(--u)*3) #8fd0ff}
+#listen.lack{background:#0c1721;color:#a9bccb;box-shadow:none}
+#listen.lack:before{content:"";position:absolute;inset:0;border:calc(var(--u)*2.5) dashed #7d93a5;border-radius:inherit}
+#listen.lack b:before{width:calc(var(--u)*20);height:calc(var(--u)*12);margin:0 calc(var(--u)*8) calc(var(--u)*-1) 0;box-sizing:border-box;border:calc(var(--u)*2) solid currentColor;border-radius:calc(var(--u)*2.5);background:linear-gradient(90deg,currentColor 26%,transparent 26%);box-shadow:calc(var(--u)*3) 0 0 calc(var(--u)*-3.5) currentColor}
+#listen.off{opacity:.45;box-shadow:none}
+#listen.off:after{content:"";position:absolute;left:8%;right:8%;top:50%;height:calc(var(--u)*3);background:#d6ecff;transform:rotate(-27deg)}
+#listen.nudge{animation:nudge .32s}
+#scope{width:calc(var(--u)*358);height:calc(var(--u)*66);border-radius:calc(var(--u)*7);box-shadow:0 0 0 calc(var(--u)*2) #2c4a44}
 #load{width:fit-content;padding:calc(var(--u)*6) calc(var(--u)*14) calc(var(--u)*4);font-size:calc(var(--u)*17);line-height:1.3;background:rgba(8,6,10,.84);border-radius:calc(var(--u)*14)}
 #wide.nudge{animation:nudge .32s}
 @keyframes nudge{40%{transform:scale(1.06);background:#35655b}}
@@ -137,6 +156,8 @@ button:focus-visible{outline:calc(var(--u)*2) solid #ffe2a6;outline-offset:calc(
 <div id="here" hidden>다른 화면은 여기를 눌러서 보세요</div>
 <div id="wide" hidden>전체보기</div>
 <div id="lamp" hidden><b id="lampword">조명</b><div id="gauge"><s><i id="fill"></i><u></u></s><q></q><q></q><q></q></div></div>
+<div id="listen" hidden></div>
+<canvas id="scope" hidden></canvas>
 <div id="load" hidden>조명은 누르고 있기<br>많이 쓰면 차단기가 내려가요</div>
 <div id="pow" hidden>뻥!</div>
 <div id="say" hidden></div>
