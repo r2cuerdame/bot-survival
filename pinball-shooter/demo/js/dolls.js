@@ -1,6 +1,6 @@
 import { emit } from './physics.js';
 
-export const DOLL = { hw: 17, hh: 14, gap: 74, top: 352, line: 606, speed: 9, slip: 74, slipTime: 0.5, chains: [142, 352], perChain: 3 };
+export const DOLL = { hw: 17, hh: 14, gap: 74, top: 352, line: 606, speed: 9, slip: 74, slipTime: 0.5, chains: [255, 385], perChain: 3 };
 
 export function createDolls(sim, st) {
   const D = DOLL;

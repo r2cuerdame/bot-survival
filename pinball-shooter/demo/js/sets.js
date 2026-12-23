@@ -76,6 +76,8 @@ export const SETS = [
       seg('shaftSill', [S.x1, F.L[1] - 1], F.L, { f: 0.01 }),
       seg('shaftBase', [S.x1, S.base], [S.x0, S.base + 22]),
       seg('shaftPost', [S.x1, S.doorBottom + 2], [S.x1, S.base], { f: 0.005 }),
+      ...chain('shaftPad', TOWER.shaft.pad, { e: 0.03, f: 0.15 }),
+      ...chain('guide', TOWER.guide, { e: 0.2, f: 0.01 }),
       seg('stairSill', F.R, [C.x0, F.R[1] + 1], { f: 0.01 }),
       seg('stairWall', [C.x0, F.R[1] + 1], [C.x0, C.wallEnd], { f: 0.005 }),
       ...C.steps.map(([a, b], i) => seg(`step.${i + 1}`, a, b, { e: 0.2, f: 0.05 })),

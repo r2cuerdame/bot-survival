@@ -14,13 +14,14 @@ const GOALS = {
 };
 
 function shotLands(ghost, sim, side) {
+  const aimAt = sim.stage.state === 'S1' ? 'middle' : goal;
   Object.assign(ghost.ball, sim.ball);
   for (const k of ['L', 'R']) Object.assign(ghost.flippers[k], sim.flippers[k]);
   ghost.flippers[side].held = true;
   for (let i = 0; i < AHEAD / STEP; i++) {
     step(ghost);
     if (ghost.ball.mode !== 'field') return false;
-    if (GOALS[goal](ghost.ball)) return true;
+    if (GOALS[aimAt](ghost.ball)) return true;
     if (i === HOLD) ghost.flippers[side].held = false;
   }
   return false;

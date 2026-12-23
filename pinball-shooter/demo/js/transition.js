@@ -23,8 +23,20 @@ function setMode(sim, tr, mode) {
   tr.since = sim.t;
 }
 
+function onLift(sim) {
+  const car = sim.movers && sim.movers.car, b = sim.ball;
+  return !!car && car.hold && car.inside && car.mode === 'board' && Math.hypot(b.vx, b.vy) < 40;
+}
+
 function tryCatch(sim, tr) {
   const b = sim.ball;
+  if (b.mode === 'field' && onLift(sim)) {
+    Object.assign(b, { mode: 'held', vx: 0, vy: 0 });
+    tr.caught = true;
+    tr.catchAt = sim.t;
+    emit(sim, 'scoop.catch', 'EL1');
+    return true;
+  }
   if (b.mode === 'field' && Math.hypot(b.x - SCOOP.x, b.y - SCOOP.y) < SCOOP.r) {
     Object.assign(b, { mode: 'held', x: SCOOP.x, y: SCOOP.y, vx: 0, vy: 0 });
     tr.caught = true;
@@ -60,6 +72,7 @@ export function tickTransition(sim, tr, swapSet) {
       setMode(sim, tr, 'swap');
       emit(sim, 'wall.shutter.latch', 'W1');
       swapSet();
+      if (tr.caught) Object.assign(sim.ball, { x: SCOOP.x, y: SCOOP.y });
     }
   } else if (tr.mode === 'swap' && age >= SWAP_TIME && !tr.hold) {
     tr.latched = false;

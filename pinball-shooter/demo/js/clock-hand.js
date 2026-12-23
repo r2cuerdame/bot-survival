@@ -1,7 +1,7 @@
 import { emit } from './physics.js';
 
 export const DIAL = { id: 'T2', x: 270, y: 230, r: 118, hub: 28, len: 120, marks: 101 };
-export const LOFT_DIAL = { ...DIAL, y: 165, r: 92, hub: 24, len: 90, tail: true };
+export const LOFT_DIAL = { ...DIAL, y: 165, r: 92, hub: 24, len: 90, tail: true, most: 1 };
 export const HOURS = 4;
 export const HAND_SHAPE = [[-14, 0], [-17, 96], [-5, 120], [5, 120], [17, 96], [14, 0]];
 const HOUR = Math.PI / HOURS;
@@ -56,7 +56,7 @@ function touch(sim, st, hd, c, jn) {
     return;
   }
   const force = jn * Math.abs(push) * lever;
-  const step = PUSH.filter((v) => force >= v).length;
+  const step = Math.min(hd.dial.most || PUSH.length, PUSH.filter((v) => force >= v).length);
   if (!step || sim.t - hd.hitAt < HIT_GAP) return;
   hd.hitAt = sim.t;
   hd.loaded = false;

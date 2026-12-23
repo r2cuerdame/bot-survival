@@ -1,8 +1,15 @@
 import { emit, targetContact } from './physics.js';
 
+const GUIDE = { x: 66, y: 590, w: 162, h: 112, lean: 18, parts: 10 };
+const guideRail = Array.from({ length: GUIDE.parts + 1 }, (_, i) => {
+  const a = (i / GUIDE.parts) * (Math.PI / 2), u = Math.cos(a);
+  return [GUIDE.x + GUIDE.w * u, GUIDE.y - GUIDE.h * Math.sin(a) - GUIDE.lean * (1 - u)];
+});
+
 export const TOWER = {
+  guide: guideRail,
   roof: [[22, 190], [110, 84], [270, 36], [430, 84], [518, 190]],
-  shaft: { x0: 22, x1: 66, doorTop: 484, doorBottom: 590, base: 605 },
+  shaft: { x0: 22, x1: 66, doorTop: 460, doorBottom: 590, base: 605, pad: [[22, 420], [25, 440], [25, 612]] },
   floor: { L: [74, 297], R: [422, 336], thick: 8, hang: Math.PI / 2 },
   stairs: {
     x0: 430, wallEnd: 522,
@@ -15,18 +22,18 @@ export const TOWER = {
     under: [[518, 644], [513, 620], [499, 602], [476, 592], [430, 590], [424, 580]],
     line: { x: 440, y0: 588, y1: 660 },
   },
-  wheel: { x: 248, y: 514, hub: 25, tip: 46, teeth: 6, tick: 0.55, turn: 0.09 },
+  wheel: { x: 320, y: 500, hub: 25, tip: 46, teeth: 6, tick: 0.55, turn: 0.09 },
 };
 
 const CAR = { up: TOWER.floor.L[1] - 3, down: TOWER.shaft.doorBottom, tilt: 6, speed: 230, slow: 160, wait: 0.12, stay: 0.8, throws: [[430, -383], [1000, -400], [300, -550], [400, -400], [430, -383]] };
-const FOLD = { speed: 0.8, wedge: 0.6 };
+const FOLD = { speed: 0.8, wedge: 0.6, patience: 0.5, back: 0.35 };
 
 function buildCar() {
   const S = TOWER.shaft;
-  const car = { y: CAR.down, v: 0, mode: 'down', since: 0, inside: false, aim: 0, shot: null };
+  const car = { y: CAR.down, v: 0, mode: 'down', since: 0, inside: false, aim: 0, shot: null, hold: false };
   car.target = { id: 'EL1', poly: [], e: 0.05, f: 0.02, solid: true, svy: 0 };
   car.place = () => {
-    const lean = CAR.tilt * Math.max(-1, Math.min(1, (CAR.down - 60 - car.y) / 40));
+    const lean = CAR.tilt * Math.max(-1, Math.min(1, (S.doorTop - 30 - car.y) / 30));
     car.target.poly = [[S.x0 - 6, car.y - lean], [S.x1 - 1.5, car.y], [S.x1 - 1.5, S.base + 6], [S.x0 - 6, S.base + 20]];
     car.target.svy = car.v;
   };
@@ -57,7 +64,7 @@ function tickCar(sim, car, dt) {
     }
   } else if (car.mode === 'board') {
     if (!car.inside) car.mode = 'down';
-    else if (sim.t - car.since >= CAR.wait) {
+    else if (!car.hold && sim.t - car.since >= CAR.wait) {
       car.mode = 'up';
       emit(sim, 'lift.up', 'EL1');
     }
@@ -119,10 +126,10 @@ function buildWheel() {
   return wh;
 }
 
-function tickWheel(sim, wh, dt) {
+function tickWheel(sim, wh, dt, floorShut) {
   const b = sim.ball, parts = [wh.hub, ...wh.teeth];
   if (wh.want < wh.z) wh.z = Math.max(0, wh.z - dt / 0.4);
-  else if (wh.want > wh.z && (wh.z > 0 || Math.hypot(b.x - TOWER.wheel.x, b.y - TOWER.wheel.y) > TOWER.wheel.tip + b.r + 4)) wh.z = Math.min(1, wh.z + dt / 0.4);
+  else if (wh.want > wh.z && floorShut && (wh.z > 0 || Math.hypot(b.x - TOWER.wheel.x, b.y - TOWER.wheel.y) > TOWER.wheel.tip + b.r + 4)) wh.z = Math.min(1, wh.z + dt / 0.4);
   for (const t of parts) t.solid = wh.z > 0;
   const K = TOWER.wheel, span = Math.PI / K.teeth;
   if (sim.t - wh.tickAt >= K.tick) {
@@ -141,7 +148,7 @@ function buildFloor() {
   const F = TOWER.floor;
   const dx = F.R[0] - F.L[0], dy = F.R[1] - F.L[1];
   const rest = Math.atan2(dy, dx), len = Math.hypot(dx, dy) / 2 - 1;
-  const fl = { rest, len, open: 0, want: 0, w: 0, held: false, leaves: [] };
+  const fl = { rest, len, open: 0, want: 0, w: 0, held: false, heldAt: 0, backUntil: -9, leaves: [] };
   for (const [id, p, s] of [['FL1', F.L, 1], ['FL2', F.R, -1]]) {
     fl.leaves.push({ id, p, s, spin: { x: p[0], y: p[1], w: 0 }, target: { id, poly: [], e: 0.25, f: 0.01, solid: true } });
   }
@@ -178,12 +185,19 @@ function inGap(fl, b) {
   return fl.leaves.every((l) => targetContact(l.target, b).depth > -1.5);
 }
 
-function tickFloor(sim, fl, dt) {
+function tickFloor(sim, fl, dt, clear) {
   const b = sim.ball;
+  if (fl.want && !clear) {
+    fl.w = 0;
+    return fl.place();
+  }
   const moving = b.mode === 'field' && fl.want !== fl.open;
   fl.held = moving && inWedge(fl, b);
-  const dir = moving && !fl.want && inGap(fl, b) ? 1 : Math.sign(fl.want - fl.open);
-  fl.w = !dir || fl.held ? 0 : dir * FOLD.speed;
+  if (!fl.held) fl.heldAt = sim.t;
+  else if (fl.want && sim.t - fl.heldAt > FOLD.patience) fl.backUntil = sim.t + FOLD.back;
+  const back = fl.want && sim.t < fl.backUntil && fl.open > 0;
+  const dir = back ? -1 : moving && !fl.want && inGap(fl, b) ? 1 : Math.sign(fl.want - fl.open);
+  fl.w = !dir || (fl.held && !back) ? 0 : dir * FOLD.speed;
   if (dir) {
     const was = fl.open;
     fl.open = Math.max(0, Math.min(1, fl.open + fl.w * dt));
@@ -210,8 +224,8 @@ export function buildTower(sim) {
     targets: [car.target, wheel.hub, ...wheel.teeth, ...floor.leaves.map((l) => l.target)],
     tick(s, dt) {
       tickCar(s, car, dt);
-      tickWheel(s, wheel, dt);
-      tickFloor(s, floor, dt);
+      tickWheel(s, wheel, dt, floor.open === 0);
+      tickFloor(s, floor, dt, wheel.z === 0);
     },
   };
 }

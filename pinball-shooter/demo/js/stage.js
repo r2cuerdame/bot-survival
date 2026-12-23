@@ -232,6 +232,7 @@ function tickStage(sim, dt) {
   tickDolls(sim, st.dolls, dt);
   const tower = isTower(st);
   if (tower) {
+    sim.movers.car.hold = st.state === 'S5';
     sim.movers.car.aim = st.state === 'S4' ? 0 : st.table.level;
     sim.movers.car.shot = st.state === 'S4' ? st.boss.kind.liftThrow(st.boss) : null;
   }
