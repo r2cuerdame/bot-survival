@@ -202,7 +202,7 @@ const datePad = () => office.date(night, after(night));
 function fresh(n, stage = STAGE) {
   night = n; level = stage;
   const rules = n >= LAST ? { length: 13 } : {}, kind = n < LAST && stage === null ? nightFor(n, lampRule) : teamFor(n >= LAST ? 0 : stage);
-  hint = ''; office.refill(); office.mood(level === null ? n : 0); datePad();
+  hint = ''; office.refill(); office.map.drop(true); office.mood(level === null ? n : 0); datePad();
   shift = createShift({ seed: SEED ? Number(SEED) + save.tries : (Math.random() * 1e9) | 0, shift: n, rules, cover: arrange(screensFor(n, stage !== null).length).cover, ...kind });
   chairGoal = shift.side;
   impact = null; foley = {}; zoomK = 0; zoomOn = null; side = 0; lift = 0; gaze = {}; lever = 0; litAt = []; knockAt = knockEnd = -9; turn = 0; raise = 0; ending = null; wrongWhy = ''; added = null; glare = 0; finger = null;
@@ -222,7 +222,7 @@ function letter() {
 }
 function retune() {
   named.forEach((t) => t.dispose()); named.clear(); tenth?.dispose(); tenth = tag('감시실', 9);
-  reletter(); datePad(); layout(); letter();
+  reletter(); datePad(); office.map.print(); layout(); letter();
 }
 const menu = makeMenu({
   box, sound, retune, pick: (n) => home(n),
@@ -656,6 +656,7 @@ function spotOf(p) {
   if (j?.kind === 'power' && j.step === 'at') return 'lever';
   if (shift.away()) return j.kind === 'phone' ? 'peep' : '';
   if (shift.view !== null) return over(L.big, p, 8) ? 'big' : shift.R.lamp && over(L.lamp, p, 8) ? 'lamp' : over(shift.R.lamp ? L.half : L.wide, p, 8) ? 'wide' : '';
+  if (office.map.up && over(L.held, p)) return 'paper';
   return hitAt(p, L, office.sitter(), ringing());
 }
 
@@ -675,9 +676,11 @@ const DO = {
   donut: () => { const was = office.eaten(); office.touch('donut', clock); if (was < 3) sound.bite(); else sound.crumb(); },
   keys: () => { office.touch('keys', clock, chair <= 0); sound.keys(); },
   bell: () => { office.touch('clock', clock); sound.rattle(); },
-  phone: () => { office.touch('phone', clock); sound.click(); }
+  phone: () => { office.touch('phone', clock); sound.click(); },
+  map: () => { office.map.toggle(chair > 0 ? -1 : 1); sound.leaf(); },
+  paper: () => { office.map.drop(); sound.leaf(); }
 };
-const PROPS = ['mug', 'donut', 'keys', 'bell', 'phone'];
+const PROPS = ['mug', 'donut', 'keys', 'bell', 'phone', 'map'];
 
 const frameOf = (r, by, q) => `M${r.x - by + q} ${r.y - by}h${r.w + by * 2 - q * 2}a${q} ${q} 0 0 1 ${q} ${q}v${r.h + by * 2 - q * 2}a${q} ${q} 0 0 1 ${-q} ${q}h${-(r.w + by * 2 - q * 2)}a${q} ${q} 0 0 1 ${-q} ${-q}v${-(r.h + by * 2 - q * 2)}a${q} ${q} 0 0 1 ${q} ${-q}Z`;
 function point() {
@@ -800,6 +803,8 @@ function draw(dt) {
   office.turn(s1);
   office.narrow(mode === 'play' ? ease(lift) : 0, peep.x, peep.y, clock);
   ui.blink.style.opacity = side > 0 && side < 1 ? Math.min(1, Math.sin(Math.PI * clamp((side - 0.6) / 0.34)) * 1.7) : 0;
+  if (office.map.up && (mode !== 'play' || shift.view !== null || shift.want !== null || shift.away() || shift.chance || shift.job?.kind === 'power')) office.map.drop();
+  office.map.frame(dt, L, FAR);
   office.dark(hush, clock, wear.office);
   dawn.frame();
   office.pull(lever, mode === 'play' && !!shift.job?.grip, clock);
