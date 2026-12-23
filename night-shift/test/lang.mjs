@@ -4,7 +4,7 @@ import { hintsFor } from '../js/hint.js';
 speak('en');
 const dir = new URL('../js/', import.meta.url), bad = new Set(), korean = /[가-힣]/;
 let n = 0;
-const PART = /^(실종|야간|한국어|바로|고장|정전|전화|기회|06시|엔딩|근무\d|(토끼|너구리|기린|표범|카멜레온|양)[이가]?|담장을 넘어|\S+로|세탁물 통로로|\} aria.*)$/;
+const PART = /^(실종|야간|한국어|바로|바로 시작|전력 40|조명 있음|조명 없음|고장|정전|전화|기회|06시|엔딩|근무\d|(토끼|너구리|기린|표범|카멜레온|양)[이가]?|담장을 넘어|\S+로|세탁물 통로로|\} aria.*)$/;
 const check = (s, from) => { if (from !== 'hint.js' && PART.test(s)) return; n++; if (korean.test(say(s))) bad.add(`${from}: ${s}`); };
 for (const f of readdirSync(dir).filter((x) => x.endsWith('.js') && !['lang.js', 'hint.js', 'plan.js'].includes(x))) for (const [, a] of readFileSync(new URL(f, dir), 'utf8').matchAll(/'([^'\n]*[가-힣][^'\n]*)'/g)) check(a, f);
 const PLACE = ['공동 방', '복도', '환풍구', '뒷문', '주방', '세탁실'], KIND = { rabbit: '토끼', raccoon: '너구리', giraffe: '기린', leopard: '표범', chameleon: '카멜레온' }, seen = new Set();

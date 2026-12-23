@@ -244,8 +244,8 @@ export function makeOffice() {
     camera.position.lerp(spot, k);
     camera.rotation.set(0, Math.sin(k * PI) * 0.5, 0);
   }
-  function dark(k, t) {
-    const live = 1 - k, buzz = 1 + sin(t * 9) * 0.04 - (sin(t * 0.7) * sin(t * 2.3 + 1) > 0.9 ? 0.25 : 0);
+  function dark(k, t, sag = 0) {
+    const live = (1 - k) * (1 - sag), buzz = 1 + sin(t * 9) * 0.04 - (sin(t * 0.7) * sin(t * 2.3 + 1) > 0.9 ? 0.25 : 0);
     wash.intensity = power.wash * live * buzz; top.intensity = power.top * (0.1 + 0.9 * live); rim.intensity = power.rim * live; ceiling.intensity = power.ceiling * live; hemi.intensity = power.hemi * (0.35 + 0.65 * live);
     alarm.intensity = k * (21 + sin(t * 2.2) * 3.5); torch.intensity = k * 26; pilot.material.emissiveIntensity = k > 0.1 && t % 1.1 < 0.55 ? 4 : 0.2;
   }

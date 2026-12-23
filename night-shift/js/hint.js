@@ -12,6 +12,7 @@ export function hintsFor(loss, place, animal) {
   if (loss.mask >= 0.5 && MASK[loss.who]) add('spot', MASK[loss.who]);
   else if (loss.big >= 1) add('spot', MASK[loss.who] ? `${doer(who)} 화면에 있었어요. 보이면 바로 차세요` : CUE[loss.who]);
   if (loss.dimmed === loss.cam) add('dark', `헛발질로 꺼진 ${exit} 화면에 ${doer(who)} 들어왔어요`);
+  if (loss.dark) add('outage', '정전이 길어지면 나가 버려요');
   if (chore) add('chore', `${CHORE[chore]} ${doer(who)} ${exit}에 와 있었어요`);
   if (!loss.looked[loss.cam]) add('miss', `${exit} 화면을 한 번도 안 봤어요`);
   else if (loss.facing !== null && loss.facing !== loss.cam) add('miss', `${doer(who)} 나갈 때 ${place(loss.facing)} 화면을 보고 있었어요`);
