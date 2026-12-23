@@ -1,6 +1,6 @@
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
 const pw = require(process.env.PLAYWRIGHT || 'playwright');
-const [W = '390', H = '844', parts = 'title,freeze,edge,hear,swap,misfire', out = '', url = ''] = process.argv.slice(2), root = path.resolve(__dirname, '../..');
+const [W = '390', H = '844', parts = 'title,freeze,edge,hear,swap,misfire,sheep', out = '', url = ''] = process.argv.slice(2), root = path.resolve(__dirname, '../..');
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 let browser;
 (async () => {
@@ -67,6 +67,15 @@ let browser;
       await send('touchStart', [{ x, y, id: 1 }, { x: 40, y: 300, id: 2 }]); await p.waitForTimeout(60); const s = await p.evaluate(() => { const s = window.__p.state().shift; return [s.look(2), s.sit(), s.view, s.want]; }); ok.locked = !s[0] && !s[1] && s[3] === null; await up(); await p.waitForTimeout(60); const e = await read(); ok.deaf = !e.hear && e.used.hear === 1 && e.wrong === 0 && e.view === null && e.want === null; info.heardPower = +(100 - e.power).toFixed(1);
       await down(x, y); await until((q) => q.hear); const b = await rect('mon', 1); await send('touchMove', [{ x: b.x + 20, y: b.y + 20 }]); await p.waitForTimeout(60); ok.slide = !(await read()).hear; await up(); await p.waitForTimeout(100); ok.noLook = (await read()).want === null;
       await tap('body').catch(() => 0); await p.evaluate(() => { window.__p.state().shift.power = 9; }); await until((q) => q.lock <= 0); await down(x, y); await until((q) => q.job === 'power', 4000); await up(); ok.trip2 = !(await read()).hear; info.hear = await frames(); ok.hearFrames = out ? true : !info.hear.over50;
+    },
+    async sheep() {
+      await open('b'); await go(); await meter();
+      const wool = (cam) => p.evaluate(async (cam) => { const { PLAN } = await import(new URL('js/plan.js', location.href)); const s = window.__p.state().shift, id = ['room', 'hall', 'vent', 'door', 'kitchen', 'laundry'][cam], stops = PLAN[id].stops.slice(1, 3).map(([p]) => ({ p, hold: 1e9 })); Object.assign(s.crew.find((a) => a.who === 'sheep'), { state: 'mop', at: cam, stage: 0, stops, p: stops[0].p, t: 3, stay: 1e9, move: null, leaving: false, halt: 0, ice: null, iced: false }); }, cam);
+      for (const cam of [1, 5]) {
+        await clear(); await wool(cam); await zoom(cam); await p.waitForTimeout(400); await snap(`sheep-dark-${cam}`); const [x, y] = await mid('lamp'); await down(x, y); await until((s) => cat(s, 'sheep').ice === 'hold', 1500); await p.waitForTimeout(450); await snap(`sheep-lit-${cam}`);
+        if (cam === 1) ok.sheepTip = (await p.locator('#tip').innerText()) === '양은 그냥 넘기기'; await up(); await away(); const s = await read(); ok[`spared${cam}`] = s.used.spared === (cam === 1 ? 1 : 2) && s.used.pass === 0 && s.wrong === 0; await until((q) => !cat(q, 'sheep').ice, 4000);
+      }
+      await clear(); await wool(1); await zoom(1); await tap('big'); const w = await until((s) => s.wrong === 1, 1500); ok.sheepKick = w.used.sheep === 1 && w.kicks === 0; info.sheep = await frames(); ok.sheepFrames = out ? true : !info.sheep.over50;
     },
     async swap() {
       await open('c'); await go(); await put(1, 'rabbit', 1); await zoom(1); await tap('half'); const [x, y] = await mid('lamp'); await down(x, y); const s = await until((q) => q.hear, 2500); ok.early = s.view === null; await up(); await p.waitForTimeout(80); ok.earlyOff = !(await read()).hear;

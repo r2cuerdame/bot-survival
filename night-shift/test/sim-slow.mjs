@@ -100,7 +100,7 @@ const person = (o) => (r) => {
     if (a && decided === null) decided = t + (a.guise ? 0.8 : 0) + o.react * (0.7 + r() * 0.6) * (1 + S.veil(a, here.eye) * o.fooled * sharp) * (dusky ? G.slow : 1);
     if (a && decided !== null && t >= decided) {
       if (S.lamp) { S.shine(false); decided = t + 0.2; rest = t + 0.6; return; }
-      const right = a.state === 'cross';
+      const right = a.state === 'cross' || (a.who === 'sheep' && S.R.wool && dusky && !gold);
       if ((right || r() < o.slip * (dusky ? G.slip : 1))) S.kick(); else { skip.set(here.place, t + (a.who === 'sheep' ? 9 : 5)); S.back(); }
       return;
     }

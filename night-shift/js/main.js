@@ -71,9 +71,9 @@ const CALLS = {
   day5: ['오늘부터 표범도 있어요.', '한 마리도 나가면 안 됩니다.'],
   leopard: ['오늘부터 표범도 있어요.', '한 마리도 나가면 안 됩니다.'],
   chameleon: ['오늘부터 카멜레온도 있어요.', '한 마리도 나가면 안 됩니다.'],
-  a: ['복도랑 세탁실도 다 밝아요.', '한 마리도 나가면 안 됩니다.'],
-  b: ['복도랑 세탁실 불이 자꾸 꺼져요.', '조명을 비추면 애들이 얼어붙어요.', '손을 떼고 바로 차세요.'],
-  c: ['복도랑 세탁실 불이 자꾸 꺼져요.', '조명을 비추면 얼어붙어요. 떼고 바로 차세요.', '전체보기에서 듣기를 누르면 움직이는 방이 들려요.'],
+  a: ['복도랑 세탁실도 다 밝아요.', '양은 차지 마세요.', '한 마리도 나가면 안 됩니다.'],
+  b: ['복도랑 세탁실 불이 자꾸 꺼져요.', '조명을 비추면 애들이 얼어붙어요.', '손을 떼고 바로 차세요.', '양은 차지 마세요.'],
+  c: ['복도랑 세탁실 불이 자꾸 꺼져요.', '조명을 비추면 얼어붙어요. 떼고 바로 차세요.', '전체보기에서 듣기를 누르면 움직이는 방이 들려요.', '양은 차지 마세요.'],
   final: ['오늘은 전화할 일이 없을 거예요.']
 };
 const WRONG = { mop: '청소하던 양이었다', back: '돌아가는 중이었다', room: '방에 잘 있었다', empty: '허공을 찼다', echo: '여긴 그림자만 비쳤다', hint: '아직 안 나갔다' };
@@ -316,7 +316,7 @@ function handle(e) {
   if (e.type === 'look') { sound.touch(); sound.creak(); }
   else if (e.type === 'sit') { sound.touch(); sound.slide(); if (!save.told.sit) { save.told.sit = 1; store(); } }
   else if (e.type === 'zoom') { sound.look(e.cam); zoomOn = e.screen; }
-  else if (e.type === 'back') { sound.back(); impact = null; wrongWhy = ''; }
+  else if (e.type === 'back') { sound.back(); impact = null; wrongWhy = ''; if (shift.used.spared && !save.told.sheep) { save.told.sheep = 1; store(); } }
   else if (e.type === 'lampon') sound.lampOn();
   else if (e.type === 'hear') { sound.ear(true); heard = []; }
   else if (e.type === 'deaf') { sound.ear(false); if (!save.told.ear && shift.listened > 1.5) { save.told.ear = 1; store(); } }
@@ -345,7 +345,7 @@ function handle(e) {
   else if (e.type === 'hang') sound.hang();
   else if (shift.hear && ['move', 'noise', 'enter', 'guise'].includes(e.type)) return;
   else if (e.type === 'move') { const near = shift.watched(e.cam); sound.rustle(CAMS[e.cam], panOf(e.cam), near, muffled()); sound.step(e.who, CAMS[e.cam], panOf(e.cam), near, muffled()); }
-  else if (e.type === 'noise' || (e.type === 'enter' && e.who !== 'sheep')) sound.rustle(CAMS[e.cam], panOf(e.cam), false, muffled());
+  else if (e.type === 'noise' || (e.type === 'enter' && (shift.R.wool || e.who !== 'sheep'))) sound.rustle(CAMS[e.cam], panOf(e.cam), false, muffled());
   else if (e.type === 'guise') sound.rustle(CAMS[e.cam], panOf(e.cam), e.near, muffled());
   else if (e.type === 'latch') sound.latch(panOf(e.cam), shift.facing(e.cam), muffled());
   else if (e.type === 'creak') sound.hinge(panOf(e.cam), shift.facing(e.cam), muffled());
@@ -388,7 +388,7 @@ function seatAnimal(i, a, t) {
       return;
     }
   }
-  if (!set.crawl && (waiting || ['cross', 'back'].includes(a.state)) && (waiting ? bows[a.who]?.k ?? 0 : tuckAt(i, a, true)) > GLOOM.lump.until) {
+  if (!set.crawl && (waiting || ['cross', 'back', 'mop'].includes(a.state)) && (waiting ? bows[a.who]?.k ?? 0 : tuckAt(i, a, true)) > GLOOM.lump.until) {
     const p = waiting ? a.hitAt : a.p, walking = !waiting && ((a.leaving && !(a.halt > 0)) || (a.move && !a.move.jump));
     if (lump.root.parent !== set.scene) set.scene.add(lump.root);
     set.place(p, lump.root.position); const off = a.guise && a.who === 'raccoon' && spotAt(CAMS[i], p)?.[4]; if (off) lump.root.position.add(X.set(...off));
@@ -444,7 +444,8 @@ function seatAnimal(i, a, t) {
   const cold = shift.crew.includes(a) && shift.frozen(a), dart = a.ice?.step === 'rush';
   let head = set.heading(a.p), pose = set.crawl ? 'crawl' : walking ? 'sneak' : a.last && a.stage === a.stops.length - 1 ? 'hint' : 'hide';
   if (a.state === 'back') { head += Math.PI; if (!set.crawl) pose = 'back'; }
-  if (a.state === 'mop') {
+  if (a.state === 'mop' && shift.R.wool) { if (!walking) { pose = 'mop'; head = Math.atan2(set.camera.position.x - root.position.x, set.camera.position.z - root.position.z) + 0.5; } }
+  else if (a.state === 'mop') {
     const leaving = a.t > a.dur - 2.4;
     if (a.t > 2.4 && !leaving) { pose = set.crawl ? 'idle' : 'mop'; head = Math.atan2(set.camera.position.x - root.position.x, set.camera.position.z - root.position.z) + 0.5; } else { pose = 'back'; if (leaving) head += Math.PI; }
     if (set.crawl) root.scale.multiplyScalar(0.95);
@@ -595,11 +596,11 @@ function drivePlay(dt) {
   for (const a of shift.crew) {
     if (shift.hear || shift.frozen(a)) continue;
     if (!['cross', 'back', 'mop'].includes(a.state) || shift.cams[a.at].dark > 0 || clock < (foley[a.who] || 0)) continue;
-    if (a.state !== 'mop' && !(a.leaving && !(a.halt > 0)) && !(a.move && !a.move.jump)) continue;
-    foley[a.who] = clock + (a.who === 'sheep' ? 1.1 : a.state === 'cross' ? 1.35 : 1.4) * (0.92 + Math.random() * 0.16);
+    if ((a.state !== 'mop' || shift.R.wool) && !(a.leaving && !(a.halt > 0)) && !(a.move && !a.move.jump)) continue;
+    foley[a.who] = clock + (a.who === 'sheep' && !shift.R.wool ? 1.1 : a.state === 'cross' ? 1.35 : 1.4) * (0.92 + Math.random() * 0.16);
     sound.foley(a.who, panOf(a.at), shift.facing(a.at), CAMS[a.at] === 'vent', muffled());
   }
-  for (const a of shift.crew) gaze[a.who] = a.at > 0 && a.state === 'cross' && shift.watched(a.at) ? (gaze[a.who] || 0) + (shift.frozen(a) ? 0 : dt / 2.8) : 0;
+  for (const a of shift.crew) gaze[a.who] = a.at > 0 && (a.state === 'cross' || (shift.gloomy(a.at) && ['back', 'mop'].includes(a.state))) && shift.watched(a.at) ? (gaze[a.who] || 0) + (shift.frozen(a) ? 0 : dt / 2.8) : 0;
   if (j?.kind === 'phone' && j.step === 'talk' && call && !call.told && j.t > 2.3) { call.told = true; sound.murmur(call.clue.length); }
   if (!j && call) call = null;
   if (shift.over) finish();
@@ -641,7 +642,7 @@ function driveEnding(dt) {
   if (E.step === 'stare' && E.t > 7.2) { E.step = 'black'; E.t = 0; }
 }
 
-const tally = () => (QA ? `<table>${[['조명 켠 횟수', shift.used.lamp], ['비춘 뒤 찬 횟수', shift.used.kick], ['비춘 뒤 그냥 넘긴 횟수', shift.used.pass], ['듣기 횟수', shift.used.hear]].map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table>` : '');
+const tally = () => (QA ? `<table>${[['조명 켠 횟수', shift.used.lamp], ['비춘 뒤 찬 횟수', shift.used.kick], ['비춘 뒤 그냥 넘긴 횟수', shift.used.pass], ['비춘 뒤 넘긴 양', shift.used.spared], ['찬 양', shift.used.sheep], ['듣기 횟수', shift.used.hear]].map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table>` : '');
 function report() {
   mode = 'clear'; since = 0; if (level === null) prepare(after(night));
 show(ui.card, true, `<h2 style="color:#3a2430">근무 끝</h2><p>제자리로 찬 횟수 <b>${shift.kicks}번</b></p><p>괜히 찬 횟수 ${shift.wrong}번</p>${tally()}`);
@@ -676,7 +677,8 @@ function hud() {
     else if (j?.kind === 'phone' && j.step === 'ring' && !impact && !save.told.phone) tip = '전화가 와요';
     else if (shift.broken(shift.view)) tip = shift.zoomLeft || save.told.screen ? '' : `화면을 톡톡 ${Math.max(0, shift.R.knocks - j.knocks)}번`;
     else if (impact) tip = impact.u > 0.15 ? impact.hit ? impact.guise ? { leopard: '표범이었다', chameleon: '카멜레온이었다' }[impact.who] || '너구리였다' : '' : wrongWhy : '';
-    else if (!shift.zoomLeft && !save.told.ice && shift.crew.some((a) => shift.facing(a.at) && a.ice)) tip = shift.lamp ? '얼었다! 손을 떼고 차기' : '지금 톡!';
+    else if (!shift.zoomLeft && !save.told.sheep && shift.crew.some((a) => a.who === 'sheep' && shift.facing(a.at) && a.ice)) tip = '양은 그냥 넘기기';
+    else if (!shift.zoomLeft && !save.told.ice && shift.crew.some((a) => a.who !== 'sheep' && shift.facing(a.at) && a.ice)) tip = shift.lamp ? '얼었다! 손을 떼고 차기' : '지금 톡!';
     else if (!shift.zoomLeft && shift.R.ice && !save.told.ice && shift.gloomy(placeOf(shift.view)) && !shift.lamp) tip = '어두우면 조명을 꾹';
     else if (!shift.zoomLeft) tip = save.kicks === 0 && shift.crew.some((a) => shift.facing(a.at) && a.state === 'cross') ? '지금 톡!' : '';
   }
