@@ -24,7 +24,8 @@ export function hitAt(p, L, b, ringing) {
   if (onBody(b, p)) return 'body';
   const i = monitorAt(L, b, p);
   if (i >= 0) return `mon${i}`;
-  for (const k of ['mug', 'donut', 'phone']) if (over(L[k], p) && !(ringing && k === 'phone')) return k;
+  const spots = { mug: L.mug, donut: L.donut, keys: b.x > W / 2 ? L.keys : L.keysLeft, bell: L.bell, phone: ringing ? null : L.phone };
+  for (const k in spots) if (spots[k] && over(spots[k], p)) return k;
   return over(seatAcross(L, b), p) ? 'seat' : '';
 }
 

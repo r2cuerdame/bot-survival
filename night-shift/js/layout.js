@@ -35,6 +35,7 @@ export function arrange(count, H = 844, safe = 0) {
   clock.x = room >= 22 ? W / 2 - clock.w / 2 : W - 8 - clock.w;
   const wide = { x: W / 2 - 105, y: Math.min(H - 92, H - safe - 68), w: 210, h: 60 };
   const tip = H - safe - 44;
-  const mug = { x: 0, y: base - 4, w: 54, h: 58 }, donut = { x: 54, y: base + 2, w: 56, h: 56 };
-  return { W, H, clock, wide, tip, mug, donut, phone, mon, base, reach, head, hidden, cover, big };
+  const mug = { x: 0, y: base - 4, w: 54, h: 74 }, donut = { x: 54, y: base + 2, w: 56, h: 68 };
+  const keys = { x: 114, y: base + 2, w: 86, h: 68 }, keysLeft = { ...keys, x: 192, w: 66 }, bell = { x: W / 2 - 66, y: 0, w: 132, h: mon[0].y - 9 };
+  return { W, H, clock, wide, tip, mug, donut, keys, keysLeft, bell, phone, mon, base, reach, head, hidden, cover, big };
 }

@@ -39,8 +39,8 @@ const WHO = { rabbit: '토끼가', raccoon: '너구리가', giraffe: '기린이'
 const WAY = { hall: '복도로', kitchen: '주방으로', stairs: '계단으로', storage: '창고로', vent: '환풍구로', door: '뒷문으로', laundry: '세탁물 통로로', fence: '담장을 넘어' };
 const CALLS = {
   day1: ['자정부터 여섯 시까지예요.', '애들이 방에서 나오면 화면을 열고 발로 차 넣으세요.', '한 마리도 나가면 안 됩니다.'],
-  day2: ['오늘부터 너구리도 있어요.', '한 마리도 나가면 안 됩니다.'],
-  day3: ['오늘부터 양도 있어요. 양은 차지 마세요.', '한 마리도 나가면 안 됩니다.'],
+  day2: ['주방에도 모니터를 달았어요.', '오늘부터 너구리도 있어요.', '한 마리도 나가면 안 됩니다.'],
+  day3: ['세탁실에도 모니터를 달았어요.', '오늘부터 양도 있어요. 양은 차지 마세요.', '한 마리도 나가면 안 됩니다.'],
   mid: ['지금 화면 보고 있죠?', '방금 문소리 안 났어요?', '여보세요? 여보세요?'],
   again: ['어제 일은 못 본 걸로 할게요.', '한 마리도 나가면 안 됩니다.'],
   done: ['고생했어요. 다들 방에 있네요.', '내일도 그 자리로 오세요.'],
@@ -177,7 +177,7 @@ const show = (el, on, html) => { el.hidden = !on; if (on && html !== undefined &
 function fresh(n, stage = STAGE) {
   night = n; level = stage;
   const rules = n >= LAST ? { length: 13 } : {}, kind = n < LAST && stage === null ? nightFor(n) : teamFor(n >= LAST ? 0 : stage);
-  hint = ''; office.refill();
+  hint = ''; office.refill(); office.mood(level === null ? n : 0);
   shift = createShift({ seed: SEED ? Number(SEED) + save.tries : (Math.random() * 1e9) | 0, shift: n, rules, cover: arrange(screensFor(n, stage !== null).length).cover, ...kind });
   chairGoal = shift.side;
   impact = null; foley = {}; zoomK = 0; zoomOn = null; side = 0; lift = 0; gaze = {}; lever = 0; litAt = []; knockAt = knockEnd = -9; turn = 0; raise = 0; ending = null; wrongWhy = ''; added = null;
@@ -234,7 +234,7 @@ function finish() {
   } else {
     const again = save.miss.day === night;
     save.miss = { day: night, n: again ? save.miss.n + 1 : 1, last: again ? save.miss.last : '' };
-    if (save.miss.n >= 2 && shift.loss) save.miss.last = hint = hintFor(shift.loss, save.miss.last, (c) => NAMES[CAMS[c]], (w) => KIND[w]);
+    if (save.miss.n >= 2 && shift.loss) { const h = hintFor(shift.loss, save.miss.last, (c) => NAMES[CAMS[c]], (w) => KIND[w]); save.miss.last = h.kind; hint = h.text; }
     mode = 'out'; if (!shift.facing(shift.out.at)) zoomOn = shift.eyes[shift.out.at][0]; zoomK = Math.max(zoomK, 0.01); sound.gone(); store(); }
 }
 
@@ -245,7 +245,7 @@ function handle(e) {
   else if (e.type === 'back') { sound.back(); impact = null; wrongWhy = ''; }
   else if (e.type === 'signal') sound.signal(e.cam);
   else if (e.type === 'knock') { knockAt = clock; if (e.fixed) knockEnd = clock + 0.12; sound.knock(e.fixed); }
-  else if (e.type === 'job') { sound.job(e.kind, e.screen === undefined ? 0 : panAt(e.screen)); if (e.kind === 'power') { zoomOn = null; impact = null; litAt = []; } }
+  else if (e.type === 'job') { sound.job(e.kind, e.screen === undefined ? 0 : panAt(e.screen)); if (e.kind === 'power') { zoomOn = null; zoomK = 0; impact = null; litAt = []; } }
   else if (e.type === 'loose') { impact = null; wrongWhy = ''; pace = 0; cues = 0; sound.hush(0.2); sound.spill(e.from * 0.8); }
   else if (e.type === 'caught') sound.caught(e.who === 'raccoon');
   else if (e.type === 'missed') sound.whiff();
@@ -555,6 +555,7 @@ function hud() {
     else if (j?.kind === 'power') tip = save.told.power ? '' : j.step === 'off' ? '톡 하면 두꺼비집으로' : j.step === 'at' ? '레버를 꾹 누르고 있기' : '';
     else if (j?.kind === 'phone' && j.step !== 'ring') tip = '';
     else if (shift.view === null) { if (j?.kind === 'phone' && !save.told.phone) tip = '전화기를 톡'; else if (j?.kind === 'screen' && shift.want === null && !save.told.screen) tip = '지직거리는 화면을 톡'; else if (save.kicks === 0 && shift.want === null && since > 0.8 && shift.crew.some((a) => a.state === 'cross')) tip = '길목에 나온 애를 톡'; else if (seatTip()) tip = SEAT_TIP; }
+    else if (j?.kind === 'phone' && j.step === 'ring' && !impact && !save.told.phone) tip = '전화가 와요';
     else if (shift.broken(shift.view)) tip = shift.zoomLeft || save.told.screen ? '' : `화면을 톡톡 ${Math.max(0, shift.R.knocks - j.knocks)}번`;
     else if (impact) tip = impact.u > 0.15 ? impact.hit ? impact.guise ? { leopard: '표범이었다', chameleon: '카멜레온이었다' }[impact.who] || '너구리였다' : '' : wrongWhy : '';
     else if (!shift.zoomLeft) tip = save.kicks === 0 && shift.crew.some((a) => shift.facing(a.at) && a.state === 'cross') ? '지금 톡!' : '';
@@ -572,7 +573,7 @@ function hud() {
     const a = shift.out;
     show(ui.card, since > 0.5, `<h2>${WHO[a.who]} 나갔다</h2><p>${[...a.trail.slice(0, -1).map((x) => `${NAMES[CAMS[x.cam]]} 지나`), WAY[CAMS[a.at]]].join(' ')} 탈출</p>${hint ? `<p class="hint">${hint}</p>` : ''}`);
     ui.card.style.top = `calc(var(--u)*${L.big.y + L.big.h + 34})`;
-    show(ui.again, since > 0.8, '다시 근무'); ui.again.style.top = `calc(var(--u)*${L.big.y + L.big.h + 190})`;
+    show(ui.again, since > 0.8, '다시 근무'); ui.again.style.top = `calc(var(--u)*${L.big.y + L.big.h + 34 + 14} + ${ui.card.offsetHeight}px)`;
   } else if (mode === 'clear') {
     ui.card.style.top = `calc(var(--u)*${L.H * 0.3})`;
     show(ui.again, since > 0.7, level === null && save.day > night ? '다음 근무' : '다시 근무'); ui.again.style.top = `calc(var(--u)*${L.H * 0.3 + 206})`;
@@ -606,9 +607,11 @@ const DO = {
   seat: () => shift.sit(),
   mug: () => { office.touch('mug', clock); sound.sip(); },
   donut: () => { const was = office.eaten(); office.touch('donut', clock); if (was < 3) sound.bite(); else sound.crumb(); },
+  keys: () => { office.touch('keys', clock, chair <= 0); sound.keys(); },
+  bell: () => { office.touch('clock', clock); sound.rattle(); },
   phone: () => { office.touch('phone', clock); sound.click(); }
 };
-const PROPS = ['mug', 'donut', 'phone'];
+const PROPS = ['mug', 'donut', 'keys', 'bell', 'phone'];
 
 const frameOf = (r, by, q) => `M${r.x - by + q} ${r.y - by}h${r.w + by * 2 - q * 2}a${q} ${q} 0 0 1 ${q} ${q}v${r.h + by * 2 - q * 2}a${q} ${q} 0 0 1 ${-q} ${q}h${-(r.w + by * 2 - q * 2)}a${q} ${q} 0 0 1 ${-q} ${-q}v${-(r.h + by * 2 - q * 2)}a${q} ${q} 0 0 1 ${q} ${-q}Z`;
 function point() {
@@ -632,6 +635,7 @@ function press(p) {
     const on = spotOf(p), i = /^mon(\d)$/.exec(on)?.[1];
     if (i) shift.look(+i);
     else if (on && (!PROPS.includes(on) || shift.still())) DO[on](p);
+    else if (!on && shift.view !== null && !shift.leaving) { ui.wide.classList.remove('nudge'); void ui.wide.offsetWidth; ui.wide.classList.add('nudge'); }
     shift.take().forEach(handle);
     return;
   }
