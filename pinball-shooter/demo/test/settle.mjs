@@ -26,7 +26,7 @@ for (const [state, phase, setup, beat = 0] of cases) {
       const t0 = sim.t;
       while (b.y < 400 && b.mode === 'field' && sim.t - t0 < LIMIT) {
         step(sim);
-        const pen = Math.max(penetration(b, sim.bumpers), targetPenetration(sim, b));
+        const pen = Math.max(penetration(sim, b), targetPenetration(sim, b));
         if (pen > 0.5) {
           fails.push({ kind: 'pinch', state, phase, x, y, pen: +pen.toFixed(2) });
           break;

@@ -1,0 +1,198 @@
+import { emit } from './physics.js';
+
+export const TOWER = {
+  roof: [[22, 190], [110, 84], [270, 36], [430, 84], [518, 190]],
+  shaft: { x0: 22, x1: 66, doorTop: 500, doorBottom: 560, base: 575 },
+  floor: { L: [74, 297], R: [422, 336], thick: 8, hang: 1.46 },
+  stairs: {
+    x0: 430, wallEnd: 522,
+    steps: [[[518, 376], [466, 392]], [[430, 430], [482, 446]], [[518, 484], [466, 500]]],
+  },
+  mouth: {
+    laneTop: 650,
+    gateTop: [486, 594],
+    top: [[518, 548], [424, 580]],
+    under: [[518, 644], [513, 620], [499, 602], [476, 592], [430, 590], [424, 580]],
+    line: { x: 440, y0: 588, y1: 660 },
+  },
+  wheel: { x: 270, y: 480, hub: 25, tip: 46, teeth: 6, tick: 0.55, turn: 0.09 },
+};
+
+const CAR = { up: TOWER.floor.L[1] - 3, down: TOWER.shaft.doorBottom, tilt: 6, speed: 230, slow: 160, wait: 0.35, stay: 0.8 };
+const FOLD = { speed: 1.2, wedge: 0.75 };
+
+function buildCar() {
+  const S = TOWER.shaft;
+  const car = { y: CAR.down, v: 0, mode: 'down', since: 0, inside: false, fromHall: false };
+  car.target = { id: 'EL1', poly: [], e: 0.05, f: 0.02, solid: true, svy: 0 };
+  car.place = () => {
+    car.target.poly = [[S.x0 - 6, car.y - CAR.tilt], [S.x1 - 1.5, car.y], [S.x1 - 1.5, S.base + 6], [S.x0 - 6, S.base + 20]];
+    car.target.svy = car.v;
+  };
+  car.place();
+  return car;
+}
+
+function inDoorway(b) {
+  const S = TOWER.shaft;
+  return b.x + b.r > S.x1 - 0.5 && b.x - b.r < S.x1 + 2 && b.y > S.doorTop - 14 && b.y < S.base + b.r;
+}
+
+function overSill(b) {
+  const S = TOWER.shaft, F = TOWER.floor;
+  return b.x + b.r > S.x1 - 0.5 && b.x - b.r < S.x1 + 2 && b.y > F.L[1] - 30 && b.y < F.L[1] + 14;
+}
+
+function tickCar(sim, car, dt) {
+  const S = TOWER.shaft, b = sim.ball;
+  const live = b.mode === 'field';
+  if (live && b.x > S.x1 + b.r) car.fromHall = b.y > TOWER.floor.L[1] + 20;
+  car.inside = live && b.x + b.r < S.x1 && b.y > TOWER.floor.L[1] - 10 && b.y < car.y;
+  let v = 0;
+  if (car.mode === 'down') {
+    if (car.inside && car.fromHall && b.y > S.doorTop) {
+      car.mode = 'board';
+      car.since = sim.t;
+      emit(sim, 'lift.board', 'EL1');
+    }
+  } else if (car.mode === 'board') {
+    if (!car.inside) car.mode = 'down';
+    else if (sim.t - car.since >= CAR.wait) {
+      car.mode = 'up';
+      emit(sim, 'lift.up', 'EL1');
+    }
+  } else if (car.mode === 'up') {
+    if (!(live && inDoorway(b))) v = -CAR.speed;
+    if (car.y <= CAR.up) {
+      car.y = CAR.up;
+      v = 0;
+      car.mode = 'top';
+      car.since = sim.t;
+      emit(sim, 'lift.arrive', 'EL1');
+    }
+  } else if (car.mode === 'top') {
+    const waiting = live && b.x - b.r < S.x1 + 4 && b.y < TOWER.floor.L[1] + 4;
+    if (waiting) car.since = sim.t;
+    if (sim.t - car.since >= CAR.stay) {
+      car.mode = 'return';
+      emit(sim, 'lift.down', 'EL1');
+    }
+  } else if (car.mode === 'return') {
+    if (!(live && overSill(b))) v = CAR.slow;
+    if (car.y >= CAR.down) {
+      car.y = CAR.down;
+      v = 0;
+      car.mode = 'down';
+      emit(sim, 'lift.home', 'EL1');
+    }
+  }
+  car.v = v;
+  car.y += v * dt;
+  car.place();
+}
+
+function buildWheel() {
+  const K = TOWER.wheel;
+  const wh = { a: 0, w: 0, from: 0, tickAt: 0, hitAt: -9, count: 0, spin: { x: K.x, y: K.y, w: 0 } };
+  const onHit = (s, jn) => {
+    if (s.t - wh.hitAt < 0.1) return;
+    wh.hitAt = s.t;
+    emit(s, 'wheel.hit', 'EW1', { jn: +jn.toFixed(1) });
+  };
+  wh.hub = { id: 'EW1.hub', x: K.x, y: K.y, cr: K.hub, e: 0.45, solid: true, spin: wh.spin, onHit };
+  wh.teeth = Array.from({ length: K.teeth }, (_, i) => ({ id: `EW1.t${i + 1}`, poly: [], e: 0.45, solid: true, spin: wh.spin, onHit }));
+  wh.place = () => {
+    wh.teeth.forEach((t, i) => {
+      const a = wh.a + (i * 2 * Math.PI) / K.teeth;
+      const at = (r, d) => [K.x + r * Math.cos(a + d), K.y + r * Math.sin(a + d)];
+      t.poly = [at(K.hub - 4, -0.34), at(K.tip, -0.02), at(K.tip, 0.12), at(K.hub - 4, 0.34)];
+    });
+    wh.spin.w = wh.w;
+  };
+  wh.place();
+  return wh;
+}
+
+function tickWheel(sim, wh, dt) {
+  const K = TOWER.wheel, span = Math.PI / K.teeth;
+  if (sim.t - wh.tickAt >= K.tick) {
+    wh.tickAt = sim.t;
+    wh.from = wh.count * span;
+    wh.count += 1;
+    emit(sim, 'wheel.tick', 'EW1');
+  }
+  const goal = wh.count * span;
+  wh.w = wh.a < goal ? Math.min(span / K.turn, (goal - wh.a) / dt) : 0;
+  wh.a += wh.w * dt;
+  wh.place();
+}
+
+function buildFloor() {
+  const F = TOWER.floor;
+  const dx = F.R[0] - F.L[0], dy = F.R[1] - F.L[1];
+  const rest = Math.atan2(dy, dx), len = Math.hypot(dx, dy) / 2 - 1;
+  const fl = { rest, len, open: 0, want: 0, w: 0, held: false, leaves: [] };
+  for (const [id, p, s] of [['FL1', F.L, 1], ['FL2', F.R, -1]]) {
+    fl.leaves.push({ id, p, s, spin: { x: p[0], y: p[1], w: 0 }, target: { id, poly: [], e: 0.25, f: 0.01, solid: true } });
+  }
+  for (const lf of fl.leaves) lf.target.spin = lf.spin;
+  fl.place = () => {
+    for (const lf of fl.leaves) {
+      const full = Math.PI / 2 - lf.s * rest;
+      const a = rest + lf.s * full * fl.open * (F.hang / (Math.PI / 2));
+      const ux = lf.s * Math.cos(a), uy = lf.s * Math.sin(a);
+      const nx = -lf.s * uy * F.thick, ny = lf.s * ux * F.thick;
+      const q = [lf.p[0] + ux * len, lf.p[1] + uy * len];
+      const poly = [lf.p, q, [q[0] + nx, q[1] + ny], [lf.p[0] + nx, lf.p[1] + ny]];
+      lf.target.poly = lf.s > 0 ? poly : poly.reverse();
+      lf.spin.w = lf.s * full * fl.w * (F.hang / (Math.PI / 2));
+    }
+  };
+  fl.place();
+  return fl;
+}
+
+function inWedge(fl, b) {
+  const F = TOWER.floor;
+  if (fl.open < FOLD.wedge && fl.want) return false;
+  const low = Math.max(F.L[1], F.R[1]) + fl.len + b.r;
+  if (b.y < F.L[1] - 4 || b.y > low) return false;
+  const near = (lf) => Math.abs(b.x - lf.p[0]) < 70 && (b.x - lf.target.poly[0][0]) * lf.s > -30;
+  return fl.leaves.some(near);
+}
+
+function tickFloor(sim, fl, dt) {
+  const b = sim.ball;
+  fl.held = b.mode === 'field' && fl.want !== fl.open && inWedge(fl, b);
+  const dir = Math.sign(fl.want - fl.open);
+  fl.w = !dir || fl.held ? 0 : dir * FOLD.speed;
+  if (dir) {
+    const was = fl.open;
+    fl.open = Math.max(0, Math.min(1, fl.open + fl.w * dt));
+    if (fl.open === fl.want && was !== fl.open) {
+      fl.w = 0;
+      emit(sim, fl.want ? 'floor.open' : 'floor.shut', 'FL');
+    }
+  }
+  fl.place();
+}
+
+export function foldFloor(sim, open) {
+  const fl = sim.movers.floor;
+  fl.want = open ? 1 : 0;
+  emit(sim, open ? 'floor.fold' : 'floor.unfold', 'FL');
+}
+
+export function buildTower(sim) {
+  const car = buildCar(), wheel = buildWheel(), floor = buildFloor();
+  wheel.tickAt = sim.t;
+  return {
+    car, wheel, floor,
+    targets: [car.target, wheel.hub, ...wheel.teeth, ...floor.leaves.map((l) => l.target)],
+    tick(s, dt) {
+      tickCar(s, car, dt);
+      tickWheel(s, wheel, dt);
+      tickFloor(s, floor, dt);
+    },
+  };
+}

@@ -1,5 +1,5 @@
-import { emit } from './physics.js';
-import { LAYOUTS } from './table.js';
+import { emit, mountSet } from './physics.js';
+import { SETS, PLAY_SETS } from './sets.js';
 import { createTurntable, startTurntable, tickTurntable } from './turntable.js';
 import { createHand, startHand, tickHand, handOff } from './clock-hand.js';
 import { createTransition, startTransition, tickTransition } from './transition.js';
@@ -19,11 +19,11 @@ const CENTERS = [
 ];
 
 export function applySet(sim, n) {
-  const st = sim.stage, layout = LAYOUTS[n];
+  const st = sim.stage, layout = SETS[n];
   st.set = n;
+  if (sim.set !== layout) mountSet(sim, n);
   st.table = st.tables[n];
   st.boss = st.bosses[n];
-  sim.bumpers = layout.bumpers;
   for (const [list, spots] of [[st.shutters, layout.shutters], [st.pistons, layout.pistons]]) {
     list.forEach((o, i) => {
       o.x = o.target.x = spots[i].x;
@@ -35,11 +35,11 @@ export function applySet(sim, n) {
 export function attachStage(sim, set = 0) {
   const st = {
     state: 'S0', set: 0, score: 0, gauge: 0, gaugeShown: 0, drum: 0, drumFrom: 0, drumAt: -9,
-    shutters: LAYOUTS[0].shutters.map((s) => ({ ...s, z: 0, want: 0, hitAt: -9, dropAt: -9, down: false })),
+    shutters: SETS[0].shutters.map((s) => ({ ...s, z: 0, want: 0, hitAt: -9, dropAt: -9, down: false })),
     waveClears: 0,
     bossDowns: 0,
     tableShow: 0,
-    pistons: LAYOUTS[0].pistons.map((p) => ({ ...p, z: 0, want: 0, hp: 3, hitAt: -9, nextFire: 0, loading: false, firedAt: -9, broken: false })),
+    pistons: SETS[0].pistons.map((p) => ({ ...p, z: 0, want: 0, hp: 3, hitAt: -9, nextFire: 0, loading: false, firedAt: -9, broken: false })),
     shots: [],
   };
   sim.stage = st;
@@ -254,7 +254,7 @@ function tickStage(sim, dt) {
     startExit(sim);
   }
   const done = tickTransition(sim, st.trans, () => {
-    applySet(sim, (st.set + 1) % LAYOUTS.length);
+    applySet(sim, (st.set + 1) % PLAY_SETS);
     st.drum = 0;
     st.tableShow = 0;
     st.gauge = 0;

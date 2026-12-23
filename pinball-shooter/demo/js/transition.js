@@ -1,7 +1,6 @@
 import { emit } from './physics.js';
 
 export const SCOOP = { id: 'KS', x: 60, y: 640, r: 13 };
-export const WALL = { x0: 50, x1: 490, y0: 40, y1: 440 };
 const CATCH_WAIT = 20;
 const CLOSE_TIME = 1;
 const SWAP_TIME = 1.5;

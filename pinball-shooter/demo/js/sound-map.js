@@ -1,7 +1,8 @@
-import { LAYOUTS, FLIPPER } from './table.js';
+import { FLIPPER } from './table.js';
+import { SETS } from './sets.js';
 
 const X = { T2: 270, 'B2.bell1': 190, 'B2.bell2': 350, PL: 507, GT: 507, RO1: 430, FL: FLIPPER.L.x, FR: FLIPPER.R.x, SL: 118, SR: 422, G1: 60, KS: 60, DR: 270, LED: 270 };
-const SPOTS = LAYOUTS.map((l) => Object.fromEntries([...l.bumpers, ...l.shutters, ...l.pistons].map((p) => [p.id, p.x])));
+const SPOTS = SETS.map((l) => Object.fromEntries([...l.bumpers, ...l.shutters, ...l.pistons].map((p) => [p.id, p.x])));
 
 const CHIME = [1, 1.1892, 1.4983, 2];
 const BELLS = { 'B2.bell1': 'bell.1', 'B2.bell2': 'bell.2' };

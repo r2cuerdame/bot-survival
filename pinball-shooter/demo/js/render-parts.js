@@ -1,4 +1,5 @@
-import { SLINGS, FLIPPER, GATE, PLUNGER, GAUGE, RO1, ARCH, LANE } from './table.js';
+import { FLIPPER, PLUNGER, GAUGE, ARCH, LANE } from './table.js';
+import { SLINGS, GATE, RO1 } from './sets.js';
 import { TABLE } from './turntable.js';
 import { BOSS, COVER_HW, CORE_R } from './boss.js';
 import { sprite, frameOf, SHEETS } from './art.js';
