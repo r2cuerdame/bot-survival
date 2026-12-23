@@ -5,6 +5,7 @@ import { makeGuard, poseGuard, makeReach } from './cast.js';
 import { W } from './layout.js';
 import { makeMood } from './mood.js';
 import { makeMap } from './map.js';
+import { makeSnack, SNACK } from './snack.js';
 
 export const FAR = 7;
 const CHAIR = 3.35;
@@ -111,18 +112,29 @@ export function makeOffice() {
   const crumbs = [[-0.09, 0.05], [0.03, 0.12], [0.11, 0.02], [-0.02, -0.03], [0.06, 0.07], [-0.13, 0.1]].map(([x, z], n) => { const o = ball(plate, 0.016 + (n % 3) * 0.005, n % 2 ? icing : dough, x, 0.025, z, 1, 0.7, 1); o.castShadow = false; o.visible = false; return o; });
   const mist = picture(64, 64, (g) => { const f = g.createRadialGradient(32, 32, 2, 32, 32, 31); f.addColorStop(0, 'rgba(255,255,255,.9)'); f.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = f; g.fillRect(0, 0, 64, 64); });
   const flare = put(phone, new THREE.PlaneGeometry(2.5, 1.7), new THREE.MeshBasicMaterial({ map: mist, color: '#ff7a24', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }), 0.06, 0.2, 0.3); flare.castShadow = false; flare.receiveShadow = false; flare.visible = false;
-  let eaten = 0;
+  const cake = group(plate); cake.add(donut, ...bites);
+  let eaten = 0, gulped = 0, landed = -9, set = -9, now = 0;
   const touched = { mug: -9, donut: -9, phone: -9, keys: -9, clock: -9 }, keys = [];
-  const refill = () => { eaten = 0; Object.keys(touched).forEach((k) => { touched[k] = -9; }); serve(); };
-  const serve = () => { donut.visible = !eaten; bites.forEach((g, n) => { g.visible = eaten === n + 1; }); crumbs.forEach((o, n) => { o.visible = n < eaten * 2; }); };
+  const refill = () => { snack.reset(); eaten = gulped = 0; landed = set = -9; Object.keys(touched).forEach((k) => { touched[k] = -9; }); serve(); };
+  const serve = () => { donut.visible = !gulped; bites.forEach((g, n) => { g.visible = gulped === n + 1; }); crumbs.forEach((o, n) => { o.visible = n < gulped * 2; }); };
+  let gulp = null;
+  const swallow = (what) => { gulp?.(what); if (what === 'donut' && gulped < eaten) { gulped++; serve(); } };
+  const SEAT = { mug: new THREE.Vector3(-1.55, 0.08, 0.98), donut: new THREE.Vector3(0, 0, 0) };
+  function carry(what, at, k, down, tip = 0) {
+    const o = what === 'mug' ? mug : cake, seat = SEAT[what];
+    if (at && k === undefined) { at.copy(seat).add(desk.position); at.y += what === 'mug' ? 0.18 : 0.07; if (what === 'donut') at.add(plate.position); return; }
+    if (!at) { o.position.copy(seat); o.rotation.set(0, 0, 0); o.scale.setScalar(1); if (what === 'donut' && !down) { eaten = gulped; serve(); } if (down) { if (what === 'mug') landed = now; else set = now; } return; }
+    const size = 1 - SNACK.shrink * k; at.sub(desk.position); if (what === 'donut') at.sub(plate.position); at.y -= (what === 'mug' ? 0.18 : 0.07) * size;
+    o.position.copy(at); o.scale.setScalar(size); o.rotation.set(tip, 0, 0);
+  }
   let typedLeft = false;
-  function touch(what, t, left = false) { if (what === 'keys') typedLeft = left; if (what === 'donut') { if (eaten < 3) { eaten++; serve(); } } touched[what] = t; return eaten; }
+  function touch(what, t, left = false) { if (what === 'keys') typedLeft = left; if (what === 'mug') { if (!snack.ask('mug')) return eaten; } else if (what === 'donut' && eaten < 3) { if (snack.ask('donut')) eaten++; return eaten; } touched[what] = t; return eaten; }
   function fiddle(t) {
-    const m = t - touched.mug, d = t - touched.donut, p = t - touched.phone, q = t - touched.keys, w = t - touched.clock, lift = m < 0.7 ? sin(m / 0.7 * PI) : 0, jump = p < 0.26 ? sin(p / 0.26 * PI) : 0;
-    mug.position.y = 0.08 + lift * 0.07; mug.rotation.z = -lift * 0.16;
+    now = t;
+    const m = t - landed, d = t - Math.max(touched.donut, set), p = t - touched.phone, q = t - touched.keys, w = t - touched.clock, jump = p < 0.26 ? sin(p / 0.26 * PI) : 0;
     plate.rotation.z = d < 0.4 ? sin(d * 40) * 0.07 * (1 - d / 0.4) : 0; plate.position.y = 0.08 + (d < 0.16 ? sin(d / 0.16 * PI) * 0.05 : 0);
     handset.position.y = 0.29 + jump * 0.08; handset.rotation.z = jump * 0.16;
-    if (m > 0.7 && m < 1.0) mug.rotation.z = sin((m - 0.7) * 42) * 0.05 * (1 - (m - 0.7) / 0.3);
+    if (!snack.busy || snack.step === 'rest') mug.rotation.z = m < 0.3 ? sin(m * 42) * 0.05 * (1 - m / 0.3) : 0;
     keys.forEach((o, n) => { const u = q - (n % 3) * 0.12, on = (n > 2) === typedLeft && u >= 0 && u < 0.11 ? 1 : 0; o.position.y = 0.14 - on * 0.022; o.material.emissiveIntensity = on * 0.55; });
     wallClock.rotation.z = w < 0.7 ? sin(w * 24) * 0.05 * (1 - w / 0.7) : 0;
   }
@@ -202,7 +214,7 @@ export function makeOffice() {
     desk.position.set(0, (L.H / 2 - L.base) / 100 - 0.42, 0);
   }
 
-  const home = new THREE.Vector3(0, 0, FAR);
+  const home = new THREE.Vector3(0, 0, FAR), snack = makeSnack(guard, home, carry, swallow);
   const near = new THREE.Vector3();
   function aim(view, k, shake) {
     if (view !== null && frames[view]) {
@@ -233,7 +245,7 @@ export function makeOffice() {
     poseGuard(guard, o);
   }
 
-  const sitter = () => { const q = guard.root.position, u = 100 * FAR / (FAR - q.z); return { x: W / 2 + q.x * u, y: layout.H / 2 - q.y * u, u: 0.545 * u }; };
+  const sitter = () => { const q = guard.root.position, u = 100 * FAR / (FAR - q.z); return { x: W / 2 + (q.x + snack.roll) * u, y: layout.H / 2 - q.y * u, u: 0.545 * u }; };
 
   let glare = 0;
   function ringing(t, on, taken, behind) {
@@ -281,5 +293,5 @@ export function makeOffice() {
   }
   const expose = (on) => { flare.visible = on; bites.forEach((o) => { o.visible = on; }); crumbs.forEach((o) => { o.visible = on; }); if (!on) serve(); reach.root.visible = on; veil.visible = on; blinds.visible = on; };
 
-  return { scene, camera, frames, guard, build, aim, turn, narrow, dark, tell, clockGlow, morning, date, flip, pad, wallClock, mood, map, touch, fiddle, refill, eaten: () => eaten, deskY, pull, rap, expose, size, seat, sitter, ringing, wash, top, phone };
+  return { scene, camera, frames, guard, snack, build, aim, turn, narrow, dark, tell, clockGlow, morning, date, flip, pad, wallClock, mood, map, touch, fiddle, refill, relish: (f) => { gulp = f; }, eaten: () => eaten, deskY, pull, rap, expose, size, seat, sitter, ringing, wash, top, phone };
 }

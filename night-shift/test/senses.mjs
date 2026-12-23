@@ -7,15 +7,16 @@ import { fileURLToPath } from 'node:url';
 const DT = 1 / 60, N = Number(process.argv[2] || 1000), only = process.argv[3], NIGHT = Number(process.env.NIGHT || 4), PART = process.env.PART?.split('/').map(Number);
 const RULE = JSON.parse(process.env.RULE || '{}'), EXTRA = JSON.parse(process.env.EXTRA || '{}');
 const G = { lit: 0.55, dusk: 0.35, ear: 0.5, peek: 0.15, check: 0.05, lump: 0.8, guess: 0.6, react: 1, stay: 3, slip: 0.35, duped: 0.5, scan: 0.95, prod: 0.95, lamp: 0.88, ...JSON.parse(process.env.GUESS || '{}') };
+const live = (S, k) => S.prodable(k) && (S.props?.[k] ?? 'up') === 'up', knocks = (cam, o) => (o.save ? [...KNOCKS[CAMS[cam]] || []].reverse() : KNOCKS[CAMS[cam]] || []);
 const out = (a) => a.at > 0 && ['cross', 'back', 'mop'].includes(a.state);
 const bell = (r) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
 const catcher = (r) => { let of = null, at = 0; return (S) => { const c = S.chance; if (!c) { of = null; return; } if (c.step !== 'pass') return; if (of !== c) { of = c; at = S.R.chance.pass / 2 + bell(r) * 0.267; } if (c.t >= at) S.grab(); }; };
 
 const person = (o) => (r) => {
   const grab = catcher(r), skip = new Map();
-  let shift = 0, target = -1, heard = null, sweep = 4 + r() * 3, z = null, tool = '', knocked = -99;
+  let shift = 0, target = -1, heard = null, sweep = 4 + r() * 3, z = null, tool = '', knocked = -99, felled = false;
   const pick = (S, t) => {
-    const cam = S.screens[S.view].place, able = { prop: S.R.senses.prop && KNOCKS[CAMS[cam]]?.some((k) => S.prodable(k)), lamp: S.lampable() && S.power > 45, ear: S.scanable() };
+    const cam = S.screens[S.view].place, able = { prop: S.R.senses.prop && knocks(cam, o).some((k) => live(S, k)), lamp: S.lampable() && S.power > 45, ear: S.scanable() };
     if (o.tool !== 'mix') return able[o.tool] ? o.tool : '';
     const calm = t - heardElse(S, cam) > 6;
     if (able.prop && calm && t - knocked > (o.gap ?? 9)) return 'prop';
@@ -34,6 +35,7 @@ const person = (o) => (r) => {
       if (S.scanning()) return;
       if (S.scan?.done && S.scan.cam === null && !S.scan.read) { S.scan.read = true; const rooms = [...new Set(S.scan.hear.map((v) => v.cam))].filter((i) => (skip.get(i) || 0) <= t && r() < G.scan); rumour.push(...rooms.map((c) => [c, t, 1])); if (rooms.length) heard = [rooms[Math.floor(r() * rooms.length)], t, 1]; }
       if (!S.still() || t < shift) return;
+      if (o.topple && !felled && target < 0) target = S.eyes[1][0];
       if (target >= 0) { S.look(target); target = -1; return; }
       const fresh = heard && t - heard[1] < 3.2;
       if (o.sweep && !fresh && t > sweep && S.power > (o.tool === 'mix' ? 50 : 45) && S.scanable()) { S.listenIn(); sweep = t + o.sweep * (0.8 + r() * 0.4); return; }
@@ -45,6 +47,7 @@ const person = (o) => (r) => {
       return;
     }
     if (S.zoomLeft > 0 || S.lock > 0) return;
+    if (o.topple && !felled) { felled = true; if (S.prod('boxes')) knocked = t; z = null; return; }
     const cam = S.screens[S.view].place, here = S.on(cam).filter(out), a = here.find((x) => x.state === 'cross') || here[0], dusk = S.gloomy(cam);
     if (!z) z = { t, lump: r() < G.lump, spot: r() < 1 - G.duped * 0.5, step: '', until: t + G.stay * (0.8 + r() * 0.4), at: null, kick: null, tries: 0 };
     const leave = (k = 5) => { if (S.lamp) S.shine(false); skip.set(cam, t + k); S.back(); };
@@ -58,7 +61,7 @@ const person = (o) => (r) => {
       if (!z.step && t > z.t + 0.45 && (z.lump || t > z.t + 1)) {
         tool = pick(S, t);
         if (tool === 'ear' && S.listenIn()) { z.step = 'ear'; return; }
-        if (tool === 'prop') { const k = KNOCKS[CAMS[cam]].find((x) => S.prodable(x)); if (S.prod(k)) { z.step = 'prop'; z.mark = t + 0.75 + r() * 0.4; knocked = t; return; } }
+        if (tool === 'prop') { const k = knocks(cam, o).find((x) => live(S, x)); if (S.prod(k)) { z.step = 'prop'; z.mark = t + 0.75 + r() * 0.4; knocked = t; return; } }
         if (tool === 'lamp' && S.shine(true)) { z.step = 'lamp'; z.mark = t + 1.0 + r() * 0.6; return; }
         z.step = 'none';
       }
@@ -71,6 +74,7 @@ const blind = (act) => (r) => { const grab = catcher(r); return (S, t) => { if (
 const BOTS = {
   none: person({}), kickLump: person({ guess: 1 }), kickAll: person({ tool: 'kick' }),
   ear: person({ tool: 'ear', sweep: 8 }), prop: person({ tool: 'prop' }), lamp: person({ tool: 'lamp' }), mix: person({ tool: 'mix', sweep: 8 }),
+  propSave: person({ tool: 'prop', save: true }), mixSave: person({ tool: 'mix', sweep: 8, save: true }), propTopple: person({ tool: 'prop', topple: true }), mixTopple: person({ tool: 'mix', sweep: 8, topple: true }), noneTopple: person({ topple: true }),
   mash: (() => { let i = 0; return blind((S) => { if (S.view === null) { if (S.still()) S.look(1 + i++ % 5); } else if (S.kick()) S.back(); }); })(),
   prodMash: (() => { let i = 0; return blind((S) => { if (S.view === null) { if (S.still()) S.look([1, 5][i++ % 2]); } else { const cam = S.screens[S.view].place; if (S.nudge?.t > 0.4 && Object.values(S.nudge.acts).includes('out')) S.kick(); else for (const k of KNOCKS[CAMS[cam]] || []) S.prod(k); if (S.stayed > 3) S.back(); } }); })(),
   scanMash: blind((S, t, r) => { if (S.view !== null) { if (S.zoomLeft <= 0 && !S.scanning()) { if (S.on(S.screens[S.view].place).some((a) => a.state === 'cross')) S.kick(); S.back(); } } else if (S.scan?.done && S.scan.hear.length && S.still()) S.look(S.scan.hear[Math.floor(r() * S.scan.hear.length)].cam); else S.listenIn(); }),

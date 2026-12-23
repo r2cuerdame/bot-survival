@@ -88,7 +88,7 @@ export const WOOL = { night: GLOOM, first: [14, 26], gap: [26, 34], early: 0.3, 
 export const STRONG = { ...LAMP, drain: 20, after: 15, cover: 8, total: 8 };
 export const MODES = { a: {}, b: { lamp: STRONG, gloom: GLOOM, ice: ICE }, c: { lamp: STRONG, gloom: GLOOM, ice: ICE, hear: HEAR } };
 export const choiceFor = (mode) => ({ shift: TRIAL, twice: false, team: ['rabbit', 'raccoon', 'giraffe'], star: null, kinds: [], sheep: true, ease: { jobs: [], dwellFrom: 3.1, dwellTo: 2.8, absorbed: 10, pauses: 1, lamp: LAMP, wool: WOOL, ...MODES[mode] } });
-export const SENSES = { ear: true, prop: true, stay: false, restack: false, cost: 30, dur: 2, keep: 3, rest: 3, busy: 3, hold: 4, lag: 0.26, out: 2.38, sneeze: 1.76, duck: 1.72, spur: 4, speed: 1.35, early: 2 };
+export const SENSES = { ear: true, prop: true, stay: true, restack: false, cost: 30, dur: 2, keep: 3, rest: 3, busy: 3, hold: 4, lag: 0.26, out: 2.38, sneeze: 1.76, duck: 1.72, spur: 4, speed: 1.35, early: 2 };
 export const DEEP = { rooms: [1, 5], from: 8, lead: [0, 2], lag: [3, 6], off: [14, 20], on: [4, 6], warn: 0.8 };
 const FLOCK = { ...WOOL, night: DEEP, first: [2, 8], gap: [9, 14] };
 export const KNOCKS = { hall: ['boxes', 'bucket'], laundry: ['basket', 'washer'] };
@@ -143,7 +143,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     kicks: 0, wrong: 0, looked: Array(count).fill(0), loss: null, turns: 0, moves: 0, sent: 0, stayed: 0,
     plan: [], chore: 26 + rnd() * 8, noise: mix(...R.noise, rnd()),
     job: null, jobs: [], lit: 99, chance: null, chanced: !R.chance, saved: 0,
-    lamp: false, hear: false, heard: 0, listened: 0, beamed: false, used: { lamp: 0, kick: 0, pass: 0, hear: 0, spared: 0, sheep: 0, scan: 0, prod: 0 }, scan: null, nudge: null, rests: {}, night: [], fold: [], power: 100, spare: 99, tripped: false, trips: 0, burned: 0, dim: 0, dusk: 0,
+    lamp: false, hear: false, heard: 0, listened: 0, beamed: false, used: { lamp: 0, kick: 0, pass: 0, hear: 0, spared: 0, sheep: 0, scan: 0, prod: 0 }, scan: null, nudge: null, rests: {}, props: R.senses?.stay ? { boxes: 'up' } : null, lift: null, night: [], fold: [], power: 100, spare: 99, tripped: false, trips: 0, burned: 0, dim: 0, dusk: 0,
     events: [],
     cams: Array.from({ length: count }, () => ({ dark: 0, blip: 0, crackle: 0 })),
     crew: crew.map((who, i) => ({ who, slot: i, state: 'idle', at: 0, p: 0, t: 0, dur: 0, route: null, leg: 0, last: false, kind: null, turn: -1, rest: 0, act: roll(who) < 0.5 ? 0 : 1, actLeft: 3 + roll(who) * 5, trail: [], stops: [], stage: 0, move: null, leaving: false, stare: 0, guise: false, flip: null, lid: 0, big: 0, mask: 0, shut: false, dimmed: -1, here: 0, chore: {}, ice: null, iced: false, stun: 0, spur: 0 }))
@@ -169,7 +169,8 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
   S.failing = (p) => eyes[p].some(S.broken);
   S.facing = (p) => S.view !== null && screens[S.view].place === p;
   S.watched = (p) => S.facing(p) && S.zoomLeft <= 0;
-  S.veil = (a, eye = 'A') => { let best = 0, near = 9; for (const [i, [p, v]] of (STOPS[CAMS[a.at]]?.stops || []).entries()) if (Math.abs(p - a.p) < near) { near = Math.abs(p - a.p); best = eye === 'B' ? STOPS[CAMS[a.at]].far[i] : v; } return near < 0.06 ? best : 0; };
+  S.veil = (a, eye = 'A') => { let best = 0, near = 9; for (const [i, [p, v]] of (STOPS[CAMS[a.at]]?.stops || []).entries()) if (Math.abs(p - a.p) < near) { near = Math.abs(p - a.p); best = eye === 'B' ? STOPS[CAMS[a.at]].far[i] : S.toppled(a.at, p) ? 0 : v; } return near < 0.06 ? best : 0; };
+  S.toppled = (cam, p) => !!S.props && Object.entries(STOPS[CAMS[cam]].leans || {}).some(([prop, at]) => at === p && S.props[prop] !== 'up');
   S.echo = (i) => S.crew.find((a) => a.at > 0 && a.state === 'cross' && STOPS[CAMS[a.at]].pair?.cam === CAMS[i] && S.veil(a) >= 0.5);
   S.blind = (p) => {
     if (S.away() || S.lit <= eyes[p][0]) return 'forced';
@@ -555,14 +556,16 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
   S.prodable = (prop) => !!R.senses?.prop && !S.over && !S.chance && !S.away() && !S.tripped && !S.lamp && !S.scanning() && S.view !== null && S.zoomLeft <= 0 && S.lock <= 0 && !S.leaving && !S.broken(S.view) && S.cams[screens[S.view].place].dark <= 0 && !!KNOCKS[CAMS[screens[S.view].place]]?.includes(prop) && !S.rests[prop] && !(S.nudge && S.nudge.t < R.senses.busy);
   S.prod = (prop) => {
     if (!S.prodable(prop)) return false;
-    const cam = screens[S.view].place, acts = {}, E = R.senses;
+    const cam = screens[S.view].place, acts = {}, E = R.senses, state = S.props?.[prop];
+    if (state && state !== 'up') { S.nudge = { cam, prop, t: 0, acts }; emit('prod', { cam, prop, acts }); return true; }
     for (const a of S.on(cam)) {
       const act = { cross: 'out', mop: 'sneeze', back: 'duck' }[a.state];
       if (!act) continue;
       acts[a.who] = act; a.stun = E.lag + E[act]; a.ice = null;
       if (act === 'out') { a.guise = false; a.flip = null; }
     }
-    S.nudge = { cam, prop, t: 0, acts }; S.rests[prop] = { t: 0, dur: E.rest }; S.used.prod++;
+    S.nudge = { cam, prop, t: 0, acts, ...(state ? { fell: true } : {}) }; S.used.prod++;
+    if (state) S.props[prop] = 'down'; else S.rests[prop] = { t: 0, dur: E.rest };
     stirUp(cam);
     emit('prod', { cam, prop, acts });
     return true;

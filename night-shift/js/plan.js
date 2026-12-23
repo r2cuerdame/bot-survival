@@ -26,6 +26,7 @@ export const PLAN = {
   },
   hall: {
     stops: [[0.2, 0.91], [0.42, 0.18], [0.58, 0.44], [0.86, 0.06]],
+    leans: { boxes: 0.58 },
     far: [0.34, 0.7, 0.89, 0.17],
     pair: { cam: 'kitchen', part: 'shadow' },
     window: { at: [1.41, 1.55, 1.55], size: [0.85, 0.85], ry: -P / 2, sign: -1 },

@@ -264,7 +264,7 @@ export function makeSet(id) {
   }
   if (PLAN[id]?.seats) s.slots = Object.fromEntries(Object.entries(PLAN[id].seats).map(([k, v]) => [k, V(...v)]));
   const tint = [s.L.key.color.clone(), s.L.fill.color.clone()];
-  const props = clutter(scene, id), glass = pane(scene, id), pokes = makeProps(id, scene, props?.userData.rows || {}, s.drums);
+  const props = clutter(scene, id), glass = pane(scene, id), pokes = makeProps(id, scene, props?.userData.rows || {}, s.drums, props?.userData.loose);
   const eyes = Object.fromEntries(['A', 'B'].filter((k) => k === 'A' || views[k]).map((k) => {
     const v = { ...s, ...views[k] }, camera = new THREE.PerspectiveCamera(v.fov, 4 / 3, 0.1, 40);
     camera.position.set(...v.eye); camera.lookAt(...v.aim); camera.rotateZ(v.roll || 0);

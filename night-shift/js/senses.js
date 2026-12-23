@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mat, ball, rod, ring, aside } from './stuff.js';
+import { BOXES, makeLoose } from './boxes.js';
 
 export const SENSES = {
   on: true,
@@ -50,7 +51,8 @@ export function drawScope(g, w, h, voices, upto, live, t) {
 
 export const poked = (id, row) => SENSES.on && Object.values(SENSES.props[id] || {}).some((p) => p.row === row);
 export const resting = (shift, name) => { const r = shift.rests?.[name]; return !!r && r.t < r.dur; };
-export const propAt = (id, u, v) => Object.entries(SENSES.props[id] || {}).find(([, p]) => u >= p.zone[0] && u <= p.zone[2] && v >= p.zone[1] && v <= p.zone[3])?.[0] || null;
+const zoneOf = (id, name, p, props) => (id === BOXES.id && name === BOXES.prop && ['down', 'lifting'].includes(props?.[name]) ? BOXES.zone : p.zone);
+export const propAt = (id, u, v, props) => Object.entries(SENSES.props[id] || {}).find(([name, p]) => { const z = zoneOf(id, name, p, props); return u >= z[0] && u <= z[2] && v >= z[1] && v <= z[3]; })?.[0] || null;
 
 const TAPE = () => mat('#b7a24a', { emissive: '#d9c25c', emissiveIntensity: 0.3, roughness: 0.6 }), SPENT = () => mat('#4b452c', { emissive: '#6b6238', emissiveIntensity: 0.12, roughness: 0.9 });
 function pail() {
@@ -60,7 +62,7 @@ function pail() {
   return g;
 }
 const Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3();
-export function makeProps(id, scene, rows, drums) {
+export function makeProps(id, scene, rows, drums, stack) {
   const list = SENSES.props[id];
   if (!SENSES.on || !list) return null;
   const parts = Object.fromEntries(Object.entries(list).map(([name, p]) => {
@@ -71,10 +73,19 @@ export function makeProps(id, scene, rows, drums) {
       const band = new THREE.Group(), geo = new THREE.PlaneGeometry(w, h).translate(w / 2, 0, 0), lit = new THREE.Mesh(geo, TAPE()), spent = new THREE.Mesh(geo, SPENT());
       band.position.set(x - p.pivot[0], y - p.pivot[1], z - p.pivot[2]); band.rotation.y = ry; band.visible = false; lit.position.x = spent.position.x = -w / 2; spent.position.z = -0.004; band.add(lit, spent); root.add(band); bands.push({ band, lit, spent, w });
     });
-    return [name, { root, p, bands, extra: p.make ? body : null, rest: root.position.clone(), drum: p.drum === undefined ? null : drums[p.drum] }];
+    return [name, { root, p, body, bands, extra: p.make ? body : null, rest: root.position.clone(), drum: p.drum === undefined ? null : drums[p.drum] }];
   }));
+  const loose = stack && parts.boxes ? makeLoose(scene, stack) : null;
+  const strap = loose && parts.boxes.bands.map(({ band, w }) => {
+    const o = loose.items[2].g, m = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.05), SPENT()); parts.boxes.root.updateMatrixWorld(true);
+    o.position.copy(loose.items[2].up.at); o.quaternion.copy(loose.items[2].up.turn); loose.root.updateMatrixWorld(true); band.getWorldPosition(m.position); band.getWorldQuaternion(m.quaternion); o.worldToLocal(m.position); m.quaternion.premultiply(o.getWorldQuaternion(Q).invert()); o.add(m); return m;
+  });
   return {
-    parts,
+    parts, loose,
+    spill(s, on) {
+      if (!loose) return;
+      const out = loose.pose(s); parts.boxes.body.visible = !out; strap.forEach((m) => { m.visible = on; }); if (out) parts.boxes.bands.forEach(({ band }) => { band.visible = false; });
+    },
     tape(on, rests, no) {
       for (const [name, o] of Object.entries(parts)) {
         const r = rests?.[name], k = r ? clamp(r.t / r.dur) : 1, shy = no?.prop === name && no.t < 0.35 ? Math.sin(no.t * 54) * (1 - no.t / 0.35) * 0.035 : 0;
