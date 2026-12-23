@@ -5,6 +5,8 @@ import { lamp } from './render-kit.js';
 import { drawVentSlats, drawSteam } from './render-steam.js';
 import { SCOOP } from './transition.js';
 import { bossPips } from './boss.js';
+import { LOOK } from './look.js';
+import { TOWER } from './tower.js';
 
 const DRUM = { x: 70, y: 120, w: 400, h: 240, turn: 1.05 };
 const INSERTS = [[192, 706], [244, 718], [296, 718], [348, 706]];
@@ -92,7 +94,7 @@ export function createRenderer(canvas) {
     const cg = cv.getContext('2d');
     cg.imageSmoothingQuality = 'high';
     cg.drawImage(set.stage, 0, 0, w, h);
-    cg.drawImage(art.common.fixed, 0, 0, w, h);
+    cg.drawImage(set.fixed || art.common.fixed, 0, 0, w, h);
     bases[set.n] = cv;
     return cv;
   }
@@ -114,7 +116,7 @@ export function createRenderer(canvas) {
     rehearsed.add(set.n);
     g.setTransform(view.scale, 0, 0, view.scale, view.ox, view.oy);
     g.globalAlpha = 0.5;
-    parts.table(st.table, st.boss, t);
+    if (st.set + 1 === set.n) parts.table(st.table, st.boss, t);
     lamp(g, W / 2, H / 2, 4, 1);
     g.globalAlpha = 1;
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -147,7 +149,7 @@ export function createRenderer(canvas) {
     const i = Math.min(3, Math.floor(pos + 1e-6)), f = Math.max(0, pos - i), dy = f * DRUM.h;
     const pane = (k, y) => {
       g.drawImage(set.drum, 0, k * DRUM.h * PX, DRUM.w * PX, DRUM.h * PX, DRUM.x, y, DRUM.w, DRUM.h);
-      if (set.n !== 1 || k < 2) return;
+      if (k < 2) return;
       GRATES.forEach(([x, gy, w, h], j) => {
         g.fillStyle = `rgba(255,130,30,${(k === 3 ? 0.2 : 0.1) * (1 + 0.6 * Math.sin(t * (4 + j) + j * 2))})`;
         g.fillRect(DRUM.x + x, y + gy, w, h);
@@ -180,7 +182,8 @@ export function createRenderer(canvas) {
     g.translate(dx, 0);
     parts.digits(String(tr.clears + 1).padStart(2, '0'), 355, 292, 38);
     g.restore();
-    g.drawImage(art.common.fixed, 0, 0, W, H);
+    const lane = TOWER.mouth.laneTop;
+    g.drawImage(art.common.fixed, 0, lane * PX, W * PX, (H - lane) * PX, 0, lane, W, H - lane);
     const blink = Math.floor(t / 0.167) % 2;
     lamp(g, 150, 66, 8, blink ? 1 : 0.1);
     lamp(g, 390, 66, 8, blink ? 0.1 : 1);
@@ -216,22 +219,28 @@ export function createRenderer(canvas) {
     g.drawImage(base(set, view), view.ox, view.oy);
     g.setTransform(view.scale, 0, 0, view.scale, view.ox, view.oy);
     const p = st.state.includes('>') ? Math.min(1, (t - st.drumAt) / DRUM.turn) : 0;
-    drum(set, st.drum + p * p * (3 - 2 * p), t);
+    const pos = st.drum + p * p * (3 - 2 * p), look = LOOK[want];
+    const tower = ready && want === 2;
+    if (set.n === 1) drum(set, pos, t);
+    if (tower) parts.under(sim, t, pos);
     drawInserts(g, set, st.state, t);
+    g.translate(0, look.panel);
     drawStageDigit(g, want);
     drawLeds(g, ledCount(st.boss, t));
-    parts.targets(st, t);
+    g.translate(0, -look.panel);
+    if (set.n === 1) parts.targets(st, t);
     if (ready && st.tableShow > 0) {
       g.globalAlpha = st.tableShow;
       parts.table(st.table, st.boss, t);
       g.globalAlpha = 1;
       if (st.state === 'S3') parts.cards(st, t);
     }
-    drawVentSlats(g, st.boss, t);
+    drawVentSlats(g, look.vent, st.boss, t);
     if (ready) parts.boss(st.boss, t, sim.ball);
     for (const s of st.shots) parts.shot(s);
     parts.rollover(sim.roFlash && t - sim.roFlash < 0.2 ? 1 : 0.15);
     parts.slings(sim, t);
+    if (tower) parts.over(sim);
     parts.bumpers(sim, t);
     const walled = st.trans.wall > 0;
     if (walled) wall(st.trans, t);
@@ -240,7 +249,7 @@ export function createRenderer(canvas) {
     parts.gate(sim, t);
     parts.plunger(sim.plunger.held ? Math.min(1, sim.plunger.pull) : 0);
     if (sim.ball.mode !== 'drained' && !(walled && sim.ball.mode === 'held')) parts.ball(sim.ball);
-    drawSteam(g, st.boss, t);
+    drawSteam(g, look.vent, st.boss, t);
     parts.flippers(sim);
   }
   render.art = art;

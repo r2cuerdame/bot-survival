@@ -1,4 +1,4 @@
-import { BOSS, VENT } from './boss.js';
+import { BOSS } from './boss.js';
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
@@ -12,8 +12,8 @@ export function puff(g, x, y, r, a) {
   g.fill();
 }
 
-export function drawVentSlats(g, bo, t) {
-  const { x } = VENT, y = VENT.y + 1.7;
+export function drawVentSlats(g, at, bo, t) {
+  const { x } = at, y = at.y + 1.7;
   const k = t - bo.ventAt;
   const open = k < 1 ? Math.min(1, k / 0.08) * clamp01((1 - k) / 0.15) : 0;
   if (open > 0) {
@@ -29,13 +29,13 @@ export function drawVentSlats(g, bo, t) {
   }
 }
 
-export function drawSteam(g, bo, t) {
+export function drawSteam(g, at, bo, t) {
   const k = t - bo.ventAt;
   if (k < 1) {
     for (let i = 0; i < 7; i++) {
       const p = (k * 2.4 + i / 7) % 1;
       const fade = clamp01((1 - k) / 0.2);
-      puff(g, VENT.x + Math.sin(i * 2.1 + k * 5) * 16 * p, VENT.y - 6 - p * 54, 8 + p * 16, 0.26 * (1 - p) * fade);
+      puff(g, at.x + Math.sin(i * 2.1 + k * 5) * 16 * p, at.y - 6 - p * 54, 8 + p * 16, 0.26 * (1 - p) * fade);
     }
   }
   if (bo.mode === 'morph') {

@@ -61,10 +61,16 @@ def flat(name, file, q=88):
 
 sheets = {}
 flat('wall', 'wall', 84)
-fx, ox, oy = load('fixed')
-full = Image.new('RGBA', (540 * K, 960 * K), (0, 0, 0, 0))
-full.paste(fx, (int(ox), int(oy)))
-full.save(f'{DEST}/fixed.webp', quality=90, method=4, alpha_quality=95)
+
+
+def full(name, file):
+    fx, ox, oy = load(name)
+    im = Image.new('RGBA', (540 * K, 960 * K), (0, 0, 0, 0))
+    im.paste(fx, (int(ox), int(oy)))
+    im.save(f'{DEST}/{file}.webp', quality=90, method=4, alpha_quality=95)
+
+
+full('fixed', 'fixed')
 sheets['common'] = atlas([n for n in meta if not n.startswith(('s1_', 's2_')) and n not in ('fixed', 'wall')], 'common', '')
 for s in (1, 2):
     pre = f's{s}_'
@@ -72,13 +78,16 @@ for s in (1, 2):
         continue
     base, _, _ = load(pre + 'stage')
     base.save(f'{DEST}/stage{s}.webp', quality=88, method=4)
-    drums = Image.new('RGB', (400 * K, 240 * K * 4))
-    for i in range(4):
-        drums.paste(load(f'{pre}drum{i}')[0], (0, 240 * K * i))
-    drums.save(f'{DEST}/drum{s}.webp', quality=82, method=4)
+    if pre + 'drum0' in meta:
+        drums = Image.new('RGB', (400 * K, 240 * K * 4))
+        for i in range(4):
+            drums.paste(load(f'{pre}drum{i}')[0], (0, 240 * K * i))
+        drums.save(f'{DEST}/drum{s}.webp', quality=82, method=4)
+    if pre + 'fixed' in meta:
+        full(pre + 'fixed', f'fixed{s}')
     lit, x0, y0 = load(pre + 'stagelit')
     lit.save(f'{DEST}/lit{s}.webp', quality=88, method=4)
-    skip = {pre + k for k in ('stage', 'stagelit', 'drum0', 'drum1', 'drum2', 'drum3')}
+    skip = {pre + k for k in ('fixed', 'stage', 'stagelit', 'drum0', 'drum1', 'drum2', 'drum3')}
     sheets[str(s)] = atlas([n for n in meta if n.startswith(pre) and n not in skip], f'set{s}', pre)
 rows = ',\n'.join(f'  {json.dumps(k)}: {{\n' + ',\n'.join(f'    {json.dumps(n)}: {json.dumps(v)}' for n, v in sheets[k].items()) + '\n  }' for k in sheets)
 open(sys.argv[3], 'w', encoding='utf-8', newline='\n').write(f'export const SHEETS = {{\n{rows},\n}};\n')

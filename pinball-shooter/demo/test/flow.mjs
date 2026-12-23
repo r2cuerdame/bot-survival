@@ -102,7 +102,6 @@ for (const ev of ['shutter.E1a.drop', 'piston.01.break', 'piston.02.break', 'dru
 const bank = Object.assign({}, ...['bank', 'clock'].map((n) => JSON.parse(readFileSync(new URL(`../audio/${n}.json`, import.meta.url))).sounds));
 for (const e of sim.events) {
   const list = soundsFor(e);
-  if (!list && /^(chain|doll|lift|wheel|floor)\./.test(e.ev)) continue;
   expect(list, `no sound rule for ${e.ev}`);
   for (const o of list || []) expect(bank[`${o.name}@${o.mat || 'C'}`], `bank lacks ${o.name}@${o.mat || 'C'} (${e.ev})`);
 }

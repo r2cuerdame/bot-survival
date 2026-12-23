@@ -7,7 +7,6 @@ import { STEP } from '../js/table.js';
 import { HOURS } from '../js/clock-hand.js';
 import { bossPips } from '../js/boss.js';
 
-const TODO_SOUND = /^(chain|doll|lift|wheel|floor)\./;
 const errors = [], hints = new Set();
 const expect = (cond, msg) => { if (!cond) errors.push(msg); };
 const sim = createSim({ set: 1 });
@@ -114,13 +113,11 @@ expect(until(() => st.state === 'S1', 6), `stage 1 plays on, got ${st.state}`);
 expect(!has('transitionLoss') && !has('boss.fire'), 'no ball lost in the wall, no boss shots');
 for (const ev of ['chain.start', 'doll.hit', 'lift.board', 'lift.arrive', 'hand.rise', 'hand.push', 'hand.twelve', 'floor.fold', 'floor.open', 'boss.open', 'boss.block', 'boss.down', 'scoop.catch', 'scoop.eject']) expect(has(ev), `event ${ev}`);
 const bank = Object.assign({}, ...['bank', 'clock'].map((n) => JSON.parse(readFileSync(new URL(`../audio/${n}.json`, import.meta.url))).sounds));
-const todo = new Set();
 for (const e of sim.events) {
   const list = soundsFor(e, { set: 1 });
-  if (!list && TODO_SOUND.test(e.ev)) { todo.add(e.ev); continue; }
   expect(list, `no sound rule for ${e.ev}`);
   for (const o of list || []) expect(bank[`${o.name}@${o.mat || 'C'}`], `bank lacks ${o.name} (${e.ev})`);
 }
-console.log(JSON.stringify({ score: st.score, events: sim.events.length, rides, soundTodo: [...todo], hints: [...hints], errors: [...new Set(errors)] }));
+console.log(JSON.stringify({ score: st.score, events: sim.events.length, rides, hints: [...hints], errors: [...new Set(errors)] }));
 console.log(errors.length ? 'FLOW2_FAIL' : 'FLOW2_PASS');
 process.exit(errors.length ? 1 : 0);

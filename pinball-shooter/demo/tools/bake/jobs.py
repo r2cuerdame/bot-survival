@@ -1,6 +1,7 @@
 import math
 import parts as P
 import clock as C
+import tower as W
 from kit import *
 
 INSERTS = ((192, 706, '1'), (244, 718, '2'), (296, 718, '3'), (348, 706, 'F'))
@@ -22,6 +23,10 @@ def stage(T, n, art, lit):
     P.fixed(T)
     for o in bpy.data.collections['fixed'].objects:
         o.visible_camera = False
+
+
+def job_of(name, box, anchor, fn, floor=0, opaque=False, samples=64):
+    return dict(name=name, box=box, anchor=anchor, fn=fn, floor=floor, opaque=opaque, samples=samples)
 
 
 def common(T):
@@ -49,6 +54,10 @@ def common(T):
 
 
 def stageset(T, n):
+    if n == 2:
+        out = W.jobs(T)
+        chime(T, lambda name, *a, **k: out.append(job_of(f's2_{name}', *a, **k)))
+        return out
     out = []
     A = f'{T["OUT"]}/art{n}.png'
 
@@ -68,7 +77,7 @@ def stageset(T, n):
         x0, x1 = (76, 166) if s['side'] == 'L' else (374, 474)
         for k in (0, 1):
             job(f'sling{s["side"]}{k}', (x0, 672, x1, 822), (0, 0), lambda s=s, k=k: (P.sling(s, bool(k)), P.sling_band(s, 3.5 * k)))
-    for kind, hw in (('target', 23), ('card', 20))[:2 if n == 1 else 1]:
+    for kind, hw in (('target', 23), ('card', 20)):
         for lit in (1, 0):
             for i in range(RISE):
                 dz = -23 * (1 - (i + 1) / RISE)
@@ -85,19 +94,9 @@ def stageset(T, n):
         for k, fire in enumerate((-8, 0, 6)):
             job(f'piston{hp}{k}', pb, (270, 230), lambda hp=hp, fire=fire: P.piston(pc, 25, 0, hp, fire, False))
     job('gear', (250, 580, 290, 622), (270, 600), lambda: gear(270, 600, 16, 7.4, 10.4, mat('brass'), 12, 0, holes=4), None)
-    for part in (turntable, fork) if n == 1 else (clock, chime):
+    for part in (turntable, fork):
         part(T, job)
     return out
-
-
-def clock(T, job):
-    c, big = (270, 230), (136, 96, 416, 378)
-    job('well', big, c, lambda: C.well(T), None)
-    job('dial', big, c, lambda: C.dial(T), None)
-    job('rim', big, c, lambda: C.rim(T), 0)
-    job('hub', (228, 190, 332, 290), c, lambda: C.hub(T), 3.4)
-    for i in range(12):
-        job(f'hand{i}', big, c, lambda i=i: C.hand(T, i * math.pi / 6), 3.4)
 
 
 def chime(T, job):

@@ -22,13 +22,13 @@ def palette(n):
     if n == 1:
         THEME.update(trim=mat('trim1', '#1F6E78', 0, 0.3, 0.9), trim2=mat('trim1b', '#E8D2A4', 0, 0.3, 0.8), pipe=mat('copper'), cap='#F09A2C', band=mat('bandO', '#E8702A', 0, 0.45, 0.2), metal=mat('brass'), deck=mat('deck1', '#20343A', 0.35, 0.42, 0.35, bump=0.14, scale=0.55))
     else:
-        THEME.update(trim=mat('trim2', '#157047', 0, 0.3, 0.9), trim2=mat('trim2b', '#E9A23A', 0, 0.3, 0.8), pipe=mat('steel'), cap='#F3E6C6', band=mat('bandT', '#EFE3C8', 0, 0.45, 0.2), metal=mat('steel'), deck=mat('deck2', '#1B3A2C', 0.35, 0.42, 0.35, bump=0.14, scale=0.55))
+        THEME.update(trim=mat('trim2', '#4A2A86', 0, 0.3, 0.9), trim2=mat('trim2b', '#E9A23A', 0, 0.3, 0.8), pipe=mat('brass'), band=mat('bandT', '#EFE3C8', 0, 0.45, 0.2), metal=mat('steel'), deck=mat('deck2', '#2C2142', 0.35, 0.42, 0.35, bump=0.14, scale=0.55))
 
 
-def floor(T, art, n):
+def floor(T, art, n, hole=(70, 120, 470, 360)):
     m = image_mat(f'art{n}', art)
     x0, y0, x1, y1 = -20, -20, 560, 990
-    wx0, wy0, wx1, wy1 = 70, 120, 470, 360
+    wx0, wy0, wx1, wy1 = hole
     import bpy
     quads = [(x0, y0, x1, wy0), (x0, wy1, x1, y1), (x0, wy0, wx0, wy1), (wx1, wy0, x1, wy1)]
     vs, fs = [], []
@@ -177,18 +177,22 @@ def cabinet(T, n):
         a = math.pi + 0.14 + k * (math.pi - 0.28) / 12
         screw(270 + math.cos(a) * (A['r'] + 9.5), A['cy'] + math.sin(a) * (A['r'] + 9.5), 24, 2.6, rot=k)
     band(270, 81, 0.01, 0.02, 0, 0.1, S)
-    box(156, 66, 384, 95, 0, 2.2, mat('brass'), 0.8)
-    box(162, 71, 378, 90, 2.1, 2.5, mat('pit'), 0)
-    for i in range(10):
-        box(172 + i * 20, 75, 188 + i * 20, 85, 2.4, 3.2, mat('ledOff', '#3A0A08', 0, 0.25, 0.6), 0.5)
-    box(128, 65, 153, 97, 0, 2.2, mat('brass'), 0.8)
-    box(131, 68, 150, 94, 2.1, 2.5, mat('pit'), 0)
-    for x, y in ((160, 69), (380, 69), (160, 92), (380, 92)):
-        rivet(x, y, 2.2, 1.6)
+    panel(0)
     ro = math.atan2(T['RO1']['y'] - A['cy'], T['RO1']['x'] - A['cx'])
     u, v = math.cos(ro), math.sin(ro)
     strip([(270 + u * 208, 268 + v * 208), (270 + u * 240, 268 + v * 240)], 6, 0, 0.4, mat('pit'), 1, 0)
     tube([(270 + u * 210 - v * 3, 268 + v * 210 + u * 3), (270 + u * 238 - v * 3, 268 + v * 238 + u * 3)], 1.3, 2, mat('chrome'))
+
+
+def panel(dy):
+    box(156, 66 + dy, 384, 95 + dy, 0, 2.2, mat('brass'), 0.8)
+    box(162, 71 + dy, 378, 90 + dy, 2.1, 2.5, mat('pit'), 0)
+    for i in range(10):
+        box(172 + i * 20, 75 + dy, 188 + i * 20, 85 + dy, 2.4, 3.2, mat('ledOff', '#3A0A08', 0, 0.25, 0.6), 0.5)
+    box(128, 65 + dy, 153, 97 + dy, 0, 2.2, mat('brass'), 0.8)
+    box(131, 68 + dy, 150, 94 + dy, 2.1, 2.5, mat('pit'), 0)
+    for x, y in ((160, 69), (380, 69), (160, 92), (380, 92)):
+        rivet(x, y + dy, 2.2, 1.6)
 
 
 def insert(x, y, r, t, col='#F07A10', power=0.03, lit=False):
@@ -305,8 +309,9 @@ def scoop(T):
     lens(x + 32, y - 12, 4, 0.8, '#1C7A3A', 0.15, name='scoopLamp')
 
 
-def gauge(T):
-    x, y = T['GAUGE']['x'], T['GAUGE']['y']
+def gauge(T, n=1):
+    at = T['LOOK'][str(n)]['gauge']
+    x, y = at['x'], at['y']
     band(x, y, 20, 26, 0, 3.4, mat('brass'), 1.2)
     cyl(x, y, 20.5, 0, 1, mat('dialFace', '#F0E7CF', 0, 0.35, 0.8), 0)
     for i in range(17):
@@ -319,8 +324,9 @@ def gauge(T):
         rivet(x + math.cos(a) * 23, y + math.sin(a) * 23, 3.2, 1.1)
 
 
-def vent(T):
-    x, y = T['VENT']['x'], T['VENT']['y']
+def vent(T, n=1):
+    at = T['LOOK'][str(n)]['vent']
+    x, y = at['x'], at['y']
     box(x - 20, y - 10, x + 20, y + 10, 0, 1.6, mat('brass'), 0.7)
     box(x - 15, y - 5, x + 15, y + 5, 1.5, 1.8, mat('pit'), 0)
     for s in (-1, 1):
@@ -328,19 +334,20 @@ def vent(T):
             rivet(x + s * 17, y + t * 7, 1.6, 1.3)
 
 
-def fixed(T):
+def fixed(T, n=1):
+    top = T['LOOK'][str(n)]['laneTop']
     B = mat('fixDeck', '#23262B', 0.5, 0.42, 0.3, bump=0.12, scale=0.55)
     S = mat('steel')
     br = mat('brass')
     L = T['LANE']
     F = T['FLIPPER']
-    box(L['inner'] + 1, L['top'] - 8, L['outer'], L['floor'], 0, 0.5, mat('laneFloor', '#2E343B', 0.8, 0.34, 0.2, bump=0.05, scale=0.4, stretch=(1, 0.05, 1)), 0)
-    strip([(L['inner'] - 1.2, L['top']), (L['inner'] - 1.2, 960)], 2.4, 0, 20, S, -1, 0.8)
-    cyl(L['inner'], L['top'], 2.2, 0, 21, br, 0.6, 24)
-    box(518, 300, 556, 990, 0, 24, B, 2)
-    strip([(521, 268), (521, 990)], 3, 0, 20.5, S, 1, 0.7)
-    tube([(532, 290), (532, 990)], 4.6, 28, mat('copper'))
-    for y in range(320, 960, 90):
+    box(L['inner'] + 1, top - 8, L['outer'], L['floor'], 0, 0.5, mat('laneFloor', '#2E343B', 0.8, 0.34, 0.2, bump=0.05, scale=0.4, stretch=(1, 0.05, 1)), 0)
+    strip([(L['inner'] - 1.2, top), (L['inner'] - 1.2, 960)], 2.4, 0, 20, S, -1, 0.8)
+    cyl(L['inner'], top, 2.2, 0, 21, br, 0.6, 24)
+    box(518, top, 556, 990, 0, 24, B, 2)
+    strip([(521, top - (32 if n == 1 else 0)), (521, 990)], 3, 0, 20.5, S, 1, 0.7)
+    tube([(532, top - 10), (532, 990)], 4.6, 28, mat('copper'))
+    for y in range(int(top) + 20, 960, 90):
         flange(532, y, 5, 28, True)
     R = T['RAILS']
     A = T['APRON']
@@ -393,11 +400,12 @@ def plunger(T, pull=0):
     box(x - 5, y - 0.1, x + 5, y + 2, 3.4, 14.6, mat('rubber'), 0.6)
 
 
-def gate(T, ang=0):
-    g = T['GATE']
+def gate(T, ang=0, g=None):
+    g = g or T['GATE']
     b = g['b']
+    ln = 25 if g is T['GATE'] else math.dist(g['a'], b) - 1
     a0 = math.atan2(g['a'][1] - b[1], g['a'][0] - b[0]) - ang
-    p = (b[0] + math.cos(a0) * 25, b[1] + math.sin(a0) * 25)
+    p = (b[0] + math.cos(a0) * ln, b[1] + math.sin(a0) * ln)
     tube([b, p], 1.5, 12, mat('chrome'))
     strip([(b[0] + math.cos(a0) * 6, b[1] + math.sin(a0) * 6), p], 2.4, 6, 14, mat('brass'), 1, 0.5)
     cyl(b[0], b[1], 3.6, 0, 18, mat('brass'), 0.8, 24)
