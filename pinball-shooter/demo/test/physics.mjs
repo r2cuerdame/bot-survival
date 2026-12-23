@@ -4,6 +4,7 @@ import { SCOOP } from '../js/transition.js';
 import { STEP, MAX_SPEED, FLIPPER, W, H, BALL_R } from '../js/table.js';
 
 const SET = +(process.env.SET || 0);
+const [FLIP_PART, FLIP_PARTS] = (process.env.FLIP_PART || '0/1').split('/').map(Number);
 const fails = [];
 const counts = { runs: 0, steps: 0 };
 
@@ -102,6 +103,7 @@ function placeOnFlipper(sim, side, ratio, speed) {
 const hitStats = { runs: 0, upward: 0, reachedStage: 0, scoop: 0 };
 for (const side of (process.env.SKIP_FLIP ? [] : process.env.FLIP_SIDE ? [process.env.FLIP_SIDE] : ['L', 'R'])) {
   for (let ri = 0; ri < 31; ri++) {
+    if (ri % FLIP_PARTS !== FLIP_PART) continue;
     const ratio = 0.1 + (0.9 * ri) / 30;
     for (let vi = 0; vi < 7; vi++) {
       const speed = vi * 100;

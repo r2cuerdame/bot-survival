@@ -331,11 +331,11 @@ export function step(sim, dt = STEP) {
   for (const f of Object.values(sim.flippers)) updateFlipper(f, dt);
   const pl = sim.plunger;
   if (pl.held) pl.pull = Math.min(1, pl.pull + dt);
+  if (sim.movers) sim.movers.tick(sim, dt);
   const b = sim.ball;
   if (b.mode === 'drained') {
     if (!sim.holdBall && sim.t >= sim.respawnAt) spawnBall(sim);
   } else if (b.mode !== 'held') stepBall(sim, b, dt);
-  if (sim.movers) sim.movers.tick(sim, dt);
   for (const fn of sim.tickers) fn(sim, dt);
 }
 

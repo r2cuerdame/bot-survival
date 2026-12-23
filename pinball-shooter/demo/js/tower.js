@@ -1,4 +1,4 @@
-import { emit } from './physics.js';
+import { emit, targetContact } from './physics.js';
 
 export const TOWER = {
   roof: [[22, 190], [110, 84], [270, 36], [430, 84], [518, 190]],
@@ -15,18 +15,19 @@ export const TOWER = {
     under: [[518, 644], [513, 620], [499, 602], [476, 592], [430, 590], [424, 580]],
     line: { x: 440, y0: 588, y1: 660 },
   },
-  wheel: { x: 270, y: 480, hub: 25, tip: 46, teeth: 6, tick: 0.55, turn: 0.09 },
+  wheel: { x: 248, y: 514, hub: 25, tip: 46, teeth: 6, tick: 0.55, turn: 0.09 },
 };
 
-const CAR = { up: TOWER.floor.L[1] - 3, down: TOWER.shaft.doorBottom, tilt: 6, speed: 230, slow: 160, wait: 0.35, stay: 0.8 };
-const FOLD = { speed: 1.2, wedge: 0.75 };
+const CAR = { up: TOWER.floor.L[1] - 3, down: TOWER.shaft.doorBottom, tilt: 6, speed: 230, slow: 160, wait: 0.12, stay: 0.8 };
+const FOLD = { speed: 0.8, wedge: 0.75 };
 
 function buildCar() {
   const S = TOWER.shaft;
-  const car = { y: CAR.down, v: 0, mode: 'down', since: 0, inside: false, fromHall: false };
+  const car = { y: CAR.down, v: 0, mode: 'down', since: 0, inside: false };
   car.target = { id: 'EL1', poly: [], e: 0.05, f: 0.02, solid: true, svy: 0 };
   car.place = () => {
-    car.target.poly = [[S.x0 - 6, car.y - CAR.tilt], [S.x1 - 1.5, car.y], [S.x1 - 1.5, S.base + 6], [S.x0 - 6, S.base + 20]];
+    const lean = CAR.tilt * Math.max(-1, Math.min(1, (CAR.down - 60 - car.y) / 40));
+    car.target.poly = [[S.x0 - 6, car.y - lean], [S.x1 - 1.5, car.y], [S.x1 - 1.5, S.base + 6], [S.x0 - 6, S.base + 20]];
     car.target.svy = car.v;
   };
   car.place();
@@ -46,11 +47,10 @@ function overSill(b) {
 function tickCar(sim, car, dt) {
   const S = TOWER.shaft, b = sim.ball;
   const live = b.mode === 'field';
-  if (live && b.x > S.x1 + b.r) car.fromHall = b.y > TOWER.floor.L[1] + 20;
-  car.inside = live && b.x + b.r < S.x1 && b.y > TOWER.floor.L[1] - 10 && b.y < car.y;
+  car.inside = live && b.x + b.r < S.x1 && b.y > TOWER.floor.L[1] - 10 && b.y < car.y + CAR.tilt;
   let v = 0;
   if (car.mode === 'down') {
-    if (car.inside && car.fromHall && b.y > S.doorTop) {
+    if (car.inside && b.y > S.doorTop) {
       car.mode = 'board';
       car.since = sim.t;
       emit(sim, 'lift.board', 'EL1');
@@ -161,10 +161,18 @@ function inWedge(fl, b) {
   return fl.leaves.some(near);
 }
 
+function inGap(fl, b) {
+  const [a, c] = fl.leaves.map((l) => l.target.poly);
+  const tipL = a[1], tipR = c[2];
+  if (Math.hypot(tipL[0] - tipR[0], tipL[1] - tipR[1]) < 3) return false;
+  return fl.leaves.every((l) => targetContact(l.target, b).depth > -1.5);
+}
+
 function tickFloor(sim, fl, dt) {
   const b = sim.ball;
-  fl.held = b.mode === 'field' && fl.want !== fl.open && inWedge(fl, b);
-  const dir = Math.sign(fl.want - fl.open);
+  const moving = b.mode === 'field' && fl.want !== fl.open;
+  fl.held = moving && inWedge(fl, b);
+  const dir = moving && !fl.want && inGap(fl, b) ? 1 : Math.sign(fl.want - fl.open);
   fl.w = !dir || fl.held ? 0 : dir * FOLD.speed;
   if (dir) {
     const was = fl.open;
