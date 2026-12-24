@@ -6,7 +6,6 @@ const GROWTH_RULES = 2;
 const SHORT_JOIN_RULES = 3;
 export const SPAN = RINGS[RINGS.length - 1] * BAR;
 export const LEAD = 8;
-export const SIGHT = SPAN - 3;
 const PACK = 6;
 const LONG = 22;
 const MOST = 200;

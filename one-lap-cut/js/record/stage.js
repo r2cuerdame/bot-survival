@@ -34,8 +34,6 @@ const MARK = [5.5, 13];
 const NEXT = [10, 24];
 const HOT = ['#f0332b', PAPER];
 
-const GROOVE_REACH = [0.86, 0.45, 0.17];
-
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const back = (x) => {
   const u = clamp(x) - 1;
@@ -272,10 +270,10 @@ export function createStage(canvas) {
 
   const angle = (k) => (k / v.N) * TAU;
 
-  function onRim(k, h, fn, rot = v.rot, outer = false, thorn = false) {
+  function onRim(k, h, fn, rot = v.rot, outer = false, thorn = null) {
     ctx.save();
     if (v.low) {
-      const [x, y, size] = thorn && v.flat ? flatSpot(k, h, v.track.barsAt(k - OFF) / lanes.at(-1)) : outer ? outerSpot(k, h, rot) : lowSpot(k, h, rot);
+      const [x, y, size] = thorn ? v.low.at(thorn.turn, thorn.radius, h) : outer ? outerSpot(k, h, rot) : lowSpot(k, h, rot);
       ctx.translate(x, y);
       ctx.scale(size, size);
     } else {
@@ -361,7 +359,7 @@ export function createStage(canvas) {
     return !back || wait >= WAKE ? { on: 0, size: 0 } : { on: 1, size: pounce((WAKE - wait) / 0.4) * smooth(wait / 0.3) };
   }
 
-  function thorn(k0, scale, sing, hurt, wake, sink = 0) {
+  function thorn(k0, scale, sing, hurt, wake, sink = 0, fixed = null) {
     const { on, size } = wake;
     const fangShape = on && !v.track;
     onRim(k0, (-2 - sink * 20) * v.u, (g) => {
@@ -387,7 +385,7 @@ export function createStage(canvas) {
         g.lineWidth = 5.4 * v.u;
         g.stroke(body);
       }
-      if (thick > 0.02) {
+      if (thick > 0.02 || (fixed && on)) {
         g.strokeStyle = PAPER;
         g.lineWidth = (5.4 + 2.4 * thick) * v.u;
         g.stroke(body);
@@ -395,9 +393,9 @@ export function createStage(canvas) {
       g.lineWidth = (2.1 + 1.3 * thick) * v.u;
       g.strokeStyle = INK;
       g.stroke(body);
-      g.fillStyle = hurt ? CORAL : on ? HOT[0] : SLEEP;
+      g.fillStyle = hurt ? CORAL : fixed ? (on ? '#a2307a' : '#7a2a72') : on ? HOT[0] : SLEEP;
       g.fill(body);
-      g.fillStyle = on ? HOT[1] : PINK;
+      g.fillStyle = on && !fixed ? HOT[1] : PINK;
       g.beginPath();
       if (fangShape) {
         g.moveTo(-wdt * 0.27, -s * 0.78);
@@ -456,7 +454,7 @@ export function createStage(canvas) {
         }
         g.globalAlpha = 1;
       }
-    }, v.rot, false, true);
+    }, v.rot, false, fixed);
   }
 
   const rock = [ring(1, 0.012, 17, 1), ring(1, 0.016, 9, 2)];
@@ -611,76 +609,95 @@ export function createStage(canvas) {
     garden(s);
   }
 
-  function flatPlanet() {
-    const { at, me } = v.low;
+  function flatPlanet(s) {
+    const { at } = v.low;
     const u = v.u;
-    const edge = new Path2D();
-    for (let i = 0; i <= 128; i++) {
-      const [x, y] = at(i / 128, 1);
-      if (i) edge.lineTo(x, y);
-      else edge.moveTo(x, y);
-    }
-    edge.closePath();
-    ctx.save();
-    ctx.translate(0, 8 * u);
-    ctx.fillStyle = SOIL[0];
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.5 * u;
-    ctx.stroke(edge);
-    ctx.fill(edge);
-    ctx.restore();
-
-    ctx.fillStyle = '#df9a61';
-    ctx.fill(edge);
-    ctx.strokeStyle = '#46624d';
-    ctx.lineWidth = 3 * u;
-    ctx.stroke(edge);
-
-    ctx.save();
-    ctx.clip(edge);
-    const grooves = new Path2D();
-    for (const bars of lanes) {
-      for (let i = 0; i <= 128; i++) {
-        const [x, y] = at(i / 128, bars / lanes.at(-1));
-        if (i) grooves.lineTo(x, y);
-        else grooves.moveTo(x, y);
+    const groundPath = (radius, ripple, depth = 0) => {
+      const path = new Path2D();
+      for (let i = 0; i < 112; i++) {
+        const a = i / 112;
+        const wave = 0.64 * Math.sin(a * TAU * 7) + 0.36 * Math.cos(a * TAU * 11);
+        const [x, y] = at(a, radius + ripple * wave, -depth * u);
+        path.lineTo(x, y);
       }
-      grooves.closePath();
+      path.closePath();
+      return path;
+    };
+    const edge = groundPath(1.04, 0.016);
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3.5 * u;
+    for (const [depth, color] of [[27, '#86404a'], [20, SOIL[0]], [12, SOIL[1]], [4, SOIL[2]]]) {
+      const body = groundPath(1.04, 0.016, depth);
+      if (depth === 27) ctx.stroke(body);
+      ctx.fillStyle = color;
+      ctx.fill(body);
     }
+    ctx.stroke(edge);
+    ctx.fillStyle = LEAF;
+    ctx.fill(edge);
+    ctx.fillStyle = '#58bd7e';
+    ctx.fill(groundPath(1.02, 0.014));
+    ctx.fillStyle = '#7bcd87';
+    ctx.fill(groundPath(0.93, 0.034));
+    ctx.fillStyle = '#9bd590';
+    ctx.fill(groundPath(0.61, 0.056));
+
+    const trail = new Path2D();
+    for (const bars of lanes) trail.addPath(groundPath(bars / lanes.at(-1), 0));
     for (const join of v.track.turns) {
       for (let i = 0; i <= 40; i++) {
         const [x, y] = flatSpot(join.k + join.len * i / 40);
-        if (i) grooves.lineTo(x, y);
-        else grooves.moveTo(x, y);
+        if (i) trail.lineTo(x, y);
+        else trail.moveTo(x, y);
       }
     }
+    ctx.save();
     ctx.lineCap = ctx.lineJoin = 'round';
-    for (const [width, color] of [[22, '#bc784e'], [15, '#995f45'], [10, '#f0bf82']]) {
+    for (const [width, color] of [[11, '#39875c'], [7, '#d8e6ac'], [3, '#f9e3ab']]) {
       ctx.lineWidth = width * u;
       ctx.strokeStyle = color;
-      ctx.stroke(grooves);
+      ctx.stroke(trail);
     }
-
-    const flecks = new Path2D();
-    for (let i = 0; i < 64; i++) {
-      const r = 0.1 + ((i * 47) % 67) / 78;
-      const [x, y, f] = at(i / 64, r);
-      flecks.moveTo(x + 2 * f, y);
-      flecks.ellipse(x, y, 2 * f, f, 0, 0, TAU);
+    const grass = new Path2D();
+    for (let i = 0; i < 44; i++) {
+      const radius = [0.35, 0.39, 0.65, 0.71, 0.83, 0.88][i % 6];
+      const [x, y, f] = at(i / 44, radius);
+      const h = u * f * (2.5 + i % 4);
+      if (i % 11 === 0) {
+        flowerAt(ctx, x, y, h + u, 5, i, i % 2 ? PINK : PAPER);
+        continue;
+      }
+      grass.moveTo(x, y);
+      grass.lineTo(x - h * 0.65, y - h * 0.6);
+      grass.moveTo(x, y);
+      grass.lineTo(x + h * 0.2, y - h);
     }
-    ctx.fillStyle = 'rgba(122,67,52,.24)';
-    ctx.fill(flecks);
-    ctx.restore();
-
-    ctx.strokeStyle = LEAF;
-    ctx.lineWidth = 2.5 * u;
+    ctx.lineWidth = 1.4 * u;
+    ctx.strokeStyle = 'rgba(40,106,75,.68)';
+    ctx.stroke(grass);
+    const [x, y, f] = at(0, 0);
+    const sun = Math.min(24 * u, v.low.S * 0.13) * f * (1 + s.kick * 0.06);
+    ctx.translate(x, y);
+    ctx.scale(1, 0.57);
+    ctx.lineWidth = 2.9 * u;
+    ctx.strokeStyle = INK;
+    ctx.fillStyle = SUN;
     ctx.beginPath();
-    for (let i = 0; i <= 64; i++) {
-      const [x, y] = at(me.turn - 0.26 + 0.52 * i / 64, 1);
-      if (i) ctx.lineTo(x, y);
-      else ctx.moveTo(x, y);
-    }
+    ctx.arc(0, 0, sun, 0, TAU);
+    ctx.fill();
     ctx.stroke();
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    for (const d of [-1, 1]) {
+      ctx.moveTo((d * 0.36 + 0.11) * sun, -sun * 0.06);
+      ctx.arc(d * sun * 0.36, -sun * 0.06, sun * 0.11, 0, TAU);
+    }
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, sun * 0.13, sun * 0.25, 0.24, Math.PI - 0.24);
+    ctx.stroke();
+    ctx.restore();
   }
 
   function drawTracks() {
@@ -1219,11 +1236,21 @@ export function createStage(canvas) {
     parts = parts.filter((p) => p.life < p.max);
   }
 
-  function trackDecoration(k) {
-    const turn = v.track.point(k + OFF).turn;
-    const lane = v.track.barsAt(k);
-    const depth = (lane / lanes.at(-1)) * Math.cos((turn - v.low.me.turn) * TAU);
-    return { turn, lane, depth };
+  function fixedThorns(state, hurt) {
+    const thorns = new Map();
+    for (const thorn of state.spikes.values()) {
+      if (!thorns.has(thorn.place)) thorns.set(thorn.place, thorn);
+    }
+    const next = state.spikes.values().next().value;
+    const ordered = [...thorns.values()].map((spike) => {
+      const [x, y, f, c] = v.low.at(spike.turn, spike.radius);
+      return { spike, x, y, f, depth: c * spike.radius };
+    }).sort((a, b) => a.depth - b.depth);
+    for (const { spike, x, y, f } of ordered) {
+      const margin = 42 * v.u * f;
+      if (x < -margin || x > v.W + margin || y < -margin || y > v.H + margin) continue;
+      thorn(spike.k, 1, 0, spike.k === hurt, { on: spike === next, size: 0 }, 0, spike);
+    }
   }
 
   function render(s, beforeRabbit) {
@@ -1265,7 +1292,7 @@ export function createStage(canvas) {
     if (v.flat) {
       ctx.save();
       ctx.globalAlpha = s.landing?.blend ?? 1;
-      flatPlanet();
+      flatPlanet(s);
       ctx.restore();
     }
     else {
@@ -1273,9 +1300,6 @@ export function createStage(canvas) {
       alarm(s);
       heart(s);
     }
-    const decorations = [];
-    let foreground;
-
     bloom = bloom.filter((b) => now - b.t < b.keep);
     for (const b of bloom) {
       const q = now - b.t;
@@ -1298,13 +1322,16 @@ export function createStage(canvas) {
     sinks = sinks.filter((q) => now - q.t < 0.2);
     for (const q of sinks) {
       const age = now - q.t;
-      const paint = () => thorn(q.slot + OFF, 1 - age / 0.25, 0, false, { on: 1, size: 0 }, age / 0.2);
-      if (v.flat) {
-        if (age < 0.09) decorations.push({ ...trackDecoration(q.slot), paint });
-      } else paint();
+      if (!v.flat) thorn(q.slot + OFF, 1 - age / 0.25, 0, false, { on: 1, size: 0 }, age / 0.2);
     }
     let nextThorn;
-    if ((G.phase === 'run' || G.phase === 'dead' || (G.take && G.phase === 'drop')) && !G.show) {
+    if (v.flat) {
+      if (G.phase === 'run' && !s.landing) guide(v.pos);
+      ctx.save();
+      ctx.globalAlpha = s.landing?.blend ?? 1;
+      fixedThorns(G, G.phase === 'dead' ? s.hurt : -1);
+      ctx.restore();
+    } else if ((G.phase === 'run' || G.phase === 'dead' || (G.take && G.phase === 'drop')) && !G.show) {
       const k = game.phaseAt(t);
       const still = G.phase === 'dead' ? game.phaseAt(G.deadAt) : k;
       const spikes = [...G.spikes.values()];
@@ -1322,19 +1349,6 @@ export function createStage(canvas) {
         const hurt = G.phase === 'dead' && s.hurt === sp.slot;
         const cue = hurt ? { on: 1, size: pounce((t - G.deadAt) / 0.2) } : awake(sp, still, game.slots());
         if (sp === next) cue.on = 1;
-        if (v.flat) {
-          const p = trackDecoration(sp.k);
-          const ahead = sp.k - k;
-          const reach = GROOVE_REACH[Math.log2(p.lane / lanes[0])];
-          const show = ahead > 10 ? 0 : back(((reach - (p.turn - v.low.me.turn)) * p.lane * BAR) / 0.8);
-          const scale = grow * show;
-          if (!scale) continue;
-          const highlight = sp === next || hurt ? cue : { on: 0, size: 0 };
-          p.paint = () => thorn(sp.k + OFF, scale, sing, hurt, highlight);
-          if (sp === next && p.depth >= 0) foreground = p.paint;
-          else decorations.push(p);
-          continue;
-        }
         ctx.save();
         const ahead = comes(sp, k, game.slots()).wait;
         if (v.low && !cue.on) ctx.globalAlpha = 1 - 0.25 * smooth((ahead - 6.65) / 3);
@@ -1342,10 +1356,6 @@ export function createStage(canvas) {
         thorn(sp.slot + OFF + shiver, scale, sing, hurt, cue);
         ctx.restore();
       }
-    }
-    if (v.flat) {
-      decorations.sort((a, b) => a.depth - b.depth);
-      for (const q of decorations) q.paint();
     }
     petals(dt);
     beforeRabbit?.(v.low, s.landing.blend);
@@ -1373,7 +1383,6 @@ export function createStage(canvas) {
       rabbit(v.pos, v.hop, vel, v.pos, party || s.smile > now, spin);
       ctx.restore();
     }
-    if (foreground) foreground();
     if (nextThorn !== undefined) markThorn(nextThorn);
     ctx.restore();
     if (s.flash > 0) {
