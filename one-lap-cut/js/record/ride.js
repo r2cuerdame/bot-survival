@@ -1,16 +1,40 @@
 import { AIR, SLOT } from '../core.js';
-import { LEAD, SIGHT, SPAN } from './course.js';
+import { SPAN } from './course.js';
+
+const TRACK_CLEARANCE = 0.2;
+
+function thornSprout(point, at, turn, radius) {
+  const target = turn - 1;
+  if (point(0).turn > target + 1e-6) return null;
+  let lo = 0;
+  let hi = at;
+  for (let i = 0; i < 48; i++) {
+    const mid = (lo + hi) / 2;
+    if (point(mid).turn <= target) lo = mid;
+    else hi = mid;
+  }
+  if (radius - point(lo).radius > TRACK_CLEARANCE) return null;
+  const room = (at - lo) / 3;
+  return { start: lo + Math.min(1, room), duration: Math.min(1.5, room) };
+}
 
 export function createScene(map) {
   const land = [...Array(SPAN).keys()].map((i) => map.land[i] || 0);
+  const point = map.point ?? ((k) => ({ turn: (map.start + Math.max(0, k)) / SPAN, radius: 1 }));
+  const thorns = map.thorns.map(({ k }) => {
+    const at = k + AIR / 2 / SLOT;
+    const { turn, radius } = point(at);
+    const angle = Math.round((turn - Math.floor(turn)) * 1e6) % 1e6;
+    const sprout = thornSprout(point, at, turn, radius);
+    return { k, slot: map.spot(k), turn, radius, sprout, place: `${Math.round(radius * 1e6)}:${angle}` };
+  });
   const state = { phase: 'idle', take: true, fixed: true, t0: 0, origin: 0, deadAt: null, s0: map.start, bars: SPAN / 8, plan: null, total: 0, cleared: 0, taps: [], spikes: new Map(), pile: [] };
-  const scene = {
+  return {
     state,
     track: {
-      point: map.point ?? ((k) => ({ turn: (map.start + Math.max(0, k)) / SPAN, radius: 1 })),
+      point,
       terrain: map.terrain ?? new Map([[SPAN / 8, land]]),
       turns: map.turns ?? [],
-      barsAt: (k) => map.point ? map.parts[map.at.get(Math.round(k)).part].bars : SPAN / 8,
     },
     slots: () => SPAN,
     crowd: () => 0,
@@ -24,24 +48,12 @@ export function createScene(map) {
       return u < 0 || u > 1 ? 0 : 4 * u * (1 - u);
     },
     start(t0) {
-      Object.assign(state, { phase: 'run', t0, origin: t0, deadAt: null, taps: [], spikes: new Map() });
+      Object.assign(state, { phase: 'run', t0, origin: t0, deadAt: null, taps: [], spikes: new Map(thorns.map((thorn) => [thorn.k, thorn])) });
     },
-    show(t, gone) {
-      const k = (t - state.t0) / SLOT;
-      const spikes = new Map();
-      for (const x of map.thorns) {
-        if (x.k > k + SIGHT) break;
-        if (gone(x.k) || x.k < k - 1) continue;
-        const seen = Math.max(x.k - SIGHT, -LEAD - 1);
-        const slot = map.spot(x.k);
-        const key = map.point ? `${map.parts[x.part].bars}:${x.slot}` : slot;
-        if (map.point && spikes.has(key)) continue;
-        spikes.set(key, { slot, k: x.k, born: -99, at: state.t0 + seen * SLOT });
-      }
-      state.spikes = spikes;
+    resolve(k) {
+      state.spikes.delete(k);
     },
   };
-  return scene;
 }
 
 export const freshView = (game, now, sky) => ({ game, t: 0, now, dt: 0, sky, prev: sky, mix: 1, turn: 0, party: 0, kick: 0, shake: 0, flash: 0, hurt: -1, smile: 0, auto: undefined });

@@ -218,6 +218,7 @@ function jumped(r, loud) {
     return;
   }
   if (r.kind === 'plant') {
+    stage.plant(g.state.spikes.get(r.slot), sec());
     tick(audio, { strong: true });
     music.sing(r.slot, audio.now(), 0.85);
     buzz.pulse('hit');

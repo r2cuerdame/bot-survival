@@ -63,7 +63,7 @@ export function createListen({ stage, audio, music, heard }) {
       const k = (t - t0) / SLOT;
       while (gone < map.thorns.length && map.thorns[gone].k + AIR / 2 / SLOT <= k) {
         const slot = map.thorns[gone++].k;
-        stage.sink(slot, now);
+        scene.resolve(slot);
         stage.burst(slot + 0.41, 4, 10, SOIL, 0.7, 3);
       }
       if (!ended && k >= map.end) {
@@ -71,7 +71,6 @@ export function createListen({ stage, audio, music, heard }) {
         scene.state.phase = 'done';
         clear(audio, { stars: 3, at: audio.now() + 0.25 });
       }
-      scene.show(t, (q) => k > q + 0.41);
       pace(view, t, now, dt);
       stage.look('play', true);
       stage.render(view);

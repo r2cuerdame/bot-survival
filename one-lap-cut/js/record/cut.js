@@ -31,14 +31,14 @@ export function createCut({ stage, audio, music, heard, buzz, onMiss }) {
 
   function onEvent(e, now) {
     if (e.type === 'clear') {
-      stage.sink(e.k, now);
+      scene.resolve(e.k);
       stage.burst(e.k + 0.41, 4, 12, SOIL, 0.7, 3);
       return;
     }
     if (e.type === 'dead') {
       scene.state.phase = 'dead';
       scene.state.deadAt = e.t;
-      view.hurt = map.spot(e.k);
+      view.hurt = e.k;
       view.shake = 1;
       share = take.share(e.t);
       onMiss(share);
@@ -114,8 +114,6 @@ export function createCut({ stage, audio, music, heard, buzz, onMiss }) {
       for (const e of take.advance(t)) onEvent(e, now);
       const s = take.state;
       if (s.phase === 'run') share = take.share(t);
-      const k = (t - s.origin) / SLOT;
-      if (s.phase !== 'dead') scene.show(t, (q) => s.met.has(q) && k > q + 0.41);
       pace(view, t, now, dt);
       const blend = Math.max(0, Math.min(1, 1 + (t - s.origin) / LAND_TIME));
       view.landing = landing && blend < 1 ? { ...landing, blend: blend * blend * (3 - 2 * blend) } : null;

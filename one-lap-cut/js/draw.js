@@ -70,6 +70,7 @@ export function createStage(canvas) {
   let parts = [];
   let bloom = [];
   let sinks = [];
+  let plants = [];
   let shown = [];
   let owner = null;
   let hills = [0];
@@ -318,6 +319,33 @@ export function createStage(canvas) {
         g.globalAlpha = 1;
       }
     });
+  }
+
+  function plantMarks(s) {
+    plants = plants.filter(({ spike, now }) => s.now - now < 0.24 && s.game.state.spikes?.get(spike.slot) === spike);
+    for (const { spike, now } of plants) {
+      const age = clamp((s.now - now) / 0.24);
+      onRim(spike.slot + OFF, 0, (g) => {
+        const u = v.u;
+        g.globalAlpha = 1 - smooth(age);
+        g.strokeStyle = INK;
+        g.fillStyle = SUN;
+        g.lineWidth = 1.6 * u;
+        g.beginPath();
+        g.ellipse(0, -1.7 * u, (6 + 7 * age) * u, (3 + 3 * age) * u, 0, 0, TAU);
+        g.fill();
+        g.stroke();
+        g.fillStyle = PAPER;
+        g.beginPath();
+        g.moveTo(0, (-13 - age * 6) * u);
+        g.lineTo(3.4 * u, (-8 - age * 6) * u);
+        g.lineTo(0, (-4 - age * 6) * u);
+        g.lineTo(-3.4 * u, (-8 - age * 6) * u);
+        g.closePath();
+        g.fill();
+        g.stroke();
+      });
+    }
   }
 
   const rock = [ring(1, 0.012, 17, 1), ring(1, 0.016, 9, 2)];
@@ -799,6 +827,7 @@ export function createStage(canvas) {
 
     sinks = sinks.filter((q) => now - q.t < 0.2);
     for (const q of sinks) thorn(q.slot + OFF, 1 - (now - q.t) / 0.25, 0, false, false, (now - q.t) / 0.2);
+    if (!planetOnly) plantMarks(s);
     if (G.phase === 'run' || G.phase === 'dead') {
       const k = game.phaseAt(t);
       for (const sp of G.spikes.values()) {
@@ -974,6 +1003,9 @@ export function createStage(canvas) {
     burst,
     spot,
     ground,
+    plant(spike, now) {
+      plants.push({ spike, now });
+    },
     tally,
     word,
     icon,
@@ -982,6 +1014,7 @@ export function createStage(canvas) {
       parts = [];
       bloom = [];
       sinks = [];
+      plants = [];
     },
     look(scene) {
       v.scene = scene;
