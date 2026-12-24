@@ -1,0 +1,3105 @@
+{
+  "growth": [
+    {
+      "type": "round",
+      "t": 0
+    },
+    {
+      "type": "clear",
+      "slot": 0,
+      "t": 2.3372222222222225,
+      "n": 1,
+      "left": 1,
+      "layer": 1
+    },
+    {
+      "type": "clear",
+      "slot": 4,
+      "t": 3.4483333333333337,
+      "n": 2,
+      "left": 1,
+      "layer": 1
+    },
+    {
+      "type": "clear",
+      "slot": 1,
+      "t": 4.8372222222222225,
+      "n": 3,
+      "left": 1,
+      "layer": 1
+    },
+    {
+      "type": "clear",
+      "slot": 0,
+      "t": 6.781666666666667,
+      "n": 4,
+      "left": 0,
+      "layer": 2
+    },
+    {
+      "type": "commit",
+      "at": 8.88888888888889,
+      "next": 13.333333333333334,
+      "slot": 0,
+      "total": 10,
+      "from": 1,
+      "bars": 2,
+      "mood": {
+        "key": "minor",
+        "bass": 1,
+        "voice": 0
+      },
+      "n": 4,
+      "final": false
+    },
+    {
+      "type": "drop",
+      "at": 8.88888888888889,
+      "next": 13.333333333333334,
+      "slot": 0,
+      "total": 10,
+      "from": 1,
+      "bars": 2,
+      "mood": {
+        "key": "minor",
+        "bass": 1,
+        "voice": 0
+      },
+      "n": 4,
+      "final": false,
+      "t": 8.88888888888889,
+      "heaps": [
+        0,
+        1,
+        4
+      ]
+    },
+    {
+      "type": "round",
+      "t": 13.333333333333334
+    },
+    {
+      "type": "clear",
+      "slot": 0,
+      "t": 17.892777777777777,
+      "n": 1,
+      "left": 6,
+      "layer": 3
+    },
+    {
+      "type": "clear",
+      "slot": 1,
+      "t": 18.170555555555556,
+      "n": 2,
+      "left": 5,
+      "layer": 2
+    },
+    {
+      "type": "clear",
+      "slot": 2,
+      "t": 18.448333333333334,
+      "n": 3,
+      "left": 4,
+      "layer": 1
+    },
+    {
+      "type": "clear",
+      "slot": 3,
+      "t": 18.72611111111111,
+      "n": 4,
+      "left": 3,
+      "layer": 1
+    },
+    {
+      "type": "clear",
+      "slot": 4,
+      "t": 19.003888888888888,
+      "n": 5,
+      "left": 2,
+      "layer": 2
+    },
+    {
+      "type": "clear",
+      "slot": 5,
+      "t": 19.281666666666666,
+      "n": 6,
+      "left": 1,
+      "layer": 1
+    },
+    {
+      "type": "clear",
+      "slot": 6,
+      "t": 19.559444444444445,
+      "n": 7,
+      "left": 0,
+      "layer": 1
+    },
+    {
+      "type": "commit",
+      "at": 20,
+      "next": 24.444444444444443,
+      "slot": 8,
+      "total": 38,
+      "from": 2,
+      "bars": 2,
+      "mood": {
+        "key": "major",
+        "bass": 1,
+        "voice": 0
+      },
+      "n": 7,
+      "final": false
+    },
+    {
+      "type": "drop",
+      "at": 20,
+      "next": 24.444444444444443,
+      "slot": 8,
+      "total": 38,
+      "from": 2,
+      "bars": 2,
+      "mood": {
+        "key": "major",
+        "bass": 1,
+        "voice": 0
+      },
+      "n": 7,
+      "final": false,
+      "t": 20,
+      "heaps": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "type": "round",
+      "t": 24.444444444444443
+    },
+    {
+      "type": "clear",
+      "slot": 8,
+      "t": 29.003888888888884,
+      "n": 1,
+      "left": 6,
+      "layer": 3
+    },
+    {
+      "type": "clear",
+      "slot": 9,
+      "t": 29.281666666666663,
+      "n": 2,
+      "left": 5,
+      "layer": 2
+    },
+    {
+      "type": "clear",
+      "slot": 10,
+      "t": 29.55944444444444,
+      "n": 3,
+      "left": 4,
+      "layer": 1
+    },
+    {
+      "type": "clear",
+      "slot": 11,
+      "t": 29.83722222222222,
+      "n": 4,
+      "left": 3,
+      "layer": 1
+    },
+    {
+      "type": "clear",
+      "slot": 12,
+      "t": 30.115,
+      "n": 5,
+      "left": 2,
+      "layer": 2
+    },
+    {
+      "type": "clear",
+      "slot": 13,
+      "t": 30.392777777777777,
+      "n": 6,
+      "left": 1,
+      "layer": 1
+    },
+    {
+      "type": "clear",
+      "slot": 14,
+      "t": 30.670555555555552,
+      "n": 7,
+      "left": 0,
+      "layer": 1
+    },
+    {
+      "type": "commit",
+      "at": 31.11111111111111,
+      "next": 35.55555555555556,
+      "slot": 0,
+      "total": 66,
+      "from": 2,
+      "bars": 4,
+      "mood": {
+        "key": "major",
+        "bass": 1,
+        "voice": 0
+      },
+      "n": 7,
+      "final": false
+    },
+    {
+      "type": "drop",
+      "at": 31.11111111111111,
+      "next": 35.55555555555556,
+      "slot": 0,
+      "total": 66,
+      "from": 2,
+      "bars": 4,
+      "mood": {
+        "key": "major",
+        "bass": 1,
+        "voice": 0
+      },
+      "n": 7,
+      "final": false,
+      "t": 31.11111111111111,
+      "heaps": [
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14
+      ]
+    },
+    {
+      "type": "round",
+      "t": 35.55555555555556
+    },
+    {
+      "type": "clear",
+      "slot": 16,
+      "t": 44.559444444444445,
+      "n": 1,
+      "left": 6,
+      "layer": 4
+    },
+    {
+      "type": "clear",
+      "slot": 17,
+      "t": 44.83722222222223,
+      "n": 2,
+      "left": 5,
+      "layer": 3
+    },
+    {
+      "type": "clear",
+      "slot": 18,
+      "t": 45.115,
+      "n": 3,
+      "left": 4,
+      "layer": 2
+    },
+    {
+      "type": "clear",
+      "slot": 19,
+      "t": 45.39277777777778,
+      "n": 4,
+      "left": 3,
+      "layer": 2
+    },
+    {
+      "type": "clear",
+      "slot": 20,
+      "t": 45.67055555555556,
+      "n": 5,
+      "left": 2,
+      "layer": 3
+    },
+    {
+      "type": "clear",
+      "slot": 21,
+      "t": 45.94833333333334,
+      "n": 6,
+      "left": 1,
+      "layer": 2
+    },
+    {
+      "type": "clear",
+      "slot": 22,
+      "t": 46.226111111111116,
+      "n": 7,
+      "left": 0,
+      "layer": 2
+    },
+    {
+      "type": "commit",
+      "at": 46.66666666666667,
+      "next": 51.111111111111114,
+      "slot": 24,
+      "total": 94,
+      "from": 4,
+      "bars": 4,
+      "mood": {
+        "key": "major",
+        "bass": 1,
+        "voice": 0
+      },
+      "n": 7,
+      "final": true
+    },
+    {
+      "type": "drop",
+      "at": 46.66666666666667,
+      "next": 51.111111111111114,
+      "slot": 24,
+      "total": 94,
+      "from": 4,
+      "bars": 4,
+      "mood": {
+        "key": "major",
+        "bass": 1,
+        "voice": 0
+      },
+      "n": 7,
+      "final": true,
+      "t": 46.66666666666667,
+      "heaps": [
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22
+      ]
+    },
+    {
+      "type": "done",
+      "t": 51.111111111111114
+    }
+  ],
+  "rounds": [
+    {
+      "start": 0,
+      "bars": 1,
+      "s0": 0,
+      "land": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "drop": 8.88888888888889,
+      "next": 13.333333333333334,
+      "nextBars": 2
+    },
+    {
+      "start": 13.333333333333334,
+      "bars": 2,
+      "s0": 0,
+      "land": [
+        2,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        2,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "drop": 20,
+      "next": 24.444444444444443,
+      "nextBars": 2
+    },
+    {
+      "start": 24.444444444444443,
+      "bars": 2,
+      "s0": 8,
+      "land": [
+        3,
+        2,
+        1,
+        1,
+        2,
+        1,
+        1,
+        0,
+        2,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "drop": 31.11111111111111,
+      "next": 35.55555555555556,
+      "nextBars": 4
+    },
+    {
+      "start": 35.55555555555556,
+      "bars": 4,
+      "s0": 16,
+      "land": [
+        3,
+        2,
+        1,
+        1,
+        2,
+        1,
+        1,
+        0,
+        3,
+        2,
+        1,
+        1,
+        2,
+        1,
+        1,
+        0,
+        3,
+        2,
+        1,
+        1,
+        2,
+        1,
+        1,
+        0,
+        3,
+        2,
+        1,
+        1,
+        2,
+        1,
+        1,
+        0
+      ],
+      "drop": 46.66666666666667,
+      "next": 51.111111111111114,
+      "nextBars": 4
+    }
+  ],
+  "noteSpots": [
+    {
+      "round": 1,
+      "bars": 1,
+      "trackDiameter": 8,
+      "growth": {
+        "at": 8,
+        "k": 8,
+        "slot": 0,
+        "layer": 1
+      },
+      "fixed": {
+        "k": 0,
+        "noteSlot": 0,
+        "renderSlot": 8,
+        "circumference": 32
+      }
+    },
+    {
+      "round": 1,
+      "bars": 1,
+      "trackDiameter": 8,
+      "growth": {
+        "at": 12,
+        "k": 12,
+        "slot": 4,
+        "layer": 1
+      },
+      "fixed": {
+        "k": 4,
+        "noteSlot": 4,
+        "renderSlot": 12,
+        "circumference": 32
+      }
+    },
+    {
+      "round": 1,
+      "bars": 1,
+      "trackDiameter": 8,
+      "growth": {
+        "at": 17,
+        "k": 17,
+        "slot": 1,
+        "layer": 1
+      },
+      "fixed": {
+        "k": 9,
+        "noteSlot": 1,
+        "renderSlot": 17,
+        "circumference": 32
+      }
+    },
+    {
+      "round": 1,
+      "bars": 1,
+      "trackDiameter": 8,
+      "growth": {
+        "at": 24,
+        "k": 24,
+        "slot": 0,
+        "layer": 2
+      },
+      "fixed": {
+        "k": 16,
+        "noteSlot": 0,
+        "renderSlot": 24,
+        "circumference": 32
+      }
+    },
+    {
+      "round": 2,
+      "bars": 2,
+      "trackDiameter": 16,
+      "growth": {
+        "at": 64,
+        "k": 16,
+        "slot": 0,
+        "layer": 3
+      },
+      "fixed": {
+        "k": 40,
+        "noteSlot": 0,
+        "renderSlot": 16,
+        "circumference": 32
+      }
+    },
+    {
+      "round": 2,
+      "bars": 2,
+      "trackDiameter": 16,
+      "growth": {
+        "at": 65,
+        "k": 17,
+        "slot": 1,
+        "layer": 2
+      },
+      "fixed": {
+        "k": 41,
+        "noteSlot": 1,
+        "renderSlot": 17,
+        "circumference": 32
+      }
+    },
+    {
+      "round": 2,
+      "bars": 2,
+      "trackDiameter": 16,
+      "growth": {
+        "at": 66,
+        "k": 18,
+        "slot": 2,
+        "layer": 1
+      },
+      "fixed": {
+        "k": 42,
+        "noteSlot": 2,
+        "renderSlot": 18,
+        "circumference": 32
+      }
+    },
+    {
+      "round": 2,
+      "bars": 2,
+      "trackDiameter": 16,
+      "growth": {
+        "at": 67,
+        "k": 19,
+        "slot": 3,
+        "layer": 1
+      },
+      "fixed": {
+        "k": 43,
+        "noteSlot": 3,
+        "renderSlot": 19,
+        "circumference": 32
+      }
+    },
+    {
+      "round": 2,
+      "bars": 2,
+      "trackDiameter": 16,
+      "growth": {
+        "at": 68,
+        "k": 20,
+        "slot": 4,
+        "layer": 2
+      },
+      "fixed": {
+        "k": 44,
+        "noteSlot": 4,
+        "renderSlot": 20,
+        "circumference": 32
+      }
+    },
+    {
+      "round": 2,
+      "bars": 2,
+      "trackDiameter": 16,
+      "growth": {
+        "at": 69,
+        "k": 21,
+        "slot": 5,
+        "layer": 1
+      },
+      "fixed": {
+        "k": 45,
+        "noteSlot": 5,
+        "renderSlot": 21,
+        "circumference": 32
+      }
+    },
+    {
+      "round": 2,
+      "bars": 2,
+      "trackDiameter": 16,
+      "growth": {
+        "at": 70,
+        "k": 22,
+        "slot": 6,
+        "layer": 1
+      },
+      "fixed": {
+        "k": 46,
+        "noteSlot": 6,
+        "renderSlot": 22,
+        "circumference": 32
+      }
+    },
+    {
+      "round": 3,
+      "bars": 2,
+      "trackDiameter": 16,
+      "growth": {
+        "at": 103.99999999999999,
+        "k": 16,
+        "slot": 8,
+        "layer": 3
+      },
+      "fixed": {
+        "k": 48,
+        "noteSlot": 8,
+        "renderSlot": 24,
+        "circumference": 32
+      }
+    },
+    {
+      "round": 3,
+      "bars": 2,
+      "trackDiameter": 16,
+      "growth": {
+        "at": 104.99999999999999,
+        "k": 17,
+        "slot": 9,
+        "layer": 2
+      },
+      "fixed": {
+        "k": 49,
+        "noteSlot": 9,
+        "renderSlot": 25,
+        "circumference": 32
+      }
+    },
+    {
+      "round": 3,
+      "bars": 2,
+      "trackDiameter": 16,
+      "growth": {
+        "at": 105.99999999999999,
+        "k": 18,
+        "slot": 10,
+        "layer": 1
+      },
+      "fixed": {
+        "k": 50,
+        "noteSlot": 10,
+        "renderSlot": 26,
+        "circumference": 32
+      }
+    },
+    {
+      "round": 3,
+      "bars": 2,
+      "trackDiameter": 16,
+      "growth": {
+        "at": 106.99999999999999,
+        "k": 19,
+        "slot": 11,
+        "layer": 1
+      },
+      "fixed": {
+        "k": 51,
+        "noteSlot": 11,
+        "renderSlot": 27,
+        "circumference": 32
+      }
+    },
+    {
+      "round": 3,
+      "bars": 2,
+      "trackDiameter": 16,
+      "growth": {
+        "at": 108,
+        "k": 20,
+        "slot": 12,
+        "layer": 2
+      },
+      "fixed": {
+        "k": 52,
+        "noteSlot": 12,
+        "renderSlot": 28,
+        "circumference": 32
+      }
+    },
+    {
+      "round": 3,
+      "bars": 2,
+      "trackDiameter": 16,
+      "growth": {
+        "at": 109,
+        "k": 21,
+        "slot": 13,
+        "layer": 1
+      },
+      "fixed": {
+        "k": 53,
+        "noteSlot": 13,
+        "renderSlot": 29,
+        "circumference": 32
+      }
+    },
+    {
+      "round": 3,
+      "bars": 2,
+      "trackDiameter": 16,
+      "growth": {
+        "at": 109.99999999999999,
+        "k": 22,
+        "slot": 14,
+        "layer": 1
+      },
+      "fixed": {
+        "k": 54,
+        "noteSlot": 14,
+        "renderSlot": 30,
+        "circumference": 32
+      }
+    },
+    {
+      "round": 4,
+      "bars": 4,
+      "trackDiameter": 32,
+      "growth": {
+        "at": 160,
+        "k": 32,
+        "slot": 16,
+        "layer": 4
+      },
+      "fixed": {
+        "k": 72,
+        "noteSlot": 16,
+        "renderSlot": 16,
+        "circumference": 32
+      }
+    },
+    {
+      "round": 4,
+      "bars": 4,
+      "trackDiameter": 32,
+      "growth": {
+        "at": 161.00000000000003,
+        "k": 33,
+        "slot": 17,
+        "layer": 3
+      },
+      "fixed": {
+        "k": 73,
+        "noteSlot": 17,
+        "renderSlot": 17,
+        "circumference": 32
+      }
+    },
+    {
+      "round": 4,
+      "bars": 4,
+      "trackDiameter": 32,
+      "growth": {
+        "at": 162,
+        "k": 34,
+        "slot": 18,
+        "layer": 2
+      },
+      "fixed": {
+        "k": 74,
+        "noteSlot": 18,
+        "renderSlot": 18,
+        "circumference": 32
+      }
+    },
+    {
+      "round": 4,
+      "bars": 4,
+      "trackDiameter": 32,
+      "growth": {
+        "at": 163,
+        "k": 35,
+        "slot": 19,
+        "layer": 2
+      },
+      "fixed": {
+        "k": 75,
+        "noteSlot": 19,
+        "renderSlot": 19,
+        "circumference": 32
+      }
+    },
+    {
+      "round": 4,
+      "bars": 4,
+      "trackDiameter": 32,
+      "growth": {
+        "at": 164,
+        "k": 36,
+        "slot": 20,
+        "layer": 3
+      },
+      "fixed": {
+        "k": 76,
+        "noteSlot": 20,
+        "renderSlot": 20,
+        "circumference": 32
+      }
+    },
+    {
+      "round": 4,
+      "bars": 4,
+      "trackDiameter": 32,
+      "growth": {
+        "at": 165,
+        "k": 37,
+        "slot": 21,
+        "layer": 2
+      },
+      "fixed": {
+        "k": 77,
+        "noteSlot": 21,
+        "renderSlot": 21,
+        "circumference": 32
+      }
+    },
+    {
+      "round": 4,
+      "bars": 4,
+      "trackDiameter": 32,
+      "growth": {
+        "at": 166,
+        "k": 38,
+        "slot": 22,
+        "layer": 2
+      },
+      "fixed": {
+        "k": 78,
+        "noteSlot": 22,
+        "renderSlot": 22,
+        "circumference": 32
+      }
+    }
+  ],
+  "boundaries": [
+    {
+      "between": [
+        4,
+        5
+      ],
+      "growth": 40,
+      "fixed": 24
+    },
+    {
+      "between": [
+        11,
+        12
+      ],
+      "growth": 34,
+      "fixed": 2
+    },
+    {
+      "between": [
+        18,
+        19
+      ],
+      "growth": 50,
+      "fixed": 18
+    }
+  ],
+  "steps": [
+    {
+      "k": 0,
+      "angleSlots": 8,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 0.25,
+      "angleSlots": 8.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 0.5,
+      "angleSlots": 8.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 0.75,
+      "angleSlots": 8.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 1,
+      "angleSlots": 9,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 1.25,
+      "angleSlots": 9.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 1.5,
+      "angleSlots": 9.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 1.75,
+      "angleSlots": 9.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 2,
+      "angleSlots": 10,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 2.25,
+      "angleSlots": 10.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 2.5,
+      "angleSlots": 10.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 2.75,
+      "angleSlots": 10.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 3,
+      "angleSlots": 11,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 3.25,
+      "angleSlots": 11.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 3.5,
+      "angleSlots": 11.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 3.75,
+      "angleSlots": 11.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 4,
+      "angleSlots": 12,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 4.25,
+      "angleSlots": 12.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 4.5,
+      "angleSlots": 12.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 4.75,
+      "angleSlots": 12.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 5,
+      "angleSlots": 13,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 5.25,
+      "angleSlots": 13.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 5.5,
+      "angleSlots": 13.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 5.75,
+      "angleSlots": 13.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 6,
+      "angleSlots": 14,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 6.25,
+      "angleSlots": 14.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 6.5,
+      "angleSlots": 14.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 6.75,
+      "angleSlots": 14.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 7,
+      "angleSlots": 15,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 7.25,
+      "angleSlots": 15.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 7.5,
+      "angleSlots": 15.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 7.75,
+      "angleSlots": 15.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 8,
+      "angleSlots": 16,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 8.25,
+      "angleSlots": 16.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 8.5,
+      "angleSlots": 16.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 8.75,
+      "angleSlots": 16.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 9,
+      "angleSlots": 17,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 9.25,
+      "angleSlots": 17.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 9.5,
+      "angleSlots": 17.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 9.75,
+      "angleSlots": 17.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 10,
+      "angleSlots": 18,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 10.25,
+      "angleSlots": 18.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 10.5,
+      "angleSlots": 18.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 10.75,
+      "angleSlots": 18.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 11,
+      "angleSlots": 19,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 11.25,
+      "angleSlots": 19.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 11.5,
+      "angleSlots": 19.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 11.75,
+      "angleSlots": 19.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 12,
+      "angleSlots": 20,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 12.25,
+      "angleSlots": 20.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 12.5,
+      "angleSlots": 20.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 12.75,
+      "angleSlots": 20.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 13,
+      "angleSlots": 21,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 13.25,
+      "angleSlots": 21.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 13.5,
+      "angleSlots": 21.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 13.75,
+      "angleSlots": 21.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 14,
+      "angleSlots": 22,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 14.25,
+      "angleSlots": 22.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 14.5,
+      "angleSlots": 22.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 14.75,
+      "angleSlots": 22.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 15,
+      "angleSlots": 23,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 15.25,
+      "angleSlots": 23.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 15.5,
+      "angleSlots": 23.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 15.75,
+      "angleSlots": 23.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 16,
+      "angleSlots": 24,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 16.25,
+      "angleSlots": 24.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 16.5,
+      "angleSlots": 24.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 16.75,
+      "angleSlots": 24.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 17,
+      "angleSlots": 25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 17.25,
+      "angleSlots": 25.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 17.5,
+      "angleSlots": 25.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 17.75,
+      "angleSlots": 25.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 18,
+      "angleSlots": 26,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 18.25,
+      "angleSlots": 26.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 18.5,
+      "angleSlots": 26.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 18.75,
+      "angleSlots": 26.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 19,
+      "angleSlots": 27,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 19.25,
+      "angleSlots": 27.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 19.5,
+      "angleSlots": 27.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 19.75,
+      "angleSlots": 27.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 20,
+      "angleSlots": 28,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 20.25,
+      "angleSlots": 28.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 20.5,
+      "angleSlots": 28.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 20.75,
+      "angleSlots": 28.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 21,
+      "angleSlots": 29,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 21.25,
+      "angleSlots": 29.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 21.5,
+      "angleSlots": 29.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 21.75,
+      "angleSlots": 29.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 22,
+      "angleSlots": 30,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 22.25,
+      "angleSlots": 30.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 22.5,
+      "angleSlots": 30.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 22.75,
+      "angleSlots": 30.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 23,
+      "angleSlots": 31,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 23.25,
+      "angleSlots": 31.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 23.5,
+      "angleSlots": 31.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 23.75,
+      "angleSlots": 31.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 24,
+      "angleSlots": 32,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 24.25,
+      "angleSlots": 32.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 24.5,
+      "angleSlots": 32.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 24.75,
+      "angleSlots": 32.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 25,
+      "angleSlots": 33,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 25.25,
+      "angleSlots": 33.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 25.5,
+      "angleSlots": 33.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 25.75,
+      "angleSlots": 33.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 26,
+      "angleSlots": 34,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 26.25,
+      "angleSlots": 34.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 26.5,
+      "angleSlots": 34.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 26.75,
+      "angleSlots": 34.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 27,
+      "angleSlots": 35,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 27.25,
+      "angleSlots": 35.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 27.5,
+      "angleSlots": 35.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 27.75,
+      "angleSlots": 35.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 28,
+      "angleSlots": 36,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 28.25,
+      "angleSlots": 36.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 28.5,
+      "angleSlots": 36.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 28.75,
+      "angleSlots": 36.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 29,
+      "angleSlots": 37,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 29.25,
+      "angleSlots": 37.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 29.5,
+      "angleSlots": 37.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 29.75,
+      "angleSlots": 37.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 30,
+      "angleSlots": 38,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 30.25,
+      "angleSlots": 38.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 30.5,
+      "angleSlots": 38.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 30.75,
+      "angleSlots": 38.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 31,
+      "angleSlots": 39,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 31.25,
+      "angleSlots": 39.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 31.5,
+      "angleSlots": 39.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 31.75,
+      "angleSlots": 39.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 32,
+      "angleSlots": 40,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 32.25,
+      "angleSlots": 40.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 32.5,
+      "angleSlots": 40.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 32.75,
+      "angleSlots": 40.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 33,
+      "angleSlots": 41,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 33.25,
+      "angleSlots": 41.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 33.5,
+      "angleSlots": 41.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 33.75,
+      "angleSlots": 41.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 34,
+      "angleSlots": 42,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 34.25,
+      "angleSlots": 42.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 34.5,
+      "angleSlots": 42.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 34.75,
+      "angleSlots": 42.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 35,
+      "angleSlots": 43,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 35.25,
+      "angleSlots": 43.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 35.5,
+      "angleSlots": 43.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 35.75,
+      "angleSlots": 43.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 36,
+      "angleSlots": 44,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 36.25,
+      "angleSlots": 44.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 36.5,
+      "angleSlots": 44.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 36.75,
+      "angleSlots": 44.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 37,
+      "angleSlots": 45,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 37.25,
+      "angleSlots": 45.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 37.5,
+      "angleSlots": 45.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 37.75,
+      "angleSlots": 45.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 38,
+      "angleSlots": 46,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 38.25,
+      "angleSlots": 46.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 38.5,
+      "angleSlots": 46.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 38.75,
+      "angleSlots": 46.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 39,
+      "angleSlots": 47,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 39.25,
+      "angleSlots": 47.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 39.5,
+      "angleSlots": 47.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 39.75,
+      "angleSlots": 47.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 40,
+      "angleSlots": 48,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 40.25,
+      "angleSlots": 48.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 40.5,
+      "angleSlots": 48.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 40.75,
+      "angleSlots": 48.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 41,
+      "angleSlots": 49,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 41.25,
+      "angleSlots": 49.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 41.5,
+      "angleSlots": 49.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 41.75,
+      "angleSlots": 49.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 42,
+      "angleSlots": 50,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 42.25,
+      "angleSlots": 50.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 42.5,
+      "angleSlots": 50.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 42.75,
+      "angleSlots": 50.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 43,
+      "angleSlots": 51,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 43.25,
+      "angleSlots": 51.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 43.5,
+      "angleSlots": 51.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 43.75,
+      "angleSlots": 51.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 44,
+      "angleSlots": 52,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 44.25,
+      "angleSlots": 52.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 44.5,
+      "angleSlots": 52.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 44.75,
+      "angleSlots": 52.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 45,
+      "angleSlots": 53,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 45.25,
+      "angleSlots": 53.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 45.5,
+      "angleSlots": 53.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 45.75,
+      "angleSlots": 53.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 46,
+      "angleSlots": 54,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 46.25,
+      "angleSlots": 54.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 46.5,
+      "angleSlots": 54.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 46.75,
+      "angleSlots": 54.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 47,
+      "angleSlots": 55,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 47.25,
+      "angleSlots": 55.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 47.5,
+      "angleSlots": 55.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 47.75,
+      "angleSlots": 55.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 48,
+      "angleSlots": 56,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 48.25,
+      "angleSlots": 56.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 48.5,
+      "angleSlots": 56.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 48.75,
+      "angleSlots": 56.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 49,
+      "angleSlots": 57,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 49.25,
+      "angleSlots": 57.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 49.5,
+      "angleSlots": 57.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 49.75,
+      "angleSlots": 57.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 50,
+      "angleSlots": 58,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 50.25,
+      "angleSlots": 58.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 50.5,
+      "angleSlots": 58.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 50.75,
+      "angleSlots": 58.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 51,
+      "angleSlots": 59,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 51.25,
+      "angleSlots": 59.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 51.5,
+      "angleSlots": 59.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 51.75,
+      "angleSlots": 59.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 52,
+      "angleSlots": 60,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 52.25,
+      "angleSlots": 60.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 52.5,
+      "angleSlots": 60.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 52.75,
+      "angleSlots": 60.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 53,
+      "angleSlots": 61,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 53.25,
+      "angleSlots": 61.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 53.5,
+      "angleSlots": 61.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 53.75,
+      "angleSlots": 61.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 54,
+      "angleSlots": 62,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 54.25,
+      "angleSlots": 62.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 54.5,
+      "angleSlots": 62.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 54.75,
+      "angleSlots": 62.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 55,
+      "angleSlots": 63,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 55.25,
+      "angleSlots": 63.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 55.5,
+      "angleSlots": 63.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 55.75,
+      "angleSlots": 63.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 56,
+      "angleSlots": 64,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 56.25,
+      "angleSlots": 64.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 56.5,
+      "angleSlots": 64.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 56.75,
+      "angleSlots": 64.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 57,
+      "angleSlots": 65,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 57.25,
+      "angleSlots": 65.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 57.5,
+      "angleSlots": 65.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 57.75,
+      "angleSlots": 65.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 58,
+      "angleSlots": 66,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 58.25,
+      "angleSlots": 66.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 58.5,
+      "angleSlots": 66.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 58.75,
+      "angleSlots": 66.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 59,
+      "angleSlots": 67,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 59.25,
+      "angleSlots": 67.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 59.5,
+      "angleSlots": 67.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 59.75,
+      "angleSlots": 67.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 60,
+      "angleSlots": 68,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 60.25,
+      "angleSlots": 68.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 60.5,
+      "angleSlots": 68.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 60.75,
+      "angleSlots": 68.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 61,
+      "angleSlots": 69,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 61.25,
+      "angleSlots": 69.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 61.5,
+      "angleSlots": 69.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 61.75,
+      "angleSlots": 69.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 62,
+      "angleSlots": 70,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 62.25,
+      "angleSlots": 70.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 62.5,
+      "angleSlots": 70.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 62.75,
+      "angleSlots": 70.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 63,
+      "angleSlots": 71,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 63.25,
+      "angleSlots": 71.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 63.5,
+      "angleSlots": 71.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 63.75,
+      "angleSlots": 71.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 64,
+      "angleSlots": 72,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 64.25,
+      "angleSlots": 72.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 64.5,
+      "angleSlots": 72.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 64.75,
+      "angleSlots": 72.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 65,
+      "angleSlots": 73,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 65.25,
+      "angleSlots": 73.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 65.5,
+      "angleSlots": 73.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 65.75,
+      "angleSlots": 73.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 66,
+      "angleSlots": 74,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 66.25,
+      "angleSlots": 74.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 66.5,
+      "angleSlots": 74.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 66.75,
+      "angleSlots": 74.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 67,
+      "angleSlots": 75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 67.25,
+      "angleSlots": 75.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 67.5,
+      "angleSlots": 75.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 67.75,
+      "angleSlots": 75.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 68,
+      "angleSlots": 76,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 68.25,
+      "angleSlots": 76.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 68.5,
+      "angleSlots": 76.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 68.75,
+      "angleSlots": 76.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 69,
+      "angleSlots": 77,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 69.25,
+      "angleSlots": 77.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 69.5,
+      "angleSlots": 77.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 69.75,
+      "angleSlots": 77.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 70,
+      "angleSlots": 78,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 70.25,
+      "angleSlots": 78.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 70.5,
+      "angleSlots": 78.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 70.75,
+      "angleSlots": 78.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 71,
+      "angleSlots": 79,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 71.25,
+      "angleSlots": 79.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 71.5,
+      "angleSlots": 79.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 71.75,
+      "angleSlots": 79.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 72,
+      "angleSlots": 80,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 72.25,
+      "angleSlots": 80.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 72.5,
+      "angleSlots": 80.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 72.75,
+      "angleSlots": 80.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 73,
+      "angleSlots": 81,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 73.25,
+      "angleSlots": 81.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 73.5,
+      "angleSlots": 81.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 73.75,
+      "angleSlots": 81.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 74,
+      "angleSlots": 82,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 74.25,
+      "angleSlots": 82.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 74.5,
+      "angleSlots": 82.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 74.75,
+      "angleSlots": 82.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 75,
+      "angleSlots": 83,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 75.25,
+      "angleSlots": 83.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 75.5,
+      "angleSlots": 83.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 75.75,
+      "angleSlots": 83.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 76,
+      "angleSlots": 84,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 76.25,
+      "angleSlots": 84.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 76.5,
+      "angleSlots": 84.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 76.75,
+      "angleSlots": 84.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 77,
+      "angleSlots": 85,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 77.25,
+      "angleSlots": 85.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 77.5,
+      "angleSlots": 85.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 77.75,
+      "angleSlots": 85.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 78,
+      "angleSlots": 86,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 78.25,
+      "angleSlots": 86.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 78.5,
+      "angleSlots": 86.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 78.75,
+      "angleSlots": 86.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 79,
+      "angleSlots": 87,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 79.25,
+      "angleSlots": 87.25,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 79.5,
+      "angleSlots": 87.5,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 79.75,
+      "angleSlots": 87.75,
+      "bars": 4,
+      "radius": 1
+    },
+    {
+      "k": 80,
+      "angleSlots": 88,
+      "bars": 4,
+      "radius": 1
+    }
+  ],
+  "crowd": [
+    {
+      "type": "round",
+      "t": 0
+    },
+    {
+      "type": "dead",
+      "slot": 7,
+      "t": 1.9444444444444446,
+      "full": true,
+      "lost": []
+    }
+  ],
+  "single": [
+    {
+      "offset": -0.13,
+      "planted": {
+        "kind": "plant",
+        "slot": 0,
+        "err": -0.13,
+        "grade": "good",
+        "t": -0.13,
+        "crowd": 1
+      },
+      "spike": {
+        "slot": 0,
+        "born": 0,
+        "at": -0.13
+      },
+      "samples": [
+        {
+          "delta": 0,
+          "player": -0.46799999999999997,
+          "foot": 0,
+          "spike": 0.414,
+          "collisionEnabled": false
+        },
+        {
+          "delta": 0.04,
+          "player": -0.32399999999999995,
+          "foot": 0.5746691871455577,
+          "spike": 0.414,
+          "collisionEnabled": false
+        },
+        {
+          "delta": 0.07,
+          "player": -0.21599999999999997,
+          "foot": 0.8468809073724007,
+          "spike": 0.414,
+          "collisionEnabled": false
+        },
+        {
+          "delta": 0.1,
+          "player": -0.10799999999999998,
+          "foot": 0.9829867674858224,
+          "spike": 0.414,
+          "collisionEnabled": false
+        },
+        {
+          "delta": 0.2,
+          "player": 0.252,
+          "foot": 0.4536862003780719,
+          "spike": 0.414,
+          "collisionEnabled": false
+        },
+        {
+          "delta": 0.25,
+          "player": 0.43199999999999994,
+          "foot": 0,
+          "spike": 0.414,
+          "collisionEnabled": false
+        }
+      ],
+      "deaths": [
+        {
+          "type": "dead",
+          "slot": 0,
+          "t": 2.3372222222222225,
+          "full": false,
+          "lost": []
+        }
+      ]
+    },
+    {
+      "offset": 0,
+      "planted": {
+        "kind": "plant",
+        "slot": 0,
+        "err": 0,
+        "grade": "perfect",
+        "t": 0,
+        "crowd": 1
+      },
+      "spike": {
+        "slot": 0,
+        "born": 0,
+        "at": 0
+      },
+      "samples": [
+        {
+          "delta": 0,
+          "player": 0,
+          "foot": 0,
+          "spike": 0.414,
+          "collisionEnabled": false
+        },
+        {
+          "delta": 0.04,
+          "player": 0.144,
+          "foot": 0.5746691871455576,
+          "spike": 0.414,
+          "collisionEnabled": false
+        },
+        {
+          "delta": 0.07,
+          "player": 0.252,
+          "foot": 0.8468809073724007,
+          "spike": 0.414,
+          "collisionEnabled": false
+        },
+        {
+          "delta": 0.1,
+          "player": 0.36,
+          "foot": 0.9829867674858224,
+          "spike": 0.414,
+          "collisionEnabled": false
+        },
+        {
+          "delta": 0.2,
+          "player": 0.72,
+          "foot": 0.4536862003780719,
+          "spike": 0.414,
+          "collisionEnabled": false
+        },
+        {
+          "delta": 0.25,
+          "player": 0.8999999999999999,
+          "foot": 0,
+          "spike": 0.414,
+          "collisionEnabled": false
+        }
+      ],
+      "deaths": [
+        {
+          "type": "dead",
+          "slot": 0,
+          "t": 2.3372222222222225,
+          "full": false,
+          "lost": []
+        }
+      ]
+    },
+    {
+      "offset": 0.13,
+      "planted": {
+        "kind": "plant",
+        "slot": 0,
+        "err": 0.13,
+        "grade": "good",
+        "t": 0.13,
+        "crowd": 1
+      },
+      "spike": {
+        "slot": 0,
+        "born": 0,
+        "at": 0.13
+      },
+      "samples": [
+        {
+          "delta": 0,
+          "player": 0.46799999999999997,
+          "foot": 0,
+          "spike": 0.414,
+          "collisionEnabled": false
+        },
+        {
+          "delta": 0.04,
+          "player": 0.612,
+          "foot": 0.5746691871455577,
+          "spike": 0.414,
+          "collisionEnabled": false
+        },
+        {
+          "delta": 0.07,
+          "player": 0.72,
+          "foot": 0.8468809073724007,
+          "spike": 0.414,
+          "collisionEnabled": false
+        },
+        {
+          "delta": 0.1,
+          "player": 0.828,
+          "foot": 0.9829867674858224,
+          "spike": 0.414,
+          "collisionEnabled": false
+        },
+        {
+          "delta": 0.2,
+          "player": 1.188,
+          "foot": 0.4536862003780719,
+          "spike": 0.414,
+          "collisionEnabled": false
+        },
+        {
+          "delta": 0.25,
+          "player": 1.3679999999999999,
+          "foot": 0,
+          "spike": 0.414,
+          "collisionEnabled": false
+        }
+      ],
+      "deaths": [
+        {
+          "type": "dead",
+          "slot": 0,
+          "t": 2.3372222222222225,
+          "full": false,
+          "lost": []
+        }
+      ]
+    }
+  ]
+}

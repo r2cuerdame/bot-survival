@@ -6,6 +6,7 @@ export function createScene(map) {
   const state = { phase: 'idle', take: true, fixed: true, t0: 0, origin: 0, deadAt: null, s0: map.start, bars: SPAN / 8, plan: null, total: 0, cleared: 0, taps: [], spikes: new Map(), pile: [] };
   const scene = {
     state,
+    track: map.point ? { point: map.point, terrain: map.terrain, turns: map.parts.filter((p) => p.from !== p.bars) } : null,
     slots: () => SPAN,
     crowd: () => 0,
     layer: (i) => land[i],
@@ -27,7 +28,10 @@ export function createScene(map) {
         if (x.k > k + SIGHT) break;
         if (gone(x.k) || x.k < k - 1) continue;
         const seen = Math.max(x.k - SIGHT, -LEAD - 1);
-        spikes.set(map.spot(x.k), { slot: map.spot(x.k), k: x.k, born: -99, at: state.t0 + seen * SLOT });
+        const slot = map.spot(x.k);
+        const key = map.point ? `${map.parts[x.part].bars}:${x.slot}` : slot;
+        if (map.point && spikes.has(key)) continue;
+        spikes.set(key, { slot, k: x.k, born: -99, at: state.t0 + seen * SLOT });
       }
       state.spikes = spikes;
     },
@@ -45,7 +49,7 @@ export function pace(view, t, now, dt) {
     t,
     now,
     dt,
-    auto: party ? view.game.slotTime(Math.floor(k / 4) * 4) : undefined,
+    auto: party && !view.game.track ? view.game.slotTime(Math.floor(k / 4) * 4) : undefined,
     kick: view.game.state.phase === 'dead' ? 0 : Math.pow(1 - beat, 3),
     shake: Math.max(0, view.shake - dt * 3.4),
     flash: Math.max(0, view.flash - dt * 3.2),

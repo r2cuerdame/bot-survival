@@ -801,7 +801,8 @@ export function createStage(canvas) {
     if (G.phase === 'run' || G.phase === 'dead') {
       const k = game.phaseAt(t);
       for (const sp of G.spikes.values()) {
-        const grow = back((t - sp.at - 0.04) / 0.22);
+        const behind = game.slotTime(sp.born + OFF + 0.48);
+        const grow = back((t - Math.max(sp.at + 0.04, behind)) / 0.22);
         if (grow <= 0) continue;
         const wait = mod(sp.slot - G.s0 - k, game.slots());
         const since = (game.slots() - wait) * SLOT;

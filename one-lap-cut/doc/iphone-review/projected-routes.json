@@ -1,0 +1,1450 @@
+[
+  {
+    "url": "http://127.0.0.1:9/",
+    "width": 390,
+    "lens": [
+      176.64221580281895,
+      414.007271917797,
+      246.80265426885765,
+      0.4
+    ],
+    "route": [
+      {
+        "k": 0.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          89.7,
+          506.4
+        ],
+        "slot": 0,
+        "round": 1
+      },
+      {
+        "k": 4.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          89.7,
+          506.4
+        ],
+        "slot": 4,
+        "round": 1
+      },
+      {
+        "k": 9.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          89.7,
+          506.4
+        ],
+        "slot": 1,
+        "round": 1
+      },
+      {
+        "k": 16.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          89.7,
+          506.4
+        ],
+        "slot": 0,
+        "round": 1
+      },
+      {
+        "k": 40.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          89.7,
+          506.4
+        ],
+        "slot": 0,
+        "round": 2
+      },
+      {
+        "k": 41.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          89.7,
+          506.4
+        ],
+        "slot": 1,
+        "round": 2
+      },
+      {
+        "k": 42.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          89.7,
+          506.4
+        ],
+        "slot": 2,
+        "round": 2
+      },
+      {
+        "k": 43.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          89.7,
+          506.4
+        ],
+        "slot": 3,
+        "round": 2
+      },
+      {
+        "k": 44.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          89.7,
+          506.4
+        ],
+        "slot": 4,
+        "round": 2
+      },
+      {
+        "k": 45.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          89.7,
+          506.4
+        ],
+        "slot": 5,
+        "round": 2
+      },
+      {
+        "k": 46.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          89.7,
+          506.4
+        ],
+        "slot": 6,
+        "round": 2
+      },
+      {
+        "k": 48.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          89.7,
+          506.4
+        ],
+        "slot": 8,
+        "round": 3
+      },
+      {
+        "k": 49.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          89.7,
+          506.4
+        ],
+        "slot": 9,
+        "round": 3
+      },
+      {
+        "k": 50.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          89.7,
+          506.4
+        ],
+        "slot": 10,
+        "round": 3
+      },
+      {
+        "k": 51.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          89.7,
+          506.4
+        ],
+        "slot": 11,
+        "round": 3
+      },
+      {
+        "k": 52.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          89.7,
+          506.4
+        ],
+        "slot": 12,
+        "round": 3
+      },
+      {
+        "k": 53.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          89.7,
+          506.4
+        ],
+        "slot": 13,
+        "round": 3
+      },
+      {
+        "k": 54.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          89.7,
+          506.4
+        ],
+        "slot": 14,
+        "round": 3
+      },
+      {
+        "k": 72.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          89.7,
+          506.4
+        ],
+        "slot": 16,
+        "round": 4
+      },
+      {
+        "k": 73.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          89.7,
+          506.4
+        ],
+        "slot": 17,
+        "round": 4
+      },
+      {
+        "k": 74.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          89.7,
+          506.4
+        ],
+        "slot": 18,
+        "round": 4
+      },
+      {
+        "k": 75.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          89.7,
+          506.4
+        ],
+        "slot": 19,
+        "round": 4
+      },
+      {
+        "k": 76.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          89.7,
+          506.4
+        ],
+        "slot": 20,
+        "round": 4
+      },
+      {
+        "k": 77.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          89.7,
+          506.4
+        ],
+        "slot": 21,
+        "round": 4
+      },
+      {
+        "k": 78.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          89.7,
+          506.4
+        ],
+        "slot": 22,
+        "round": 4
+      }
+    ]
+  },
+  {
+    "url": "http://127.0.0.1:9/",
+    "width": 390,
+    "lens": [
+      195,
+      423.4626733769539,
+      221.54505850632862,
+      0.4
+    ],
+    "route": [
+      {
+        "k": 8.414,
+        "position": {
+          "turn": 1.05175,
+          "radius": 0.25,
+          "from": 1,
+          "bars": 1,
+          "radial": 0.17105142493017578
+        },
+        "projected": [
+          193.392179,
+          423.343426
+        ],
+        "slot": 0,
+        "round": 1
+      },
+      {
+        "k": 12.414,
+        "position": {
+          "turn": 1.55175,
+          "radius": 0.25,
+          "from": 1,
+          "bars": 1,
+          "radial": 0.33472081262548825
+        },
+        "projected": [
+          196.433702,
+          398.732536
+        ],
+        "slot": 4,
+        "round": 1
+      },
+      {
+        "k": 17.414,
+        "position": {
+          "turn": 2.17675,
+          "radius": 0.25,
+          "from": 1,
+          "bars": 1,
+          "radial": 0.5661086947055665
+        },
+        "projected": [
+          225.972626,
+          424.953619
+        ],
+        "slot": 1,
+        "round": 1
+      },
+      {
+        "k": 24.414,
+        "position": {
+          "turn": 3.05175,
+          "radius": 0.25,
+          "from": 1,
+          "bars": 1,
+          "radial": 0.8580492882114258
+        },
+        "projected": [
+          193.392179,
+          423.343426
+        ],
+        "slot": 0,
+        "round": 1
+      },
+      {
+        "k": 64.414,
+        "position": {
+          "turn": 6.025875,
+          "radius": 0.5,
+          "from": 2,
+          "bars": 2,
+          "radial": 0.7634329123344908
+        },
+        "projected": [
+          175.771925,
+          432.331975
+        ],
+        "slot": 0,
+        "round": 2
+      },
+      {
+        "k": 65.414,
+        "position": {
+          "turn": 6.088375,
+          "radius": 0.5,
+          "from": 2,
+          "bars": 2,
+          "radial": 0.8154161027280094
+        },
+        "projected": [
+          214.022763,
+          439.341228
+        ],
+        "slot": 1,
+        "round": 2
+      },
+      {
+        "k": 66.414,
+        "position": {
+          "turn": 6.150875,
+          "radius": 0.5,
+          "from": 2,
+          "bars": 2,
+          "radial": 0.86269964034375
+        },
+        "projected": [
+          248.35303,
+          440.172214
+        ],
+        "slot": 2,
+        "round": 2
+      },
+      {
+        "k": 67.414,
+        "position": {
+          "turn": 6.213375,
+          "radius": 0.5,
+          "from": 2,
+          "bars": 2,
+          "radial": 0.9044154696261575
+        },
+        "projected": [
+          272.224319,
+          432.082115
+        ],
+        "slot": 3,
+        "round": 2
+      },
+      {
+        "k": 68.414,
+        "position": {
+          "turn": 6.275875,
+          "radius": 0.5,
+          "from": 2,
+          "bars": 2,
+          "radial": 0.939695535019676
+        },
+        "projected": [
+          282.289549,
+          412.53888
+        ],
+        "slot": 4,
+        "round": 2
+      },
+      {
+        "k": 69.414,
+        "position": {
+          "turn": 6.338375,
+          "radius": 0.5,
+          "from": 2,
+          "bars": 2,
+          "radial": 0.9676717809687501
+        },
+        "projected": [
+          278.508131,
+          405.802296
+        ],
+        "slot": 5,
+        "round": 2
+      },
+      {
+        "k": 70.414,
+        "position": {
+          "turn": 6.400875,
+          "radius": 0.5,
+          "from": 2,
+          "bars": 2,
+          "radial": 0.9874761519178241
+        },
+        "projected": [
+          263.078806,
+          392.291353
+        ],
+        "slot": 6,
+        "round": 2
+      },
+      {
+        "k": 104.414,
+        "position": {
+          "turn": 8.525875,
+          "radius": 0.5,
+          "from": 2,
+          "bars": 2,
+          "radial": 0.7634329123344908
+        },
+        "projected": [
+          210.344253,
+          369.172101
+        ],
+        "slot": 8,
+        "round": 3
+      },
+      {
+        "k": 105.414,
+        "position": {
+          "turn": 8.588375,
+          "radius": 0.5,
+          "from": 2,
+          "bars": 2,
+          "radial": 0.8154161027280094
+        },
+        "projected": [
+          179.821063,
+          374.74079
+        ],
+        "slot": 9,
+        "round": 3
+      },
+      {
+        "k": 106.414,
+        "position": {
+          "turn": 8.650875,
+          "radius": 0.5,
+          "from": 2,
+          "bars": 2,
+          "radial": 0.86269964034375
+        },
+        "projected": [
+          150.933493,
+          384.38088
+        ],
+        "slot": 10,
+        "round": 3
+      },
+      {
+        "k": 107.414,
+        "position": {
+          "turn": 8.713375,
+          "radius": 0.5,
+          "from": 2,
+          "bars": 2,
+          "radial": 0.9044154696261575
+        },
+        "projected": [
+          127.031811,
+          394.632617
+        ],
+        "slot": 11,
+        "round": 3
+      },
+      {
+        "k": 108.414,
+        "position": {
+          "turn": 8.775875,
+          "radius": 0.5,
+          "from": 2,
+          "bars": 2,
+          "radial": 0.939695535019676
+        },
+        "projected": [
+          111.547196,
+          399.664702
+        ],
+        "slot": 12,
+        "round": 3
+      },
+      {
+        "k": 109.414,
+        "position": {
+          "turn": 8.838375,
+          "radius": 0.5,
+          "from": 2,
+          "bars": 2,
+          "radial": 0.9676717809687501
+        },
+        "projected": [
+          107.694717,
+          418.814257
+        ],
+        "slot": 13,
+        "round": 3
+      },
+      {
+        "k": 110.414,
+        "position": {
+          "turn": 8.900875,
+          "radius": 0.5,
+          "from": 2,
+          "bars": 2,
+          "radial": 0.9874761519178241
+        },
+        "projected": [
+          117.681747,
+          429.294865
+        ],
+        "slot": 14,
+        "round": 3
+      },
+      {
+        "k": 160.414,
+        "position": {
+          "turn": 10.5129375,
+          "radius": 1,
+          "from": 4,
+          "bars": 4,
+          "radial": 0.9057409620642497
+        },
+        "projected": [
+          234.237041,
+          347.098161
+        ],
+        "slot": 16,
+        "round": 4
+      },
+      {
+        "k": 161.414,
+        "position": {
+          "turn": 10.5441875,
+          "radius": 1,
+          "from": 4,
+          "bars": 4,
+          "radial": 0.9275983311892498
+        },
+        "projected": [
+          206.65608,
+          345.604696
+        ],
+        "slot": 17,
+        "round": 4
+      },
+      {
+        "k": 162.414,
+        "position": {
+          "turn": 10.5754375,
+          "radius": 1,
+          "from": 4,
+          "bars": 4,
+          "radial": 0.9469405753142498
+        },
+        "projected": [
+          178.875483,
+          350.79106
+        ],
+        "slot": 18,
+        "round": 4
+      },
+      {
+        "k": 163.414,
+        "position": {
+          "turn": 10.6066875,
+          "radius": 1,
+          "from": 4,
+          "bars": 4,
+          "radial": 0.9635801944392497
+        },
+        "projected": [
+          151.371664,
+          352.585801
+        ],
+        "slot": 19,
+        "round": 4
+      },
+      {
+        "k": 164.414,
+        "position": {
+          "turn": 10.6379375,
+          "radius": 1,
+          "from": 4,
+          "bars": 4,
+          "radial": 0.9773296885642498
+        },
+        "projected": [
+          124.639058,
+          350.877931
+        ],
+        "slot": 20,
+        "round": 4
+      },
+      {
+        "k": 165.414,
+        "position": {
+          "turn": 10.6691875,
+          "radius": 1,
+          "from": 4,
+          "bars": 4,
+          "radial": 0.9880015576892499
+        },
+        "projected": [
+          99.220835,
+          361.188476
+        ],
+        "slot": 21,
+        "round": 4
+      },
+      {
+        "k": 166.414,
+        "position": {
+          "turn": 10.7004375,
+          "radius": 1,
+          "from": 4,
+          "bars": 4,
+          "radial": 0.99540830181425
+        },
+        "projected": [
+          75.738239,
+          370.237183
+        ],
+        "slot": 22,
+        "round": 4
+      }
+    ]
+  },
+  {
+    "url": "http://127.0.0.1:9/",
+    "width": 320,
+    "lens": [
+      145.11682195881127,
+      264.7997022904317,
+      203.01462668421732,
+      0.4
+    ],
+    "route": [
+      {
+        "k": 0.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          73.6,
+          340.8
+        ],
+        "slot": 0,
+        "round": 1
+      },
+      {
+        "k": 4.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          73.6,
+          340.8
+        ],
+        "slot": 4,
+        "round": 1
+      },
+      {
+        "k": 9.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          73.6,
+          340.8
+        ],
+        "slot": 1,
+        "round": 1
+      },
+      {
+        "k": 16.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          73.6,
+          340.8
+        ],
+        "slot": 0,
+        "round": 1
+      },
+      {
+        "k": 40.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          73.6,
+          340.8
+        ],
+        "slot": 0,
+        "round": 2
+      },
+      {
+        "k": 41.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          73.6,
+          340.8
+        ],
+        "slot": 1,
+        "round": 2
+      },
+      {
+        "k": 42.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          73.6,
+          340.8
+        ],
+        "slot": 2,
+        "round": 2
+      },
+      {
+        "k": 43.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          73.6,
+          340.8
+        ],
+        "slot": 3,
+        "round": 2
+      },
+      {
+        "k": 44.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          73.6,
+          340.8
+        ],
+        "slot": 4,
+        "round": 2
+      },
+      {
+        "k": 45.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          73.6,
+          340.8
+        ],
+        "slot": 5,
+        "round": 2
+      },
+      {
+        "k": 46.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          73.6,
+          340.8
+        ],
+        "slot": 6,
+        "round": 2
+      },
+      {
+        "k": 48.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          73.6,
+          340.8
+        ],
+        "slot": 8,
+        "round": 3
+      },
+      {
+        "k": 49.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          73.6,
+          340.8
+        ],
+        "slot": 9,
+        "round": 3
+      },
+      {
+        "k": 50.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          73.6,
+          340.8
+        ],
+        "slot": 10,
+        "round": 3
+      },
+      {
+        "k": 51.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          73.6,
+          340.8
+        ],
+        "slot": 11,
+        "round": 3
+      },
+      {
+        "k": 52.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          73.6,
+          340.8
+        ],
+        "slot": 12,
+        "round": 3
+      },
+      {
+        "k": 53.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          73.6,
+          340.8
+        ],
+        "slot": 13,
+        "round": 3
+      },
+      {
+        "k": 54.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          73.6,
+          340.8
+        ],
+        "slot": 14,
+        "round": 3
+      },
+      {
+        "k": 72.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          73.6,
+          340.8
+        ],
+        "slot": 16,
+        "round": 4
+      },
+      {
+        "k": 73.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          73.6,
+          340.8
+        ],
+        "slot": 17,
+        "round": 4
+      },
+      {
+        "k": 74.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          73.6,
+          340.8
+        ],
+        "slot": 18,
+        "round": 4
+      },
+      {
+        "k": 75.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          73.6,
+          340.8
+        ],
+        "slot": 19,
+        "round": 4
+      },
+      {
+        "k": 76.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          73.6,
+          340.8
+        ],
+        "slot": 20,
+        "round": 4
+      },
+      {
+        "k": 77.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          73.6,
+          340.8
+        ],
+        "slot": 21,
+        "round": 4
+      },
+      {
+        "k": 78.414,
+        "position": {
+          "radius": 1
+        },
+        "projected": [
+          73.6,
+          340.8
+        ],
+        "slot": 22,
+        "round": 4
+      }
+    ]
+  },
+  {
+    "url": "http://127.0.0.1:9/",
+    "width": 320,
+    "lens": [
+      160,
+      272.4354885014304,
+      182.61765017512104,
+      0.4
+    ],
+    "route": [
+      {
+        "k": 8.414,
+        "position": {
+          "turn": 1.05175,
+          "radius": 0.25,
+          "from": 1,
+          "bars": 1,
+          "radial": 0.17105142493017578
+        },
+        "projected": [
+          158.674687,
+          273.181361
+        ],
+        "slot": 0,
+        "round": 1
+      },
+      {
+        "k": 12.414,
+        "position": {
+          "turn": 1.55175,
+          "radius": 0.25,
+          "from": 1,
+          "bars": 1,
+          "radial": 0.33472081262548825
+        },
+        "projected": [
+          161.181788,
+          252.427027
+        ],
+        "slot": 4,
+        "round": 1
+      },
+      {
+        "k": 17.414,
+        "position": {
+          "turn": 2.17675,
+          "radius": 0.25,
+          "from": 1,
+          "bars": 1,
+          "radial": 0.5661086947055665
+        },
+        "projected": [
+          185.530464,
+          274.2006
+        ],
+        "slot": 1,
+        "round": 1
+      },
+      {
+        "k": 24.414,
+        "position": {
+          "turn": 3.05175,
+          "radius": 0.25,
+          "from": 1,
+          "bars": 1,
+          "radial": 0.8580492882114258
+        },
+        "projected": [
+          158.674687,
+          273.181361
+        ],
+        "slot": 0,
+        "round": 1
+      },
+      {
+        "k": 64.414,
+        "position": {
+          "turn": 6.025875,
+          "radius": 0.5,
+          "from": 2,
+          "bars": 2,
+          "radial": 0.7634329123344908
+        },
+        "projected": [
+          144.150466,
+          281.091214
+        ],
+        "slot": 0,
+        "round": 2
+      },
+      {
+        "k": 65.414,
+        "position": {
+          "turn": 6.088375,
+          "radius": 0.5,
+          "from": 2,
+          "bars": 2,
+          "radial": 0.8154161027280094
+        },
+        "projected": [
+          175.680297,
+          286.551065
+        ],
+        "slot": 1,
+        "round": 2
+      },
+      {
+        "k": 66.414,
+        "position": {
+          "turn": 6.150875,
+          "radius": 0.5,
+          "from": 2,
+          "bars": 2,
+          "radial": 0.86269964034375
+        },
+        "projected": [
+          203.978435,
+          286.904777
+        ],
+        "slot": 2,
+        "round": 2
+      },
+      {
+        "k": 67.414,
+        "position": {
+          "turn": 6.213375,
+          "radius": 0.5,
+          "from": 2,
+          "bars": 2,
+          "radial": 0.9044154696261575
+        },
+        "projected": [
+          223.655329,
+          280.089075
+        ],
+        "slot": 3,
+        "round": 2
+      },
+      {
+        "k": 68.414,
+        "position": {
+          "turn": 6.275875,
+          "radius": 0.5,
+          "from": 2,
+          "bars": 2,
+          "radial": 0.939695535019676
+        },
+        "projected": [
+          231.95201,
+          264.245236
+        ],
+        "slot": 4,
+        "round": 2
+      },
+      {
+        "k": 69.414,
+        "position": {
+          "turn": 6.338375,
+          "radius": 0.5,
+          "from": 2,
+          "bars": 2,
+          "radial": 0.9676717809687501
+        },
+        "projected": [
+          228.835021,
+          258.380702
+        ],
+        "slot": 5,
+        "round": 2
+      },
+      {
+        "k": 70.414,
+        "position": {
+          "turn": 6.400875,
+          "radius": 0.5,
+          "from": 2,
+          "bars": 2,
+          "radial": 0.9874761519178241
+        },
+        "projected": [
+          216.116763,
+          247.333071
+        ],
+        "slot": 6,
+        "round": 2
+      },
+      {
+        "k": 104.414,
+        "position": {
+          "turn": 8.525875,
+          "radius": 0.5,
+          "from": 2,
+          "bars": 2,
+          "radial": 0.7634329123344908
+        },
+        "projected": [
+          172.648133,
+          228.757444
+        ],
+        "slot": 8,
+        "round": 3
+      },
+      {
+        "k": 105.414,
+        "position": {
+          "turn": 8.588375,
+          "radius": 0.5,
+          "from": 2,
+          "bars": 2,
+          "radial": 0.8154161027280094
+        },
+        "projected": [
+          147.488135,
+          233.093965
+        ],
+        "slot": 9,
+        "round": 3
+      },
+      {
+        "k": 106.414,
+        "position": {
+          "turn": 8.650875,
+          "radius": 0.5,
+          "from": 2,
+          "bars": 2,
+          "radial": 0.86269964034375
+        },
+        "projected": [
+          123.676364,
+          240.795366
+        ],
+        "slot": 10,
+        "round": 3
+      },
+      {
+        "k": 107.414,
+        "position": {
+          "turn": 8.713375,
+          "radius": 0.5,
+          "from": 2,
+          "bars": 2,
+          "radial": 0.9044154696261575
+        },
+        "projected": [
+          103.974418,
+          249.15402
+        ],
+        "slot": 11,
+        "round": 3
+      },
+      {
+        "k": 108.414,
+        "position": {
+          "turn": 8.775875,
+          "radius": 0.5,
+          "from": 2,
+          "bars": 2,
+          "radial": 0.939695535019676
+        },
+        "projected": [
+          91.210585,
+          253.597379
+        ],
+        "slot": 12,
+        "round": 3
+      },
+      {
+        "k": 109.414,
+        "position": {
+          "turn": 8.838375,
+          "radius": 0.5,
+          "from": 2,
+          "bars": 2,
+          "radial": 0.9676717809687501
+        },
+        "projected": [
+          88.035021,
+          269.129197
+        ],
+        "slot": 13,
+        "round": 3
+      },
+      {
+        "k": 110.414,
+        "position": {
+          "turn": 8.900875,
+          "radius": 0.5,
+          "from": 2,
+          "bars": 2,
+          "radial": 0.9874761519178241
+        },
+        "projected": [
+          96.267242,
+          277.915063
+        ],
+        "slot": 14,
+        "round": 3
+      },
+      {
+        "k": 160.414,
+        "position": {
+          "turn": 10.5129375,
+          "radius": 1,
+          "from": 4,
+          "bars": 4,
+          "radial": 0.9057409620642497
+        },
+        "projected": [
+          192.342749,
+          210.467152
+        ],
+        "slot": 16,
+        "round": 4
+      },
+      {
+        "k": 161.414,
+        "position": {
+          "turn": 10.5441875,
+          "radius": 1,
+          "from": 4,
+          "bars": 4,
+          "radial": 0.9275983311892498
+        },
+        "projected": [
+          169.608004,
+          209.229679
+        ],
+        "slot": 17,
+        "round": 4
+      },
+      {
+        "k": 162.414,
+        "position": {
+          "turn": 10.5754375,
+          "radius": 1,
+          "from": 4,
+          "bars": 4,
+          "radial": 0.9469405753142498
+        },
+        "projected": [
+          146.708702,
+          213.275475
+        ],
+        "slot": 18,
+        "round": 4
+      },
+      {
+        "k": 163.414,
+        "position": {
+          "turn": 10.6066875,
+          "radius": 1,
+          "from": 4,
+          "bars": 4,
+          "radial": 0.9635801944392497
+        },
+        "projected": [
+          124.037545,
+          214.760631
+        ],
+        "slot": 19,
+        "round": 4
+      },
+      {
+        "k": 164.414,
+        "position": {
+          "turn": 10.6379375,
+          "radius": 1,
+          "from": 4,
+          "bars": 4,
+          "radial": 0.9773296885642498
+        },
+        "projected": [
+          102.002092,
+          213.599039
+        ],
+        "slot": 20,
+        "round": 4
+      },
+      {
+        "k": 165.414,
+        "position": {
+          "turn": 10.6691875,
+          "radius": 1,
+          "from": 4,
+          "bars": 4,
+          "radial": 0.9880015576892499
+        },
+        "projected": [
+          81.050074,
+          221.879375
+        ],
+        "slot": 21,
+        "round": 4
+      },
+      {
+        "k": 166.414,
+        "position": {
+          "turn": 10.7004375,
+          "radius": 1,
+          "from": 4,
+          "bars": 4,
+          "radial": 0.99540830181425
+        },
+        "projected": [
+          61.693575,
+          229.258737
+        ],
+        "slot": 22,
+        "round": 4
+      }
+    ]
+  }
+]

@@ -93,7 +93,8 @@ export function createGame() {
       const slot = slotOf(k);
       const s = g.spikes.get(slot);
       if (!s || s.born >= k) continue;
-      if (!covered(ts)) fall(slot, ts);
+      const full = crowd(Math.floor(slot / BAR)) >= BAR;
+      if (full || !covered(ts)) fall(slot, ts, full);
       else {
         g.spikes.delete(slot);
         g.pile[slot]++;
@@ -140,7 +141,6 @@ export function createGame() {
     if (old) return { kind: Math.abs(err) <= REACH ? 'clear' : 'off', slot, err, grade, t };
     g.spikes.set(slot, { slot, born: k, at: t });
     const full = crowd(Math.floor(slot / BAR));
-    if (full >= BAR) fall(slot, t, true);
     return { kind: 'plant', slot, err, grade, t, crowd: full };
   }
 
