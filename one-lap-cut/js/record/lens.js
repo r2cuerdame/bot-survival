@@ -16,7 +16,8 @@ export function lowLens(W, H, slots, full = false) {
   const y0 = (TILT * Math.cos(ANGLE) * perspective(Math.cos(ANGLE))) / f0;
   const y = H * 0.6;
   const half = edgeX(EDGE_ANGLE);
-  const span = full ? (W / 2 - 16 * u) / half : (W * 0.77 - 14 * u) / (half - x0);
+  const margin = Math.min(W / 4, Math.max(24, 32 * u));
+  const span = full ? (W / 2 - margin) / half : (W * 0.77 - 14 * u) / (half - x0);
   const wide = Math.min(span, H * 0.42);
   const x = full ? W / 2 + wide * x0 : W * 0.23;
 
@@ -29,4 +30,30 @@ export function lowLens(W, H, slots, full = false) {
 
   const [cx, cy] = at(0, 0);
   return { x, y, u, cx, cy, wide, tilt: TILT, at, step: (wide * TAU) / slots };
+}
+
+const CAMERA = { rho: [104, 172, 258], x: 0.31, y: 0.6, tilt: 0.4, far: 1500 };
+
+export function trackLens(W, H, slots, track, k, innerRadius) {
+  const { u } = near(W, H, slots);
+  const me = track.point(k);
+  let sight = 0;
+  for (let i = 0; i < 8; i++) sight += Math.log2(track.point(k + 1 + i * 0.7).radius / innerRadius) / 8;
+  const { rho, tilt, far } = CAMERA;
+  const i = Math.min(rho.length - 2, Math.floor(sight));
+  const S = ((W / 390) * rho[i] * (rho[i + 1] / rho[i]) ** (sight - i)) / (innerRadius * 2 ** sight);
+  const wide = S * me.radius;
+  const x = W * CAMERA.x;
+  const y = H * CAMERA.y;
+  const flat = Math.sqrt(1 - tilt * tilt);
+
+  function at(turn, radius, height = 0) {
+    const a = (turn - me.turn) * TAU;
+    const c = Math.cos(a);
+    const z = S * radius * c;
+    const f = (far - wide * flat) / (far - z * flat);
+    return [x + S * radius * Math.sin(a) * f, y + (z * f - wide) * tilt - height * f, f, c];
+  }
+
+  return { u, S, wide, me, x, y, cx: x, cy: y - wide * tilt, at };
 }

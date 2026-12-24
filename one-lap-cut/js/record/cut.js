@@ -82,7 +82,7 @@ export function createCut({ stage, audio, music, heard, buzz }) {
       scene.state.phase = 'run';
       pace(view, -4 * SLOT, now, 0);
       view.kick = 0;
-      stage.look('play', true);
+      stage.look('play', true, true);
       stage.render(view);
     },
     begin,
@@ -124,7 +124,7 @@ export function createCut({ stage, audio, music, heard, buzz }) {
       const k = (t - s.origin) / SLOT;
       if (s.phase !== 'dead') scene.show(t, (q) => s.met.has(q) && k > q + 0.41);
       pace(view, t, now, dt);
-      stage.look('play', true);
+      stage.look('play', true, true);
       stage.render(view);
       return { k, rest: !map.point && map.parts.some((m) => m.rest && !m.final && k >= m.k && k < m.k + m.len) };
     },
