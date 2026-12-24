@@ -336,7 +336,7 @@ function titleRecords(mid, now) {
 
 function resultRecord(mid, W, H, now) {
   const y = (H * 1.745 + Math.min(W * 0.115, 46) * 0.85) / 2;
-  const size = Math.min(W * 0.05, 20, H * 0.026);
+  const size = Math.min(W * 0.05, 20, H * 0.0235);
   if (!made) stage.word('한 번도 안 무너지면 레코드가 돼요', mid, y, Math.min(W * 0.044, 17), SUN);
   else if (shelf.desk) zones.push({ ...badge(ctx, stage, '레코드 만들기', mid, y, size, CORAL, shelf.desk, now * 0.7), go: () => showRecord(true) });
   else zones.push({ ...badge(ctx, stage, '도감 보기', mid, y, size, '#774069', shelf.shelf, now * 0.7), go: () => showRecord(false) });
