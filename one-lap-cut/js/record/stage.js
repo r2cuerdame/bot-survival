@@ -622,44 +622,53 @@ export function createStage(canvas) {
     }
   }
 
-  function guide(k, next) {
+  function strokeGuide(color, width) {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = width + 2.5;
+    ctx.stroke();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  }
+
+  function guide(k) {
     const start = Math.max(0, k) + 0.55;
-    const end = Math.min(start + 1.65, next === undefined ? Infinity : next + OFF - 0.35);
+    const end = start + 1.65;
+    const [x, y] = lowSpot(end);
+    const [px, py] = lowSpot(end - 0.1);
+    if (Math.hypot(x - px, y - py) <= 0.1) return;
     ctx.save();
     ctx.lineJoin = ctx.lineCap = 'round';
-    const stroke = (color) => {
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 5 * v.u;
-      ctx.stroke();
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 2.5 * v.u;
-      ctx.stroke();
-    };
-    if (end > start) {
-      ctx.beginPath();
-      for (let i = 0; i <= 12; i++) {
-        const [x, y] = lowSpot(start + (end - start) * i / 12);
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      const [x, y] = lowSpot(end);
-      const [px, py] = lowSpot(end - 0.1);
-      if (Math.hypot(x - px, y - py) > 0.1) {
-        const a = Math.atan2(y - py, x - px);
-        const size = 7 * v.u;
-        ctx.moveTo(x - Math.cos(a - 0.65) * size, y - Math.sin(a - 0.65) * size);
-        ctx.lineTo(x, y);
-        ctx.lineTo(x - Math.cos(a + 0.65) * size, y - Math.sin(a + 0.65) * size);
-      }
-      stroke(PAPER);
+    ctx.beginPath();
+    for (let i = 0; i <= 12; i++) {
+      const [x, y] = lowSpot(start + (end - start) * i / 12);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
     }
-    if (next !== undefined) {
-      const [x, y, scale] = lowSpot(next + OFF);
-      const w = Math.max(8, 12 * v.u * scale);
-      ctx.beginPath();
-      ctx.ellipse(x, y, w, w * 0.47, 0, 0, TAU);
-      stroke(SUN);
-    }
+    const a = Math.atan2(y - py, x - px);
+    const size = 7 * v.u;
+    ctx.moveTo(x - Math.cos(a - 0.65) * size, y - Math.sin(a - 0.65) * size);
+    ctx.lineTo(x, y);
+    ctx.lineTo(x - Math.cos(a + 0.65) * size, y - Math.sin(a + 0.65) * size);
+    strokeGuide(PAPER, 2.5 * v.u);
+    ctx.restore();
+  }
+
+  function markThorn(k) {
+    const [x, base, scale] = lowSpot(k + OFF);
+    const y = base - 39 * v.u * scale - 9;
+    ctx.save();
+    ctx.lineJoin = ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.ellipse(x, y, 6.5, 6.5, 0, 0, TAU);
+    strokeGuide(SUN, 3);
+    ctx.beginPath();
+    ctx.moveTo(x, y - 23);
+    ctx.lineTo(x, y - 10);
+    ctx.moveTo(x - 5, y - 15);
+    ctx.lineTo(x, y - 10);
+    ctx.lineTo(x + 5, y - 15);
+    strokeGuide(PAPER, 2.5);
     ctx.restore();
   }
 
@@ -1153,12 +1162,14 @@ export function createStage(canvas) {
 
     sinks = sinks.filter((q) => now - q.t < 0.2);
     for (const q of sinks) thorn(q.slot + OFF, 1 - (now - q.t) / 0.25, 0, false, { on: 1, size: 0 }, (now - q.t) / 0.2);
+    let nextThorn;
     if ((G.phase === 'run' || G.phase === 'dead' || (G.take && G.phase === 'drop')) && !G.show) {
       const k = game.phaseAt(t);
       const still = G.phase === 'dead' ? game.phaseAt(G.deadAt) : k;
       const spikes = [...G.spikes.values()];
       const next = v.track && G.phase === 'run' ? spikes.find((sp) => sp.k + OFF >= k && sp.k - k <= 4) : null;
-      if (v.track && G.phase === 'run') guide(k, next?.k);
+      if (next) nextThorn = next.k;
+      else if (v.track && G.phase === 'run') guide(k);
       if (v.low) spikes.sort((a, b) => lowSpot(a.slot + OFF)[2] - lowSpot(b.slot + OFF)[2]);
       for (const sp of spikes) {
         const grow = back((t - sp.at - 0.04) / 0.22);
@@ -1203,6 +1214,7 @@ export function createStage(canvas) {
       rabbit(v.pos, v.hop, vel, v.pos, party || s.smile > now, spin);
       ctx.restore();
     }
+    if (nextThorn !== undefined) markThorn(nextThorn);
     ctx.restore();
     if (s.flash > 0) {
       ctx.fillStyle = PAPER;

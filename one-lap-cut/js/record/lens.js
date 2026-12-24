@@ -16,7 +16,8 @@ export function lowLens(W, H, slots, full = false) {
   const y0 = (TILT * Math.cos(ANGLE) * perspective(Math.cos(ANGLE))) / f0;
   const y = H * 0.6;
   const half = edgeX(EDGE_ANGLE);
-  const span = full ? (W / 2 - 16 * u) / half : (W * 0.77 - 14 * u) / (half - x0);
+  const margin = Math.min(W / 4, Math.max(24, 32 * u));
+  const span = full ? (W / 2 - margin) / half : (W * 0.77 - 14 * u) / (half - x0);
   const wide = Math.min(span, H * 0.42);
   const x = full ? W / 2 + wide * x0 : W * 0.23;
 

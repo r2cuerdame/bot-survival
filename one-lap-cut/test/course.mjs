@@ -137,6 +137,10 @@ if (process.argv[1]?.endsWith('course.mjs')) {
     const savedTaps = savedMap.thorns.map(({ k }) => Math.round(k * SLOT * 1000));
     assert.ok(openRecord({ ...raw, rules: 2, taps: savedTaps })?.proven);
     assert.deepEqual(openDraft({ ...raw, rules: 2 }), course);
+    const shortMap = layout(run.rounds, 3);
+    const shortTaps = shortMap.thorns.map(({ k }) => Math.round(k * SLOT * 1000));
+    assert.ok(openRecord({ ...raw, rules: 3, taps: shortTaps })?.proven);
+    assert.deepEqual(openDraft({ ...raw, rules: 3 }), course);
     assert.equal(map.parts.filter((p) => p.rest && !p.final).length, 0);
     assert.deepEqual(map.thorns.map(({ slot, round }) => [slot, round]), savedMap.thorns.map(({ slot, round }) => [slot, round]));
     const seamSong = createSong(map);
@@ -153,7 +157,11 @@ if (process.argv[1]?.endsWith('course.mjs')) {
       if (thorn.round === next.round) {
         assert.equal(next.k - thorn.k, sourceNext.k - source.k);
       } else {
-        assert.ok(next.k - thorn.k === 1 || next.k - thorn.k === 2);
+        const gap = next.k - thorn.k;
+        const oldGap = shortMap.thorns[i + 1].k - shortMap.thorns[i].k;
+        assert.ok(gap >= oldGap && gap % 2 === oldGap % 2);
+        const turn = map.point(next.k).turn - p.turn;
+        assert.ok(turn * map.parts[next.part].bars * BAR / gap <= 1.25 + 1e-8);
         for (let k = thorn.k; k <= next.k; k += 0.5) assert.equal(seamSong.where(k * SLOT).part, 'run');
         for (const k of [thorn.k, next.k]) {
           const before = map.point(k - 1e-6), after = map.point(k + 1e-6);

@@ -1,8 +1,9 @@
 import { AIR, BAR, DROP, GOAL, LEAD as REST, PERFECT, REACH, RINGS, SLOT, nextMood, ringFor, worth } from '../core.js';
 
-export const RULES = 3;
+export const RULES = 4;
 const LEGACY_RULES = 1;
 const GROWTH_RULES = 2;
+const SHORT_JOIN_RULES = 3;
 export const SPAN = RINGS[RINGS.length - 1] * BAR;
 export const LEAD = 8;
 export const SIGHT = SPAN - 3;
@@ -12,6 +13,7 @@ const MOST = 200;
 const STEP = SLOT * 1000;
 const WIDE = REACH * 1000;
 const FLY = AIR * 1000;
+const JOIN_SPEED_LIMIT = 1.25;
 const mod = (a, n) => ((a % n) + n) % n;
 const whole = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
 
@@ -65,7 +67,7 @@ export function layout(rounds, rules = Array.isArray(rounds[0]) ? LEGACY_RULES :
     terrain.set(bars, land);
     map.terrain = terrain;
     map.spot = (q) => q;
-    const track = rules === RULES ? joinWaves(map) : parts;
+    const track = rules >= SHORT_JOIN_RULES ? joinWaves(map, rules === RULES) : parts;
     map.turns = track.filter((p) => p.from !== p.bars);
     map.point = (q) => {
       const part = track.find((p) => q < p.k + p.len) ?? track.at(-1);
@@ -78,7 +80,7 @@ export function layout(rounds, rules = Array.isArray(rounds[0]) ? LEGACY_RULES :
   return map;
 }
 
-function joinWaves(map) {
+function joinWaves(map, paced) {
   const waves = map.parts.filter((part) => !part.rest);
   const finish = map.parts.at(-1);
   const parts = [];
@@ -92,12 +94,15 @@ function joinWaves(map) {
     const firstNote = wave.ks[0];
     const lastNote = wave.ks.at(-1);
     if (previousLast !== null) {
-      const gap = 2 - mod(firstNote - previousLast, 2);
-      first = previousLast + gap;
       const from = waves[round - 1].bars;
       const sourceTurn = wave.turn + firstNote / (wave.bars * BAR);
-      const forward = mod(sourceTurn - previousTurn, 1);
+      const delta = sourceTurn - previousTurn;
+      const forward = paced ? mod(Math.round(delta * SPAN), SPAN) / SPAN : mod(delta, 1);
       const slope = forward || (from === wave.bars ? 1 : 0);
+      const baseGap = 2 - mod(firstNote - previousLast, 2);
+      const minGap = slope * wave.bars * BAR / JOIN_SPEED_LIMIT;
+      const gap = paced ? baseGap + 2 * Math.max(0, Math.ceil((minGap - baseGap) / 2)) : baseGap;
+      first = previousLast + gap;
       track.push({ k: previousLast, len: gap, from, bars: wave.bars, turn: previousTurn, slope });
       turnShift = previousTurn + slope - sourceTurn;
     }
@@ -105,7 +110,8 @@ function joinWaves(map) {
     const start = round === 0 ? 0 : first;
     const last = origin + lastNote;
     const final = round === waves.length - 1;
-    const startOfMusic = round === 0 ? 0 : previousLast + 0.5;
+    const startOfMusic = round === 0 ? 0 : paced ? first - 0.5 : previousLast + 0.5;
+    if (paced && round > 0) parts.at(-1).len = startOfMusic - parts.at(-1).k;
     const endOfMusic = final ? origin + wave.len : last + 0.5;
     const startOfTrack = start - origin;
     const endOfTrack = final ? origin + wave.len : last;
@@ -275,7 +281,7 @@ const freeze = (x) => {
 };
 
 export function openCourse(raw) {
-  if (!raw || ![LEGACY_RULES, GROWTH_RULES, RULES].includes(raw.rules) || !sound(raw.rounds, raw.rules)) return null;
+  if (!raw || ![LEGACY_RULES, GROWTH_RULES, SHORT_JOIN_RULES, RULES].includes(raw.rules) || !sound(raw.rounds, raw.rules)) return null;
   const map = layout(raw.rounds, raw.rules);
   const rounds = raw.rules === LEGACY_RULES ? raw.rounds.map((r) => [...r]) : raw.rounds.map(({ ks }) => ({ ks: [...ks] }));
   return freeze({ rules: raw.rules, rounds, rings: grooves(map), proven: false, notes: map.thorns.length, length: map.end * SLOT });
@@ -288,7 +294,7 @@ export function openRecord(raw) {
 }
 
 export function openDraft(raw) {
-  return openCourse(raw?.rules === GROWTH_RULES ? { ...raw, rules: RULES } : raw);
+  return openCourse([GROWTH_RULES, SHORT_JOIN_RULES].includes(raw?.rules) ? { ...raw, rules: RULES } : raw);
 }
 
 export function createSong(map) {
