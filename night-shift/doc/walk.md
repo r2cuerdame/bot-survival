@@ -1,6 +1,6 @@
 # 걸어서 이동하는 후보판
 
-주소: https://night-shift-walk-preview.purpleshiphub.workers.dev (비교 대상 = 일반판 https://night-shift-play.purpleshiphub.workers.dev `72c8ea0`)
+주소: https://night-shift-walk-next-preview.purpleshiphub.workers.dev = `1df24ec` (앞 판 `762da1b` = night-shift-walk-preview, 비교 대상 = 일반판 https://night-shift-play.purpleshiphub.workers.dev `72c8ea0`)
 
 의종 12/24 19:35 플레이 피드백: 동물이 순간이동하고 그때마다 화면이 지직거려 자리 변화가 너무 쉽게 들킨다.
 
@@ -26,6 +26,24 @@
 확인 안 함: 실제 iPhone, 사람의 체감, 사람 귀.
 
 - `node test/sim-slow.mjs 5000 ordinary,exits`: `exits`는 나가는 방(환풍구·문·세탁실)만 도는 보통 봇
+
+## 너구리가 변장을 바꿀 때 번쩍이던 꼬리 (12/24 21:2x, 게임 코드 `1df24ec`, claude2 패치)
+너구리와 변장 물건은 0.6초 변장의 한가운데서 납작해진 채 서로 바뀐다. 너비는 그대로라, 복도의 밝은 바닥에 줄무늬 꼬리가 한 프레임 만에 나타나거나 사라졌다. 이제 그 순간 너비도 15%로 좁아진다. 그림만 바뀌고 규칙·시간·조명은 그대로다.
+
+바뀌는 한 프레임에 달라지는 화면 넓이. 숨는 자리마다 세 곳, 변장하고 푸는 양쪽, 모두 90가지(300×225 화면, 시계를 멈추고 잼):
+
+| | `a06eea7` | `1df24ec` |
+|---|---|---|
+| 가장 큰 것 | 4.06% | 0.20% |
+| 0.1% 넘는 것 | 82가지 | 28가지 |
+| 변장 중 다른 프레임에서 가장 큰 것 | 3.67% | 2.92% |
+
+claude2가 실제 근무 48판에서 따로 잰 값은 최대 1.80% → 0.11%.
+
+실주소(버전 `3fc2ee5c`, 46개 파일 = 커밋)
+- 변장 측정을 다시 하면 최대 0.21%
+- Chrome 터치 완주 390×844·320×568(근무 1 실패 → 다시 근무 → 근무 1·2·3 → 새로고침 → 근무 1 다시): 통과, 오류 0, 최장 프레임 11.8 / 17.1 ms
+- PC용 WebKit 390×664·320×568: 통과, 오류 0. 이번에는 50 ms를 넘은 프레임이 많았다(최장 447 / 374 ms). 너구리가 없는 근무 1에서도 많았고, 다른 검사가 같이 돌고 있었다. 앞 판과 새 판을 WebKit에 동시에 띄우고 변장을 45초 동안 38번 되풀이하면 둘이 같다(중앙값 30 ms, 99% 46 ms, 최장 50 / 51 ms). 완주 때 느려진 원인은 확정하지 못했다
 
 ## 방 양끝에 남던 작은 튐 (12/24 20:5x, 게임 코드 `a06eea7`, claude2 패치)
 주소: https://night-shift-walk-next-preview.purpleshiphub.workers.dev
