@@ -20,19 +20,14 @@ import { makeMenu } from './menu.js';
 import { say } from './lang.js';
 import { dress, mudBoot, LINES, PLEA_FROM, MUD_FROM } from './clues.js';
 
-const query = new URLSearchParams(location.search);
-const QA = query.get('qa') === '1';
-const SEED = query.get('seed');
-const STAGE = QA && query.get('stage') ? (query.get('stage') === 'all' ? 'all' : Number(query.get('stage'))) : null;
 const $ = (id) => document.getElementById(id);
 const box = $('frame');
 const canvas = $('stage');
-const ui = Object.fromEntries(['here', 'wide', 'tip', 'pow', 'say', 'card', 'again', 'title', 'qa', 'shade', 'last', 'lead', 'go', 'blink', 'aim', 'safe', 'leave', 'night'].map((k) => [k, $(k)]));
+const ui = Object.fromEntries(['here', 'wide', 'tip', 'pow', 'say', 'card', 'again', 'title', 'shade', 'last', 'lead', 'go', 'blink', 'aim', 'safe', 'leave', 'night'].map((k) => [k, $(k)]));
 const sound = createSound();
 const KEY = 'nightShiftSlow.save';
 const NIGHT = 3;
 const save = {};
-let trial = false;
 function recall() {
   Object.keys(save).forEach((k) => delete save[k]);
   Object.assign(save, { caught: 0, kicks: 0, tries: 0, clears: 0, day: 1, told: {}, miss: { day: 0, n: 0, last: '' } });
@@ -41,9 +36,8 @@ function recall() {
   if (!Number.isInteger(save.best)) save.best = Math.max(save.done ? 3 : 0, (Math.floor(save.day) || 1) - 1);
   save.best = clamp(save.best, 0, LAST_DAY);
   save.day = Math.min(LAST_DAY, save.best + 1);
-  trial = false;
 }
-const store = () => { if (trial) return; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { return; } };
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { return; } };
 
 const KIND = { rabbit: '토끼', raccoon: '너구리', giraffe: '기린', leopard: '표범', chameleon: '카멜레온' };
 const WHO = { rabbit: '토끼가', raccoon: '너구리가', giraffe: '기린이', leopard: '표범이', chameleon: '카멜레온이', sheep: '양이' };
@@ -158,7 +152,6 @@ let litAt = [];
 let hush = 0;
 let pace = 0;
 let cues = 0;
-let turnOf = 0;
 let rung = -1;
 let mouse = null;
 let aimed = '';
@@ -190,26 +183,25 @@ function layout() {
 const show = (el, on, text) => { el.hidden = !on; if (!on || text === undefined) return; const html = say(text); if (el.dataset.v !== html) { el.dataset.v = html; el.innerHTML = html; } };
 
 const datePad = () => office.date(night, Math.min(LAST_DAY, night + 1));
-function fresh(n, stage = STAGE) {
+function fresh(n, stage = null) {
   night = n; level = stage;
   const rules = n >= LAST ? { length: 13 } : {}, kind = n < LAST && stage === null ? nightFor(n) : teamFor(n >= LAST ? 0 : stage);
   hint = ''; office.refill(); office.map.drop(true); office.mood(level === null ? n : 0); datePad();
-  shift = createShift({ seed: SEED ? Number(SEED) + save.tries : (Math.random() * 1e9) | 0, shift: n, rules, cover: arrange(screensFor(n, stage !== null).length).cover, ...kind });
+  shift = createShift({ seed: (Math.random() * 1e9) | 0, shift: n, rules, cover: arrange(screensFor(n, stage !== null).length).cover, ...kind });
   chairGoal = shift.side;
   impact = null; foley = {}; zoomK = 0; zoomOn = null; side = 0; lift = 0; gaze = {}; lever = 0; litAt = []; knockAt = knockEnd = -9; turn = 0; raise = 0; ending = null; wrongWhy = ''; added = null;
   layout();
 }
 
 function home(n) {
-  if (trial) recall();
   dawn.stop(); coming = null; sound.stop();
-  fresh(n ?? (STAGE === null ? save.day : NIGHT)); mode = 'title'; since = 0;
+  fresh(n ?? save.day); mode = 'title'; since = 0;
   letter(); menu.paint();
 }
 function letter() {
   $('name').textContent = document.title = say('야간 근무'); ui.lead.textContent = say('한 마리도 내보내지 말 것'); ui.last.textContent = say('내일도 출근하세요');
   ui.here.textContent = say('다른 화면은 여기를 눌러서 보세요'); ui.wide.textContent = say('전체보기'); ui.pow.textContent = say('뻥!');
-  ui.go.textContent = say(STAGE === null ? `근무 ${night} 시작` : '근무 시작');
+  ui.go.textContent = say(`근무 ${night} 시작`);
 }
 function retune() {
   named.forEach((t) => t.dispose()); named.clear(); tenth?.dispose(); tenth = tag('감시실', 9);
@@ -584,7 +576,6 @@ function hud() {
   office.wallClock.visible = mode !== 'ending'; if (mode === 'dawn') dawn.face(); else office.tell(running ? `0${h}:00` : '');
   if (mode !== 'dawn') office.clockGlow((mode === 'play' && (shift.chance || shift.cams.some((c) => c.dark > 0)) && clock % 0.5 < 0.25 ? 0.42 : 1) * (1 - 0.55 * hush));
   show(ui.title, mode === 'title');
-  show(ui.qa, QA && mode === 'title');
   let tip = '';
   if (mode === 'play') {
     const j = shift.job;
@@ -697,8 +688,6 @@ function press(p) {
 box.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   if (!e.isPrimary || e.button) return;
-  const chip = e.target.closest?.('#qa span');
-  if (chip) { trial = true; sound.touch(); if (chip.dataset.n === 'end') { fresh(LAST); prepare(LAST); ending = {}; fall(); } else { const day = /^n(\d)$/.exec(chip.dataset.n)?.[1]; if (day) fresh(+day, null); else fresh(NIGHT, STAGE ?? { leopard: 1, chameleon: 2, chance: 'all' }[chip.dataset.n] ?? 0); chairGoal = chair < 0 ? -1 : 1; play(); if (['raccoon', 'leopard', 'chameleon'].includes(chip.dataset.n)) { shift.jobs = []; shift.chore = 1e9; const e = shift.plan.find((x) => x.kind === 'real' && x.route.length > 1); Object.assign(e, { who: chip.dataset.n, at: 0.5 }); shift.plan = [e, ...shift.plan.filter((x) => x !== e && x.at > 30)]; } else if (chip.dataset.n === 'chance') { shift.jobs = []; shift.chore = 1e9; setTimeout(() => { if (mode === 'play') { shift.flee(['raccoon', 'rabbit', 'giraffe', 'leopard', 'chameleon'][turnOf++ % 5]); shift.take().forEach(handle); } }, 700); } else if (chip.dataset.n === 'six') { shift.plan = []; shift.jobs = []; shift.noise = shift.chore = 1e9; shift.time = shift.R.length - 3; } else if (!day && chip.dataset.n !== 'go') { shift.jobs = [{ kind: chip.dataset.n, at: 2 }]; } } return; }
   const b = box.getBoundingClientRect();
   press({ x: (e.clientX - b.left) / b.width * W, y: (e.clientY - b.top) / b.height * L.H });
 });
@@ -812,12 +801,10 @@ function warm() {
   warmed = true;
 }
 
-if (QA) ui.qa.innerHTML = [['n1', '근무1'], ['n2', '근무2'], ['n3', '근무3'], ['go', '바로'], ['screen', '고장'], ['power', '정전'], ['phone', '전화'], ['raccoon', '너구리'], ['leopard', '표범'], ['chameleon', '카멜레온'], ['chance', '기회'], ['six', '06시'], ['end', '엔딩']].map(([n, t]) => `<span data-n="${n}">${t}</span>`).join('');
 const MAP_WAIT = 4000;
 Promise.allSettled([document.fonts.load('20px Jua', '야간'), Promise.race([office.map.print(), new Promise((go) => setTimeout(go, MAP_WAIT))])]).then(() => {
   tenth = tag('감시실', 9); home();
   chair = chairGoal;
   warm();
   requestAnimationFrame(frame);
-  window.__nightShiftProbe?.({ sets, sound, renderer, office, chase, layout: () => L, state: () => ({ mode, night, shift, ending, since, impact, call, zoomK, chair, warmed, side, lift, turn, dawn: dawn.t, trial, save }) });
 });
