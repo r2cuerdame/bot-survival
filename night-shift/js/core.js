@@ -107,7 +107,7 @@ const STEPS = {
 };
 export const LAST_STEP = 4;
 export const ROAM = { linked: LINKS, choose: CHOOSE, marks: MARKS, reals: [6, 6], dwellFrom: 1.8, dwellTo: 1.5, open: 2.6 };
-export const BLIND = { ...ROAM, hidden: { rest: [0, 0], wool: 14, balk: 1.6, cap: 7 }, ways: [[2], [1, 3], [1, 5], [4, 3], [1, 4, 3], [4, 1, 3], [4, 1, 5]] };
+export const BLIND = { ...ROAM, reals: [7, 7], lastReal: 60, open: 1.2, walkOut: 2, hidden: { rest: [0, 0], wool: 14, balk: 1.6, cap: 7, last: 0.1, mid: 1.2, sound: false }, ways: [[2], [1, 3], [1, 5], [4, 3], [1, 4, 3], [4, 1, 3], [4, 1, 5]] };
 export const senseFor = (night = 4, extra = {}) => { const { ease, ...rest } = STEPS[night]; return { shift: TRIAL, twice: false, star: null, kinds: [], places: WATCH[night], ...rest, ease: { jobs: [], ...ease, senses: { ...ease.senses, ...extra } } }; };
 const HIDE = { raccoon: spotAt, leopard: seatAt, chameleon: blendAt };
 
@@ -240,7 +240,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
       const g = a.road[0]; g.done = g.done || 0;
       const go = Math.min(far, g.m - g.done); g.done += go; far -= go;
       const u = g.done / g.m;
-      if (g.hop) { a.at = -1; a.move = null; if (g.done >= g.m - 1e-9) { a.space = g.hop; a.at = CAMS.indexOf(g.hop); a.p = g.p; if (a.at > 0) { mask(a); emit('pass', { who: a.who, cam: a.at }); } } }
+      if (g.hop) { a.at = -1; a.move = null; if (g.done >= g.m - 1e-9) { a.space = g.hop; a.at = CAMS.indexOf(g.hop); a.p = g.p; if (R.hidden && a.at < 0) thud(a.space); if (a.at > 0) { mask(a); emit('pass', { who: a.who, cam: a.at }); } } }
       else { a.p = mix(g.from, g.to, u); a.move = { from: g.from, to: g.to, t: u, dur: 1, jump: false }; }
       if (g.done < g.m - 1e-9) return;
       a.road.shift(); a.move = null;
@@ -264,10 +264,11 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
       if (a.kind === 'real') { cam = pickWay(nexts(done).filter((c) => joined(a.space, CAMS[c]))); a.route = routes.find((x) => x[done.length] === cam && done.every((c, i) => x[i] === c)); }
       a.aim = CAMS[cam]; a.part = 'cross'; const m = metres(a.space, a.p, doorAt(a.space, a.aim)) / pacing(a);
       a.span = { from: a.p, to: doorAt(a.space, a.aim), dur: m }; set(a, 'gap', m + mix(...R.hidden.rest, feet()));
-      emit('hide', { who: a.who, space: a.space, from: a.from });
+      thud(a.space);
     } else if (a.part === 'cross') { a.p = a.span.to; a.part = ''; set(a, 'gap', hop(a.space, a.aim) / pacing(a)); }
   }
 
+  function thud(space) { if (!R.hidden.sound) return; S.thud = { space, t: S.wall }; emit('thud', { space }); }
   function balk(a) {
     if ((a.balked += 0.4) < R.hidden.balk) return;
     const done = a.route.slice(0, a.leg), cam = a.route[a.leg], other = a.kind === 'real' && S.wall - a.inside < R.hidden.cap ? nexts(done).filter((c) => c !== cam && joined(a.space, CAMS[c]) && !S.crew.some((b) => b !== a && b.at === c)) : [];
@@ -328,7 +329,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
       const next = a.kind === 'real' ? a.route[a.leg + 1] : (() => { const more = nexts([to]); return more.length ? more[Math.floor(feet() * more.length)] : undefined; })();
       a.aim = next === undefined ? null : CAMS[next]; a.came = R.hidden ? a.space : CAMS[a.from]; a.space = CAMS[to];
       if (R.hidden) { a.path.push(a.space); if (a.aim) a.aim = doorTo(a.space, next, a.came); }
-      a.stops = pathIn(a.space, a.came, a.aim, here.stops.map(([p]) => p)).map((p) => ({ p, hold: dwell() }));
+      a.stops = pathIn(a.space, a.came, a.aim, here.stops.map(([p]) => p)).map((p) => ({ p, hold: dwell() * (R.hidden ? (a.last ? R.hidden.last : R.hidden.mid) : 1) }));
     } else a.stops = here.stops.map(([p]) => ({ p, hold: dwell() }));
     if (a.last) a.stops.push({ p: here.open, hold: R.open });
     Object.assign(a, { p: a.stops[0].p, stage: 0, move: null, leaving: false, stare: 0, seen: 0, held: 0, halt: 0, mercy: R.mercy, wait: 0, pauses: 0, blinded: false, flip: null, here: 0, chore: {} });

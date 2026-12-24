@@ -6,10 +6,10 @@ import { fileURLToPath } from 'node:url';
 
 const DT = 1 / 60, N = Number(process.argv[2] || 1000), only = process.argv[3], NIGHT = Number(process.env.NIGHT || 4), PART = process.env.PART?.split('/').map(Number);
 const RULE = { ...(process.env.BLIND ? BLIND : process.env.ROAM ? ROAM : {}), ...JSON.parse(process.env.RULE || '{}') }, EXTRA = JSON.parse(process.env.EXTRA || '{}');
-const G = { lit: 0.55, dusk: 0.35, ear: 0.5, peek: 0.15, check: 0.05, lump: 0.8, guess: 0.6, react: 1, stay: 3, slip: 0.35, duped: 0.5, scan: 0.95, prod: 0.95, lamp: 0.88, trail: 0.6, close: 0.9, mark: 0.8, trust: 0.9, ...JSON.parse(process.env.GUESS || '{}') };
-// 플레이어가 종이 지도로 아는 것: 사각지대마다 이어진 카메라 방과 [가장 빠른 도착, 가장 늦은 도착] 초 (들어간 방 기준, 토끼~너구리 속도)
-const NEAR = { aisle: { 0: { 1: [3.5, 6.5], 4: [2.5, 5] }, 1: { 4: [2.5, 5] }, 4: { 1: [2.5, 5] } }, store: { 1: { 3: [2.5, 5], 4: [2, 4] }, 4: { 3: [3, 6], 1: [2, 4] } }, rear: { 1: { 3: [2.5, 5], 5: [3, 6] } } };
-const lead = (to, from, t, wide = 9) => (typeof to === 'number' ? { cams: [to], from: t + 1.5, to: t + wide } : { cams: Object.entries(NEAR[to]?.[from] || {}).sort((a, b) => a[1][0] - b[1][0]).map((x) => +x[0]), from: t + 1.5, to: t + 12 });
+const G = { lit: 0.55, dusk: 0.35, ear: 0.5, peek: 0.15, check: 0.05, lump: 0.8, guess: 0.6, react: 1, stay: 3, slip: 0.35, duped: 0.5, scan: 0.95, prod: 0.95, lamp: 0.88, trail: 0.6, close: 0.9, mark: 0.8, trust: 0.9, early: 1, ...JSON.parse(process.env.GUESS || '{}') };
+// 플레이어가 종이 지도로 아는 것: 들어간 사각지대와 들어간 방마다 나올 수 있는 카메라 방과 걷는 거리(m). 동물을 알아봤으면 빠르기도 안다
+const NEAR = { aisle: { 0: { 4: 6.7, 1: 10.5 }, 1: { 4: 6 }, 4: { 1: 7 } }, store: { 1: { 4: 4.5, 3: 6.4 }, 4: { 1: 4.5, 3: 7.9 } }, rear: { 1: { 3: 6.1, 5: 8 } } }, WALK = { rabbit: 2.4, raccoon: 1.6 };
+const lead = (to, from, t, who) => { if (typeof to === 'number') return { cams: [to], from: t + 1.5, to: t + 9 }; const list = Object.entries(NEAR[to]?.[from] || {}).sort((a, b) => a[1] - b[1]); return { cams: list.map((x) => +x[0]), from: t + (list[0]?.[1] || 0) / WALK[who] * G.early, to: t + 14 }; };
 const live = (S, k) => S.prodable(k) && (S.props?.[k] ?? 'up') === 'up', knocks = (cam, o) => (o.save ? [...KNOCKS[CAMS[cam]] || []].reverse() : KNOCKS[CAMS[cam]] || []);
 const out = (a) => a.at > 0 && ['cross', 'back', 'mop', 'walk'].includes(a.state);
 const bell = (r) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
@@ -17,7 +17,7 @@ const catcher = (r) => { let of = null, at = 0; return (S) => { const c = S.chan
 
 const person = (o) => (r) => {
   const grab = catcher(r), skip = new Map();
-  let shift = 0, target = -1, heard = null, sweep = 4 + r() * 3, z = null, tool = '', knocked = -99, felled = false, tip = null; const told = new Set(), going = new Map(), gone = new Set();
+  let shift = 0, target = -1, heard = null, sweep = 4 + r() * 3, z = null, tool = '', knocked = -99, felled = false, tip = null; const told = new Set(), going = new Map(), gone = new Set(); let thud = null;
   const pick = (S, t) => {
     const cam = S.screens[S.view].place, able = { prop: S.R.senses.prop && knocks(cam, o).some((k) => live(S, k)), lamp: S.lampable() && S.power > 45, ear: S.scanable() };
     if (o.tool !== 'mix') return able[o.tool] ? o.tool : '';
@@ -37,9 +37,10 @@ const person = (o) => (r) => {
       const on = a.exit === 'on' && a.state === 'cross', here = on && S.view !== null && S.screens[S.view].place === a.at && S.zoomLeft <= 0;
       if (!on) { going.delete(a.who); continue; }
       if (going.get(a.who) === 2 || (going.get(a.who) === 1 && !here) || (S.view !== null && !here)) continue;
-      going.set(a.who, here ? 2 : 1); if (r() < (here ? G.close : G.trail) * (S.gloomy(a.at) && !S.lamp ? G.dusk : 1)) tip = lead(S.R.hidden ? a.aim : a.route[a.leg + 1], a.at, t);
+      going.set(a.who, here ? 2 : 1); if (r() < (here ? G.close : G.trail) * (S.gloomy(a.at) && !S.lamp ? G.dusk : 1)) tip = lead(S.R.hidden ? a.aim : a.route[a.leg + 1], a.at, t, a.who);
     }
-    if (o.start) for (const a of S.crew) { const off = a.state === 'gap' && a.from === 0 && a.leg === 0 && a.who !== 'sheep'; if (!off) { gone.delete(a.who); continue; } if (gone.has(a.who)) continue; gone.add(a.who); if (S.view === null && !tip && r() < G.trail) tip = S.R.hidden ? (a.aim === 'vent' ? lead(2, 0, t) : { cams: [4, 1], from: t + 2.5, to: t + 12 }) : a.route[0] === 2 ? lead(2, 0, t) : { cams: [1, 4], from: t + 2, to: t + 9 }; }
+    if (o.start) for (const a of S.crew) { const off = a.state === 'gap' && a.from === 0 && a.leg === 0 && a.who !== 'sheep'; if (!off) { gone.delete(a.who); continue; } if (gone.has(a.who)) continue; gone.add(a.who); if (S.view === null && !tip && r() < G.trail) tip = S.R.hidden ? (a.aim === 'vent' ? lead(2, 0, t) : lead('aisle', 0, t, a.who)) : a.route[0] === 2 ? lead(2, 0, t) : { cams: [1, 4], from: t + 2, to: t + 9 }; }
+    if (o.listen && S.thud && S.thud !== thud) { thud = S.thud; if (!tip && r() < G.ear) tip = { cams: { aisle: [4, 1], store: [3, 4, 1], rear: [3, 5] }[thud.space].slice(), from: t + 2, to: t + 12 }; }
     if (tip && !tip.cams.length) tip = null;
     if (tip && t > tip.to) tip = null;
     if (S.view === null) {
@@ -63,7 +64,7 @@ const person = (o) => (r) => {
     const cam = S.screens[S.view].place, here = S.on(cam).filter((x) => out(x) && !(x.task && (z?.knows ?? true))), a = here.find((x) => x.state === 'cross') || here[0], dusk = S.gloomy(cam);
     if (!z) z = { t, lump: r() < G.lump, spot: r() < 1 - G.duped * 0.5, knows: r() < G.scan, step: '', until: t + G.stay * (0.8 + r() * 0.4), at: null, kick: null, tries: 0, tip: !!tip && tip.cams.includes(cam) };
     if (z.tip && tip) { tip.cams = tip.cams.filter((c) => c !== cam); if (!tip.cams.length) tip = null; }
-    if (o.read && cam === 1) for (const [who, m] of Object.entries(S.marks[1] || {})) if (m && !told.has(who + m.t)) { told.add(who + m.t); if (S.time - m.t < 8 && !(S.props?.boxes === 'down' && (m.to === 3 || m.to === 'store') && who === 'rabbit') && r() < G.mark) { tip = { ...lead(m.to, 1, t), from: t }; if (!tip.cams.length) tip = null; z.until = Math.min(z.until, t + 0.8); } }
+    if (o.read) for (const [who, m] of Object.entries(S.marks[cam] || {})) if (m && !told.has(who + m.t)) { told.add(who + m.t); if (S.time - m.t < 8 && !(cam === 1 && S.props?.boxes === 'down' && (m.to === 3 || m.to === 'store') && who === 'rabbit') && r() < G.mark) { tip = { ...lead(m.to, cam, t, who), from: t }; if (!tip.cams.length) tip = null; z.until = Math.min(z.until, t + 0.8); } }
     const leave = (k = 5) => { if (S.lamp) S.shine(false); skip.set(cam, t + k); S.back(); };
     if (S.scanning()) return;
     if (z.step === 'ear') { if (!S.scan?.done) return; const who = S.scan.hear[0]?.who, right = r() < G.scan; z.step = 'done'; z.kick = right ? !!who && who !== 'sheep' : r() < 0.5; z.at = t + 0.4 * (0.7 + r() * 0.6); if (!z.kick) z.at = t; }
@@ -84,12 +85,12 @@ const person = (o) => (r) => {
     if (t > z.until) leave(1.5);
   };
 };
-const DETECT = ['follow', 'read', 'detect', 'mixDetect', 'infer', 'start', 'exitsInfer', 'only3', 'only5', 'only1', 'exits', 'exitsDetect', 'lure'];
+const DETECT = ['follow', 'read', 'detect', 'mixDetect', 'infer', 'inferListen', 'listen', 'start', 'exitsInfer', 'only3', 'only5', 'only1', 'exits', 'exitsDetect', 'lure'];
 const blind = (act) => (r) => { const grab = catcher(r); return (S, t) => { if (S.chance) grab(S); else if (S.job) { if (S.job.step === 'off') S.act(); else S.grip?.(true); } else act(S, t, r); }; };
 const BOTS = {
   none: person({}), kickLump: person({ guess: 1 }), kickAll: person({ tool: 'kick' }),
   ear: person({ tool: 'ear', sweep: 8 }), prop: person({ tool: 'prop' }), lamp: person({ tool: 'lamp' }), mix: person({ tool: 'mix', sweep: 8 }),
-  follow: person({ follow: true }), read: person({ read: true }), detect: person({ follow: true, read: true }), start: person({ start: true }), infer: person({ follow: true, read: true, start: true }), exitsInfer: person({ rooms: [2, 3, 5], follow: true, read: true, start: true }), mixDetect: person({ tool: 'mix', sweep: 8, follow: true, read: true }), only3: person({ rooms: [3] }), only5: person({ rooms: [5] }), only1: person({ rooms: [1] }), exits: person({ rooms: [2, 3, 5] }), exitsDetect: person({ rooms: [2, 3, 5], follow: true, read: true }), lure: person({ rooms: [2, 4, 1, 1, 1, 1] }),
+  follow: person({ follow: true }), read: person({ read: true }), detect: person({ follow: true, read: true }), start: person({ start: true }), listen: person({ listen: true }), infer: person({ follow: true, read: true, start: true }), inferListen: person({ follow: true, read: true, start: true, listen: true }), exitsInfer: person({ rooms: [2, 3, 5], follow: true, read: true, start: true }), mixDetect: person({ tool: 'mix', sweep: 8, follow: true, read: true }), only3: person({ rooms: [3] }), only5: person({ rooms: [5] }), only1: person({ rooms: [1] }), exits: person({ rooms: [2, 3, 5] }), exitsDetect: person({ rooms: [2, 3, 5], follow: true, read: true }), lure: person({ rooms: [2, 4, 1, 1, 1, 1] }),
   propSave: person({ tool: 'prop', save: true }), mixSave: person({ tool: 'mix', sweep: 8, save: true }), propTopple: person({ tool: 'prop', topple: true }), mixTopple: person({ tool: 'mix', sweep: 8, topple: true }), noneTopple: person({ topple: true }), mixTopple8: person({ tool: 'mix', sweep: 8, topple: true, when: 8 }), mixTopple16: person({ tool: 'mix', sweep: 8, topple: true, when: 16 }), propTopple12: person({ tool: 'prop', topple: true, when: 12 }),
   mash: (() => { let i = 0; return blind((S) => { if (S.view === null) { if (S.still()) S.look(1 + i++ % 5); } else if (S.kick()) S.back(); }); })(),
   prodMash: (() => { let i = 0; return blind((S) => { if (S.view === null) { if (S.still()) S.look([1, 5][i++ % 2]); } else { const cam = S.screens[S.view].place; if (S.nudge?.t > 0.4 && Object.values(S.nudge.acts).includes('out')) S.kick(); else for (const k of KNOCKS[CAMS[cam]] || []) S.prod(k); if (S.stayed > 3) S.back(); } }); })(),
