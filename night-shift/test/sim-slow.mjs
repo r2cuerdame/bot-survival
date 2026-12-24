@@ -16,7 +16,11 @@ const free = (S) => S.still() && !S.away();
 const face = (S, i) => (S.hides(i) ? S.sit() : S.look(i));
 const some = (S, p, r) => { const e = S.eyes[p].filter((i) => !S.hides(i)); return e.length ? e[Math.floor(r() * e.length)] : S.eyes[p][0]; };
 const first = (p) => SCREENS.findIndex((s) => s.place === p);
-const out = (a) => a.at > 0 && ['cross', 'back', 'mop'].includes(a.state);
+const out = (a) => a.at > 0 && ['cross', 'back', 'mop'].includes(a.state) && S_IN(a);
+let S_IN = () => true;
+const CUE = process.env.CUE || 'side', MOTION = Number(process.env.MOTION || 1), WALKS = RULE.walk !== null;
+const panAt = (i) => (L.mon[i].x + L.mon[i].w / 2 - 195) / 190, beside = (p) => [...new Set(SCREENS.map((s, i) => (s.place && Math.abs(panAt(i) - panAt(first(p))) < 0.2 ? s.place : 0)).filter(Boolean))];
+const strolling = (a) => WALKS && a.state === 'cross' && (!!a.move || a.leaving);
 
 const SKILL = Number(process.env.SKILL || 0.6), GRIP = 0.45;
 const bell = (r) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
@@ -63,6 +67,7 @@ const person = (o) => (r) => {
       if (t < shift) return;
       if (target >= 0) { const i = target; target = -1; S.look(i); return; }
       const stir = S.cams.map((c, i) => (i && c.blip > 0 ? i : 0)).filter(Boolean);
+      if (WALKS && S.cue && t - S.cue.t < S.R.blip && S.cue.cam) { const set = CUE === 'cam' ? [S.cue.cam] : beside(S.cue.cam); if (S.cue.pick === undefined) S.cue.pick = set[Math.floor(r() * set.length)]; stir.push(S.cue.pick, S.cue.pick, S.cue.pick); }
       if (stir.length) heard = [stir[Math.floor(r() * stir.length)], t];
       const door = S.crew.find((a) => a.state === 'cross' && a.last && a.stage === a.stops.length - 1);
       if (door && r() < o.ear) heard = [door.at, t];
@@ -73,7 +78,7 @@ const person = (o) => (r) => {
       if ((skip.get(place) || 0) > t || S.cams[place].dark > 0) return;
       if (S.hides(eye) && o.seat !== 'direct') { if (o.seat !== 'still' && r() < (fresh && heard[0] === place ? o.ear : o.move)) S.sit(); return; }
       const there = S.crew.find((a) => a.at === place && out(a)), clear = there ? (!S.shown(there) ? 0 : there.guise ? 1 - o.duped : 1 - S.veil(there, S.screens[eye].eye) * o.fooled) : 0;
-      if (there ? r() < o.catch * clear * (S.broken(eye) ? 0.4 : 1) : r() < o.check * (fresh && heard[0] === place ? 3 : 1)) { target = eye; shift += o.react * (0.7 + r() * 0.6); }
+      if (there ? r() < o.catch * clear * (S.broken(eye) ? 0.4 : 1) * (strolling(there) ? MOTION : 1) : r() < o.check * (fresh && heard[0] === place ? 3 : 1)) { target = eye; shift += o.react * (0.7 + r() * 0.6); }
       return;
     }
     if (S.lock > 0 || S.zoomLeft > 0) return;
@@ -120,6 +125,7 @@ if (PART) for (const name of names) {
   const lost = [], wall = [];
   for (let n = PART[0]; n < N; n += PART[1]) {
     const S = createShift({ seed: n * 7919 + 13, shift: SHIFT, cover: L.cover, ...CREW, rules: { ...RULE, chance: RULE.chance === null ? null : { ...RULES.chance, ...RULE.chance } } });
+    S_IN = S.inFrame;
     const act = make(random(n + 99)), legs = new Map(), told = [];
     let t = 0, asked = 0, chances = 0, came = -99;
     const real = S.script.filter((e) => e.kind === 'real').length;
@@ -139,6 +145,7 @@ if (PART) for (const name of names) {
       S.update(DT); t += DT;
       if (froze && S.chance && (froze[0] !== S.time || froze[1] !== S.crew.filter((a) => a !== S.chance.a).map((a) => a.p + a.t + a.state).join())) all.moved++;
       for (const e of S.take()) {
+        if (['enter', 'move', 'noise'].includes(e.type) && e.who !== 'sheep') S.cue = { cam: e.cam, t };
         if (e.type === 'job' && S.crew.some((a) => a.state === 'cross' && a.last)) all.stuck++;
         if (e.type === 'loose') { loose++; if (++chances > 1) all.twice++; escaped(S.chance.a); }
         if (e.type === 'caught') caught++;
@@ -154,7 +161,7 @@ if (PART) for (const name of names) {
         const g = legs.get(a.who), [worn, p, place, down] = coat[k];
         if (['raccoon', 'leopard', 'chameleon'].includes(a.who) && place > 0) {
           const hidden = S.cams[place].crackle > 0.02 || S.cams[place].dark > 0 || down || a.state === 'kicked';
-          if (worn !== a.guise && !hidden) all.bare++;
+          if (worn !== a.guise && !hidden && !(WALKS && a.flip)) all.bare++;
           if (worn && a.guise && a.at === place && a.p !== p && !hidden) all.props++;
           if (g && a.guise && !g.worn) { g.worn = true; all[{ leopard: 'den', chameleon: 'blend' }[a.who] || 'guised']++; }
         }

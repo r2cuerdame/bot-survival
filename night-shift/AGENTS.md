@@ -4,6 +4,7 @@
 
 - **`claude/night-shift-play`는 일반 플레이판이다(근무 1·2·3). [doc/play.md](doc/play.md)를 먼저 읽는다.** 실험 규칙을 넣지 않고, 검증된 버그 수정만 받는다
 - **이 브랜치는 느린 공포판의 근무 1·2·3이다. 먼저 [doc/slow.md](doc/slow.md)의 22차, 20차, 19차, 18차, 17차, 16차, 14차를 읽는다.** 아래 문서의 템포·검사 값은 #44 판 기준이다
+- **걸어서 이동하는 후보판(`claude/night-shift-walk`): [doc/walk.md](doc/walk.md)**
 - [doc/design.md](doc/design.md): 지향점, 규칙과 값, 의자·전화·엔딩
 - [doc/implementation.md](doc/implementation.md): 파일 구조, 검사 방법과 결과, 확인 못 한 것
 - [doc/clues.md](doc/clues.md): 근무별 단서와 엔딩 컷, 배치 이유, 검사

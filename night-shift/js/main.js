@@ -11,6 +11,8 @@ import { seatAt, lidAt } from './lurk.js';
 import { makeLurker } from './lurker.js';
 import { blendAt } from './blend.js';
 import { makeCamo } from './camo.js';
+import { roomWalk } from './stroll.js';
+import { WAYS } from './walk.js';
 import { makeChase, BEAT } from './chase.js';
 import { picture, aside } from './stuff.js';
 import { hintFor } from './hint.js';
@@ -334,6 +336,7 @@ function seatAnimal(i, a, t) {
       return;
     }
   }
+  const turning = a.flip && a.who === 'raccoon' && shift.R.walk && a.state === 'cross' ? clamp(a.flip.t / shift.R.walk.change) : -1;
   if (a.guise && a.who === 'raccoon' && (waiting || a.state === 'cross')) {
     const c = costumeAt(CAMS[i]), p = waiting ? a.hitAt : a.p, eye = set.eyes.A.camera.position;
     if (root.parent !== set.scene) set.scene.add(root);
@@ -341,6 +344,7 @@ function seatAnimal(i, a, t) {
     const [, , side = 1, lift, off, tilt] = spotAt(CAMS[i], p) || []; if (off) root.position.add(X.set(...off));
     c.root.position.copy(root.position); c.root.rotation.y = Math.atan2(eye.x - root.position.x, eye.z - root.position.z);
     c.pose(side, waiting ? 0 : twitch(a, t), lift, tilt); c.root.visible = true;
+    c.size ??= c.root.scale.x; const grown = turning < 0 ? 1 : ease(a.flip.to ? turning * 2 - 1 : 1 - turning * 2); c.root.scale.set(c.size * (1.12 - 0.12 * grown), c.size * Math.max(0.06, grown), c.size * (1.12 - 0.12 * grown));
     return;
   }
   if (waiting && root.parent === set.scene) { root.visible = true; return; }
@@ -362,6 +366,8 @@ function seatAnimal(i, a, t) {
   if (i === 0) {
     const s = set.slots[a.who];
     root.position.copy(s);
+    const trip = mode === 'play' && shift.R.walk && !flying ? roomWalk(a, s, shift.R, CAMS, root.position) : null;
+    if (trip) { root.visible = trip.seen; root.scale.multiplyScalar(trip.size); root.rotation.y = trip.face; poseAnimal(m, { mode: a.rest > 2.6 ? 'dazed' : trip.still ? 'hint' : 'sneak', t: t * 0.8 + phase, act: a.act }); return; }
     const c = mode === 'play' && shift.chance?.step === 'scene' ? shift.chance : null;
     if (c && ASIDE[a.who]) root.position.lerp(ASIDE[a.who], ease((c.t - 0.2) / 0.7) * (1 - ease((c.t - BEAT.far[1]) / 0.4)));
     let face = Math.atan2(set.camera.position.x - s.x, set.camera.position.z - s.z) + Math.sin(t * 0.35 + phase) * 0.7;
@@ -375,7 +381,9 @@ function seatAnimal(i, a, t) {
     if (flying) hop(root, m, t); else poseAnimal(m, { mode: pose, t: t + phase, act: a.act });
     return;
   }
-  set.place(a.p, root.position);
+  const past = a.state === 'gone' && shift.R.walk ? (mode === 'out' ? a.p : a.p + (clock - (a.goneAt ??= clock)) * 0.2) : a.p, end = shift.R.walk ? WAYS[CAMS[i]].out : 1;
+  set.place(past, root.position);
+  if (turning >= 0) { const off = spotAt(CAMS[i], a.p)?.[4], k = ease(a.flip.to ? turning * 2 : 2 - turning * 2); if (off) root.position.addScaledVector(X.set(...off), k); root.scale.y *= 1 - 0.8 * k; }
   const walking = a.state === 'gone' || (a.leaving && !(a.halt > 0)) || (a.move && !a.move.jump);
   const still = ['cross', 'back'].includes(a.state) && !walking;
   let head = set.heading(a.p), pose = set.crawl ? 'crawl' : walking ? 'sneak' : a.last && a.stage === a.stops.length - 1 ? 'hint' : 'hide';
@@ -385,7 +393,7 @@ function seatAnimal(i, a, t) {
     if (a.t > 2.4 && !leaving) { pose = set.crawl ? 'idle' : 'mop'; head = Math.atan2(set.camera.position.x - root.position.x, set.camera.position.z - root.position.z) + 0.5; } else { pose = 'back'; if (leaving) head += Math.PI; }
     if (set.crawl) root.scale.multiplyScalar(0.95);
   }
-  if (a.state === 'gone') root.visible = a.p < 1;
+  if (a.state === 'gone') root.visible = past < end;
   root.rotation.y = head;
   if (flying) { hop(root, m, t); return; }
   const slow = ['crawl', 'back'].includes(pose) && still;
@@ -429,18 +437,19 @@ function renderFeed(screen, rt) {
   let open = 0;
   const c = mode === 'play' ? shift.chance : null;
   if (mode === 'out' && screen === zoomOn) {
-    const t = Math.max(0, since - 0.9) % 3.6, p = 0.4 + clamp(t / 2.7) * 0.6;
-    seatAnimal(i, { who: shift.out.who, slot: 0, state: p >= 1 ? 'gone' : 'cross', leaving: true, p, t: 1, dur: 5 }, clock * 1.3);
+    const t = Math.max(0, since - 0.9) % 3.6, end = shift.R.walk ? WAYS[CAMS[i]].out : 1, p = 0.4 + clamp(t / 2.7) * (end - 0.4);
+    seatAnimal(i, { who: shift.out.who, slot: 0, state: p >= end ? 'gone' : 'cross', leaving: true, p, t: 1, dur: 5 }, clock * 1.3);
     open = clamp((p - 0.72) / 0.16);
   } else {
     for (const a of shift.crew) {
-      if (a.at !== i || a.state === 'gap' || a.state === 'home') continue;
+      const outward = i === 0 && shift.R.walk && a.state === 'gap' && a.from === 0 && a.t < shift.R.walk.out;
+      if (!outward && (a.at !== i || a.state === 'gap' || a.state === 'home')) continue;
       seatAnimal(i, a, clock);
       if (a.state === 'cross' && a.last) open = Math.max(open, a.leaving ? 0.12 + clamp((a.p - set.open) / 0.1) * 0.88 : a.stage === a.stops.length - 1 ? 0.12 : 0);
       if (i === 0 && a.state === 'hint' && CAMS[a.route[0]] !== 'vent') open = Math.max(open, clamp(a.t / a.dur * 2.4 - 1.2));
     }
     if (i === 0 && c?.step === 'scene' && c.t > BEAT.door[0]) open = chase.shove(set, cast[c.who], c.who, c.t, clock);
-    else if (i === 0) open = Math.max(open, shift.crew.some((a) => a.state === 'gap' && a.from === 0 && CAMS[a.route[a.leg]] !== 'vent') ? 0.7 : 0);
+    else if (i === 0) open = Math.max(open, shift.crew.some((a) => a.state === 'gap' && a.from === 0 && CAMS[a.route[a.leg]] !== 'vent') || (shift.R.walk && shift.crew.some((a) => a.at === 0 && a.state === 'idle' && a.came < 0.9)) ? 0.7 : 0);
   }
   set.glass?.show(mode === 'play' && !shift.cams[i].dark ? shift.echo(i)?.who : null, clock, Math.min(0.2, clock - (shown[i] || 0))); shown[i] = clock;
   placeBoot(screen);

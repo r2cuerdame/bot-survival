@@ -275,7 +275,7 @@ export function makeSet(id) {
   return {
     id, scene, eyes, get camera() { return camera; }, props, glass, open: PLAN[id]?.open, curve, slots: s.slots, lamp: s.L.key, get bright() { return s.L.power * light; }, crawl: !!s.crawl, tally: s.tally,
     use(k = 'A') { ({ camera, fov: wide, rest, light } = eyes[k] || eyes.A); s.L.hemi.intensity = lamps[0] * light; s.L.fill.intensity = lamps[1] * light; return this; },
-    place(p, out) { curve.getPointAt(Math.max(0, Math.min(1, p)), out); return out; },
+    place(p, out) { const e = Math.max(0, Math.min(1, p)); curve.getPointAt(e, out); if (p !== e) out.addScaledVector(curve.getTangentAt(e), (p - e) * curve.getLength()); return out; },
     heading(p) { const t = curve.getTangentAt(Math.max(0.001, Math.min(0.999, p))); return Math.atan2(t.x, t.z); },
     punch(k, spot) {
       if (spot) { look.lookAt(camera.position, spot, camera.up); toward.setFromRotationMatrix(look); }
