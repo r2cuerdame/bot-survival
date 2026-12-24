@@ -68,6 +68,7 @@ export const RULES = {
   choose: null,
   marks: null,
   hidden: null,
+  stay: null,
   chance: { warn: 1.2, pass: 1.1, grip: 0.4, quiet: 0.45, scene: 3.2, gone: 0.2, skip: 0.35 }
 };
 
@@ -107,7 +108,8 @@ const STEPS = {
 };
 export const LAST_STEP = 4;
 export const ROAM = { linked: LINKS, choose: CHOOSE, marks: MARKS, reals: [6, 6], dwellFrom: 1.8, dwellTo: 1.5, open: 2.6 };
-export const BLIND = { ...ROAM, reals: [7, 7], lastReal: 60, open: 1.2, walkOut: 2, hidden: { rest: [0, 0], wool: 14, balk: 1.6, cap: 7, last: 0.1, mid: 1.2, sound: false }, ways: [[2], [1, 3], [1, 5], [4, 3], [1, 4, 3], [4, 1, 3], [4, 1, 5]] };
+export const BLIND = { ...ROAM, reals: [6, 6], lastReal: 60, open: 0.8, walkOut: 1.8, hidden: { rest: [0, 0], wool: 14, balk: 1.6, cap: 7, sound: false }, stay: { last: 0, mid: 1.8 }, ways: [[2], [1, 3], [1, 5], [4, 3], [1, 4, 3], [4, 1, 3], [4, 1, 5]] };
+export const BRISK = { ...ROAM, reals: [5, 5], lastReal: 60, open: 1.8, walkOut: 2.6, stay: { last: 0, mid: 2.8 } };
 export const senseFor = (night = 4, extra = {}) => { const { ease, ...rest } = STEPS[night]; return { shift: TRIAL, twice: false, star: null, kinds: [], places: WATCH[night], ...rest, ease: { jobs: [], ...ease, senses: { ...ease.senses, ...extra } } }; };
 const HIDE = { raccoon: spotAt, leopard: seatAt, chameleon: blendAt };
 
@@ -329,7 +331,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
       const next = a.kind === 'real' ? a.route[a.leg + 1] : (() => { const more = nexts([to]); return more.length ? more[Math.floor(feet() * more.length)] : undefined; })();
       a.aim = next === undefined ? null : CAMS[next]; a.came = R.hidden ? a.space : CAMS[a.from]; a.space = CAMS[to];
       if (R.hidden) { a.path.push(a.space); if (a.aim) a.aim = doorTo(a.space, next, a.came); }
-      a.stops = pathIn(a.space, a.came, a.aim, here.stops.map(([p]) => p)).map((p) => ({ p, hold: dwell() * (R.hidden ? (a.last ? R.hidden.last : R.hidden.mid) : 1) }));
+      a.stops = pathIn(a.space, a.came, a.aim, here.stops.map(([p]) => p)).map((p) => ({ p, hold: dwell() * (R.stay ? (a.last ? R.stay.last : R.stay.mid) : 1) }));
     } else a.stops = here.stops.map(([p]) => ({ p, hold: dwell() }));
     if (a.last) a.stops.push({ p: here.open, hold: R.open });
     Object.assign(a, { p: a.stops[0].p, stage: 0, move: null, leaving: false, stare: 0, seen: 0, held: 0, halt: 0, mercy: R.mercy, wait: 0, pauses: 0, blinded: false, flip: null, here: 0, chore: {} });

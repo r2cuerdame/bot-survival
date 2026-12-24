@@ -1,11 +1,11 @@
-import { createShift, random, senseFor, ROAM, BLIND, WATCH, KNOCKS, CAMS } from '../js/core.js';
+import { createShift, random, senseFor, ROAM, BLIND, BRISK, WATCH, KNOCKS, CAMS } from '../js/core.js';
 import { arrange } from '../js/layout.js';
 import { spawn } from 'node:child_process';
 import { cpus } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const DT = 1 / 60, N = Number(process.argv[2] || 1000), only = process.argv[3], NIGHT = Number(process.env.NIGHT || 4), PART = process.env.PART?.split('/').map(Number);
-const RULE = { ...(process.env.BLIND ? BLIND : process.env.ROAM ? ROAM : {}), ...JSON.parse(process.env.RULE || '{}') }, EXTRA = JSON.parse(process.env.EXTRA || '{}');
+const RULE = { ...(process.env.BLIND ? BLIND : process.env.BRISK ? BRISK : process.env.ROAM ? ROAM : {}), ...JSON.parse(process.env.RULE || '{}') }, EXTRA = JSON.parse(process.env.EXTRA || '{}');
 const G = { lit: 0.55, dusk: 0.35, ear: 0.5, peek: 0.15, check: 0.05, lump: 0.8, guess: 0.6, react: 1, stay: 3, slip: 0.35, duped: 0.5, scan: 0.95, prod: 0.95, lamp: 0.88, trail: 0.6, close: 0.9, mark: 0.8, trust: 0.9, early: 1, ...JSON.parse(process.env.GUESS || '{}') };
 // 플레이어가 종이 지도로 아는 것: 들어간 사각지대와 들어간 방마다 나올 수 있는 카메라 방과 걷는 거리(m). 동물을 알아봤으면 빠르기도 안다
 const NEAR = { aisle: { 0: { 4: 6.7, 1: 10.5 }, 1: { 4: 6 }, 4: { 1: 7 } }, store: { 1: { 4: 4.5, 3: 6.4 }, 4: { 1: 4.5, 3: 7.9 } }, rear: { 1: { 3: 6.1, 5: 8 } } }, WALK = { rabbit: 2.4, raccoon: 1.6 };
