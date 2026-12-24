@@ -10,8 +10,8 @@ const pw = require(process.env.PLAYWRIGHT || 'playwright'), [url, W = '390', H =
   for (let n = 1; n <= 4; n++) {
     await call(); await until('play'); got.push((await st()).n); await p.evaluate(() => { const s = window.__p.state().shift; s.plan = []; s.chore = 1e9; s.crew.forEach((a) => Object.assign(a, { state: 'idle', at: 0 })); s.time = 89.7; });
     for (let i = 0; i < 90 && (await st()).mode !== 'clear'; i++) { await p.touchscreen.tap(+W / 2, +H * 0.9); await p.waitForTimeout(200); } await p.waitForTimeout(900); ok[`label${n}`] = (await p.locator('#again').innerText()) === (n < 4 ? '다음 근무' : '한 번 더'); ok[`best${n}`] = (await st()).best === n;
-    if (n === 2) { await p.reload(); await load(); ok.reload = (await st()).best === 2 && await p.locator('#days button:disabled').count() === 1; await p.tap('#days [data-day="3"]'); await p.waitForTimeout(400); ok.pick = (await st()).n === 5; await p.tap('#go'); } else if (n < 4) { const r = await p.locator('#again').boundingBox(); await p.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2); await until('call', 5000); }
+    if (n === 2) { await p.reload(); await load(); ok.reload = (await st()).best === 2 && await p.locator('#days button:disabled').count() === 1; await p.tap('#days [data-day="3"]'); await p.waitForTimeout(400); ok.pick = (await st()).n === 6; await p.tap('#go'); } else if (n < 4) { const r = await p.locator('#again').boundingBox(); await p.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2); await until('call', 5000); }
   }
-  ok.grid = got.join() === '3,4,5,6'; const bad = Object.keys(ok).filter((k) => !ok[k]);
+  ok.grid = got.join() === '4,5,6,6'; const bad = Object.keys(ok).filter((k) => !ok[k]);
   console.log(bad.length || errs.length ? 'FAIL' : 'PASS', kind, W, got.join(), bad.join(), errs.slice(0, 2).join(' | ')); await b.close(); process.exit(bad.length || errs.length ? 1 : 0);
 })().catch((e) => { console.log('FAIL', kind, W, String(e).slice(0, 400)); process.exit(1); });
