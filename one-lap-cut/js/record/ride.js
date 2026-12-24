@@ -1,7 +1,7 @@
 import { AIR, SLOT } from '../core.js';
 import { SPAN } from './course.js';
 
-const TRACK_CLEARANCE = 0.08;
+const TRACK_CLEARANCE = 0.2;
 
 function thornSprout(point, at, turn, radius) {
   const target = turn - 1;
