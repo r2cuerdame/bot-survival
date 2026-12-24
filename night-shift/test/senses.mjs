@@ -21,6 +21,7 @@ const person = (o) => (r) => {
   const pick = (S, t) => {
     const cam = S.screens[S.view].place, able = { prop: S.R.senses.prop && knocks(cam, o).some((k) => live(S, k)), lamp: S.lampable() && S.power > 45, ear: S.scanable() };
     if (o.tool !== 'mix') return able[o.tool] ? o.tool : '';
+    if (o.order) { for (const [k, w] of o.order) if (able[k] && S.power > w && !(k === 'prop' && t - knocked <= (o.gap ?? 9))) return k; return able.prop ? 'prop' : ''; }
     const calm = t - heardElse(S, cam) > 6;
     if (able.prop && calm && t - knocked > (o.gap ?? 9)) return 'prop';
     if (S.lampable() && S.power > 32) return 'lamp';
@@ -85,12 +86,14 @@ const person = (o) => (r) => {
     if (t > z.until) leave(1.5);
   };
 };
-const DETECT = ['follow', 'read', 'detect', 'mixDetect', 'infer', 'inferListen', 'listen', 'start', 'exitsInfer', 'only3', 'only5', 'only1', 'exits', 'exitsDetect', 'lure'];
+const DETECT = ['follow', 'read', 'detect', 'mixDetect', 'infer', 'inferListen', 'listen', 'start', 'exitsInfer', 'only3', 'only5', 'only1', 'exits', 'exitsDetect', 'lure', 'clueEar', 'clueProp', 'clueLamp', 'clueMix', 'clueMixLamp', 'clueMixSave'];
 const blind = (act) => (r) => { const grab = catcher(r); return (S, t) => { if (S.chance) grab(S); else if (S.job) { if (S.job.step === 'off') S.act(); else S.grip?.(true); } else act(S, t, r); }; };
 const BOTS = {
   none: person({}), kickLump: person({ guess: 1 }), kickAll: person({ tool: 'kick' }),
   ear: person({ tool: 'ear', sweep: 8 }), prop: person({ tool: 'prop' }), lamp: person({ tool: 'lamp' }), mix: person({ tool: 'mix', sweep: 8 }),
   follow: person({ follow: true }), read: person({ read: true }), detect: person({ follow: true, read: true }), start: person({ start: true }), listen: person({ listen: true }), infer: person({ follow: true, read: true, start: true }), inferListen: person({ follow: true, read: true, start: true, listen: true }), exitsInfer: person({ rooms: [2, 3, 5], follow: true, read: true, start: true }), mixDetect: person({ tool: 'mix', sweep: 8, follow: true, read: true }), only3: person({ rooms: [3] }), only5: person({ rooms: [5] }), only1: person({ rooms: [1] }), exits: person({ rooms: [2, 3, 5] }), exitsDetect: person({ rooms: [2, 3, 5], follow: true, read: true }), lure: person({ rooms: [2, 4, 1, 1, 1, 1] }),
+  // 섞어 쓰기 비교용: 모두 infer와 같은 단서를 읽는다
+  clueEar: person({ tool: 'ear', sweep: 8, follow: true, read: true, start: true }), clueProp: person({ tool: 'prop', follow: true, read: true, start: true }), clueLamp: person({ tool: 'lamp', follow: true, read: true, start: true }), clueMix: person({ tool: 'mix', sweep: 8, follow: true, read: true, start: true }), clueMixLamp: person({ tool: 'mix', sweep: 8, order: [['lamp', 45], ['ear', 32], ['prop', 0]], follow: true, read: true, start: true }), clueMixSave: person({ tool: 'mix', sweep: 8, order: [['lamp', 65], ['prop', 0], ['ear', 32]], follow: true, read: true, start: true }),
   propSave: person({ tool: 'prop', save: true }), mixSave: person({ tool: 'mix', sweep: 8, save: true }), propTopple: person({ tool: 'prop', topple: true }), mixTopple: person({ tool: 'mix', sweep: 8, topple: true }), noneTopple: person({ topple: true }), mixTopple8: person({ tool: 'mix', sweep: 8, topple: true, when: 8 }), mixTopple16: person({ tool: 'mix', sweep: 8, topple: true, when: 16 }), propTopple12: person({ tool: 'prop', topple: true, when: 12 }),
   mash: (() => { let i = 0; return blind((S) => { if (S.view === null) { if (S.still()) S.look(1 + i++ % 5); } else if (S.kick()) S.back(); }); })(),
   prodMash: (() => { let i = 0; return blind((S) => { if (S.view === null) { if (S.still()) S.look([1, 5][i++ % 2]); } else { const cam = S.screens[S.view].place; if (S.nudge?.t > 0.4 && Object.values(S.nudge.acts).includes('out')) S.kick(); else for (const k of KNOCKS[CAMS[cam]] || []) S.prod(k); if (S.stayed > 3) S.back(); } }); })(),
