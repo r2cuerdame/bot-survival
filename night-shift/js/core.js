@@ -181,7 +181,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
   S.watched = (p) => S.facing(p) && S.zoomLeft <= 0;
   S.veil = (a, eye = 'A') => { let best = 0, near = 9; for (const [i, [p, v]] of (STOPS[CAMS[a.at]]?.stops || []).entries()) if (Math.abs(p - a.p) < near) { near = Math.abs(p - a.p); best = eye === 'B' ? STOPS[CAMS[a.at]].far[i] : S.toppled(a.at, p) ? 0 : v; } return near < 0.06 ? best : 0; };
   S.toppled = (cam, p) => !!S.props && Object.entries(STOPS[CAMS[cam]].leans || {}).some(([prop, at]) => at === p && S.props[prop] !== 'up');
-  S.echo = (i) => S.crew.find((a) => a.at > 0 && a.state === 'cross' && STOPS[CAMS[a.at]].pair?.cam === CAMS[i] && S.veil(a) >= 0.5);
+  S.echo = (i) => S.crew.find((a) => a.at > 0 && a.state === 'cross' && STOPS[CAMS[a.at]].pair?.cam === CAMS[i] && (STOPS[CAMS[a.at]].pair.until ? a.p <= STOPS[CAMS[a.at]].pair.until : S.veil(a) >= 0.5));
   S.blind = (p) => {
     if (S.away() || S.lit <= eyes[p][0]) return 'forced';
     if ((S.want !== null && screens[S.want].place === p) || (S.facing(p) && S.zoomLeft > 0)) return 'forced';

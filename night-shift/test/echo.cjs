@@ -15,14 +15,14 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff
   const rect = (n) => p.evaluate((n) => { const l = window.__p.layout(), f = document.getElementById('frame').getBoundingClientRect(), k = f.width / l.W, r = n === 'big' ? l.big : l.mon[0]; return { x: f.left + r.x * k, y: f.top + r.y * k, width: r.w * k, height: r.h * k }; }, n);
   const mid = (r) => [r.x + r.width / 2, r.y + r.height / 2];
   const put = (who, p0) => p.evaluate(([who, cam, p0]) => { const s = window.__p.state().shift; s.plan = []; s.jobs = []; s.noise = s.chore = 1e9; s.crew.forEach((a) => Object.assign(a, { state: 'idle', at: 0, p: 0, route: null, rest: 0, kind: null, move: null, guise: false, flip: null })); Object.assign(s.crew.find((a) => a.who === who), { state: 'cross', at: cam, stage: 0, stops: [{ p: p0, hold: 1e9 }], p: p0, t: 0, route: [cam], leg: 0, last: false, kind: 'real', leaving: false, turn: -1, stare: 0, seen: 0, halt: 0, held: 0, mercy: 3, trail: [], lid: 0 }); s.time = 5; }, [who, VENT, p0]);
-  await put('rabbit', 0.1); await at(...mid(await rect('mon'))); await p.waitForFunction(() => { const s = window.__p.state().shift; return s.view === 0 && s.zoomLeft <= 0; }, null, { timeout: 5000 });
+  await put('rabbit', 0.16); await at(...mid(await rect('mon'))); await p.waitForFunction(() => { const s = window.__p.state().shift; return s.view === 0 && s.zoomLeft <= 0; }, null, { timeout: 5000 });
   const big = await rect('big'), rows = [];
-  for (const who of ['rabbit', 'raccoon', 'giraffe']) for (const p0 of [0.1, 0.4]) {
+  for (const who of ['rabbit', 'raccoon', 'giraffe']) for (const p0 of [0.16, 0.4]) {
     await put(who, p0); await p.waitForTimeout(1500);
     const r = await p.evaluate(() => { const s = window.__p.state().shift, shades = window.__p.sets[0].glass.shades; return { view: s.view, rule: s.echo(0)?.who || null, drawn: Object.entries(shades).filter(([, m]) => m.visible && m.material.opacity > 0.05).map(([k, m]) => `${k} ${m.material.opacity.toFixed(2)}`) }; });
     if (out) await p.screenshot({ clip: big, path: path.join(out, `echo-${who}-${p0}-${W}.png`) });
     rows.push([who, p0, r.view, r.rule, r.drawn.join('+')]);
   }
-  const ok = !errs.length && rows.every(([who, p0, view, rule, drawn]) => view === 0 && (p0 === 0.1 ? rule === who && drawn.startsWith(who) : rule === null && drawn === ''));
+  const ok = !errs.length && rows.every(([who, p0, view, rule, drawn]) => view === 0 && (p0 === 0.16 ? rule === who && drawn.startsWith(who) : rule === null && drawn === ''));
   console.log(ok ? 'PASS' : 'FAIL', W, rows.map((r) => r.join(' ')).join(' | '), 'errors', errs.length, errs[0] || ''); clearTimeout(kill); await browser.close(); srv.close(); process.exit(ok ? 0 : 1);
 })();
