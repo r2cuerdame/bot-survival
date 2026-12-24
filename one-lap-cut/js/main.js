@@ -270,7 +270,6 @@ function press(x, y, stamp) {
   }
   if (x !== null && mode === 'title' && inside(x, y, L.cal)) {
     cal = createCalibration(audio, { bpm: 100, beats: 12 });
-    cal.beatsAt = cal.start();
     cal.n = 0;
     mode = 'cal';
     return;
@@ -287,6 +286,7 @@ function press(x, y, stamp) {
       cal = null;
       return;
     }
+    if (!cal.beatsAt) return;
     cal.tap({ timeStamp: stamp });
     cal.n++;
     buzz.pulse('tap');
@@ -485,6 +485,17 @@ function frame() {
     }
   }
   view.t = t;
+  let sinceBeat = Infinity;
+  if (mode === 'cal') {
+    if (!cal.beatsAt && audio.state === 'running') cal.beatsAt = cal.start();
+    if (cal.beatsAt) {
+      const h = audio.heardTime();
+      const next = cal.beatsAt.findIndex((at) => at > h);
+      const beat = next < 0 ? cal.beatsAt.at(-1) : cal.beatsAt[next - 1];
+      if (beat !== undefined) sinceBeat = h - beat;
+    }
+  }
+  view.beatJump = mode === 'cal' ? t - sinceBeat : undefined;
   const s = view.game.state;
   const k = view.game.phaseAt(t);
   view.auto = undefined;
@@ -546,13 +557,9 @@ function frame() {
   }
 
   if (mode === 'cal') {
-    const b = cal.beatsAt;
-    const h = audio.now();
-    const i = b.findIndex((x) => x > h);
-    const since = i === 0 ? 9 : h - (i < 0 ? b[b.length - 1] : b[i - 1]);
     if (!cal.out && cal.done) cal.out = cal.apply();
     stage.word(cal.out ? (cal.out.ok ? '맞췄어요' : '다시 해 볼까요') : '소리에 맞춰 톡톡', mid, H * 0.13, Math.min(W * 0.09, 36), PAPER);
-    stage.word(cal.out ? (cal.out.ok ? `소리 늦음 ${Math.round(cal.out.offset * 1000)}ms 보정` : '소리가 들릴 때마다 탭하세요') : `${Math.min(cal.n, 12)} / 12`, mid, H * 0.2, Math.min(W * 0.055, 22), SUN, { scale: 1 + Math.max(0, 0.16 - since) });
+    stage.word(cal.out ? (cal.out.ok ? `소리 늦음 ${Math.round(cal.out.offset * 1000)}ms 보정` : '소리가 들릴 때마다 탭하세요') : `${Math.min(cal.n, 12)} / 12`, mid, H * 0.2, Math.min(W * 0.055, 22), SUN, { scale: 1 + Math.max(0, 0.16 - sinceBeat) });
     if (cal.out) stage.word('탭해서 돌아가기', mid, H * 0.9, Math.min(W * 0.06, 24), PAPER);
   }
   requestAnimationFrame(frame);

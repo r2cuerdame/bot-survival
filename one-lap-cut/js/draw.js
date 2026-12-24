@@ -821,7 +821,11 @@ export function createStage(canvas) {
       let last = G.taps[G.taps.length - 1];
       let spin = 0;
       const party = G.phase === 'drop' || G.phase === 'done';
-      if (party) {
+      if (s.beatJump !== undefined) {
+        last = s.beatJump;
+        const q = clamp((t - last) / AIR);
+        h = 4 * q * (1 - q);
+      } else if (party) {
         if (s.auto !== undefined && !(s.auto < last)) last = s.auto;
         const q = (t - last) / (AIR * 1.1);
         h = q >= 0 && q <= 1 ? 4 * q * (1 - q) * 1.25 : 0;
