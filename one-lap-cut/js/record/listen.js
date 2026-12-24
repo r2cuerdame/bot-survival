@@ -22,7 +22,7 @@ export function createListen({ stage, audio, music, heard }) {
   return {
     probe: () => ({ map, scene, song, view, t0, left: cues.length }),
     start(record, now) {
-      map = layout(record.rounds);
+      map = layout(record.rounds, record.rules);
       song = createSong(map);
       scene = createScene(map);
       view = freshView(scene, now, 1);

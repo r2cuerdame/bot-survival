@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { AIR, BAR, createGame, SLOT, GOAL } from '../js/core.js';
 import { createGame as original } from '../../one-lap-grow/js/core.js';
-import { createDraft, createTake, layout, openCourse, openRecord, proven, RULES, SPAN } from '../js/record/course.js';
+import { createDraft, createSong, createTake, layout, openCourse, openDraft, openRecord, proven, RULES, SPAN } from '../js/record/course.js';
 
 for (const f of ['music', 'view']) assert.ok(readFileSync(new URL(`../js/${f}.js`, import.meta.url)).equals(readFileSync(new URL(`../../one-lap-grow/js/${f}.js`, import.meta.url))), f + '.js is the original file');
 
@@ -132,7 +132,35 @@ if (process.argv[1]?.endsWith('course.mjs')) {
     const map = layout(run.rounds);
     assert.deepEqual(map.land, run.g.state.land, 'the fixed planet is the finished planet');
     assert.equal(map.total, run.g.state.total);
-    whole(run, map);
+    const savedMap = layout(run.rounds, 2);
+    whole(run, savedMap);
+    const savedTaps = savedMap.thorns.map(({ k }) => Math.round(k * SLOT * 1000));
+    assert.ok(openRecord({ ...raw, rules: 2, taps: savedTaps })?.proven);
+    assert.deepEqual(openDraft({ ...raw, rules: 2 }), course);
+    assert.equal(map.parts.filter((p) => p.rest && !p.final).length, 0);
+    assert.deepEqual(map.thorns.map(({ slot, round }) => [slot, round]), savedMap.thorns.map(({ slot, round }) => [slot, round]));
+    const seamSong = createSong(map);
+    seamSong.begin(0);
+    for (let i = 0; i < map.thorns.length; i++) {
+      const thorn = map.thorns[i], next = map.thorns[i + 1];
+      const source = savedMap.thorns[i], sourceNext = savedMap.thorns[i + 1];
+      const p = map.point(thorn.k), original = savedMap.point(source.k);
+      assert.equal(p.radius, original.radius);
+      assert.ok(Math.abs(p.turn - original.turn - Math.round(p.turn - original.turn)) < 1e-8);
+      assert.equal(thorn.k % 2, source.k % 2);
+      assert.equal(Math.round(seamSong.where(thorn.k * SLOT).k), source.k - savedMap.parts[source.part].k);
+      if (!next) break;
+      if (thorn.round === next.round) {
+        assert.equal(next.k - thorn.k, sourceNext.k - source.k);
+      } else {
+        assert.ok(next.k - thorn.k === 1 || next.k - thorn.k === 2);
+        for (let k = thorn.k; k <= next.k; k += 0.5) assert.equal(seamSong.where(k * SLOT).part, 'run');
+        for (const k of [thorn.k, next.k]) {
+          const before = map.point(k - 1e-6), after = map.point(k + 1e-6);
+          assert.ok(Math.abs(before.turn - after.turn) < 1e-5 && Math.abs(before.radius - after.radius) < 1e-5);
+        }
+      }
+    }
     if (map.parts.some((m) => !m.rest && new Set(m.own).size < m.own.length)) twice++;
     longest = Math.max(longest, map.end * SLOT);
     shortest = Math.min(shortest, map.end * SLOT);

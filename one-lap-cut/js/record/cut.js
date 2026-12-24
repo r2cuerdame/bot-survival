@@ -72,7 +72,7 @@ export function createCut({ stage, audio, music, heard, buzz }) {
     probe: () => ({ map, take, scene, song, view }),
     load(next) {
       course = next;
-      map = layout(course.rounds);
+      map = layout(course.rounds, course.rules);
       scene = createScene(map);
       view = freshView(scene, 0, 4);
       stage.clearParts();

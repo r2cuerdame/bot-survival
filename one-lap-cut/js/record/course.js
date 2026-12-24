@@ -1,7 +1,8 @@
 import { AIR, BAR, DROP, GOAL, LEAD as REST, PERFECT, REACH, RINGS, SLOT, nextMood, ringFor, worth } from '../core.js';
 
-export const RULES = 2;
+export const RULES = 3;
 const LEGACY_RULES = 1;
+const GROWTH_RULES = 2;
 export const SPAN = RINGS[RINGS.length - 1] * BAR;
 export const LEAD = 8;
 export const SIGHT = SPAN - 3;
@@ -14,8 +15,8 @@ const FLY = AIR * 1000;
 const mod = (a, n) => ((a % n) + n) % n;
 const whole = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
 
-export function layout(rounds) {
-  const continuous = !Array.isArray(rounds[0]);
+export function layout(rounds, rules = Array.isArray(rounds[0]) ? LEGACY_RULES : RULES) {
+  const continuous = rules !== LEGACY_RULES;
   const parts = [];
   const thorns = [];
   const terrain = new Map();
@@ -64,8 +65,10 @@ export function layout(rounds) {
     terrain.set(bars, land);
     map.terrain = terrain;
     map.spot = (q) => q;
+    const track = rules === RULES ? joinWaves(map) : parts;
+    map.turns = track.filter((p) => p.from !== p.bars);
     map.point = (q) => {
-      const part = parts.find((p) => q < p.k + p.len) ?? parts.at(-1);
+      const part = track.find((p) => q < p.k + p.len) ?? track.at(-1);
       const u = Math.max(0, Math.min(1, (q - part.k) / part.len));
       const turn = part.turn + u * part.slope;
       const radial = u * u * (3 - 2 * u);
@@ -73,6 +76,54 @@ export function layout(rounds) {
     };
   }
   return map;
+}
+
+function joinWaves(map) {
+  const waves = map.parts.filter((part) => !part.rest);
+  const finish = map.parts.at(-1);
+  const parts = [];
+  const track = [];
+  const thorns = [];
+  let first = 0;
+  let turnShift = 0;
+  let previousLast = null;
+  let previousTurn = 0;
+  waves.forEach((wave, round) => {
+    const firstNote = wave.ks[0];
+    const lastNote = wave.ks.at(-1);
+    if (previousLast !== null) {
+      const gap = 2 - mod(firstNote - previousLast, 2);
+      first = previousLast + gap;
+      const from = waves[round - 1].bars;
+      const sourceTurn = wave.turn + firstNote / (wave.bars * BAR);
+      const forward = mod(sourceTurn - previousTurn, 1);
+      const slope = forward || (from === wave.bars ? 1 : 0);
+      track.push({ k: previousLast, len: gap, from, bars: wave.bars, turn: previousTurn, slope });
+      turnShift = previousTurn + slope - sourceTurn;
+    }
+    const origin = round === 0 ? 0 : first - firstNote;
+    const start = round === 0 ? 0 : first;
+    const last = origin + lastNote;
+    const final = round === waves.length - 1;
+    const startOfMusic = round === 0 ? 0 : previousLast + 0.5;
+    const endOfMusic = final ? origin + wave.len : last + 0.5;
+    const startOfTrack = start - origin;
+    const endOfTrack = final ? origin + wave.len : last;
+    parts.push({ ...wave, k: startOfMusic, len: endOfMusic - startOfMusic, offset: startOfMusic - origin });
+    if (endOfTrack > start) track.push({
+      ...wave, k: start, len: endOfTrack - start, turn: wave.turn + turnShift + startOfTrack / (wave.bars * BAR),
+      slope: (endOfTrack - start) / (wave.bars * BAR),
+    });
+    wave.ks.forEach((q, j) => thorns.push({ k: origin + q, slot: wave.own[j], part: round, round }));
+    previousLast = last;
+    previousTurn = wave.turn + turnShift + lastNote / (wave.bars * BAR);
+  });
+  const end = parts.at(-1).k + parts.at(-1).len;
+  const outro = { ...finish, k: end, turn: finish.turn + turnShift };
+  parts.push(outro);
+  track.push(outro);
+  Object.assign(map, { parts, thorns, end: end + outro.len, stop: end + outro.len, at: new Map(thorns.map((x) => [x.k, x])) });
+  return track;
 }
 
 export function sound(rounds, rules = RULES) {
@@ -179,7 +230,7 @@ export function createTake(map) {
 
 export function proven(rounds, taps, rules = RULES) {
   if (!sound(rounds, rules) || !Array.isArray(taps) || !taps.length || taps.length > 9000) return false;
-  const map = layout(rounds);
+  const map = layout(rounds, rules);
   const last = rules === LEGACY_RULES ? 3600000 : Math.ceil(map.end * STEP) + 1;
   if (!taps.every((x, i) => Number.isInteger(x) && x > -60000 && x < last && (!i || x > taps[i - 1]))) return false;
   const take = createTake(map);
@@ -224,8 +275,8 @@ const freeze = (x) => {
 };
 
 export function openCourse(raw) {
-  if (!raw || ![LEGACY_RULES, RULES].includes(raw.rules) || !sound(raw.rounds, raw.rules)) return null;
-  const map = layout(raw.rounds);
+  if (!raw || ![LEGACY_RULES, GROWTH_RULES, RULES].includes(raw.rules) || !sound(raw.rounds, raw.rules)) return null;
+  const map = layout(raw.rounds, raw.rules);
   const rounds = raw.rules === LEGACY_RULES ? raw.rounds.map((r) => [...r]) : raw.rounds.map(({ ks }) => ({ ks: [...ks] }));
   return freeze({ rules: raw.rules, rounds, rings: grooves(map), proven: false, notes: map.thorns.length, length: map.end * SLOT });
 }
@@ -234,6 +285,10 @@ export function openRecord(raw) {
   const course = openCourse(raw);
   if (!course || !proven(raw.rounds, raw.taps, raw.rules)) return null;
   return freeze({ ...course, taps: [...raw.taps], proven: true });
+}
+
+export function openDraft(raw) {
+  return openCourse(raw?.rules === GROWTH_RULES ? { ...raw, rules: RULES } : raw);
 }
 
 export function createSong(map) {
@@ -274,7 +329,7 @@ export function createSong(map) {
     where(t) {
       const k = (t - origin) / SLOT;
       part = find(k);
-      here = k - part.k;
+      here = k - part.k + (part.offset ?? 0);
       const lift = !part.rest && after(part).rest && here > part.ks[part.ks.length - 1] + 0.4;
       const kind = part.rest ? (here >= part.len - 1e-4 ? 'end' : 'drop') : lift ? 'lift' : 'run';
       return { k: here, s0: part.s0, bars: part.bars, mood: part.mood, part: kind, final: part.final, fresh: false };

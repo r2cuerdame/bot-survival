@@ -6,7 +6,7 @@ export function createScene(map) {
   const state = { phase: 'idle', take: true, fixed: true, t0: 0, origin: 0, deadAt: null, s0: map.start, bars: SPAN / 8, plan: null, total: 0, cleared: 0, taps: [], spikes: new Map(), pile: [] };
   const scene = {
     state,
-    track: map.point ? { point: map.point, terrain: map.terrain, turns: map.parts.filter((p) => p.from !== p.bars) } : null,
+    track: map.point ? { point: map.point, terrain: map.terrain, turns: map.turns } : null,
     slots: () => SPAN,
     crowd: () => 0,
     layer: (i) => land[i],
