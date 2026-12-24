@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 const [w = 390, h = 844, out = '', live = '', part = 'all'] = process.argv.slice(2);
-const on = (x) => part === 'all' || part === x;
+const on = (x) => part === 'all' || part === x || (part === 'back' && x === 'grow');
 const seed = fs.readFileSync(path.join(__dirname, 'course.json'), 'utf8');
 const W = +w, H = +h, root = path.resolve(__dirname, '../..');
 const EACH = +(process.env.EACH || 7);
@@ -71,7 +71,7 @@ let browser, page;
   });
   await p.goto(url);
   await mode('title');
-  if (part !== 'all' && part !== 'grow') {
+  if (!['all', 'grow', 'back'].includes(part)) {
     await p.evaluate(([s, kind]) => { const x = JSON.parse(s); localStorage.setItem('oneLapCut.records', JSON.stringify(kind === 'listen' ? { shelf: { ...x, title: null, cover: { border: null, center: 'strawberry', background: 'moonlight' } }, desk: null, draft: null } : { shelf: null, desk: null, draft: { rules: x.rules, rounds: x.rounds } })); }, [seed, part]);
     await p.reload();
     await mode('title');
@@ -119,6 +119,33 @@ let browser, page;
   await p.waitForTimeout(300);
   await shot('06-ready');
   ready = await lens();
+  }
+  if (part === 'back') {
+  await tap();
+  await mode('cut');
+  await p.waitForTimeout(900);
+  await zone(0);
+  await mode('result');
+  await shot('30-back-from-run');
+  assert.ok(JSON.parse(await saved()).draft, 'leaving a run keeps the course');
+  await zone(0);
+  await mode('ready');
+  await tap();
+  await mode('cut');
+  await drive('window.__cutNext()', "window.__p.cutter.phase !== 'run'", 250000);
+  assert.equal(await p.evaluate(() => window.__p.cutter.phase), 'done');
+  await p.waitForTimeout(900);
+  const made = await saved();
+  await zone(0);
+  await mode('result');
+  await p.waitForTimeout(400);
+  await shot('31-back-made');
+  await zone(0);
+  await mode('record');
+  assert.equal(await p.locator('h1').textContent(), '이름과 표지', 'a made record is not made again');
+  await button('.close-record');
+  await mode('result');
+  assert.equal(await saved(), made, 'nothing lost on the way');
   }
   if (on('fail')) {
   await tap();

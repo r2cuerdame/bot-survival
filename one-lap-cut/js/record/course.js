@@ -1,10 +1,9 @@
-import { AIR, BAR, DROP, GOAL, PERFECT, REACH, RINGS, SLOT, nextMood, ringFor, worth } from '../core.js';
+import { AIR, BAR, DROP, GOAL, LEAD as REST, PERFECT, REACH, RINGS, SLOT, nextMood, ringFor, worth } from '../core.js';
 
 export const RULES = 1;
 export const SPAN = RINGS[RINGS.length - 1] * BAR;
 export const LEAD = 8;
 export const SIGHT = SPAN - 3;
-const LIFT = 8;
 const PACK = 6;
 const LONG = 22;
 const MOST = 200;
@@ -21,29 +20,31 @@ export function layout(rounds) {
   let land = new Array(BAR).fill(0);
   let total = 0;
   let k = 0;
-  let turn = 0;
-  rounds.forEach((cleared, i) => {
+  let s0 = 0;
+  let last = null;
+  rounds.forEach((ks, i) => {
     const bars = ringFor(total);
     const n = bars * BAR;
-    const was = i ? parts[parts.length - 1].bars : bars;
-    if (was !== bars) {
-      parts.push({ k, len: DROP, rest: true, final: false, from: was, bars, mood, land, slots: [...new Set(rounds[i - 1])], n: rounds[i - 1].length });
+    if (last && (last.bars !== bars || n === SPAN)) {
+      parts.push({ k, len: DROP, rest: true, final: false, from: last.bars, bars, mood, land, s0, slots: last.slots, n: last.n });
       k += DROP;
-      if (bars === RINGS[RINGS.length - 1]) turn = k;
+      s0 = (s0 + DROP) % n;
     }
-    const slots = [...new Set(cleared)].sort((a, b) => a - b);
-    parts.push({ k, len: n, rest: false, final: false, from: bars, bars, mood, land, slots, n: cleared.length });
-    for (const slot of slots) thorns.push({ k: k + slot, slot, part: parts.length - 1 });
-    k += n;
-    const pile = land.map((x, j) => x + cleared.filter((s) => s === j).length);
-    total += worth(cleared.length);
+    const len = Math.ceil((ks[ks.length - 1] + REST) / BAR) * BAR;
+    const own = ks.map((q) => (s0 + q) % n);
+    last = { k, len, rest: false, final: false, from: bars, bars, mood, land, s0, ks, own, slots: [...new Set(own)].sort((x, y) => x - y), n: ks.length };
+    parts.push(last);
+    ks.forEach((q, j) => thorns.push({ k: k + q, slot: own[j], part: parts.length - 1, round: i }));
+    k += len;
+    s0 = (s0 + len) % n;
+    const pile = land.map((x, j) => x + own.filter((q) => q === j).length);
+    total += worth(ks.length);
     const size = ringFor(total) * BAR;
     land = Array.from({ length: size }, (_, j) => pile[j % n]);
-    mood = nextMood(mood, cleared.length);
+    mood = nextMood(mood, ks.length);
   });
-  const last = rounds[rounds.length - 1];
-  parts.push({ k, len: DROP, rest: true, final: true, from: RINGS[2], bars: RINGS[2], mood, land, slots: [...new Set(last)], n: last.length });
-  const start = mod(-turn, SPAN);
+  const start = mod(last.s0 - last.k, SPAN);
+  parts.push({ k, len: DROP, rest: true, final: true, from: last.bars, bars: RINGS[2], mood, land, s0, slots: last.slots, n: last.n });
   return { parts, thorns, end: k, stop: k + DROP, land, total, start, spot: (q) => mod(start + q, SPAN), at: new Map(thorns.map((x) => [x.k, x])) };
 }
 
@@ -51,22 +52,27 @@ export function sound(rounds) {
   if (!Array.isArray(rounds) || !rounds.length || rounds.length > MOST) return false;
   let total = 0;
   for (const r of rounds) {
-    const top = ringFor(total) * BAR - 1;
-    if (total >= GOAL || !Array.isArray(r) || !r.length || r.length > 200 || !r.every((s) => whole(s, 0, top))) return false;
+    const n = ringFor(total) * BAR;
+    if (total >= GOAL || !Array.isArray(r) || !r.length || r.length > 200) return false;
+    if (!r.every((q, i) => (i ? whole(q, r[i - 1] + 1, r[i - 1] + 2 * n) : whole(q, 0, n - 1)))) return false;
     total += worth(r.length);
   }
   return total >= GOAL;
 }
 
 export function createDraft() {
-  let rounds = [];
+  const rounds = [];
   let now = [];
+  let t0 = 0;
   return {
     see(e) {
+      if (e.type === 'round') t0 = e.t;
       if (e.type === 'round' || e.type === 'dead') now = [];
-      if (e.type === 'clear') now.push(e.slot);
+      if (e.type === 'clear') now.push(Math.round((e.t - AIR / 2 - t0) / SLOT));
       if (e.type === 'drop') {
-        rounds.push(now.sort((a, b) => a - b));
+        const lap = e.from * BAR;
+        const skip = Math.floor(now[0] / lap) * lap;
+        rounds.push(now.map((q) => q - skip));
         now = [];
       }
     },
@@ -204,11 +210,14 @@ export function openRecord(raw) {
 export function createSong(map) {
   let part = map.parts[0];
   let origin = 0;
+  let here = 0;
+  const after = (m) => map.parts[map.parts.indexOf(m) + 1];
   const find = (k) => map.parts.find((m) => k < m.k + m.len - 1e-6) || map.parts[map.parts.length - 1];
-  const lifted = (m) => !m.rest && map.parts[map.parts.indexOf(m) + 1]?.rest;
   const state = {
     get spikes() {
-      return part.rest ? new Map() : new Map(part.slots.map((slot) => [slot, { slot, born: -1 }]));
+      const n = part.bars * BAR;
+      const near = part.rest ? [] : part.ks.map((q, i) => [q, part.own[i]]).filter(([q]) => q > here - 0.5 && q < here + n - 0.5);
+      return new Map(near.map(([, slot]) => [slot, { slot, born: -1 }]));
     },
     get mood() {
       return part.mood;
@@ -223,7 +232,7 @@ export function createSong(map) {
       return [];
     },
     get plan() {
-      const m = part.rest ? part : map.parts[map.parts.indexOf(part) + 1];
+      const m = part.rest ? part : after(part);
       return { at: origin + m.k * SLOT, next: origin + (m.k + m.len) * SLOT, n: m.n };
     },
   };
@@ -232,13 +241,14 @@ export function createSong(map) {
     begin(t0) {
       origin = t0;
     },
-    layer: (slot) => part.land[slot] || 0,
+    layer: (slot) => (part.land[slot] || 0) + (part.rest ? 0 : part.own.filter((q, i) => q === slot && part.ks[i] < here - 0.4).length),
     where(t) {
       const k = (t - origin) / SLOT;
       part = find(k);
-      const at = k - part.k;
-      const kind = part.rest ? (k >= part.k + part.len - 1e-4 ? 'end' : 'drop') : lifted(part) && part.len - at <= LIFT ? 'lift' : 'run';
-      return { k: at, s0: 0, bars: part.bars, mood: part.mood, part: kind, final: part.final, fresh: false };
+      here = k - part.k;
+      const lift = !part.rest && after(part).rest && here > part.ks[part.ks.length - 1] + 0.4;
+      const kind = part.rest ? (here >= part.len - 1e-4 ? 'end' : 'drop') : lift ? 'lift' : 'run';
+      return { k: here, s0: part.s0, bars: part.bars, mood: part.mood, part: kind, final: part.final, fresh: false };
     },
   };
 }

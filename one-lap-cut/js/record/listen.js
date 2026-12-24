@@ -44,7 +44,7 @@ export function createListen({ stage, audio, music, heard }) {
         const { at, thorn, step, grade } = cues.shift();
         if (at < audio.now() - 0.05) continue;
         hit(audio, { grade, step, at });
-        music.heap(thorn.slot, at, map.parts[thorn.part].land[thorn.slot] + 1);
+        music.heap(thorn.slot, at, song.layer(thorn.slot) + 1);
       }
       while (jumps.length && jumps[0] <= t) {
         scene.state.taps = [jumps.shift()];

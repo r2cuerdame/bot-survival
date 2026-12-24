@@ -259,7 +259,10 @@ function press(x, y, stamp) {
     return;
   }
   if (mode === 'cut') {
-    if (cutter.phase === 'dead' && cutter.since(sec()) > 0.6) runCut();
+    if (cutter.phase === 'dead') {
+      if (cutter.since(sec()) > 0.6) runCut();
+      return;
+    }
     if (cutter.phase !== 'run') return;
     cutter.tap(heard() - (stamp ? Math.min(0.1, Math.max(0, (performance.now() - stamp) / 1000)) : 0), sec());
     return;
@@ -366,7 +369,8 @@ function resultRecord(mid, W, H, now) {
   if (!course) return;
   const y = (H * 1.745 + Math.min(W * 0.115, 46) * 0.85) / 2;
   const size = Math.min(W * 0.05, 20, H * 0.0235);
-  zones.push({ ...badge(ctx, stage, '레코드 만들기', mid, y, size, CORAL, course, 0), go: () => readyCut(course) });
+  const next = shelf.desk ? ['이름과 표지', shelf.desk, () => showRecord(true)] : course.proven ? ['도감 보기', shelf.shelf, () => showRecord(false)] : ['레코드 만들기', course, () => readyCut(course)];
+  zones.push({ ...badge(ctx, stage, next[0], mid, y, size, CORAL, next[1], next[1].proven ? now * 0.7 : 0), go: next[2] });
 }
 
 function bar(share, W, y) {
