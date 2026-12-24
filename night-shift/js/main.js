@@ -41,17 +41,17 @@ const save = {};
 const MODES = [
   ...[1, 2, 3, 4].map((n) => ({ id: `${n}`, title: `근무 ${n}` }))
 ];
-const SEEDS = [1919, 4646, 3333, 1212, 5656, 4343, 3939, 4949];
+const NEAR = 1.5;
 let version = MODES.some((m) => m.id === query.get('v')) ? query.get('v') : '';
 let trial = false;
 function recall() {
   Object.keys(save).forEach((k) => delete save[k]);
-  Object.assign(save, { caught: 0, kicks: 0, tries: 0, clears: 0, day: 1, told: {}, tried: {}, runs: {}, cleared: {}, miss: { day: 0, n: 0, last: '' } });
+  Object.assign(save, { caught: 0, kicks: 0, tries: 0, clears: 0, day: 1, told: {}, tried: {}, runs: {}, cleared: {}, opened: {}, miss: { day: 0, n: 0, last: '' } });
   try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { save.kicks = 0; }
   save.night = NIGHT;
   if (!Number.isInteger(save.best)) save.best = Math.max(save.done ? 3 : 0, (Math.floor(save.day) || 1) - 1);
   save.best = clamp(save.best, 0, LAST_STEP);
-  save.day = TRIAL; save.runs ||= {}; save.cleared ||= {};
+  save.day = TRIAL; save.runs ||= {}; save.cleared ||= {}; save.opened ||= {};
   version ||= MODES.some((m) => m.id === save.version) ? save.version : MODES[0].id;
   save.tried ||= {};
   trial = false;
@@ -61,6 +61,14 @@ const mum = () => !!shift?.R.senses;
 const stepping = () => level === null && night === TRIAL;
 const onward = () => stepping() && +version < LAST_STEP;
 const gridFor = (n, stage) => (n === TRIAL && stage === null ? WATCH[version].map((place) => ({ place, eye: 'A' })) : screensFor(n, stage !== null));
+const opening = (s) => { const e = s.script.find((x) => x.kind === 'real'); return { to: e.route[0], at: e.at }; };
+const stale = (s) => { const past = save.opened[version] || [], now = opening(s), last = past[past.length - 1]; return !!s.R.begin && !!last && (Math.abs(now.at - last.at) < NEAR || (past.length > 1 && past.every((x) => x.to === now.to))); };
+function deal(options) {
+  let s = null;
+  for (let i = 0; i < 40 && (!s || stale(s)); i++) s = createShift({ ...options, seed: SEED ? Number(SEED) : (Math.random() * 2 ** 32) >>> 0 });
+  return s;
+}
+const recordOpening = () => { if (level === null && night === TRIAL) { save.opened[version] = [...(save.opened[version] || []), opening(shift)].slice(-2); store(); } };
 let denied = null;
 const starved = () => !!shift.R.senses.cost && shift.power < shift.R.senses.cost;
 const scanning = () => mode === 'play' && !!shift.scan && !shift.scan.done;
@@ -82,9 +90,9 @@ const CALLS = {
   leopard: ['오늘부터 표범도 있어요.', '한 마리도 나가면 안 됩니다.'],
   chameleon: ['오늘부터 카멜레온도 있어요.', '한 마리도 나가면 안 됩니다.'],
   1: ['자정부터 여섯 시까지, 한 마리도 내보내지 마세요.', '방에서 나온 애는 화면을 열고 발로 차 넣으세요.'],
-  2: ['환풍구에도 모니터를 달았어요.', '한 마리도 나가면 안 됩니다.'],
+  2: ['주방에도 모니터를 달았어요.', '한 마리도 나가면 안 됩니다.'],
   3: ['세탁실에도 모니터를 달았어요.', '한 마리도 나가면 안 됩니다.'],
-  4: ['주방에도 모니터를 달았어요.', '한 마리도 나가면 안 됩니다.'],
+  4: ['모니터는 이제 다 달았어요.', '한 마리도 나가면 안 됩니다.'],
   final: ['오늘은 전화할 일이 없을 거예요.']
 };
 const WRONG = { mop: '청소하던 양이었다', back: '돌아가는 중이었다', room: '방에 잘 있었다', empty: '허공을 찼다', echo: '여긴 그림자만 비쳤다', hint: '아직 안 나갔다' };
@@ -248,7 +256,7 @@ function fresh(n, stage = STAGE) {
   night = n; level = stage;
   const rules = n >= LAST ? { length: 13 } : DRAFT && stage === null && +version === LAST_STEP ? DRAFT : {}, kind = n < LAST && stage === null ? senseFor(+version) : teamFor(n >= LAST ? 0 : stage);
   hint = ''; office.refill(); office.map.drop(true); office.mood(level === null ? n : 0); datePad();
-  shift = createShift({ seed: SEED ? Number(SEED) : SEEDS[Math.max(0, (save.runs[version] || 1) - 1) % SEEDS.length], shift: n, rules, cover: arrange(gridFor(n, stage).length).cover, ...kind });
+  shift = deal({ shift: n, rules, cover: arrange(gridFor(n, stage).length).cover, ...kind });
   chairGoal = shift.side;
   impact = null; foley = {}; zoomK = 0; zoomOn = null; side = 0; lift = 0; gaze = {}; lever = 0; litAt = []; knockAt = knockEnd = -9; turn = 0; raise = 0; ending = null; wrongWhy = ''; added = null; glare = 0; finger = null; ear = 0; waves = []; heard = []; arm = null; iced = {};
   layout();
@@ -312,7 +320,7 @@ function driveShift() {
   if (since < 1.75) return;
   phoneCall(n >= LAST ? CALLS.final : level === null ? CALLS[version] : CALLS[STARS[level]] || CALLS.again, play);
 }
-function play() { connect(); mode = 'play'; since = 0; call = null; shift.chair = chair; shift.side = chairGoal = chair < 0 ? -1 : 1; sound.start(); }
+function play() { recordOpening(); connect(); mode = 'play'; since = 0; call = null; shift.chair = chair; shift.side = chairGoal = chair < 0 ? -1 : 1; sound.start(); }
 function retry() { save.tries++; save.runs[version] = (save.runs[version] || 0) + 1; store(); fresh(night, level); chairGoal = chair < 0 ? -1 : 1; play(); sound.back(); }
 
 function fall() { mode = 'ending'; Object.assign(ending, { step: 'fall', t: 0 }); sound.drone(14); if (chair < 1) { chairGoal = 1; sound.slide(); } }
@@ -387,7 +395,7 @@ function handle(e) {
 const muffled = () => (shift.job?.kind === 'phone' && shift.job.step === 'ring' ? 0.35 : 1);
 const P = new THREE.Vector3(), Q = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), X = new THREE.Vector3(), M = new THREE.Matrix4();
 const HIP = new THREE.Vector3(0.55, -2.2, -0.35);
-const DOORWAY = new THREE.Vector3(1.8, 0, -1.95), DUCT = new THREE.Vector3(-0.35, 0, -1.95), ASIDE = { raccoon: new THREE.Vector3(-0.6, 0, -0.3), giraffe: new THREE.Vector3(0.35, 0, -1.7), rabbit: new THREE.Vector3(2.6, 0, -1.0), leopard: new THREE.Vector3(-0.6, 0, -0.6), chameleon: new THREE.Vector3(-0.6, 0, -0.2) };
+const DOORWAY = new THREE.Vector3(1.8, 0, -1.95), DUCT = new THREE.Vector3(-0.35, 0, -1.95), LIT = new THREE.Vector3(-0.5, 0, -1.3), ASIDE = { raccoon: new THREE.Vector3(-0.6, 0, -0.3), giraffe: new THREE.Vector3(0.35, 0, -1.7), rabbit: new THREE.Vector3(2.6, 0, -1.0), leopard: new THREE.Vector3(-0.6, 0, -0.6), chameleon: new THREE.Vector3(-0.6, 0, -0.2) };
 
 function seatAnimal(i, a, t) {
   const set = setAt(i), m = cast[a.who], root = m.root;
@@ -463,8 +471,8 @@ function seatAnimal(i, a, t) {
     let face = Math.atan2(set.camera.position.x - s.x, set.camera.position.z - s.z) + Math.sin(t * 0.35 + phase) * 0.7;
     let pose = 'idle';
     if (a.state === 'hint') {
-      const to = shift.crew.includes(a) && CAMS[a.route[0]] === 'vent' ? DUCT : DOORWAY;
-      if (a.t > shift.R.blip / 2) { root.position.copy(to); face = to === DUCT ? Math.PI : Math.PI * 0.86; pose = 'hint'; }
+      const to = shift.crew.includes(a) && CAMS[a.route[0]] === 'vent' ? (shift.R.begin ? LIT : DUCT) : DOORWAY;
+      if (a.t > shift.R.blip / 2) { root.position.copy(to); face = to !== DOORWAY ? Math.PI : Math.PI * 0.86; pose = 'hint'; }
     } else if (a.state === 'idle' && a.rest > 2) pose = 'dazed';
     if (pose === 'idle' && a.act && night >= PLEA_FROM && a.who !== 'sheep') { pose = 'plea'; face = Math.atan2(set.camera.position.x - s.x, set.camera.position.z - s.z); }
     root.rotation.y = face;
