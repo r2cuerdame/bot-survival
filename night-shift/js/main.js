@@ -295,7 +295,7 @@ function handle(e) {
   else if (e.type === 'hang') sound.hang();
   else if (e.type === 'move') { const near = shift.watched(e.cam); sound.rustle(CAMS[e.cam], panOf(e.cam), near, muffled()); sound.step(e.who, CAMS[e.cam], panOf(e.cam), near, muffled()); }
   else if (e.type === 'noise' || (e.type === 'enter' && e.who !== 'sheep')) { sound.rustle(CAMS[e.cam], panOf(e.cam), false, muffled()); if (e.type === 'noise' && e.who) sound.step(e.who, CAMS[e.cam], panOf(e.cam), false, muffled()); }
-  else if (e.type === 'guise') sound.rustle(CAMS[e.cam], panOf(e.cam), e.near, muffled());
+  else if (e.type === 'guise') { if (e.near || !shift.R.walk) sound.rustle(CAMS[e.cam], panOf(e.cam), e.near, muffled()); }
   else if (e.type === 'latch') sound.latch(panOf(e.cam), shift.facing(e.cam), muffled());
   else if (e.type === 'creak') sound.hinge(panOf(e.cam), shift.facing(e.cam), muffled());
   else if (e.type === 'kick' || e.type === 'wrong') {
@@ -367,7 +367,7 @@ function seatAnimal(i, a, t) {
   if (i === 0) {
     const s = set.slots[a.who];
     root.position.copy(s);
-    const trip = mode === 'play' && shift.R.walk && !flying ? roomWalk(a, s, shift.R, CAMS, root.position) : null;
+    const trip = (mode === 'play' || (mode === 'dawn' && !homed)) && shift.R.walk && !flying ? roomWalk(a, s, shift.R, CAMS, root.position) : null;
     if (trip) { root.visible = trip.seen; root.scale.multiplyScalar(trip.size); root.rotation.y = trip.face; poseAnimal(m, { mode: a.rest > 2.6 ? 'dazed' : trip.still ? 'hint' : 'sneak', t: t * 0.8 + phase, act: a.act }); return; }
     const c = mode === 'play' && shift.chance?.step === 'scene' ? shift.chance : null;
     if (c && ASIDE[a.who]) root.position.lerp(ASIDE[a.who], ease((c.t - 0.2) / 0.7) * (1 - ease((c.t - BEAT.far[1]) / 0.4)));
@@ -717,6 +717,7 @@ function drive(dt) {
   else if (mode === 'ending') driveEnding(dt);
   else if (mode === 'shift') driveShift();
   else if (mode === 'dawn') {
+    if (!homed && shift.R.walk) shift.crew.forEach((a) => { if (a.at <= 0) { a.t += dt; a.came += dt; } });
     if (dawn.drive(dt, sound)) phoneCall(CALLS.done, report);
     else if (!homed && dawn.t > 1.6) { homed = true; shift.crew.forEach((a) => Object.assign(a, { state: 'idle', at: 0, p: 0, t: 0, route: null, kind: null, move: null, leaving: false, guise: false, flip: null, last: false, rest: 0 })); }
   }
