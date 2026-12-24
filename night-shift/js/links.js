@@ -1,5 +1,6 @@
-export const LINKS = { on: true, thick: 1, creep: 0.25, speed: { rabbit: 1.5, raccoon: 0.9, giraffe: 1.1, sheep: 1 }, rest: 2 };
+export const LINKS = { on: true, thick: 1, creep: 0.5, speed: { rabbit: 2.4, raccoon: 1.6, giraffe: 1.1, sheep: 1 }, rest: 0 };
 export const CHOOSE = { odds: 0.65, late: 1.5 };
+export const MARKS = { rooms: [1], who: ['raccoon', 'rabbit'], fresh: 8 };
 
 export const SPACES = {
   room: { cam: true, len: 0, doors: { hall: { p: 0, off: 3.2 }, vent: { p: 0, off: 2.4 }, kitchen: { p: 0, off: 3 } } },
