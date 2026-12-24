@@ -129,13 +129,13 @@ function rail(p, x, z, w, top, ry = 0, n = 6, dark = 0) {
   }
   return g;
 }
-function litter(p, x0, z0, x1, z1, n) {
+function litter(p, x0, z0, x1, z1, n, skip = []) {
   const g = group(p);
   for (let i = 0; i < n; i++) {
     const x = x0 + rand() * (x1 - x0), z = z0 + rand() * (z1 - z0), a = rand() * 6, t = rand();
     if (t < 0.45) box(g, 0.14 + rand() * 0.14, 0.006, 0.2, felt(['#b8b2a2', '#8e8878', '#5e5b55'][i % 3]), x, 0.006 + i * 0.0004, z, 0, a).castShadow = false;
     else if (t < 0.65) rod(g, 0.035, 0.035, 0.12, mat(['#6e2f2c', '#7d8790', '#4a5b4a'][i % 3], { metalness: 0.4, roughness: 0.5 }), x, 0.036, z, PI / 2, 0, a);
-    else if (t < 0.85) ball(g, 0.11, felt(LINEN[i % 6]), x, 0.05, z, 1.5, 0.5, 1).rotation.y = a;
+    else if (t < 0.85) { if (!skip.includes(i)) ball(g, 0.11, felt(LINEN[i % 6]), x, 0.05, z, 1.5, 0.5, 1).rotation.y = a; }
     else box(g, 0.2, 0.12, 0.15, felt('#6a5238'), x, 0.06, z, 0, a);
   }
   return g;
