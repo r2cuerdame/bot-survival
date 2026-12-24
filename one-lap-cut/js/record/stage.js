@@ -45,6 +45,14 @@ const pounce = (x) => {
   return u < 0.6 ? 1.2 * smooth(u / 0.6) : 1.2 - 0.2 * smooth((u - 0.6) / 0.4);
 };
 const mod = (a, n) => ((a % n) + n) % n;
+const lerp = (a, b, t) => a + (b - a) * t;
+
+function mixSkyColor(a, b, t) {
+  const from = Number.parseInt(a.slice(1), 16);
+  const to = Number.parseInt(b.slice(1), 16);
+  const channels = [16, 8, 0].map((shift) => Math.round(lerp((from >> shift) & 255, (to >> shift) & 255, t)));
+  return `rgb(${channels.join(', ')})`;
+}
 
 function seeded(a) {
   return () => {
@@ -1120,13 +1128,15 @@ export function createStage(canvas) {
 
   function backdrop(s, now) {
     const a = SKY[s.sky];
+    const landing = s.landing;
+    const blend = landing?.blend ?? 1;
+    const source = landing?.backdrop;
     ctx.setTransform(v.dpr, 0, 0, v.dpr, 0, 0);
-    const base = s.mix < 1 ? s.prev : s.sky;
+    const base = source?.sky ?? (s.mix < 1 ? s.prev : s.sky);
     ctx.drawImage(skies[base], 0, 0, v.W, v.H);
-    if (s.landing) {
-      ctx.drawImage(skies[3], 0, 0, v.W, v.H);
+    if (source) {
       ctx.save();
-      ctx.globalAlpha = s.landing.blend;
+      ctx.globalAlpha = blend;
       ctx.drawImage(skies[s.sky], 0, 0, v.W, v.H);
       ctx.restore();
     } else if (s.mix < 1) {
@@ -1137,12 +1147,22 @@ export function createStage(canvas) {
       ctx.drawImage(skies[s.sky], 0, 0, v.W, v.H);
       ctx.restore();
     }
+    let { cx, cy } = v.low ?? v;
+    let { turn, party } = s;
+    let { ray, cloud: cloudColor } = a;
+    if (source) {
+      cx = lerp(source.x * v.W, cx, blend);
+      cy = lerp(source.y * v.H, cy, blend);
+      turn = source.turn + (wrap((turn - source.turn) * 12) / 12) * blend;
+      party = lerp(source.party, party, blend);
+      ray = mixSkyColor(SKY[source.sky].ray, ray, blend);
+      cloudColor = mixSkyColor(SKY[source.sky].cloud, cloudColor, blend);
+    }
     ctx.save();
-    if (v.low) ctx.translate(v.low.cx, v.low.cy);
-    else ctx.translate(v.cx, v.cy);
-    ctx.rotate(s.turn);
-    ctx.fillStyle = a.ray;
-    ctx.globalAlpha = 0.5 + s.party * 0.5;
+    ctx.translate(cx, cy);
+    ctx.rotate(turn);
+    ctx.fillStyle = ray;
+    ctx.globalAlpha = 0.5 + party * 0.5;
     const L = Math.hypot(v.W, v.H);
     ctx.beginPath();
     for (let i = 0; i < 12; i++) {
@@ -1158,9 +1178,11 @@ export function createStage(canvas) {
       const w = v.W + 160;
       const x = ((i * 127 + now * (5 + i * 2.4)) % w) - 80;
       const y = v.H * [0.13, 0.27, 0.8, 0.9, 0.2][i];
-      cloud(ctx, x, y, (34 + (i % 3) * 13) * v.u, a.cloud);
+      cloud(ctx, x, y, (34 + (i % 3) * 13) * v.u, cloudColor);
     }
     if (s.sky === 4) {
+      ctx.save();
+      ctx.globalAlpha = blend;
       ctx.fillStyle = SUN;
       for (let i = 0; i < 26; i++) {
         const x = (i * 97.3) % v.W;
@@ -1170,6 +1192,7 @@ export function createStage(canvas) {
         ctx.arc(x, y, Math.max(0.3, r), 0, TAU);
         ctx.fill();
       }
+      ctx.restore();
     }
   }
 

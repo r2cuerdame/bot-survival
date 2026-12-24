@@ -395,7 +395,8 @@ function capturePlanet() {
   const ground = stage.ground(pos);
   const horizon = cy - R * (1 - wide);
   const y = horizon + (cy - R - ground - horizon) * zoom;
-  return { image, x: cx / W, y: y / H, u };
+  const { sky, turn, party } = view;
+  return { image, x: cx / W, y: y / H, u, backdrop: { sky, turn, party, x: cx / W, y: cy / H } };
 }
 
 function blendPlanet(camera, blend) {
