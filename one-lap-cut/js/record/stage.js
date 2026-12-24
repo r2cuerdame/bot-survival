@@ -642,6 +642,12 @@ export function createStage(canvas) {
     ctx.fill(groundPath(0.93, 0.034));
     ctx.fillStyle = '#9bd590';
     ctx.fill(groundPath(0.61, 0.056));
+    if (lanes[0] < lanes.at(-1)) {
+      ctx.fillStyle = '#9a4a3c';
+      ctx.fill(groundPath(0.185, 0.012));
+      ctx.fillStyle = '#86404a';
+      ctx.fill(groundPath(0.147, 0.009));
+    }
 
     const trail = new Path2D();
     for (const bars of lanes) trail.addPath(groundPath(bars / lanes.at(-1), 0));
@@ -1249,7 +1255,10 @@ export function createStage(canvas) {
     for (const { spike, x, y, f } of ordered) {
       const margin = 42 * v.u * f;
       if (x < -margin || x > v.W + margin || y < -margin || y > v.H + margin) continue;
+      ctx.save();
+      if (spike !== next && spike.k !== hurt) ctx.globalAlpha *= 0.77;
       thorn(spike.k, 1, 0, spike.k === hurt, { on: spike === next, size: 0 }, 0, spike);
+      ctx.restore();
     }
   }
 
