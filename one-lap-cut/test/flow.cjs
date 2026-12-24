@@ -178,7 +178,11 @@ let browser, page;
   assert.ok((await p.evaluate(() => [...window.__preFinish])).every((text) => !/레코드|숨 고르기|^\d+$/.test(text)), 'no record label or countdown before a clean finish');
   await tap();
   await p.waitForFunction(() => window.__p.cutter.phase === 'run');
-  const empty = await p.evaluate(() => { const { map } = window.__p.cutter.probe(); const land = [...Array(map.end).keys()].filter((k) => !map.at.has(k) && map.parts.some((m) => !m.rest && k >= m.k && k < m.k + m.len)); return land.find((k) => !map.at.has(k + 1) && !map.at.has(k - 1)) ?? land[0]; });
+  const empty = await p.evaluate(() => {
+    const { map } = window.__p.cutter.probe();
+    const land = [...Array(map.end).keys()].filter((k) => k > map.thorns[0].k && !map.at.has(k) && map.parts.some((m) => !m.rest && k >= m.k && k < m.k + m.len));
+    return land.find((k) => !map.at.has(k + 1) && !map.at.has(k - 1)) ?? land[0];
+  });
   await p.evaluate((k) => { const old = window.__cutNext; window.__old = old; window.__cutNext = () => { const { take } = window.__p.cutter.probe(), now = (window.__p.heard() - take.state.origin) / (30 / 108); if (k > now - 0.12 && k < now + 0.7 && !(old() && old().in < (k - now) * (30 / 108))) return { id: 'x', in: (k - now) * (30 / 108) }; return old(); }; }, empty);
   await drive('window.__cutNext()', "window.__p.cutter.phase === 'dead'", 60000);
   const why = await p.evaluate(() => window.__p.cutter.probe().take.state.why);
