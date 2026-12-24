@@ -4,7 +4,7 @@ import { bake, createMusic } from './music.js';
 import { createStage, PAPER, CORAL, SUN, INK, SOIL, OFF } from './draw.js';
 import { createDraft, RULES } from './record/course.js';
 import { createStage as createSlant } from './record/stage.js';
-import { createCut } from './record/cut.js';
+import { createCut, LAND_TIME } from './record/cut.js';
 import { createShelf } from './record/shelf.js';
 import { createListen } from './record/listen.js';
 import { badge } from './record/badge.js';
@@ -29,7 +29,6 @@ let offset = null;
 let demoAt = 0;
 let demoDone = new Set();
 let restartAt = 0;
-let resultAt = 0;
 let startedAt = 0;
 let taught = 0;
 let cal = null;
@@ -46,6 +45,7 @@ let zones = [];
 let back = 'title';
 let listener = null;
 let cutter = null;
+let landing = null;
 
 const view = { game: demo, t: 0, now: 0, dt: 0, sky: 0, prev: 0, mix: 1, turn: 0, party: 0, kick: 0, shake: 0, flash: 0, hurt: -1, smile: 0, auto: undefined };
 
@@ -101,21 +101,24 @@ function unlisten() {
   showRecord(false, back);
 }
 
-function readyCut(next, from = mode) {
-  back = from;
+function startCut(next, handoff = null) {
   course = next;
-  music.stop(0.2);
+  if (!course) return;
+  back = 'title';
+  landing = handoff;
+  music.stop(handoff ? 0.16 : 0.08);
   cutter.load(course);
-  mode = 'ready';
+  runCut(handoff ? LAND_TIME : undefined);
 }
 
-function runCut() {
-  cutter.begin(sec());
+function runCut(lead) {
+  cutter.begin(sec(), lead);
   mode = 'cut';
 }
 
 function leaveCut() {
-  if (mode === 'cut') cutter.stop();
+  cutter.stop();
+  landing = null;
   mode = back;
 }
 
@@ -189,13 +192,10 @@ function onEvent(e, loud) {
   }
   if (e.type === 'done' && loud) {
     clear(audio, { stars: 3, at: audio.now() + 0.25 });
-    mode = 'result';
-    resultAt = sec();
-    view.took = resultAt - startedAt;
-    sky(4);
+    const took = sec() - startedAt;
     course = shelf.sketch({ rules: RULES, rounds: draft.rounds() });
-    if (!record || view.took < record) {
-      record = view.took;
+    if (!record || took < record) {
+      record = took;
       try {
         localStorage.setItem('oneLapCut.best', String(record));
       } catch (err) {}
@@ -238,7 +238,7 @@ function jumped(r, loud) {
 }
 
 const layout = () => ({ buzz: [stage.v.W - 34, 36], cal: [34, 36] });
-const scene = () => (mode === 'play' || mode === 'result' ? mode : 'title');
+const scene = () => (mode === 'play' ? mode : 'title');
 const inside = (x, y, p) => Math.hypot(x - p[0], y - p[1]) < 28;
 
 function press(x, y, stamp) {
@@ -252,12 +252,6 @@ function press(x, y, stamp) {
     return;
   }
   if (mode === 'listen') return;
-  if (mode === 'ready') {
-    tick(audio, { ui: true, strong: true });
-    buzz.pulse('tap');
-    runCut();
-    return;
-  }
   if (mode === 'cut') {
     if (cutter.phase === 'dead') {
       if (cutter.since(sec()) > 0.6) runCut();
@@ -268,7 +262,7 @@ function press(x, y, stamp) {
     return;
   }
   const L = layout();
-  if (x !== null && (mode === 'title' || mode === 'result') && inside(x, y, L.buzz)) {
+  if (x !== null && mode === 'title' && inside(x, y, L.buzz)) {
     buzz.toggle();
     buzz.pulse('hit');
     tick(audio, { ui: true });
@@ -276,7 +270,6 @@ function press(x, y, stamp) {
   }
   if (x !== null && mode === 'title' && inside(x, y, L.cal)) {
     cal = createCalibration(audio, { bpm: 100, beats: 12 });
-    cal.beatsAt = cal.start();
     cal.n = 0;
     mode = 'cal';
     return;
@@ -287,18 +280,13 @@ function press(x, y, stamp) {
     newRun();
     return;
   }
-  if (mode === 'result') {
-    if (sec() - resultAt < 1.2) return;
-    music.stop();
-    newRun();
-    return;
-  }
   if (mode === 'cal') {
     if (cal.out) {
       mode = 'title';
       cal = null;
       return;
     }
+    if (!cal.beatsAt) return;
     cal.tap({ timeStamp: stamp });
     cal.n++;
     buzz.pulse('tap');
@@ -358,22 +346,14 @@ function coach(t, mid, W, H) {
 }
 
 function titleRecords(mid, now) {
-  const next = shelf.desk ? ['표지 만들기', CORAL, () => showRecord(true)] : shelf.draft ? ['레코드 만들기', CORAL, () => readyCut(shelf.draft)] : null;
+  const next = shelf.desk ? ['표지 만들기', CORAL, () => showRecord(true)] : shelf.draft ? ['완주 도전', CORAL, () => startCut(shelf.draft)] : null;
   const both = shelf.shelf && next;
   const size = 15;
   if (shelf.shelf) zones.push({ ...badge(ctx, stage, '도감', mid - (both ? 54 : 0), 36, size, '#774069', shelf.shelf, now * 0.7), go: () => showRecord(false) });
   if (next) zones.push({ ...badge(ctx, stage, next[0], mid + (both ? 41 : 0), 36, size, next[1]), go: next[2] });
 }
 
-function resultRecord(mid, W, H, now) {
-  if (!course) return;
-  const y = (H * 1.745 + Math.min(W * 0.115, 46) * 0.85) / 2;
-  const size = Math.min(W * 0.05, 20, H * 0.0235);
-  const next = shelf.desk ? ['이름과 표지', shelf.desk, () => showRecord(true)] : course.proven ? ['도감 보기', shelf.shelf, () => showRecord(false)] : ['레코드 만들기', course, () => readyCut(course)];
-  zones.push({ ...badge(ctx, stage, next[0], mid, y, size, CORAL, next[1], next[1].proven ? now * 0.7 : 0), go: next[2] });
-}
-
-function bar(share, W, y) {
+function bar(share, W, y, failures = []) {
   const w = Math.min(W - 150, 260);
   const x = (W - w) / 2;
   ctx.fillStyle = INK;
@@ -382,8 +362,26 @@ function bar(share, W, y) {
   ctx.fill();
   ctx.fillStyle = SUN;
   ctx.beginPath();
-  ctx.roundRect(x, y - 4, Math.max(8, w * share), 8, 4);
+  ctx.roundRect(x, y - 4, Math.max(4, w * share), 8, 4);
   ctx.fill();
+
+  const marks = new Path2D();
+  for (const progress of failures) {
+    const m = x + w * progress;
+    marks.moveTo(m - 2.5, y - 2.5);
+    marks.lineTo(m + 2.5, y + 2.5);
+    marks.moveTo(m + 2.5, y - 2.5);
+    marks.lineTo(m - 2.5, y + 2.5);
+  }
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = PAPER;
+  ctx.lineWidth = 3;
+  ctx.stroke(marks);
+  ctx.strokeStyle = '#823b63';
+  ctx.lineWidth = 1.5;
+  ctx.stroke(marks);
+  ctx.restore();
 }
 
 const leave = (go) => {
@@ -391,30 +389,44 @@ const leave = (go) => {
   zones.push({ x: 6, y: 8, w: 56, h: 56, go });
 };
 
-function readyFrame(W, H, now) {
-  cutter.preview(now);
-  const mid = W / 2;
-  const s = Math.min(W * 0.055, 22, H * 0.034);
-  slant.word('레코드 만들기', mid, Math.max(H * 0.16, 92), Math.min(W * 0.12, 48), SUN);
-  slant.word('방금 만든 코스를 처음부터 끝까지', mid, H * 0.255, s, PAPER);
-  slant.word('한 번에 넘으면 레코드가 돼요', mid, H * 0.255 + s * 1.45, s, PAPER);
-  slant.word(`${clock(course.length)}, 가시 ${course.notes}개`, mid, H * 0.79, s, SUN);
-  slant.word('빈 땅에서 뛰어도 실패예요', mid, H * 0.79 + s * 1.45, s * 0.9, PAPER);
-  slant.word('탭해서 시작', mid, H * 0.89, Math.min(W * 0.075, 30), PAPER, { scale: 1 + 0.03 * Math.sin(now * 6) });
-  leave(leaveCut);
+function capturePlanet() {
+  const image = stage.capturePlanet(view);
+  const { W, H, cx, cy, R, wide, pos, zoom, u } = stage.v;
+  const ground = stage.ground(pos);
+  const horizon = cy - R * (1 - wide);
+  const y = horizon + (cy - R - ground - horizon) * zoom;
+  const { sky, turn, party } = view;
+  return { image, x: cx / W, y: y / H, u, backdrop: { sky, turn, party, x: cx / W, y: cy / H } };
+}
+
+function blendPlanet(camera, blend) {
+  const { image, x, y } = landing;
+  const { W, H } = slant.v;
+  ctx.save();
+  ctx.globalAlpha = 1 - blend;
+  ctx.translate(camera.x, camera.y);
+  ctx.scale(1 + blend * 0.15, 1 - blend * 0.82);
+  ctx.drawImage(image, -x * W, -y * H, W, H);
+  ctx.restore();
 }
 
 function cutFrame(W, H, now) {
-  const { k, rest } = cutter.frame(now);
+  const { blend } = cutter.frame(now, landing, blendPlanet);
+  if (blend === 1) landing = null;
   const mid = W / 2;
   const top = Math.max(H * 0.155, 92);
   const big = Math.min(W * 0.1, 40);
   const small = Math.min(W * 0.055, 22);
-  bar(cutter.share, W, 36);
-  leave(leaveCut);
+  if (blend > 0.7) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, (blend - 0.7) / 0.3);
+    bar(cutter.share, W, 36, shelf.misses);
+    leave(leaveCut);
+    ctx.restore();
+  }
   if (cutter.phase === 'dead') {
     slant.word(cutter.why, mid, top, big, PAPER, { rot: -0.04 });
-    slant.word(`${Math.floor(cutter.share * 100)}%에서 끝! 레코드가 안 됐어요`, mid, top + big * 1.15, small * 0.92, SUN);
+    slant.word(`${Math.floor(cutter.share * 100)}%에서 끝!`, mid, top + big * 1.15, small * 0.92, SUN);
     if (cutter.since(now) > 0.6) slant.word('탭해서 처음부터', mid, H * 0.9, Math.min(W * 0.075, 30), PAPER, { scale: 1 + 0.03 * Math.sin(now * 6) });
     return;
   }
@@ -427,10 +439,6 @@ function cutFrame(W, H, now) {
     if (cutter.since(now) > 0.8) zones.push({ ...badge(ctx, slant, '이름과 표지', mid, H * 0.88, Math.min(W * 0.065, 26), CORAL, course, now * 0.7), go: () => { cutter.stop(); showRecord(true, 'title'); } });
     return;
   }
-  if (k < 0) {
-    slant.word(k < -4 ? '한 번에 끝까지!' : String(Math.ceil(-k)), mid, top, big * (k < -4 ? 1 : 1.5), SUN);
-    slant.word('가시에서만 톡!', mid, H * 0.93, small, PAPER);
-  } else if (rest) slant.word('숨 고르기', mid, top, big, SUN);
 }
 
 function listenFrame(W, H, now) {
@@ -451,9 +459,8 @@ function frame() {
   lastFrame = now;
   zones = [];
   const { W, H } = stage.v;
-  if (['record', 'ready', 'cut', 'listen'].includes(mode)) {
-    if (mode === 'ready') readyFrame(W, H, now);
-    else if (mode === 'cut') cutFrame(W, H, now);
+  if (['record', 'cut', 'listen'].includes(mode)) {
+    if (mode === 'cut') cutFrame(W, H, now);
     else if (mode === 'listen') listenFrame(W, H, now);
     requestAnimationFrame(frame);
     return;
@@ -478,6 +485,17 @@ function frame() {
     }
   }
   view.t = t;
+  let sinceBeat = Infinity;
+  if (mode === 'cal') {
+    if (!cal.beatsAt && audio.state === 'running') cal.beatsAt = cal.start();
+    if (cal.beatsAt) {
+      const h = audio.heardTime();
+      const next = cal.beatsAt.findIndex((at) => at > h);
+      const beat = next < 0 ? cal.beatsAt.at(-1) : cal.beatsAt[next - 1];
+      if (beat !== undefined) sinceBeat = h - beat;
+    }
+  }
+  view.beatJump = mode === 'cal' ? t - sinceBeat : undefined;
   const s = view.game.state;
   const k = view.game.phaseAt(t);
   view.auto = undefined;
@@ -489,7 +507,14 @@ function frame() {
   view.turn += dt * (0.05 + view.party * 0.9);
   view.shake = Math.max(0, view.shake - dt * 3.4);
   view.flash = Math.max(0, view.flash - dt * 3.2);
+  const handoff = mode === 'play' && s.phase === 'done' && course;
   stage.look(scene());
+  if (handoff) {
+    startCut(course, capturePlanet());
+    cutFrame(W, H, now);
+    requestAnimationFrame(frame);
+    return;
+  }
   stage.render(view);
   const { u, cx, cy, R } = stage.v;
 
@@ -531,32 +556,10 @@ function frame() {
     coach(t, mid, W, H);
   }
 
-  if (mode === 'result') {
-    const q = now - resultAt;
-    const st = s.stats;
-    const e = Math.min(1, q / 0.6);
-    stage.word('내 행성', mid, Math.max(H * 0.11, 78), Math.min(W * 0.15, 60), PAPER, { scale: Math.min(1, q * 4) });
-    stage.word('울퉁불퉁한 만큼 네가 뛴 자리', mid, Math.max(H * 0.195, 124), Math.min(W * 0.052, 21), SUN, { alpha: e });
-    const y = H * 0.8;
-    const n = Math.min(W * 0.115, 46);
-    [[clock(view.took * e), '걸린 시간', PAPER], [String(Math.round(st.best * e)), '한 번에 정리', SUN], [String(Math.round(st.falls * e)), '무너진 횟수', CORAL]].forEach(([big, small, color], i) => {
-      const x = mid + (i - 1) * Math.min(W * 0.31, 150);
-      stage.word(big, x, y, n, color);
-      stage.word(small, x, y + n * 0.85, n * 0.36, PAPER);
-    });
-    if (q > 1.2) resultRecord(mid, W, H, now);
-    if (q > 1.2) stage.word('탭해서 새 행성', mid, H * 0.945, Math.min(W * 0.065, 26), PAPER, { scale: 1 + 0.03 * Math.sin(now * 6) });
-    stage.icon('buzz', ...layout().buzz, buzz.enabled);
-  }
-
   if (mode === 'cal') {
-    const b = cal.beatsAt;
-    const h = audio.now();
-    const i = b.findIndex((x) => x > h);
-    const since = i === 0 ? 9 : h - (i < 0 ? b[b.length - 1] : b[i - 1]);
     if (!cal.out && cal.done) cal.out = cal.apply();
     stage.word(cal.out ? (cal.out.ok ? '맞췄어요' : '다시 해 볼까요') : '소리에 맞춰 톡톡', mid, H * 0.13, Math.min(W * 0.09, 36), PAPER);
-    stage.word(cal.out ? (cal.out.ok ? `소리 늦음 ${Math.round(cal.out.offset * 1000)}ms 보정` : '소리가 들릴 때마다 탭하세요') : `${Math.min(cal.n, 12)} / 12`, mid, H * 0.2, Math.min(W * 0.055, 22), SUN, { scale: 1 + Math.max(0, 0.16 - since) });
+    stage.word(cal.out ? (cal.out.ok ? `소리 늦음 ${Math.round(cal.out.offset * 1000)}ms 보정` : '소리가 들릴 때마다 탭하세요') : `${Math.min(cal.n, 12)} / 12`, mid, H * 0.2, Math.min(W * 0.055, 22), SUN, { scale: 1 + Math.max(0, 0.16 - sinceBeat) });
     if (cal.out) stage.word('탭해서 돌아가기', mid, H * 0.9, Math.min(W * 0.06, 24), PAPER);
   }
   requestAnimationFrame(frame);
@@ -576,7 +579,7 @@ for (const type of ['pointerup', 'touchend']) addEventListener(type, () => {
 addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && !e.repeat) {
     if (mode === 'listen') unlisten();
-    else if (mode === 'ready' || mode === 'cut') leaveCut();
+    else if (mode === 'cut') leaveCut();
     return;
   }
   if (mode === 'record' || e.repeat || !['Space', 'Enter', 'ArrowUp'].includes(e.code)) return;
@@ -595,7 +598,7 @@ async function boot() {
   audio.prepare();
   music = createMusic(audio, bank);
   listener = createListen({ stage: slant, audio, music, heard });
-  cutter = createCut({ stage: slant, audio, music, heard, buzz });
+  cutter = createCut({ stage: slant, audio, music, heard, buzz, onMiss: shelf.miss });
   mode = 'title';
   globalThis.__oneLapCutProbe?.({ stage, game, audio, music, view, heard, press, bank, mode: () => mode, zones: () => zones, shelf, listener, cutter, slant });
 }

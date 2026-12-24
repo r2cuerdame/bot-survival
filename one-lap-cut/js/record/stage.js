@@ -18,6 +18,7 @@ export const SKY = [
   { top: '#2c1a4a', low: '#7a3f7d', ray: '#3d2560', cloud: '#5a3673' },
 ];
 const TAU = Math.PI * 2;
+const RAYS = 12;
 const PETAL = [CORAL, SUN, PINK, PAPER];
 export const OFF = AIR / 2 / SLOT;
 export const LAYER = 11;
@@ -33,10 +34,7 @@ const MARK = [5.5, 13];
 const NEXT = [10, 24];
 const HOT = ['#f0332b', PAPER];
 
-const TERRACE_DROP = 34;
-const TERRACE_EDGE = 11;
-const TERRACE_REACH = [0.86, 0.45, 0.17];
-const DEEP = [[30, '#86404a'], [62, '#6d2f42'], [112, '#7d3a48'], [168, '#914a4c'], [228, '#a85c4c']];
+const GROOVE_REACH = [0.86, 0.45, 0.17];
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const back = (x) => {
@@ -48,6 +46,14 @@ const pounce = (x) => {
   return u < 0.6 ? 1.2 * smooth(u / 0.6) : 1.2 - 0.2 * smooth((u - 0.6) / 0.4);
 };
 const mod = (a, n) => ((a % n) + n) % n;
+const lerp = (a, b, t) => a + (b - a) * t;
+
+function mixSkyColor(a, b, t) {
+  const from = Number.parseInt(a.slice(1), 16);
+  const to = Number.parseInt(b.slice(1), 16);
+  const channels = [16, 8, 0].map((shift) => Math.round(lerp((from >> shift) & 255, (to >> shift) & 255, t)));
+  return `rgb(${channels.join(', ')})`;
+}
 
 function seeded(a) {
   return () => {
@@ -99,23 +105,13 @@ export function createStage(canvas) {
   let hills = [0];
   let trackHills = null;
   let trackPaths = null;
-  let terraceTrack = null;
-  let tiers = [];
-  let tierByBars = new Map();
+  let lanes = [];
+  let trackOwner = null;
   let laps = [[1, 1]];
   let ease = 1;
   let from = 8;
   let gauge = 0;
   const rnd = seeded(77);
-  const decor = (() => {
-    const r = seeded(91);
-    return Array.from({ length: 32 }, (_, i) => ({
-      carrot: i % 3 === 1 ? { x: r() * 0.6 + 0.2, s: 8 + r() * 4, c: i % 2 ? '#ff8a3c' : PINK } : null,
-      stones: [26, 26, 150, 190].map((q, j) => ({ x: r(), d: (j < 2 ? 20 : 60) + r() * q, deep: j > 1, a: (j < 2 ? 1.4 : 3) + r() * 2.6, b: (j < 2 ? 1.1 : 2.4) + r() * 1.8, t: r() * 3, c: r() < 0.5 ? '#e9a06d' : '#6b2c3a' })),
-      grass: Array.from({ length: 9 }, (_, j) => ({ x: (j + r() * 0.6) / 9, l: 2 + r() * 3.4, t: (r() - 0.5) * 4 })),
-    }));
-  })();
-
   function layer(w, h, paint) {
     const c = document.createElement('canvas');
     c.width = Math.ceil(w * v.dpr);
@@ -202,44 +198,22 @@ export function createStage(canvas) {
     if (v.low) v.u = v.low.u;
   }
 
-  function aimTerraced(s) {
+  function aimFlat(s) {
     const { game } = s;
     const { track, state } = game;
-    if (terraceTrack !== track) {
-      terraceTrack = track;
-      const rings = [...track.terrain.keys()].sort((a, b) => a - b);
-      tiers = rings.map((bars, i) => ({
-        n: bars * BAR,
-        r: bars / rings.at(-1),
-        lift: (rings.length - 1 - i) * TERRACE_DROP,
-        i,
-        hills: slopes(track.terrain.get(bars)),
-      }));
-      tierByBars = new Map(rings.map((bars, i) => [bars, tiers[i]]));
+    if (trackOwner !== track) {
+      trackOwner = track;
+      lanes = [...track.terrain.keys()].sort((a, b) => a - b);
     }
     const k = state.phase === 'dead' ? game.phaseAt(state.deadAt) + brake(s.t - state.deadAt) : game.phaseAt(s.t);
-    const low = trackLens(v.W, v.H, BAR, track, k, tiers[0].r);
+    const low = trackLens(v.W, v.H, BAR, track, k, lanes[0] / lanes.at(-1), s.landing);
     Object.assign(v, { track, low, u: low.u, R: low.wide, cx: low.cx, cy: low.cy, pos: k, rot: 0, slip: 0, wide: 1, N: game.slots() });
     owner = game;
   }
 
-  const tall = (tier, turn) => heightAt(tier.hills, turn * tier.n);
-  const baseHeight = (tier, turn) => tier.lift + tall(tier, turn);
-
-  function terracedSpot(k, jump = 0) {
+  function flatSpot(k, height = 0, radius) {
     const p = v.track.point(k);
-    const a = tierByBars.get(p.from);
-    const b = tierByBars.get(p.bars);
-    const hill = tall(a, p.turn) * (1 - p.radial) + tall(b, p.turn) * p.radial;
-    const f = smooth(p.radial / 0.72);
-    const lift = a.lift * (1 - f) + b.lift * f;
-    return v.low.at(p.turn, p.radius, (hill + lift) * v.u + jump);
-  }
-
-  function terracedThorn(k, drop) {
-    const turn = v.track.point(k).turn;
-    const tier = tierByBars.get(v.track.barsAt(k - OFF));
-    return v.low.at(turn, tier.r, baseHeight(tier, turn) * v.u + drop);
+    return v.low.at(p.turn, radius ?? p.radius, height);
   }
 
   function soil(s) {
@@ -301,7 +275,7 @@ export function createStage(canvas) {
   function onRim(k, h, fn, rot = v.rot, outer = false, thorn = false) {
     ctx.save();
     if (v.low) {
-      const [x, y, size] = thorn && v.terraced && v.track ? terracedThorn(k, h) : outer ? outerSpot(k, h, rot) : lowSpot(k, h, rot);
+      const [x, y, size] = thorn && v.flat ? flatSpot(k, h, v.track.barsAt(k - OFF) / lanes.at(-1)) : outer ? outerSpot(k, h, rot) : lowSpot(k, h, rot);
       ctx.translate(x, y);
       ctx.scale(size, size);
     } else {
@@ -324,7 +298,7 @@ export function createStage(canvas) {
 
   function lowSpot(k, h = 0, rot = v.rot) {
     if (!v.track) return outerSpot(k, h, rot);
-    if (v.terraced) return terracedSpot(k, h);
+    if (v.flat) return flatSpot(k, h);
     const p = v.track.point(k);
     const a = trackHeight(p.from, p.turn);
     const b = trackHeight(p.bars, p.turn);
@@ -637,165 +611,76 @@ export function createStage(canvas) {
     garden(s);
   }
 
-  function strip(list, top, low) {
-    const p = new Path2D();
-    list.forEach((q, i) => (i ? p.lineTo(...top(q)) : p.moveTo(...top(q))));
-    for (let i = list.length - 1; i >= 0; i--) p.lineTo(...low(list[i]));
-    p.closePath();
-    return p;
-  }
-
-  function terrace(tier) {
+  function flatPlanet() {
+    const { at, me } = v.low;
     const u = v.u;
-    const { at, me, S } = v.low;
-    const last = tier.i === tiers.length - 1;
-    const inner = tiers[tier.i - 1];
-    const count = tier.n * 8;
-    const base = tier.lift * u;
-    const foot = last ? 0 : tiers[tier.i + 1].lift * u;
-    const round = Array.from({ length: count }, (_, i) => {
-      const turn = i / count;
-      return { turn, h: tall(tier, turn) * u };
-    });
-    const loop = (r, lift) => {
-      const p = new Path2D();
-      round.forEach((q, i) => {
-        const [x, y] = at(q.turn, r, base + q.h * lift);
-        i ? p.lineTo(x, y) : p.moveTo(x, y);
-      });
-      p.closePath();
-      return p;
-    };
-    const span = 100;
-    const front = Array.from({ length: span + 1 }, (_, i) => {
-      const turn = me.turn + ((i / span) * 2 - 1) * 0.262;
-      return { turn, h: tall(tier, turn) * u };
-    });
-    const on = (d) => (q) => at(q.turn, tier.r, base + q.h - d * u).slice(0, 2);
-    const flat = (d) => (q) => at(q.turn, tier.r, Math.min(base + q.h - 6 * u, base - d * u)).slice(0, 2);
-    const DEEPEST = 560;
-    const taper = (d) => (last ? tier.r * Math.sqrt(Math.max(0, 1 - (Math.max(0, d) / DEEPEST) ** 2)) : tier.r);
-    const deep = (q, d) => at(q.turn, taper(d), base - d * u).slice(0, 2);
-    const sole = (q) => (last ? deep(q, DEEPEST) : at(q.turn, tier.r, foot).slice(0, 2));
-    const skirt = (top) => {
-      if (!last) return strip(front, top, sole);
-      const p = new Path2D();
-      front.forEach((q, i) => (i ? p.lineTo(...top(q)) : p.moveTo(...top(q))));
-      for (let i = 1; i <= 24; i++) p.lineTo(...deep(front[span], Math.sin((i / 24) * Math.PI / 2) * DEEPEST));
-      for (let i = 24; i >= 1; i--) p.lineTo(...deep(front[0], Math.sin((i / 24) * Math.PI / 2) * DEEPEST));
-      p.closePath();
-      return p;
-    };
-
-    ctx.lineJoin = 'round';
-    const body = skirt(on(0));
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 3.6 * u;
-    ctx.stroke(body);
-    const rim = loop(tier.r, 1);
-    ctx.stroke(rim);
-    ctx.fillStyle = LEAF;
-    ctx.fill(rim);
-    ctx.fillStyle = '#58bd7e';
-    ctx.fill(loop(tier.r - (TERRACE_EDGE * 0.4 * u) / S, 0.96));
-    ctx.fillStyle = SOIL[2];
-    ctx.fill(loop(tier.r - (TERRACE_EDGE * u) / S, 0.86));
-    ctx.fillStyle = '#e59a59';
-    ctx.fill(loop(tier.r - (TERRACE_EDGE * 2.1 * u) / S, 0.6));
-    const inside = inner ? inner.r : 0;
-    if (inner) {
-      ctx.fillStyle = SOIL[1];
-      ctx.fill(loop(inside + (tier.r - inside) * 0.42, 0));
+    const edge = new Path2D();
+    for (let i = 0; i <= 128; i++) {
+      const [x, y] = at(i / 128, 1);
+      if (i) edge.lineTo(x, y);
+      else edge.moveTo(x, y);
     }
-    for (let i = 0; i < tier.n; i++) for (const [j, b] of decor[i % 32].stones.entries()) {
-      if (j > 1 && tier.i) continue;
-      const r = inside + (tier.r - inside) * (0.28 + 0.5 * ((b.d * 7.3) % 1));
-      const [x, y, f] = at((i + b.x) / tier.n, r, base);
-      if (x < -8 || x > v.W + 8) continue;
-      ctx.fillStyle = b.c === '#6b2c3a' ? '#a9563f' : '#f6c383';
-      ctx.beginPath();
-      ctx.ellipse(x, y, (b.a + 1.4) * u * f, (b.b + 0.8) * u * f * 0.5, 0, 0, TAU);
-      ctx.fill();
-    }
-    if (inner) {
-      ctx.save();
-      ctx.globalAlpha = 0.2;
-      ctx.fillStyle = INK;
-      const p = new Path2D();
-      for (let i = 0; i <= 120; i++) {
-        const [x, y] = at(i / 120, inside + (13 * u) / S, base);
-        i ? p.lineTo(x + 3 * u, y) : p.moveTo(x + 3 * u, y);
-      }
-      ctx.fill(p);
-      ctx.restore();
-    }
-
+    edge.closePath();
     ctx.save();
-    ctx.clip(body);
-    const coat = (path, color) => {
-      ctx.fillStyle = color;
-      ctx.fill(path);
-    };
-    coat(skirt(on(-1)), LEAF);
-    coat(skirt(on(3)), '#58bd7e');
-    coat(skirt(on(6)), SOIL[2]);
-    coat(skirt(flat(-LAYER * 2)), SOIL[1]);
-    coat(skirt(flat(-LAYER)), SOIL[0]);
-    coat(skirt(flat(0)), '#9a4a3c');
-    if (last) DEEP.forEach(([d, color], i) => coat(skirt((q) => {
-      const w = Math.sin(q.turn * TAU * 9 + i * 2) * 3 + Math.sin(q.turn * TAU * 14 - i) * 2.4;
-      return deep(q, d + w);
-    }), color));
-    for (let i = 0; i < tier.n; i++) {
-      const D = decor[i % 32];
-      const put = (x, d, fn) => {
-        const [px, py, f, c] = at((i + x) / tier.n, taper(d), base - d * u);
-        if (c < 0.06) return;
-        ctx.save();
-        ctx.translate(px, py);
-        ctx.scale(f * (0.3 + 0.7 * c), f);
-        fn();
-        ctx.restore();
-      };
-      for (const b of D.stones) if (last || b.d < 40) put(b.x, last ? b.d : b.d * 0.6, () => {
-        ctx.rotate(b.t);
-        ctx.fillStyle = b.c;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, b.a * u, b.b * u, 0, 0, TAU);
-        ctx.fill();
-      });
-      if (D.carrot) put(D.carrot.x, last ? 12 : 8, () => {
-        const q = D.carrot.s * u * (last ? 1 : 0.72);
-        ctx.fillStyle = D.carrot.c;
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 1.3 * u;
-        ctx.beginPath();
-        ctx.moveTo(-q * 0.42, 0);
-        ctx.quadraticCurveTo(-q * 0.4, q * 1.1, 0, q * 1.75);
-        ctx.quadraticCurveTo(q * 0.4, q * 1.1, q * 0.42, 0);
-        ctx.quadraticCurveTo(0, -q * 0.35, -q * 0.42, 0);
-        ctx.fill();
-        ctx.stroke();
-      });
-    }
+    ctx.translate(0, 8 * u);
+    ctx.fillStyle = SOIL[0];
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.5 * u;
+    ctx.stroke(edge);
+    ctx.fill(edge);
     ctx.restore();
 
-    ctx.strokeStyle = '#1f7a57';
-    ctx.lineWidth = 1.8 * u;
-    ctx.beginPath();
-    front.forEach((q, i) => (i ? ctx.lineTo(...on(0)(q)) : ctx.moveTo(...on(0)(q))));
-    ctx.stroke();
-    const blade = new Path2D();
-    for (let i = 0; i < tier.n; i++) for (const b of decor[i % 32].grass) {
-      const turn = (i + b.x) / tier.n;
-      const [x, y, f] = at(turn, tier.r, base + tall(tier, turn) * u);
-      blade.moveTo(x, y + 1);
-      blade.lineTo(x + b.t * u * f, y - (b.l + 1.2) * u * f);
+    ctx.fillStyle = '#df9a61';
+    ctx.fill(edge);
+    ctx.strokeStyle = '#46624d';
+    ctx.lineWidth = 3 * u;
+    ctx.stroke(edge);
+
+    ctx.save();
+    ctx.clip(edge);
+    const grooves = new Path2D();
+    for (const bars of lanes) {
+      for (let i = 0; i <= 128; i++) {
+        const [x, y] = at(i / 128, bars / lanes.at(-1));
+        if (i) grooves.lineTo(x, y);
+        else grooves.moveTo(x, y);
+      }
+      grooves.closePath();
     }
-    ctx.lineCap = 'round';
+    for (const join of v.track.turns) {
+      for (let i = 0; i <= 40; i++) {
+        const [x, y] = flatSpot(join.k + join.len * i / 40);
+        if (i) grooves.lineTo(x, y);
+        else grooves.moveTo(x, y);
+      }
+    }
+    ctx.lineCap = ctx.lineJoin = 'round';
+    for (const [width, color] of [[22, '#bc784e'], [15, '#995f45'], [10, '#f0bf82']]) {
+      ctx.lineWidth = width * u;
+      ctx.strokeStyle = color;
+      ctx.stroke(grooves);
+    }
+
+    const flecks = new Path2D();
+    for (let i = 0; i < 64; i++) {
+      const r = 0.1 + ((i * 47) % 67) / 78;
+      const [x, y, f] = at(i / 64, r);
+      flecks.moveTo(x + 2 * f, y);
+      flecks.ellipse(x, y, 2 * f, f, 0, 0, TAU);
+    }
+    ctx.fillStyle = 'rgba(122,67,52,.24)';
+    ctx.fill(flecks);
+    ctx.restore();
+
     ctx.strokeStyle = LEAF;
-    ctx.lineWidth = 1.9 * u;
-    ctx.stroke(blade);
+    ctx.lineWidth = 2.5 * u;
+    ctx.beginPath();
+    for (let i = 0; i <= 64; i++) {
+      const [x, y] = at(me.turn - 0.26 + 0.52 * i / 64, 1);
+      if (i) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+    }
+    ctx.stroke();
   }
 
   function drawTracks() {
@@ -1244,10 +1129,18 @@ export function createStage(canvas) {
 
   function backdrop(s, now) {
     const a = SKY[s.sky];
+    const landing = s.landing;
+    const blend = landing?.blend ?? 1;
+    const source = landing?.backdrop;
     ctx.setTransform(v.dpr, 0, 0, v.dpr, 0, 0);
-    const base = s.mix < 1 ? s.prev : s.sky;
+    const base = source?.sky ?? (s.mix < 1 ? s.prev : s.sky);
     ctx.drawImage(skies[base], 0, 0, v.W, v.H);
-    if (s.mix < 1) {
+    if (source) {
+      ctx.save();
+      ctx.globalAlpha = blend;
+      ctx.drawImage(skies[s.sky], 0, 0, v.W, v.H);
+      ctx.restore();
+    } else if (s.mix < 1) {
       ctx.save();
       ctx.beginPath();
       ctx.arc(v.cx, v.cy, Math.hypot(v.W, v.H) * s.mix * s.mix, 0, TAU);
@@ -1255,16 +1148,26 @@ export function createStage(canvas) {
       ctx.drawImage(skies[s.sky], 0, 0, v.W, v.H);
       ctx.restore();
     }
+    let { cx, cy } = v.low ?? v;
+    let { turn, party } = s;
+    let { ray, cloud: cloudColor } = a;
+    if (source) {
+      cx = lerp(source.x * v.W, cx, blend);
+      cy = lerp(source.y * v.H, cy, blend);
+      turn = lerp(wrap(source.turn * RAYS) / RAYS, turn, blend);
+      party = lerp(source.party, party, blend);
+      ray = mixSkyColor(SKY[source.sky].ray, ray, blend);
+      cloudColor = mixSkyColor(SKY[source.sky].cloud, cloudColor, blend);
+    }
     ctx.save();
-    if (v.low) ctx.translate(v.low.cx, v.low.cy);
-    else ctx.translate(v.cx, v.cy);
-    ctx.rotate(s.turn);
-    ctx.fillStyle = a.ray;
-    ctx.globalAlpha = 0.5 + s.party * 0.5;
+    ctx.translate(cx, cy);
+    ctx.rotate(turn);
+    ctx.fillStyle = ray;
+    ctx.globalAlpha = 0.5 + party * 0.5;
     const L = Math.hypot(v.W, v.H);
     ctx.beginPath();
-    for (let i = 0; i < 12; i++) {
-      const q = (i / 12) * TAU;
+    for (let i = 0; i < RAYS; i++) {
+      const q = (i / RAYS) * TAU;
       ctx.moveTo(0, 0);
       ctx.lineTo(Math.cos(q) * L, Math.sin(q) * L);
       ctx.lineTo(Math.cos(q + 0.26) * L, Math.sin(q + 0.26) * L);
@@ -1276,9 +1179,11 @@ export function createStage(canvas) {
       const w = v.W + 160;
       const x = ((i * 127 + now * (5 + i * 2.4)) % w) - 80;
       const y = v.H * [0.13, 0.27, 0.8, 0.9, 0.2][i];
-      cloud(ctx, x, y, (34 + (i % 3) * 13) * v.u, a.cloud);
+      cloud(ctx, x, y, (34 + (i % 3) * 13) * v.u, cloudColor);
     }
     if (s.sky === 4) {
+      ctx.save();
+      ctx.globalAlpha = blend;
       ctx.fillStyle = SUN;
       for (let i = 0; i < 26; i++) {
         const x = (i * 97.3) % v.W;
@@ -1288,6 +1193,7 @@ export function createStage(canvas) {
         ctx.arc(x, y, Math.max(0.3, r), 0, TAU);
         ctx.fill();
       }
+      ctx.restore();
     }
   }
 
@@ -1313,17 +1219,19 @@ export function createStage(canvas) {
     parts = parts.filter((p) => p.life < p.max);
   }
 
-  function trackDecoration(k, paint) {
+  function trackDecoration(k) {
     const turn = v.track.point(k + OFF).turn;
-    const tier = tierByBars.get(v.track.barsAt(k));
-    return { turn, tier, depth: tier.r * Math.cos((turn - v.low.me.turn) * TAU), paint };
+    const lane = v.track.barsAt(k);
+    const depth = (lane / lanes.at(-1)) * Math.cos((turn - v.low.me.turn) * TAU);
+    return { turn, lane, depth };
   }
 
-  function render(s) {
+  function render(s, beforeRabbit) {
     const { game, t, now, dt } = s;
     const G = game.state;
     if (v.marks) v.marks.length = 0;
-    if (v.terraced && game.track) aimTerraced(s);
+    v.flat = !!(v.lowEnabled && game.track);
+    if (v.flat) aimFlat(s);
     else {
       aim(s);
       soil(s);
@@ -1354,8 +1262,13 @@ export function createStage(canvas) {
       ctx.stroke();
       ctx.restore();
     }
-    const terraced = v.terraced && v.track;
-    if (!terraced) {
+    if (v.flat) {
+      ctx.save();
+      ctx.globalAlpha = s.landing?.blend ?? 1;
+      flatPlanet();
+      ctx.restore();
+    }
+    else {
       planet(s);
       alarm(s);
       heart(s);
@@ -1386,8 +1299,8 @@ export function createStage(canvas) {
     for (const q of sinks) {
       const age = now - q.t;
       const paint = () => thorn(q.slot + OFF, 1 - age / 0.25, 0, false, { on: 1, size: 0 }, age / 0.2);
-      if (terraced) {
-        if (age < 0.09) decorations.push(trackDecoration(q.slot, paint));
+      if (v.flat) {
+        if (age < 0.09) decorations.push({ ...trackDecoration(q.slot), paint });
       } else paint();
     }
     let nextThorn;
@@ -1395,10 +1308,10 @@ export function createStage(canvas) {
       const k = game.phaseAt(t);
       const still = G.phase === 'dead' ? game.phaseAt(G.deadAt) : k;
       const spikes = [...G.spikes.values()];
-      const next = v.track && G.phase === 'run' ? spikes.find((sp) => sp.k + OFF >= k && (terraced || sp.k - k <= 4)) : null;
-      if (!terraced && next) nextThorn = next.k;
-      else if (!terraced && v.track && G.phase === 'run') guide(k);
-      if (v.low && !terraced) spikes.sort((a, b) => lowSpot(a.slot + OFF)[2] - lowSpot(b.slot + OFF)[2]);
+      const next = v.track && G.phase === 'run' ? spikes.find((sp) => sp.k + OFF >= k && (v.flat || sp.k - k <= 4)) : null;
+      if (!v.flat && next) nextThorn = next.k;
+      else if (!v.flat && v.track && G.phase === 'run') guide(k);
+      if (v.low && !v.flat) spikes.sort((a, b) => lowSpot(a.slot + OFF)[2] - lowSpot(b.slot + OFF)[2]);
       for (const sp of spikes) {
         const grow = back((t - sp.at - 0.04) / 0.22);
         if (grow <= 0) continue;
@@ -1409,11 +1322,11 @@ export function createStage(canvas) {
         const hurt = G.phase === 'dead' && s.hurt === sp.slot;
         const cue = hurt ? { on: 1, size: pounce((t - G.deadAt) / 0.2) } : awake(sp, still, game.slots());
         if (sp === next) cue.on = 1;
-        if (terraced) {
+        if (v.flat) {
           const p = trackDecoration(sp.k);
           const ahead = sp.k - k;
-          const reach = TERRACE_REACH[p.tier.i];
-          const show = ahead > 10 ? 0 : back(((reach - (p.turn - v.low.me.turn)) * p.tier.n) / 0.8);
+          const reach = GROOVE_REACH[Math.log2(p.lane / lanes[0])];
+          const show = ahead > 10 ? 0 : back(((reach - (p.turn - v.low.me.turn)) * p.lane * BAR) / 0.8);
           const scale = grow * show;
           if (!scale) continue;
           const highlight = sp === next || hurt ? cue : { on: 0, size: 0 };
@@ -1430,18 +1343,15 @@ export function createStage(canvas) {
         ctx.restore();
       }
     }
-    if (terraced) {
+    if (v.flat) {
       decorations.sort((a, b) => a.depth - b.depth);
-      for (let i = tiers.length - 1; i >= 0; i--) {
-        terrace(tiers[i]);
-        for (const q of decorations) if (q.tier === tiers[i] && q.depth < 0) q.paint();
-      }
-      for (const q of decorations) if (q.depth >= 0) q.paint();
+      for (const q of decorations) q.paint();
     }
     petals(dt);
+    beforeRabbit?.(v.low, s.landing.blend);
     if (G.phase === 'dead') {
       const q = t - G.deadAt;
-      rabbit(G.s0 + game.phaseAt(G.deadAt) - q * 0.6, 26 * v.u + (q * 330 - q * q * 520) * v.u, 0, 0, false, -q * 11, 1);
+      rabbit((v.flat ? 0 : G.s0) + game.phaseAt(G.deadAt) - q * 0.6, 26 * v.u + (q * 330 - q * q * 520) * v.u, 0, 0, false, -q * 11, 1);
     } else if (G.phase !== 'idle') {
       let h = game.height(t);
       let last = G.taps[G.taps.length - 1];
@@ -1666,10 +1576,9 @@ export function createStage(canvas) {
       bloom = [];
       sinks = [];
     },
-    look(scene, low, terraced = false) {
+    look(scene, low) {
       v.scene = scene;
       v.lowEnabled = low;
-      v.terraced = terraced;
     },
     sink(slot, now) {
       sinks.push({ slot, t: now });

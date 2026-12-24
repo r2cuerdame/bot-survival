@@ -34,7 +34,7 @@ export function lowLens(W, H, slots, full = false) {
 
 const CAMERA = { rho: [104, 172, 258], x: 0.31, y: 0.6, tilt: 0.4, far: 1500 };
 
-export function trackLens(W, H, slots, track, k, innerRadius) {
+export function trackLens(W, H, slots, track, k, innerRadius, landing) {
   const { u } = near(W, H, slots);
   const me = track.point(k);
   let sight = 0;
@@ -43,8 +43,9 @@ export function trackLens(W, H, slots, track, k, innerRadius) {
   const i = Math.min(rho.length - 2, Math.floor(sight));
   const S = ((W / 390) * rho[i] * (rho[i + 1] / rho[i]) ** (sight - i)) / (innerRadius * 2 ** sight);
   const wide = S * me.radius;
-  const x = W * CAMERA.x;
-  const y = H * CAMERA.y;
+  const blend = landing?.blend ?? 1;
+  const x = W * (landing ? landing.x + (CAMERA.x - landing.x) * blend : CAMERA.x);
+  const y = H * (landing ? landing.y + (CAMERA.y - landing.y) * blend : CAMERA.y);
   const flat = Math.sqrt(1 - tilt * tilt);
 
   function at(turn, radius, height = 0) {
@@ -55,5 +56,5 @@ export function trackLens(W, H, slots, track, k, innerRadius) {
     return [x + S * radius * Math.sin(a) * f, y + (z * f - wide) * tilt - height * f, f, c];
   }
 
-  return { u, S, wide, me, x, y, cx: x, cy: y - wide * tilt, at };
+  return { u: landing ? landing.u + (u - landing.u) * blend : u, S, wide, me, x, y, cx: x, cy: y - wide * tilt, at };
 }

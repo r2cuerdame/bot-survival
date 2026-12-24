@@ -62,7 +62,7 @@ export function createListen({ stage, audio, music, heard }) {
       }
       const k = (t - t0) / SLOT;
       while (gone < map.thorns.length && map.thorns[gone].k + AIR / 2 / SLOT <= k) {
-        const slot = map.spot(map.thorns[gone++].k);
+        const slot = map.thorns[gone++].k;
         stage.sink(slot, now);
         stage.burst(slot + 0.41, 4, 10, SOIL, 0.7, 3);
       }
