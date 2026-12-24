@@ -1,17 +1,19 @@
 import { hit, miss, clear, tap as tick } from '../../../shared-audio/js/index.js';
-import { SLOT } from '../core.js';
-import { createSong, createTake, layout, LEAD } from './course.js';
+import { REACH, SLOT } from '../core.js';
+import { createSong, createTake, layout } from './course.js';
 import { createScene, freshView, pace } from './ride.js';
 import { CORAL, PAPER, SOIL } from './stage.js';
 
 const WHY = { still: '여긴 뛰어야 해', early: '조금 빨랐어', late: '조금 늦었어', empty: '빈 땅에서 뛰었어' };
 
-export function createCut({ stage, audio, music, heard, buzz }) {
+export const LAND_TIME = 0.48;
+
+export function createCut({ stage, audio, music, heard, buzz, onMiss }) {
   let map = null, take = null, song = null, scene = null, view = null, course = null;
   let last = 0, shownAt = 0, share = 0, done = null;
 
-  function begin(now) {
-    const t0 = audio.now() + 0.12 + LEAD * SLOT;
+  function begin(now, lead = 0.12) {
+    const t0 = audio.now() + lead;
     take = createTake(map);
     song = createSong(map);
     scene = createScene(map);
@@ -20,7 +22,7 @@ export function createCut({ stage, audio, music, heard, buzz }) {
     song.begin(t0);
     scene.start(t0);
     stage.clearParts();
-    music.start(song, t0, LEAD);
+    music.start(song, t0, 0);
     last = now;
     shownAt = 0;
     share = 0;
@@ -29,9 +31,8 @@ export function createCut({ stage, audio, music, heard, buzz }) {
 
   function onEvent(e, now) {
     if (e.type === 'clear') {
-      const slot = map.spot(e.k);
-      stage.sink(slot, now);
-      stage.burst(slot + 0.41, 4, 12, SOIL, 0.7, 3);
+      stage.sink(e.k, now);
+      stage.burst(e.k + 0.41, 4, 12, SOIL, 0.7, 3);
       return;
     }
     if (e.type === 'dead') {
@@ -40,7 +41,8 @@ export function createCut({ stage, audio, music, heard, buzz }) {
       view.hurt = map.spot(e.k);
       view.shake = 1;
       share = take.share(e.t);
-      stage.burst(map.spot(e.k) + 0.41, 12, 12, [CORAL, PAPER], 1.1);
+      onMiss(share);
+      stage.burst(e.k + 0.41, 12, 12, [CORAL, PAPER], 1.1);
       music.stop(0.08);
       miss(audio);
       buzz.pulse('miss');
@@ -73,17 +75,6 @@ export function createCut({ stage, audio, music, heard, buzz }) {
     load(next) {
       course = next;
       map = layout(course.rounds, course.rules);
-      scene = createScene(map);
-      view = freshView(scene, 0, 4);
-      stage.clearParts();
-    },
-    preview(now) {
-      scene.show(-4 * SLOT, () => false);
-      scene.state.phase = 'run';
-      pace(view, -4 * SLOT, now, 0);
-      view.kick = 0;
-      stage.look('play', true, true);
-      stage.render(view);
     },
     begin,
     collect() {
@@ -96,13 +87,13 @@ export function createCut({ stage, audio, music, heard, buzz }) {
       stage.clearParts();
     },
     tap(at, now) {
+      if (at < take.state.origin - REACH) return;
       const r = take.tap(at);
       if (!r) return;
       scene.state.taps.push(r.t);
       if (scene.state.taps.length > 8) scene.state.taps.shift();
       const k = (r.t - take.state.origin) / SLOT;
-      const spot = map.point ? k : map.start + k;
-      stage.burst(spot, 0, 5, [PAPER, '#58bd7e'], 0.45, 2.4);
+      stage.burst(k, 0, 5, [PAPER, '#58bd7e'], 0.45, 2.4);
       if (r.kind === 'clear') {
         hit(audio, { grade: r.grade, step: Math.min(12, Math.floor((12 * take.state.next) / map.thorns.length)) });
         music.heap(r.slot, audio.now(), song.layer(r.slot) + 1);
@@ -113,8 +104,8 @@ export function createCut({ stage, audio, music, heard, buzz }) {
         buzz.pulse('tap');
       }
     },
-    frame(now) {
-      const dt = Math.min(0.05, now - last);
+    frame(now, landing, blendPlanet) {
+      const dt = Math.max(0, Math.min(0.05, now - last));
       last = now;
       const t = heard();
       music.tick();
@@ -124,9 +115,11 @@ export function createCut({ stage, audio, music, heard, buzz }) {
       const k = (t - s.origin) / SLOT;
       if (s.phase !== 'dead') scene.show(t, (q) => s.met.has(q) && k > q + 0.41);
       pace(view, t, now, dt);
-      stage.look('play', true, true);
-      stage.render(view);
-      return { k, rest: !map.point && map.parts.some((m) => m.rest && !m.final && k >= m.k && k < m.k + m.len) };
+      const blend = Math.max(0, Math.min(1, 1 + (t - s.origin) / LAND_TIME));
+      view.landing = landing && blend < 1 ? { ...landing, blend: blend * blend * (3 - 2 * blend) } : null;
+      stage.look('play', true);
+      stage.render(view, view.landing ? blendPlanet : null);
+      return { blend: view.landing?.blend ?? 1 };
     },
   };
 }

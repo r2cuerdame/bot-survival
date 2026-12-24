@@ -6,12 +6,12 @@ export function createScene(map) {
   const state = { phase: 'idle', take: true, fixed: true, t0: 0, origin: 0, deadAt: null, s0: map.start, bars: SPAN / 8, plan: null, total: 0, cleared: 0, taps: [], spikes: new Map(), pile: [] };
   const scene = {
     state,
-    track: map.point ? {
-      point: map.point,
-      terrain: map.terrain,
-      turns: map.turns,
-      barsAt: (k) => map.parts[map.at.get(Math.round(k)).part].bars,
-    } : null,
+    track: {
+      point: map.point ?? ((k) => ({ turn: (map.start + Math.max(0, k)) / SPAN, radius: 1 })),
+      terrain: map.terrain ?? new Map([[SPAN / 8, land]]),
+      turns: map.turns ?? [],
+      barsAt: (k) => map.point ? map.parts[map.at.get(Math.round(k)).part].bars : SPAN / 8,
+    },
     slots: () => SPAN,
     crowd: () => 0,
     layer: (i) => land[i],

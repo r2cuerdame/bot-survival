@@ -44,7 +44,7 @@ let browser, page;
   const saved = () => p.evaluate(() => localStorage.getItem('oneLapCut.records'));
   const lens = () => p.evaluate(() => {
     const v = window.__p.slant.v;
-    return { terraced: !!(v.terraced && v.track), wide: v.low.wide };
+    return { flat: v.flat, wide: v.low.wide };
   });
 
   const drive = async (find, until, ms) => {
@@ -80,6 +80,15 @@ let browser, page;
     await mode('title');
   }
   await helpers();
+  await p.evaluate(() => {
+    const { slant, cutter } = window.__p;
+    const word = slant.word;
+    window.__preFinish = new Set();
+    slant.word = (text, ...args) => {
+      if (window.__p.mode() === 'cut' && cutter.phase !== 'done') window.__preFinish.add(text);
+      return word(text, ...args);
+    };
+  });
   await p.waitForTimeout(500);
   if (on('grow')) {
   assert.equal(await p.evaluate(() => window.__p.zones().length), 0, 'first screen as the original');
@@ -107,53 +116,52 @@ let browser, page;
   await mode('play');
   const shots = [['02-play-1', (s) => s.bars === 1 && s.spikes.size >= 4], ['03-play-2', (s) => s.bars === 2 && s.spikes.size >= 4], ['04-play-4', (s) => s.bars === 4 && s.spikes.size >= 4]];
   const snaps = (async () => { for (const [n, f] of shots) { await p.waitForFunction(`(${f})(window.__p.game.state)`, null, { timeout: 90000 }); await shot(n); } })();
-  planted = await drive('window.__next()', "window.__p.mode() === 'result'", 150000);
-  await snaps;
+  const transition = p.waitForFunction(() => {
+    const { cutter, mode } = window.__p;
+    if (mode() !== 'cut') return false;
+    const { view, scene } = cutter.probe();
+    return view.landing?.blend > 0.25 && scene.phaseAt(view.t) < 0;
+  }, null, { timeout: 150000 }).then(async () => {
+    await shot('05-landing');
+  });
+  planted = await drive('window.__next()', "window.__p.mode() === 'cut'", 150000);
+  await Promise.all([snaps, transition]);
   assert.equal(await p.evaluate(() => window.__low), 0, 'growth keeps the original camera');
-  await p.waitForTimeout(1800);
-  await shot('05-result');
   grew = await p.evaluate(() => ({ land: window.__p.game.state.land, falls: window.__p.game.state.stats.falls }));
   store = JSON.parse(await saved());
   assert.ok(store.draft && !store.shelf && !store.desk, 'the stage alone is not a record');
   }
   if (part !== 'listen') {
-  await zone(0);
-  await mode('ready');
-  await p.waitForTimeout(300);
-  await shot('06-ready');
+  if (!on('grow')) await zone(0);
+  await mode('cut');
+  await p.waitForFunction(() => window.__p.slant.v.flat);
   usesTrack = await p.evaluate(() => Boolean(window.__p.cutter.probe().map.point));
-  assert.equal((await lens()).terraced, usesTrack, 'the final preview uses the camera for its course format');
+  assert.ok((await lens()).flat, 'the course is on one plane');
   }
   if (part === 'back') {
-  await tap();
-  await mode('cut');
   await p.waitForTimeout(900);
   await zone(0);
-  await mode('result');
+  await mode('title');
   await shot('30-back-from-run');
   assert.ok(JSON.parse(await saved()).draft, 'leaving a run keeps the course');
   await zone(0);
-  await mode('ready');
-  await tap();
   await mode('cut');
   await drive('window.__cutNext()', "window.__p.cutter.phase !== 'run'", 250000);
   assert.equal(await p.evaluate(() => window.__p.cutter.phase), 'done');
   await p.waitForTimeout(900);
   const made = await saved();
   await zone(0);
-  await mode('result');
+  await mode('title');
   await p.waitForTimeout(400);
   await shot('31-back-made');
   await zone(0);
   await mode('record');
   assert.equal(await p.locator('h1').textContent(), '이름과 표지', 'a made record is not made again');
   await button('.close-record');
-  await mode('result');
+  await mode('title');
   assert.equal(await saved(), made, 'nothing lost on the way');
   }
   if (on('fail')) {
-  await tap();
-  await mode('cut');
   await p.waitForTimeout(700);
   await shot('07-cut-lead');
   await p.waitForFunction(() => window.__p.cutter.phase === 'dead', null, { timeout: 30000 });
@@ -162,10 +170,12 @@ let browser, page;
   const stopped = await lens();
   await p.waitForTimeout(250);
   const settled = await lens();
-  assert.equal(stopped.terraced, usesTrack);
+  assert.ok(stopped.flat);
   assert.ok(Math.abs(settled.wide - stopped.wide) < 0.5, 'the camera settles after a miss');
   store = JSON.parse(await saved());
-  assert.ok(store.draft && !store.shelf && !store.desk, 'a failed run leaves nothing');
+  assert.ok(store.draft && !store.shelf && !store.desk, 'a failed run earns no record');
+  assert.deepEqual(store.draft.misses, [await p.evaluate(() => window.__p.cutter.share)]);
+  assert.ok((await p.evaluate(() => [...window.__preFinish])).every((text) => !/레코드|숨 고르기|^\d+$/.test(text)), 'no record label or countdown before a clean finish');
   await tap();
   await p.waitForFunction(() => window.__p.cutter.phase === 'run');
   const empty = await p.evaluate(() => { const { map } = window.__p.cutter.probe(); const land = [...Array(map.end).keys()].filter((k) => !map.at.has(k) && map.parts.some((m) => !m.rest && k >= m.k && k < m.k + m.len)); return land.find((k) => !map.at.has(k + 1) && !map.at.has(k - 1)) ?? land[0]; });
@@ -185,22 +195,23 @@ let browser, page;
   await shot('10-fail-last');
   store = JSON.parse(await saved());
   assert.ok(store.draft && !store.shelf && !store.desk, 'missing only the last thorn is still a failure');
+  assert.equal(store.draft.misses.length, 3, 'mark the three different failure positions');
   await p.reload();
   await mode('title');
+  assert.deepEqual(JSON.parse(await saved()).draft.misses, store.draft.misses, 'keep the marks after reload');
   await p.waitForTimeout(400);
   await shot('11-title-course');
   await zone(0);
-  await mode('ready');
+  await mode('cut');
   await helpers();
   }
   if (on('make')) {
   await p.evaluate(() => {
     window.__lens = new Set(); window.__gaps = []; let l = 0;
-    const f = (t) => { if (['cut', 'listen'].includes(window.__p.mode())) { const v = window.__p.slant.v; window.__lens.add(v.low.wide); if (l) window.__gaps.push(t - l); l = t; } else l = 0; requestAnimationFrame(f); };
+    const f = (t) => { if (['cut', 'listen'].includes(window.__p.mode())) { const v = window.__p.slant.v; if (v.low) window.__lens.add(v.low.wide); if (l) window.__gaps.push(t - l); l = t; } else l = 0; requestAnimationFrame(f); };
     requestAnimationFrame(f);
     window.__log = window.__p.music.record();
   });
-  await tap();
   await mode('cut');
   const mids = (async () => { for (const [n, q] of [['12-cut-early', 0.12], ['13-cut-mid', 0.5], ['14-cut-late', 0.85]]) { await p.waitForFunction((x) => window.__p.cutter.share > x, q, { timeout: 200000 }); await shot(n); } })();
   jumped = await drive('window.__cutNext()', "window.__p.cutter.phase !== 'run'", 250000);
@@ -208,7 +219,7 @@ let browser, page;
   assert.equal(await p.evaluate(() => window.__p.cutter.phase), 'done');
   await p.waitForTimeout(1200);
   await shot('15-made');
-  cut = await p.evaluate(() => ({ thorns: window.__p.cutter.probe().map.thorns.length, end: window.__p.cutter.probe().map.end, land: window.__p.cutter.probe().map.land, log: window.__log.filter((m) => m.part !== 'end').map((m) => [m.s16, m.part, m.bars, m.key, m.bass, m.voice, m.chord, m.heat].join()) }));
+  cut = await p.evaluate(() => ({ thorns: window.__p.cutter.probe().map.thorns.length, end: window.__p.cutter.probe().map.end, land: window.__p.cutter.probe().map.land, log: window.__log.filter((m) => m.part !== 'end' && m.t - window.__p.cutter.probe().take.state.origin >= -1e-6).map((m) => [m.s16, m.part, m.bars, m.key, m.bass, m.voice, m.chord, m.heat].join()) }));
   if (grew) assert.deepEqual(cut.land, grew.land, 'same planet as the finished stage');
   store = JSON.parse(await saved());
   assert.ok(store.desk && !store.draft && !store.shelf, 'made, waiting for a name');
@@ -239,8 +250,16 @@ let browser, page;
   const before = await saved();
   assert.ok(JSON.parse(before).shelf);
   await p.evaluate(() => {
-    window.__lens2 = new Set(); window.__log = window.__p.music.record();
-    const f = () => { if (window.__p.mode() === 'listen') { const v = window.__p.slant.v; window.__lens2.add(JSON.stringify([v.N, v.low.x, v.low.y, v.low.u, v.low.at(2)])); } requestAnimationFrame(f); };
+    window.__lens2 = new Set(); window.__jumps = new Set(); window.__log = window.__p.music.record();
+    const f = () => {
+      if (window.__p.mode() === 'listen') {
+        const { scene, t0 } = window.__p.listener.probe();
+        const v = window.__p.slant.v;
+        if (v.flat && v.low) window.__lens2.add(Math.round(v.low.wide));
+        for (const at of scene.state.taps) window.__jumps.add(Math.round((at - t0) * 1000));
+      }
+      requestAnimationFrame(f);
+    };
     requestAnimationFrame(f);
   });
   await button('.listen-record');
@@ -253,10 +272,11 @@ let browser, page;
   await p.waitForFunction(() => window.__p.listener.probe().scene.state.phase === 'done', null, { timeout: 200000 });
   await p.waitForTimeout(800);
   await shot('21-listen-end');
-  const heard = await p.evaluate(() => ({ lens: [...window.__lens2], log: window.__log.filter((m) => m.part !== 'end').map((m) => [m.s16, m.part, m.bars, m.key, m.bass, m.voice, m.chord, m.heat].join()), judge: Object.keys(window.__p.listener.probe()) }));
+  const heard = await p.evaluate(() => ({ lens: [...window.__lens2], log: window.__log.filter((m) => m.part !== 'end' && m.t - window.__p.listener.probe().t0 >= -1e-6).map((m) => [m.s16, m.part, m.bars, m.key, m.bass, m.voice, m.chord, m.heat].join()), jumps: [...window.__jumps] }));
   await mode('record', 15000);
   assert.equal(await saved(), before, 'listening changes nothing in the record');
-  assert.equal(heard.lens.length, 1, 'one camera while listening');
+  assert.ok(heard.lens.length > 0, 'the saved run uses the flat camera');
+  assert.deepEqual(heard.jumps, JSON.parse(before).shelf.taps, 'replay only the recorded jumps');
 
   const n = cut ? Math.min(cut.log.length, heard.log.length) : 0;
   if (cut) diff = cut.log.slice(0, n).filter((x, i) => x !== heard.log[i]).length;

@@ -815,7 +815,7 @@ export function createStage(canvas) {
     if (G.phase === 'dead') {
       const q = t - G.deadAt;
       rabbit(G.s0 + game.phaseAt(G.deadAt) - q * 0.6, 26 * v.u + (q * 330 - q * q * 520) * v.u, 0, 0, false, -q * 11, 1);
-    } else if (G.phase !== 'idle') {
+    } else if (G.phase !== 'idle' && !s.hideRabbit) {
       let h = game.height(t);
       let last = G.taps[G.taps.length - 1];
       let spin = 0;
