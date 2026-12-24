@@ -111,7 +111,7 @@ export function createAudio(options = {}) {
     src.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
     src.connect(ctx.destination);
     src.start(0);
-    if (ctx.state !== 'suspended' || typeof ctx.resume !== 'function') return Promise.resolve(true);
+    if (ctx.state === 'running' || ctx.state === 'closed' || typeof ctx.resume !== 'function') return Promise.resolve(true);
     return ctx.resume().then(() => true, () => false);
   }
 
