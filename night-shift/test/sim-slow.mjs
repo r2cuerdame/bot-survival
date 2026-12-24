@@ -56,7 +56,7 @@ const jobs = ({ wait, spare, seat }, r) => {
 };
 
 const person = (o) => (r) => {
-  const work = jobs(o, r), grab = catcher(r);
+  const work = jobs(o, r), grab = catcher(r), beat = o.rooms && SCREENS.map((s, i) => (o.rooms.includes(s.place) ? i : 0)).filter(Boolean);
   let spots = true, eye = 0, heard = null, shift = 0, until = 0, target = -1, skip = new Map(), decided = null;
   return (S, t) => {
     if (S.chance) { grab(S); until = 0; decided = null; target = -1; return; }
@@ -71,8 +71,8 @@ const person = (o) => (r) => {
       if (stir.length) heard = [stir[Math.floor(r() * stir.length)], t];
       const door = S.crew.find((a) => a.state === 'cross' && a.last && a.stage === a.stops.length - 1);
       if (door && r() < o.ear) heard = [door.at, t];
-      const fresh = heard && t - heard[1] < 2.5;
-      eye = fresh && r() < o.ear ? some(S, heard[0], r) : 1 + Math.floor(r() * (S.screens.length - 1));
+      const fresh = heard && t - heard[1] < 2.5 && (!beat || o.rooms.includes(heard[0]));
+      eye = fresh && r() < o.ear ? some(S, heard[0], r) : beat ? beat[Math.floor(r() * beat.length)] : 1 + Math.floor(r() * (S.screens.length - 1));
       const place = S.screens[eye].place;
       shift = t + o.dwell * (0.7 + r() * 0.6);
       if ((skip.get(place) || 0) > t || S.cams[place].dark > 0) return;
@@ -95,10 +95,12 @@ const person = (o) => (r) => {
 };
 
 const blind = (r, act, grab = () => {}) => { const work = jobs({ wait: 1, spare: 1 }, r); return (S, t) => { if (S.chance) grab(S, t); else if (!work(S, t)) act(S, t); }; };
+const EXITS = [2, 3, 5].filter((p) => SCREENS.some((s) => s.place === p));
 const CAMP = [...new Set(SCREENS.map((s) => s.place))].filter((p) => p && p !== 3);
 const BOTS = {
   careful: person({ duped: 0.25, dwell: 0.7, catch: 0.9, ear: 0.85, check: 0.02, fooled: 0.5, react: 0.6, stay: 2.6, slip: 0.05, wait: 0.9, spare: 0.1, move: 0.5 }),
   ordinary: person({ duped: 0.5, dwell: 1.0, catch: 0.55, ear: 0.5, check: 0.05, fooled: 0.9, react: 1.0, stay: 3.0, slip: 0.35, wait: 2.0, spare: 0.5, move: 0.25 }),
+  exits: person({ rooms: EXITS, duped: 0.5, dwell: 1.0, catch: 0.55, ear: 0.5, check: 0.05, fooled: 0.9, react: 1.0, stay: 3.0, slip: 0.35, wait: 2.0, spare: 0.5, move: 0.25 }),
   still: person({ duped: 0.5, dwell: 1.0, catch: 0.55, ear: 0.5, check: 0.05, fooled: 0.9, react: 1.0, stay: 3.0, slip: 0.35, wait: 2.0, spare: 0.5, seat: 'still' }),
   direct: person({ duped: 0.5, dwell: 1.0, catch: 0.55, ear: 0.5, check: 0.05, fooled: 0.9, react: 1.0, stay: 3.0, slip: 0.35, wait: 2.0, spare: 0.5, seat: 'direct' }),
   distracted: person({ duped: 0.7, dwell: 1.3, catch: 0.35, ear: 0.2, check: 0.08, fooled: 1, react: 1.5, stay: 3.0, slip: 0.5, wait: 3.5, spare: 0.8, move: 0.1 }),

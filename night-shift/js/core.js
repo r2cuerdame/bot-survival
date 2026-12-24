@@ -70,7 +70,7 @@ export const STARS = [null, 'leopard', 'chameleon'];
 export const teamFor = (stage) => (stage === 'all' ? { team: RUNNERS, star: null } : { team: TEAMS[Math.min(stage, TEAMS.length - 1)], star: STARS[Math.min(stage, STARS.length - 1)], ease: stage ? { dwellFrom: 3.0, dwellTo: 2.7 } : {} });
 export const LAST_DAY = 3;
 export const NIGHTS = {
-  1: { team: ['rabbit'], star: 'rabbit', kinds: [], sheep: false, ease: { solo: true, reals: [4, 4], feints: [1, 1], first: 8, lastReal: 50, tail: [72, 76], noise: [1e9, 1e9], fuzz: null, jobs: [], dark: 5, patience: 1, dwellFrom: 2.4, dwellTo: 2.2, after: 4.6, pauses: 2 } },
+  1: { team: ['rabbit'], star: 'rabbit', kinds: [], sheep: false, ease: { solo: true, reals: [4, 4], feints: [1, 1], first: 8, lastReal: 50, tail: [72, 76], noise: [1e9, 1e9], stir: [8, 13], fuzz: null, jobs: [], dark: 5, patience: 1, dwellFrom: 2.4, dwellTo: 2.2, after: 4.6, pauses: 2 } },
   2: { team: ['rabbit', 'raccoon'], star: 'raccoon', kinds: ['screen'], sheep: false, ease: { solo: true, reals: [4, 4], feints: [2, 2], first: 8, lastReal: 56, tail: [72, 76], jobs: [[24, 32], [54, 62]], dwellFrom: 2.6, dwellTo: 2.3, after: 3.4, pauses: 1 } },
   3: { team: ['rabbit', 'raccoon'], star: null, kinds: ['phone'], sheep: true, ease: { solo: true, reals: [4, 4], feints: [2, 2], first: 8, lastReal: 52, tail: [72, 76], jobs: [[24, 32], [54, 62]], dwellFrom: 2.0, dwellTo: 1.8, open: 2.6, absorbed: 7, pauses: 1 } }
 };
@@ -107,7 +107,7 @@ export function random(seed) {
 
 export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUNNERS, star = null, ease = {}, twice = true, kinds = null, sheep = true } = {}) {
   const R = { ...RULES, ...ease, ...rules };
-  const rnd = random(seed), stray = random(seed ^ 0x5f3759df);
+  const rnd = random(seed), stray = random(seed ^ 0x5f3759df), feet = random(seed ^ 0x2545f491);
   const count = monitorsFor(shift);
   const routes = PATHS[count];
   const screens = screensFor(shift, twice);
@@ -123,7 +123,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     side: rnd() < 0.5 ? -1 : 1, chair: 0,
     busy: false, leaving: false, over: null, out: null, done: 0,
     kicks: 0, wrong: 0, looked: Array(count).fill(0), loss: null, turns: 0, moves: 0, sent: 0, stayed: 0,
-    plan: [], chore: 26 + rnd() * 8, noise: mix(...R.noise, rnd()), fuzz: R.walk && R.fuzz ? mix(...R.fuzz, stray()) : Infinity,
+    plan: [], chore: 26 + rnd() * 8, noise: mix(...(R.walk && R.stir || R.noise), rnd()), fuzz: R.walk && R.fuzz ? mix(...R.fuzz, stray()) : Infinity,
     job: null, jobs: [], lit: 99, chance: null, chanced: !R.chance, saved: 0,
     events: [],
     cams: Array.from({ length: count }, () => ({ dark: 0, blip: 0, crackle: 0 })),
@@ -189,9 +189,9 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     if (S.fuzz <= 0) { S.fuzz = mix(...R.fuzz, stray()); S.cams[Math.floor(stray() * count)].blip = R.blip; }
     S.noise -= dt;
     if (S.noise <= 0) {
-      S.noise = mix(...R.noise, rnd());
+      S.noise = mix(...(R.walk && R.stir || R.noise), rnd());
       const calm = S.cams.map((_, i) => i).filter((i) => i > 0 && !S.facing(i) && S.cams[i].dark <= 0 && !S.failing(i) && !S.on(i).length);
-      if (calm.length && !S.away()) { const cam = calm[Math.floor(rnd() * calm.length)]; blip(cam); emit('noise', { cam }); }
+      if (calm.length && !S.away()) { const cam = calm[Math.floor(rnd() * calm.length)]; blip(cam); emit('noise', { cam, who: R.walk && feet() < 0.5 ? team[Math.floor(feet() * team.length)] : null }); }
     }
     const e = S.plan[0];
     if (!e || S.time < e.at || S.cams[0].dark > 0) return;

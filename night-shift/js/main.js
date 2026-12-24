@@ -294,7 +294,7 @@ function handle(e) {
   else if (e.type === 'talk') { call = { line: CALLS.mid[Math.floor(shift.wall * 7) % CALLS.mid.length], clue: HINT[e.clue.type](e.clue) }; sound.murmur(call.line.length); }
   else if (e.type === 'hang') sound.hang();
   else if (e.type === 'move') { const near = shift.watched(e.cam); sound.rustle(CAMS[e.cam], panOf(e.cam), near, muffled()); sound.step(e.who, CAMS[e.cam], panOf(e.cam), near, muffled()); }
-  else if (e.type === 'noise' || (e.type === 'enter' && e.who !== 'sheep')) sound.rustle(CAMS[e.cam], panOf(e.cam), false, muffled());
+  else if (e.type === 'noise' || (e.type === 'enter' && e.who !== 'sheep')) { sound.rustle(CAMS[e.cam], panOf(e.cam), false, muffled()); if (e.type === 'noise' && e.who) sound.step(e.who, CAMS[e.cam], panOf(e.cam), false, muffled()); }
   else if (e.type === 'guise') sound.rustle(CAMS[e.cam], panOf(e.cam), e.near, muffled());
   else if (e.type === 'latch') sound.latch(panOf(e.cam), shift.facing(e.cam), muffled());
   else if (e.type === 'creak') sound.hinge(panOf(e.cam), shift.facing(e.cam), muffled());
