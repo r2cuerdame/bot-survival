@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createShift, monitorsFor, screensFor, teamFor, senseFor, WATCH, LAST_STEP, TRIAL, STARS, CAMS, KNOCKS, LAST, LAST_DAY } from './core.js';
+import { createShift, monitorsFor, screensFor, teamFor, senseFor, WATCH, LAST_STEP, TRIAL, STARS, CAMS, KNOCKS, LAST, LAST_DAY, BRISK } from './core.js';
 import { arrange, W } from './layout.js';
 import { makeOffice, FAR } from './office.js';
 import { makeSet, NAMES, reletter } from './world.js';
@@ -28,6 +28,7 @@ import { dress, mudBoot, LINES, PLEA_FROM, MUD_FROM } from './clues.js';
 const query = new URLSearchParams(location.search);
 const QA = query.get('qa') === '1';
 const SEED = query.get('seed');
+const DRAFT = QA && query.get('rule') === 'brisk' ? BRISK : null;
 const STAGE = QA && query.get('stage') ? (query.get('stage') === 'all' ? 'all' : Number(query.get('stage'))) : null;
 const $ = (id) => document.getElementById(id);
 const box = $('frame');
@@ -245,7 +246,7 @@ const after = (n) => (n === TRIAL ? n : Math.min(LAST_DAY, n + 1));
 const datePad = () => (night === TRIAL ? office.date(+version, +version + 1) : office.date(night, after(night)));
 function fresh(n, stage = STAGE) {
   night = n; level = stage;
-  const rules = n >= LAST ? { length: 13 } : {}, kind = n < LAST && stage === null ? senseFor(+version) : teamFor(n >= LAST ? 0 : stage);
+  const rules = n >= LAST ? { length: 13 } : DRAFT && stage === null && +version === LAST_STEP ? DRAFT : {}, kind = n < LAST && stage === null ? senseFor(+version) : teamFor(n >= LAST ? 0 : stage);
   hint = ''; office.refill(); office.map.drop(true); office.mood(level === null ? n : 0); datePad();
   shift = createShift({ seed: SEED ? Number(SEED) : SEEDS[Math.max(0, (save.runs[version] || 1) - 1) % SEEDS.length], shift: n, rules, cover: arrange(gridFor(n, stage).length).cover, ...kind });
   chairGoal = shift.side;
@@ -559,6 +560,7 @@ function renderFeed(screen, rt) {
   if (costumes[set.id]) costumes[set.id].root.visible = false;
   lurker.root.visible = lump.root.visible = heap.root.visible = false; veiled = null; if (puff) puff.root.visible = false;
   if (set.pokes) { const n = mode === 'play' && shift.nudge?.cam === i ? shift.nudge : null; set.pokes.pose(n?.prop, n?.t ?? 9); set.pokes.tape(!!shift.R.senses?.prop, mode === 'play' ? shift.rests : null, denied && { prop: denied.prop, t: clock - denied.at }); if (BOXES.on) set.pokes.spill(spill, !!shift.R.senses?.prop); }
+  set.trace?.show(mode === 'play' || mode === 'out' ? shift.marks?.[i] : null, shift.time, clock, murkAt(i) * (1 - (mode === 'play' && shift.view === screen ? glare : 0)));
   let open = 0;
   const c = mode === 'play' ? shift.chance : null;
   if (mode === 'out' && screen === zoomOn) {
@@ -835,7 +837,7 @@ function spotOf(p) {
     if (scanning()) return over(L.ear, p, 5) ? 'listen' : 'wait';
     if ((shift.view !== null || (!j && shift.want === null)) && over(L.ear, p, 5)) return 'listen';
     if (shift.view !== null && !over(L.big, p, 8)) return shift.R.lamp && over(L.lamp, p, 5) ? 'lamp' : over(L.third, p, 5) ? 'wide' : '';
-    const prop = shift.R.senses.prop && shift.view !== null && screens[shift.view].eye !== 'B' && propAt(CAMS[placeOf(shift.view)], (p.x - L.big.x) / L.big.w, (p.y - L.big.y) / L.big.h, shift.nudge?.fell && shift.nudge.t < 1.2 ? null : shift.props);
+    const prop = shift.R.senses.prop && shift.view !== null && screens[shift.view].eye !== 'B' && propAt(CAMS[placeOf(shift.view)], (p.x - L.big.x) / L.big.w, (p.y - L.big.y) / L.big.h, shift.nudge?.fell && shift.nudge.t < 1.2 ? null : shift.props, shift.marks?.[placeOf(shift.view)]);
     if (prop && !shift.broken(shift.view) && !plainAt(p, prop)) return `prop ${prop}`;
   }
   if (shift.view !== null) return over(L.big, p, 8) ? 'big' : shift.R.lamp && over(L.lamp, p, 8) ? 'lamp' : over(shift.R.lamp ? L.half : L.wide, p, 8) ? 'wide' : '';

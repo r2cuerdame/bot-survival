@@ -2,6 +2,7 @@ import { say } from './lang.js';
 import * as THREE from 'three';
 import { mat, glow, glow as glowing, box, soft, rod, ball, pill, ring, cone, put, group, picture, speckle, grime, rand } from './stuff.js';
 import { makeProps } from './senses.js';
+import { makeTrace } from './trace.js';
 import { clutter } from './clutter.js';
 import { PLAN } from './plan.js';
 import { AMBIENT, sway, spin } from './ambient.js';
@@ -264,7 +265,7 @@ export function makeSet(id) {
   }
   if (PLAN[id]?.seats) s.slots = Object.fromEntries(Object.entries(PLAN[id].seats).map(([k, v]) => [k, V(...v)]));
   const tint = [s.L.key.color.clone(), s.L.fill.color.clone()];
-  const props = clutter(scene, id), glass = pane(scene, id), pokes = makeProps(id, scene, props?.userData.rows || {}, s.drums, props?.userData.loose);
+  const props = clutter(scene, id), glass = pane(scene, id), pokes = makeProps(id, scene, props?.userData.rows || {}, s.drums, props?.userData.loose), trace = makeTrace(id, scene, pokes);
   const eyes = Object.fromEntries(['A', 'B'].filter((k) => k === 'A' || views[k]).map((k) => {
     const v = { ...s, ...views[k] }, camera = new THREE.PerspectiveCamera(v.fov, 4 / 3, 0.1, 40);
     camera.position.set(...v.eye); camera.lookAt(...v.aim); camera.rotateZ(v.roll || 0);
@@ -280,7 +281,7 @@ export function makeSet(id) {
   const curve = s.path ? new THREE.CatmullRomCurve3(s.path, false, 'centripetal') : null;
   const swing = s.hinge ? s.hinge.rotation.y : 0, lamps = [s.L.hemi.intensity, s.L.fill.intensity];
   return {
-    id, scene, eyes, get camera() { return camera; }, props, glass, open: PLAN[id]?.open, curve, slots: s.slots, lamp: s.L.key, get bright() { return s.L.power * light; }, crawl: !!s.crawl, tally: s.tally, pokes,
+    id, scene, eyes, get camera() { return camera; }, props, glass, open: PLAN[id]?.open, curve, slots: s.slots, lamp: s.L.key, get bright() { return s.L.power * light; }, crawl: !!s.crawl, tally: s.tally, pokes, trace,
     use(k = 'A') { ({ camera, fov: wide, rest, light } = eyes[k] || eyes.A); s.L.hemi.intensity = lamps[0] * light; s.L.fill.intensity = lamps[1] * light; return this; },
     shine(k, tilt = 0, warm = 0) {
       beam.intensity = k * 34; beam.color.copy(RAY).lerp(BROWN, warm * 0.8);

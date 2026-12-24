@@ -69,6 +69,7 @@ export const RULES = {
   marks: null,
   hidden: null,
   stay: null,
+  alarm: null,
   chance: { warn: 1.2, pass: 1.1, grip: 0.4, quiet: 0.45, scene: 3.2, gone: 0.2, skip: 0.35 }
 };
 
@@ -110,6 +111,8 @@ export const LAST_STEP = 4;
 export const ROAM = { linked: LINKS, choose: CHOOSE, marks: MARKS, reals: [6, 6], dwellFrom: 1.8, dwellTo: 1.5, open: 2.6 };
 export const BLIND = { ...ROAM, reals: [6, 6], lastReal: 60, open: 0.8, walkOut: 1.8, hidden: { rest: [0, 0], wool: 14, balk: 1.6, cap: 7, sound: false }, stay: { last: 0, mid: 1.8 }, ways: [[2], [1, 3], [1, 5], [4, 3], [1, 4, 3], [4, 1, 3], [4, 1, 5]] };
 export const BRISK = { ...ROAM, reals: [5, 5], lastReal: 60, open: 2, walkOut: 2.8, stay: { last: 0.3, mid: 2 } };
+export const ALARM = { rooms: [2, 3, 5], at: 0.3, tie: 0.6 };
+export const CANS = { ...BRISK, alarm: ALARM };
 export const senseFor = (night = 4, extra = {}) => { const { ease, ...rest } = STEPS[night]; return { shift: TRIAL, twice: false, star: null, kinds: [], places: WATCH[night], ...rest, ease: { jobs: [], ...ease, senses: { ...ease.senses, ...extra } } }; };
 const HIDE = { raccoon: spotAt, leopard: seatAt, chameleon: blendAt };
 
@@ -161,7 +164,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     kicks: 0, wrong: 0, looked: Array(count).fill(0), loss: null, turns: 0, moves: 0, sent: 0, stayed: 0,
     plan: [], chore: 26 + rnd() * 8, noise: mix(...R.noise, rnd()),
     job: null, jobs: [], lit: 99, chance: null, chanced: !R.chance, saved: 0,
-    lamp: false, hear: false, heard: 0, listened: 0, beamed: false, used: { lamp: 0, kick: 0, pass: 0, hear: 0, spared: 0, sheep: 0, scan: 0, prod: 0 }, scan: null, nudge: null, rests: {}, props: R.senses?.stay ? { boxes: 'up' } : null, lift: null, mend: null, marks: {}, trace: [], night: [], fold: [], power: 100, spare: 99, tripped: false, trips: 0, burned: 0, dim: 0, dusk: 0,
+    lamp: false, hear: false, heard: 0, listened: 0, beamed: false, used: { lamp: 0, kick: 0, pass: 0, hear: 0, spared: 0, sheep: 0, scan: 0, prod: 0 }, scan: null, nudge: null, rests: {}, props: R.senses?.stay ? { boxes: 'up' } : null, lift: null, mend: null, bell: null, rung: null, marks: {}, trace: [], night: [], fold: [], power: 100, spare: 99, tripped: false, trips: 0, burned: 0, dim: 0, dusk: 0,
     events: [],
     cams: Array.from({ length: count }, () => ({ dark: 0, blip: 0, crackle: 0 })),
     crew: crew.map((who, i) => ({ who, slot: i, state: 'idle', at: 0, p: 0, t: 0, dur: 0, route: null, leg: 0, last: false, kind: null, turn: -1, rest: 0, act: roll(who) < 0.5 ? 0 : 1, actLeft: 3 + roll(who) * 5, trail: [], stops: [], stage: 0, move: null, leaving: false, stare: 0, guise: false, flip: null, lid: 0, big: 0, mask: 0, shut: false, dimmed: -1, here: 0, chore: {}, ice: null, iced: false, stun: 0, spur: 0, task: null, space: 'room', exit: '', road: null, then: '', aim: null }))
@@ -697,6 +700,18 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     return true;
   };
 
+  S.hangable = () => !!R.alarm && !S.over && !S.chance && !S.away() && !S.tripped && !S.lamp && !S.scanning() && S.view !== null && S.zoomLeft <= 0 && S.lock <= 0 && !S.leaving && !S.broken(S.view) && S.cams[screens[S.view].place].dark <= 0 && R.alarm.rooms.includes(screens[S.view].place) && S.bell?.cam !== screens[S.view].place;
+  S.hang = () => { // one string of cans: hangs in one room at a time, falls when a runner goes past
+    if (!S.hangable()) return false;
+    S.bell = { cam: screens[S.view].place, t: S.time }; S.lock = R.alarm.tie; S.busy = true; S.used.hang = (S.used.hang || 0) + 1;
+    emit('hang', { cam: S.bell.cam });
+    return true;
+  };
+  function ring(a, was) {
+    if (!S.bell || a.who === 'sheep' || a.at !== S.bell.cam || a.state !== 'cross' || !(was < R.alarm.at && a.p >= R.alarm.at)) return;
+    S.rung = { cam: a.at, t: S.time }; S.bell = null; emit('clatter', { cam: a.at });
+  }
+
   function sense(dt) {
     const E = R.senses, c = S.scan, n = S.nudge;
     if (c) {
@@ -880,7 +895,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     if (R.lamp) burn(dt);
     work(dt);
     if (S.time >= R.length) { if (S.job?.kind !== 'power') { S.over = 'clear'; emit('clear'); } return; }
-    for (const a of S.crew) { step(a, dt); if (S.over || S.chance) return; }
+    for (const a of S.crew) { const was = a.p; step(a, dt); if (R.alarm) ring(a, was); if (S.over || S.chance) return; }
     if (S.cams.every((c) => c.dark <= 0)) S.time = Math.min(R.length, S.time + dt);
     for (const n of S.night) { const k = S.time >= n.to ? 3 : S.time >= n.from ? 2 : S.time >= n.from - R.gloom.warn ? 1 : 0; if (k !== n.told) { n.told = k; emit(['', 'flicker', 'gloom', 'bright'][k], { cam: n.cam }); } }
     direct(dt);

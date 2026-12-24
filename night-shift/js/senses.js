@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mat, ball, rod, ring, aside } from './stuff.js';
 import { BOXES, makeLoose } from './boxes.js';
+import { TRACE, movedTo } from './trace.js';
 
 export const SENSES = {
   on: true,
@@ -51,8 +52,8 @@ export function drawScope(g, w, h, voices, upto, live, t) {
 
 export const poked = (id, row) => SENSES.on && Object.values(SENSES.props[id] || {}).some((p) => p.row === row);
 export const resting = (shift, name) => { const r = shift.rests?.[name]; return !!r && r.t < r.dur; };
-const zoneOf = (id, name, p, props) => (id === BOXES.id && name === BOXES.prop && ['down', 'lifting'].includes(props?.[name]) ? BOXES.zone : p.zone);
-export const propAt = (id, u, v, props) => Object.entries(SENSES.props[id] || {}).find(([name, p]) => { const z = zoneOf(id, name, p, props); return u >= z[0] && u <= z[2] && v >= z[1] && v <= z[3]; })?.[0] || null;
+const zoneOf = (id, name, p, props, marks) => (id === TRACE.id && name === TRACE.prop && movedTo(marks) ? movedTo(marks).zone : id === BOXES.id && name === BOXES.prop && ['down', 'lifting'].includes(props?.[name]) ? BOXES.zone : p.zone);
+export const propAt = (id, u, v, props, marks) => Object.entries(SENSES.props[id] || {}).find(([name, p]) => { const z = zoneOf(id, name, p, props, marks); return !!z && u >= z[0] && u <= z[2] && v >= z[1] && v <= z[3]; })?.[0] || null;
 
 const TAPE = () => mat('#b7a24a', { emissive: '#d9c25c', emissiveIntensity: 0.3, roughness: 0.6 }), SPENT = () => mat('#4b452c', { emissive: '#6b6238', emissiveIntensity: 0.12, roughness: 0.9 });
 function pail() {
