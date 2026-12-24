@@ -63,6 +63,7 @@ export const RULES = {
   wool: null,
   senses: null,
   ways: null,
+  begin: null,
   chance: { warn: 1.2, pass: 1.1, grip: 0.4, quiet: 0.45, scene: 3.2, gone: 0.2, skip: 0.35 }
 };
 
@@ -92,13 +93,13 @@ export const SENSES = { ear: true, prop: true, stay: true, restack: true, cost: 
 export const DEEP = { rooms: [1, 5], from: 8, lead: [0, 2], lag: [3, 6], off: [14, 20], on: [4, 6], warn: 0.8 };
 const FLOCK = { ...WOOL, night: DEEP, first: [2, 8], gap: [9, 14] };
 export const KNOCKS = { hall: ['boxes', 'bucket'], laundry: ['basket', 'washer'] };
-export const WATCH = { 1: [0, 1, 3], 2: [0, 1, 2, 3], 3: [0, 1, 2, 3, 5], 4: [0, 1, 2, 3, 4, 5] };
+export const WATCH = { 1: [0, 1, 2, 3], 2: [0, 1, 2, 3, 4], 3: [0, 1, 2, 3, 4, 5], 4: [0, 1, 2, 3, 4, 5] };
 const QUIET = { ...SENSES, ear: false, prop: false, stay: false, restack: false };
 const STEPS = {
-  1: { team: ['rabbit'], sheep: false, ease: { ways: [[1, 3]], solo: true, feints: [1, 1], lastReal: 56, noise: [1e9, 1e9], dark: 5, dwellFrom: 2.4, dwellTo: 2.2, after: 4.6, pauses: 2, senses: QUIET } },
-  2: { team: ['rabbit', 'raccoon'], sheep: false, ease: { ways: [[1, 3], [2]], reals: [5, 5], feints: [3, 3], first: 7, turned: 6, dark: 6, dwellFrom: 2.1, dwellTo: 1.8, pauses: 1, lamp: STRONG, gloom: { ...DEEP, rooms: [1] }, ice: ICE, senses: QUIET } },
-  3: { team: ['rabbit', 'raccoon'], sheep: true, ease: { ways: [[1, 3], [2], [1, 5]], dwellFrom: 2.6, dwellTo: 2.3, absorbed: 10, pauses: 1, lamp: STRONG, wool: FLOCK, gloom: DEEP, ice: ICE, senses: { ...SENSES, prop: false, stay: false, restack: false } } },
-  4: { team: ['rabbit', 'raccoon'], sheep: true, ease: { ways: [[1, 5], [1, 3], [2], [1, 5], [4, 3]], dwellFrom: 2.5, dwellTo: 2.2, absorbed: 10, pauses: 1, lamp: STRONG, wool: FLOCK, gloom: DEEP, ice: ICE, senses: SENSES } }
+  1: { team: ['rabbit'], sheep: false, ease: { ways: [[1, 3], [2]], begin: [5, 12], solo: true, feints: [1, 2], lastReal: 56, noise: [1e9, 1e9], dark: 5, dwellFrom: 2.4, dwellTo: 2.2, after: 4.6, pauses: 2, senses: QUIET } },
+  2: { team: ['rabbit', 'raccoon'], sheep: false, ease: { ways: [[1, 3], [2], [4, 3]], begin: [5, 10], reals: [5, 5], feints: [3, 3], turned: 6, dark: 6, dwellFrom: 2.1, dwellTo: 1.8, pauses: 1, lamp: STRONG, gloom: { ...DEEP, rooms: [1] }, ice: ICE, senses: QUIET } },
+  3: { team: ['rabbit', 'raccoon'], sheep: true, ease: { ways: [[1, 3], [2], [1, 5], [4, 3]], begin: [6, 12], dwellFrom: 2.6, dwellTo: 2.3, absorbed: 10, pauses: 1, lamp: STRONG, wool: FLOCK, gloom: DEEP, ice: ICE, senses: { ...SENSES, prop: false, stay: false, restack: false } } },
+  4: { team: ['rabbit', 'raccoon'], sheep: true, ease: { ways: [[1, 5], [1, 3], [2], [1, 5], [4, 3]], begin: [6, 12], dwellFrom: 2.5, dwellTo: 2.2, absorbed: 10, pauses: 1, lamp: STRONG, wool: FLOCK, gloom: DEEP, ice: ICE, senses: SENSES } }
 };
 export const LAST_STEP = 4;
 export const senseFor = (night = 4, extra = {}) => { const { ease, ...rest } = STEPS[night]; return { shift: TRIAL, twice: false, star: null, kinds: [], places: WATCH[night], ...rest, ease: { jobs: [], ...ease, senses: { ...ease.senses, ...extra } } }; };
@@ -180,7 +181,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
   S.watched = (p) => S.facing(p) && S.zoomLeft <= 0;
   S.veil = (a, eye = 'A') => { let best = 0, near = 9; for (const [i, [p, v]] of (STOPS[CAMS[a.at]]?.stops || []).entries()) if (Math.abs(p - a.p) < near) { near = Math.abs(p - a.p); best = eye === 'B' ? STOPS[CAMS[a.at]].far[i] : S.toppled(a.at, p) ? 0 : v; } return near < 0.06 ? best : 0; };
   S.toppled = (cam, p) => !!S.props && Object.entries(STOPS[CAMS[cam]].leans || {}).some(([prop, at]) => at === p && S.props[prop] !== 'up');
-  S.echo = (i) => S.crew.find((a) => a.at > 0 && a.state === 'cross' && STOPS[CAMS[a.at]].pair?.cam === CAMS[i] && S.veil(a) >= 0.5);
+  S.echo = (i) => S.crew.find((a) => a.at > 0 && a.state === 'cross' && STOPS[CAMS[a.at]].pair?.cam === CAMS[i] && (STOPS[CAMS[a.at]].pair.until ? a.p <= STOPS[CAMS[a.at]].pair.until : S.veil(a) >= 0.5));
   S.blind = (p) => {
     if (S.away() || S.lit <= eyes[p][0]) return 'forced';
     if ((S.want !== null && screens[S.want].place === p) || (S.facing(p) && S.zoomLeft > 0)) return 'forced';
@@ -214,8 +215,15 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
   function draft() {
     const some = ([a, b]) => a + Math.floor(rnd() * (b - a + 1));
     const n = some(R.reals), m = some(R.feints), list = [];
-    let prev = 0;
+    let prev = 0, start = R.first, before = null, twice = null;
+    if (R.begin) start = mix(...R.begin, rnd());
     for (let i = 0; i < n; i++) {
+      if (R.begin) {
+        const open = routes.filter((r) => `${r}` !== twice), route = open[Math.floor(rnd() * open.length)];
+        twice = `${route}` === before ? before : null; before = `${route}`;
+        list.push({ kind: 'real', at: mix(start, R.lastReal, i / (n - 1)) + (i ? (rnd() - 0.5) * 7 : 0), route });
+        continue;
+      }
       const free = routes.filter((r) => last(r) !== prev), open = free.length ? free : routes, route = i ? open[Math.floor(rnd() * open.length)] : routes[0];
       prev = last(route);
       list.push({ kind: 'real', at: mix(R.first, R.lastReal, i / (n - 1)) + (i ? (rnd() - 0.5) * 4 : 0), route });
