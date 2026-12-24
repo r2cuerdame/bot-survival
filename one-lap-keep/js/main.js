@@ -2,11 +2,17 @@ import { createAudio, createHaptics, createCalibration, tap as tick, hit, miss, 
 import { createGame, SLOT, AIR } from './core.js';
 import { bake, createMusic } from './music.js';
 import { createStage, PAPER, CORAL, SUN, INK, SOIL, OFF } from './draw.js';
+import { createTape, press as keepTape } from './record/tape.js';
+import { createShelf } from './record/shelf.js';
+import { createListen } from './record/listen.js';
+import { badge } from './record/badge.js';
+import { openRecord, hideRecord } from './record/cover/main.js';
 
 const canvas = document.getElementById('stage');
 const stage = createStage(canvas);
-const audio = createAudio({ theme: 'paper', musicDb: -3, sfxDb: -4, uiDb: -10, latencyKey: 'oneLapGrow.latency' });
-const buzz = createHaptics({ storageKey: 'oneLapGrow.haptics' });
+const ctx = canvas.getContext('2d');
+const audio = createAudio({ theme: 'paper', musicDb: -3, sfxDb: -4, uiDb: -10, latencyKey: 'oneLapKeep.latency' });
+const buzz = createHaptics({ storageKey: 'oneLapKeep.haptics' });
 const game = createGame();
 const demo = createGame();
 const sec = () => performance.now() / 1000;
@@ -27,8 +33,14 @@ let pops = [];
 let banner = null;
 let reason = '';
 let lastFrame = sec();
-const saved = Number(localStorage.getItem('oneLapGrow.best') ?? 0);
+const saved = Number(localStorage.getItem('oneLapKeep.best') ?? 0);
 let record = Number.isFinite(saved) ? saved : 0;
+const shelf = createShelf();
+let tape = null;
+let made = false;
+let zones = [];
+let back = 'title';
+let listener = null;
 
 const view = { game: demo, t: 0, now: 0, dt: 0, sky: 0, prev: 0, mix: 1, turn: 0, party: 0, kick: 0, shake: 0, flash: 0, hurt: -1, smile: 0, auto: undefined };
 
@@ -56,6 +68,34 @@ function say(text, keep = 1.5, color = SUN) {
   banner = { text, t: sec(), keep, color };
 }
 
+function showRecord(own, from = mode) {
+  back = from;
+  mode = 'record';
+  music.stop(0.2);
+  canvas.hidden = true;
+  openRecord(own ? shelf.desk : shelf.shelf, !own, {
+    replacing: own && !!shelf.shelf,
+    draft: (cover) => shelf.draft(cover),
+    register: (cover) => shelf.register(cover),
+    listen() {
+      hideRecord();
+      canvas.hidden = false;
+      listener.start(shelf.shelf, sec());
+      mode = 'listen';
+    },
+    close() {
+      hideRecord();
+      canvas.hidden = false;
+      mode = back;
+    },
+  });
+}
+
+function unlisten() {
+  listener.stop();
+  showRecord(false, back);
+}
+
 function begin(lead, first) {
   const t0 = audio.now() + 0.12 + lead * SLOT;
   view.game = game;
@@ -78,6 +118,8 @@ function newRun() {
   pops = [];
   sky(0);
   begin(8, true);
+  tape = createTape(game.state.t0);
+  made = false;
 }
 
 const skyFor = (bars) => ({ 1: 0, 2: 1, 4: 2 })[bars];
@@ -118,6 +160,7 @@ function onEvent(e, loud) {
     music.stop(0.08);
     miss(audio);
     buzz.pulse('miss');
+    if (loud) tape = null;
     restartAt = sec() + 0.55;
     return;
   }
@@ -127,10 +170,15 @@ function onEvent(e, loud) {
     resultAt = sec();
     view.took = resultAt - startedAt;
     sky(4);
+    const kept = tape && keepTape(tape);
+    if (kept) {
+      shelf.add(kept);
+      made = true;
+    }
     if (!record || view.took < record) {
       record = view.took;
       try {
-        localStorage.setItem('oneLapGrow.best', String(record));
+        localStorage.setItem('oneLapKeep.best', String(record));
       } catch (err) {}
     }
   }
@@ -175,8 +223,19 @@ const scene = () => (mode === 'play' || mode === 'result' ? mode : 'title');
 const inside = (x, y, p) => Math.hypot(x - p[0], y - p[1]) < 28;
 
 function press(x, y, stamp) {
-  if (mode === 'load') return;
+  if (mode === 'load' || mode === 'record') return;
   if (audio.context && audio.context.state !== 'running') audio.unlock();
+  if (mode === 'listen') {
+    unlisten();
+    return;
+  }
+  const zone = x !== null && zones.find((z) => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h);
+  if (zone) {
+    tick(audio, { ui: true, strong: true });
+    buzz.pulse('tap');
+    zone.go();
+    return;
+  }
   const L = layout();
   if (x !== null && (mode === 'title' || mode === 'result') && inside(x, y, L.buzz)) {
     buzz.toggle();
@@ -216,7 +275,9 @@ function press(x, y, stamp) {
   }
   if (game.state.phase === 'dead') return;
   const lag = stamp ? Math.min(0.1, Math.max(0, (performance.now() - stamp) / 1000)) : 0;
-  jumped(game.tap(heard() - lag), true);
+  const at = heard() - lag;
+  tape?.tap(at);
+  jumped(game.tap(at), true);
 }
 
 function demoStep(t) {
@@ -266,12 +327,37 @@ function coach(t, mid, W, H) {
   } else text(s.rounds.length === 0 ? '한 바퀴 뒤에 돌아와' : '더 심을까, 다 넘을까?');
 }
 
+function titleRecords(mid, now) {
+  const both = shelf.shelf && shelf.desk;
+  const size = 15;
+  if (shelf.shelf) zones.push({ ...badge(ctx, stage, '도감', mid - (both ? 54 : 0), 36, size, '#774069', shelf.shelf, now * 0.7), go: () => showRecord(false) });
+  if (shelf.desk) zones.push({ ...badge(ctx, stage, '표지 만들기', mid + (both ? 41 : 0), 36, size, CORAL), go: () => showRecord(true) });
+}
+
+function resultRecord(mid, W, H, now) {
+  const y = (H * 1.745 + Math.min(W * 0.115, 46) * 0.85) / 2;
+  const size = Math.min(W * 0.05, 20, H * 0.026);
+  if (!made) stage.word('한 번도 안 무너지면 레코드가 돼요', mid, y, Math.min(W * 0.044, 17), SUN);
+  else if (shelf.desk) zones.push({ ...badge(ctx, stage, '레코드 만들기', mid, y, size, CORAL, shelf.desk, now * 0.7), go: () => showRecord(true) });
+  else zones.push({ ...badge(ctx, stage, '도감 보기', mid, y, size, '#774069', shelf.shelf, now * 0.7), go: () => showRecord(false) });
+}
+
 const clock = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
 
 function frame() {
   const now = sec();
   const dt = Math.min(0.05, now - lastFrame);
   lastFrame = now;
+  zones = [];
+  if (mode === 'record' || (mode === 'listen' && listener.frame(now))) {
+    requestAnimationFrame(frame);
+    return;
+  }
+  if (mode === 'listen') {
+    unlisten();
+    requestAnimationFrame(frame);
+    return;
+  }
   const { W, H } = stage.v;
   const mid = W / 2;
   view.now = now;
@@ -285,6 +371,7 @@ function frame() {
     t = heard();
     music.tick();
     if (mode === 'play') {
+      tape?.saw(t);
       for (const e of game.advance(t)) onEvent(e, true);
       if (restartAt && now >= restartAt) {
         begin(4, false);
@@ -330,6 +417,7 @@ function frame() {
       const L = layout();
       stage.icon('buzz', ...L.buzz, buzz.enabled);
       stage.icon('cal', ...L.cal, true);
+      titleRecords(mid, now);
     } else stage.word('토끼 깨우는 중', mid, H * 0.875, Math.min(W * 0.06, 24), PAPER, { alpha: 0.6 + 0.4 * Math.sin(now * 5) });
   }
 
@@ -358,6 +446,7 @@ function frame() {
       stage.word(big, x, y, n, color);
       stage.word(small, x, y + n * 0.85, n * 0.36, PAPER);
     });
+    if (q > 1.2) resultRecord(mid, W, H, now);
     if (q > 1.2) stage.word('탭해서 새 행성', mid, H * 0.945, Math.min(W * 0.065, 26), PAPER, { scale: 1 + 0.03 * Math.sin(now * 6) });
     stage.icon('buzz', ...layout().buzz, buzz.enabled);
   }
@@ -375,7 +464,10 @@ function frame() {
   requestAnimationFrame(frame);
 }
 
-addEventListener('resize', () => stage.resize());
+addEventListener('resize', () => {
+  stage.resize();
+  listener?.resize();
+});
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   press(e.clientX, e.clientY, e.timeStamp);
@@ -384,21 +476,22 @@ for (const type of ['pointerup', 'touchend']) addEventListener(type, () => {
   if (audio.context && audio.context.state !== 'running') audio.unlock();
 });
 addEventListener('keydown', (e) => {
-  if (e.repeat || !['Space', 'Enter', 'ArrowUp'].includes(e.code)) return;
+  if (mode === 'record' || e.repeat || !['Space', 'Enter', 'ArrowUp'].includes(e.code)) return;
   e.preventDefault();
   press(null, null, e.timeStamp);
 });
 addEventListener('contextmenu', (e) => e.preventDefault());
 
 async function boot() {
-  await document.fonts.load('40px Jua', '한바퀴').catch(() => {});
+  await Promise.all([document.fonts.load('40px Jua', '한바퀴'), document.fonts.load('40px Jua', '레코드도감')]).catch(() => {});
   stage.resize();
   requestAnimationFrame(frame);
   audio.attachUnlock(document, () => warm(audio));
   const bank = await bake();
   audio.prepare();
   music = createMusic(audio, bank);
+  listener = createListen(canvas, audio, music, heard);
   mode = 'title';
-  globalThis.__oneLapGrowProbe?.({ stage, game, audio, music, view, heard, press, bank, mode: () => mode });
+  globalThis.__oneLapGrowProbe?.({ stage, game, audio, music, view, heard, press, bank, mode: () => mode, zones: () => zones, shelf, listener, tape: () => tape });
 }
 boot();
