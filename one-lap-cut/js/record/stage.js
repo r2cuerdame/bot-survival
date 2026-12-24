@@ -18,6 +18,7 @@ export const SKY = [
   { top: '#2c1a4a', low: '#7a3f7d', ray: '#3d2560', cloud: '#5a3673' },
 ];
 const TAU = Math.PI * 2;
+const RAYS = 12;
 const PETAL = [CORAL, SUN, PINK, PAPER];
 export const OFF = AIR / 2 / SLOT;
 export const LAYER = 11;
@@ -1153,7 +1154,7 @@ export function createStage(canvas) {
     if (source) {
       cx = lerp(source.x * v.W, cx, blend);
       cy = lerp(source.y * v.H, cy, blend);
-      turn = source.turn + (wrap((turn - source.turn) * 12) / 12) * blend;
+      turn = lerp(wrap(source.turn * RAYS) / RAYS, turn, blend);
       party = lerp(source.party, party, blend);
       ray = mixSkyColor(SKY[source.sky].ray, ray, blend);
       cloudColor = mixSkyColor(SKY[source.sky].cloud, cloudColor, blend);
@@ -1165,8 +1166,8 @@ export function createStage(canvas) {
     ctx.globalAlpha = 0.5 + party * 0.5;
     const L = Math.hypot(v.W, v.H);
     ctx.beginPath();
-    for (let i = 0; i < 12; i++) {
-      const q = (i / 12) * TAU;
+    for (let i = 0; i < RAYS; i++) {
+      const q = (i / RAYS) * TAU;
       ctx.moveTo(0, 0);
       ctx.lineTo(Math.cos(q) * L, Math.sin(q) * L);
       ctx.lineTo(Math.cos(q + 0.26) * L, Math.sin(q + 0.26) * L);
