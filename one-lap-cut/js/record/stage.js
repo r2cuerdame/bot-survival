@@ -359,7 +359,7 @@ export function createStage(canvas) {
     return !back || wait >= WAKE ? { on: 0, size: 0 } : { on: 1, size: pounce((WAKE - wait) / 0.4) * smooth(wait / 0.3) };
   }
 
-  function thorn(k0, scale, sing, hurt, wake, sink = 0, fixed = null) {
+  function thorn(k0, scale, sing, hurt, wake, sink = 0, fixed = null, rise = 1) {
     const { on, size } = wake;
     const fangShape = on && !v.track;
     onRim(k0, (-2 - sink * 20) * v.u, (g) => {
@@ -370,6 +370,7 @@ export function createStage(canvas) {
       g.beginPath();
       g.ellipse(s * 0.08, s * 0.05, wdt * 1.25, s * 0.12, 0, 0, TAU);
       g.fill();
+      if (rise < 1) g.scale(1, lerp(0.09, 1, rise));
       g.lineJoin = 'round';
       const body = new Path2D();
       if (charge) {
@@ -402,6 +403,7 @@ export function createStage(canvas) {
       g.stroke(body);
       g.fillStyle = hurt ? CORAL : charge ? (on ? '#dd772c' : '#9d531d') : fixed ? (on ? '#a2307a' : '#7a2a72') : on ? HOT[0] : SLEEP;
       g.fill(body);
+      g.globalAlpha *= rise;
       g.fillStyle = on && !fixed ? HOT[1] : PINK;
       g.beginPath();
       if (charge) {
@@ -1267,22 +1269,24 @@ export function createStage(canvas) {
     parts = parts.filter((p) => p.life < p.max);
   }
 
-  function fixedThorns(state, hurt) {
+  function fixedThorns(state, hurt, position) {
     const thorns = new Map();
     for (const thorn of state.spikes.values()) {
       if (!thorns.has(thorn.place)) thorns.set(thorn.place, thorn);
     }
-    const next = state.spikes.values().next().value;
+    const next = state.phase === 'run' ? state.spikes.values().next().value : null;
     const ordered = [...thorns.values()].map((spike) => {
       const [x, y, f, c] = v.low.at(spike.turn, spike.radius);
       return { spike, x, y, f, depth: c * spike.radius };
     }).sort((a, b) => a.depth - b.depth);
     for (const { spike, x, y, f } of ordered) {
-      const margin = 42 * v.u * f;
+      const margin = 52 * v.u * f;
       if (x < -margin || x > v.W + margin || y < -margin || y > v.H + margin) continue;
+      const rise = spike.sprout ? smooth((position - spike.sprout.start) / spike.sprout.duration) : 1;
       ctx.save();
-      if (spike !== next && spike.k !== hurt) ctx.globalAlpha *= 0.77;
-      thorn(spike.k, 1, 0, spike.k === hurt, { on: spike === next, size: 0 }, 0, spike);
+      const on = spike === next && rise === 1;
+      if (!on && spike.k !== hurt) ctx.globalAlpha *= 0.77;
+      thorn(spike.k, 1, 0, spike.k === hurt, { on, size: 0 }, 0, spike, rise);
       ctx.restore();
     }
   }
@@ -1363,7 +1367,7 @@ export function createStage(canvas) {
       if (G.phase === 'run' && !s.landing) guide(v.pos);
       ctx.save();
       ctx.globalAlpha = s.landing?.blend ?? 1;
-      fixedThorns(G, G.phase === 'dead' ? s.hurt : -1);
+      fixedThorns(G, G.phase === 'dead' ? s.hurt : -1, game.phaseAt(G.deadAt ?? t));
       ctx.restore();
     } else if ((G.phase === 'run' || G.phase === 'dead' || (G.take && G.phase === 'drop')) && !G.show) {
       const k = game.phaseAt(t);
