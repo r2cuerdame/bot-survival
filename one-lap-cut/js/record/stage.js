@@ -364,14 +364,21 @@ export function createStage(canvas) {
     const fangShape = on && !v.track;
     onRim(k0, (-2 - sink * 20) * v.u, (g) => {
       const s = v.u * 27 * scale * swell(size, sing);
-      const wdt = s * (0.44 - sing * 0.05);
+      const charge = fixed?.charge;
+      const wdt = s * (charge ? 0.63 : 0.44 - sing * 0.05);
       g.fillStyle = 'rgba(59,29,63,.22)';
       g.beginPath();
       g.ellipse(s * 0.08, s * 0.05, wdt * 1.25, s * 0.12, 0, 0, TAU);
       g.fill();
       g.lineJoin = 'round';
       const body = new Path2D();
-      if (fangShape) {
+      if (charge) {
+        body.moveTo(-wdt, s * 0.08);
+        body.lineTo(-wdt * 0.57, -s * 1.46);
+        body.lineTo(-wdt * 0.08, -s * 0.86);
+        body.lineTo(wdt * 0.55, -s * 1.65);
+        body.lineTo(wdt, s * 0.08);
+      } else if (fangShape) {
         for (const [x, y] of fang(size)) body.lineTo(x * wdt, -y * s);
       } else {
         body.moveTo(-wdt, s * 0.08);
@@ -393,11 +400,19 @@ export function createStage(canvas) {
       g.lineWidth = (2.1 + 1.3 * thick) * v.u;
       g.strokeStyle = INK;
       g.stroke(body);
-      g.fillStyle = hurt ? CORAL : fixed ? (on ? '#a2307a' : '#7a2a72') : on ? HOT[0] : SLEEP;
+      g.fillStyle = hurt ? CORAL : charge ? (on ? '#dd772c' : '#9d531d') : fixed ? (on ? '#a2307a' : '#7a2a72') : on ? HOT[0] : SLEEP;
       g.fill(body);
       g.fillStyle = on && !fixed ? HOT[1] : PINK;
       g.beginPath();
-      if (fangShape) {
+      if (charge) {
+        g.fillStyle = SUN;
+        g.moveTo(-wdt * 0.7, -s * 1.01);
+        g.lineTo(-wdt * 0.57, -s * 1.46);
+        g.lineTo(-wdt * 0.25, -s * 1.06);
+        g.moveTo(wdt * 0.24, -s * 1.26);
+        g.lineTo(wdt * 0.55, -s * 1.65);
+        g.lineTo(wdt * 0.67, -s * 1.22);
+      } else if (fangShape) {
         g.moveTo(-wdt * 0.27, -s * 0.78);
         g.lineTo(0, -s * 1.08);
         g.lineTo(wdt * 0.27, -s * 0.78);
@@ -1018,7 +1033,7 @@ export function createStage(canvas) {
     }
   }
 
-  function rabbit(k, h, vel, run, look, spin = 0, dead = 0) {
+  function rabbit(k, h, vel, run, look, spin = 0, dead = 0, charge = null) {
     onRim(k, h, (g) => {
       if (v.track && lowSpot(k + 0.04)[0] < lowSpot(k - 0.04)[0]) g.scale(-1, 1);
       const s = v.u * 1.02;
@@ -1032,6 +1047,16 @@ export function createStage(canvas) {
         g.restore();
       }
       g.scale(s, s);
+      if (charge !== null) {
+        g.fillStyle = charge >= 1 ? SUN : '#ffdd90';
+        g.strokeStyle = INK;
+        g.lineWidth = 2;
+        g.beginPath();
+        g.ellipse(0, 1, 15 + 8 * charge, 4 + 2 * charge, 0, 0, TAU);
+        g.stroke();
+        g.fill();
+        g.scale(1.1, 0.78 - 0.12 * charge);
+      }
       g.translate(0, -15);
       g.rotate(spin + clamp(-vel * 0.22, -0.35, 0.35));
       const sq = 1 + clamp(Math.abs(vel) * 0.16, 0, 0.16);
@@ -1133,7 +1158,7 @@ export function createStage(canvas) {
     if (o.rot) ctx.rotate(o.rot);
     if (o.scale) ctx.scale(o.scale, o.scale);
     ctx.globalAlpha *= o.alpha ?? 1;
-    ctx.font = `${size}px Jua`;
+    ctx.font = `${size}px Jua, system-ui, sans-serif`;
     ctx.textAlign = o.align || 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
@@ -1382,14 +1407,14 @@ export function createStage(canvas) {
         h = q >= 0 && q <= 1 ? 4 * q * (1 - q) * 1.25 : 0;
         spin = q >= 0 && q <= 1 ? q * TAU : 0;
       }
-      const q = clamp((t - last) / AIR);
+      const q = clamp((t - last) / (G.jumpAir ?? AIR));
       const vel = h > 0 ? (1 - 2 * q) * 1.6 : 0;
       v.hop = h * JUMP * v.u;
       ctx.save();
       ctx.translate(v.cx, v.cy);
       ctx.rotate(-v.slip);
       ctx.translate(-v.cx, -v.cy);
-      rabbit(v.pos, v.hop, vel, v.pos, party || s.smile > now, spin);
+      rabbit(v.pos, v.hop, vel, v.pos, party || s.smile > now, spin, 0, s.charge);
       ctx.restore();
     }
     if (nextThorn !== undefined) markThorn(nextThorn);

@@ -1,4 +1,5 @@
 import { AIR, BAR, DROP, GOAL, LEAD as REST, PERFECT, REACH, RINGS, SLOT, nextMood, ringFor, worth } from '../core.js';
+import { CHARGE_LEAD, MIN_HOLD, flight } from './mixed.js';
 
 export const RULES = 4;
 const LEGACY_RULES = 1;
@@ -164,12 +165,12 @@ export function createDraft() {
 }
 
 export function createTake(map) {
-  const s = { phase: 'idle', origin: 0, met: new Map(), taps: [], next: 0, why: '', failK: null, deadAt: null };
+  const s = { phase: 'idle', origin: 0, met: new Map(), taps: [], next: 0, heldAt: null, why: '', failK: null, deadAt: null };
   let events = [];
   const kNow = (ms) => ms / STEP;
 
   function fall(k, ms, why) {
-    Object.assign(s, { phase: 'dead', failK: k, why, deadAt: s.origin + ms / 1000 });
+    Object.assign(s, { phase: 'dead', heldAt: null, failK: k, why, deadAt: s.origin + ms / 1000 });
     events.push({ type: 'dead', k, why, t: s.deadAt });
   }
 
@@ -182,11 +183,12 @@ export function createTake(map) {
         events.push({ type: 'done', t: s.origin + (map.end * STEP) / 1000 });
         break;
       }
-      const due = thorn.k * STEP + FLY / 2;
+      const due = thorn.k * STEP + flight(thorn) * 500;
       if (ms < due) break;
       if (!s.met.has(thorn.k)) {
         const miss = s.taps.map((q) => q - thorn.k * STEP).filter((q) => Math.abs(q) < STEP * 0.9).sort((a, b) => Math.abs(a) - Math.abs(b))[0];
-        fall(thorn.k, due, miss === undefined ? 'still' : miss < 0 ? 'early' : 'late');
+        const why = thorn.charge ? (s.heldAt === null ? 'hold' : 'releaseLate') : miss === undefined ? 'still' : miss < 0 ? 'early' : 'late';
+        fall(thorn.k, due, why);
         break;
       }
       s.next++;
@@ -194,10 +196,30 @@ export function createTake(map) {
     }
   }
 
+  function jump(ms, charged = false) {
+    const last = s.taps[s.taps.length - 1];
+    if (last !== undefined && ms - last < FLY * 0.6) return null;
+    s.taps.push(ms);
+    const k = Math.round(kNow(ms));
+    const err = ms - k * STEP;
+    const thorn = map.at.get(k);
+    const out = { k, err: err / 1000, t: s.origin + ms / 1000, charged };
+    if (thorn) {
+      if (s.met.has(k)) return { ...out, kind: 'free' };
+      if (Math.abs(err) > WIDE || !!thorn.charge !== charged) return { ...out, kind: 'off' };
+      s.met.set(k, ms);
+      return { ...out, kind: 'clear', slot: thorn.slot, part: thorn.part, grade: Math.abs(err) <= PERFECT * 1000 ? 'perfect' : 'good' };
+    }
+    if (k < 0 || map.parts.some((m) => m.rest && k >= m.k && k < m.k + m.len)) return { ...out, kind: 'free' };
+    const ahead = map.at.has(k + 1) && !s.met.has(k + 1) && err > 0;
+    fall(k, ms, ahead ? 'early' : 'empty');
+    return { ...out, kind: 'stray' };
+  }
+
   return {
     state: s,
     start(t0) {
-      Object.assign(s, { phase: 'run', origin: t0, met: new Map(), taps: [], next: 0, why: '', failK: null, deadAt: null });
+      Object.assign(s, { phase: 'run', origin: t0, met: new Map(), taps: [], next: 0, heldAt: null, why: '', failK: null, deadAt: null });
       events = [];
     },
     advance(t) {
@@ -211,23 +233,31 @@ export function createTake(map) {
       const ms = Math.round((t - s.origin) * 1000);
       settle(ms);
       if (s.phase !== 'run') return null;
-      const last = s.taps[s.taps.length - 1];
-      if (last !== undefined && ms - last < FLY * 0.6) return null;
-      s.taps.push(ms);
-      const k = Math.round(kNow(ms));
-      const err = ms - k * STEP;
-      const thorn = map.at.get(k);
-      const out = { k, err: err / 1000, t: s.origin + ms / 1000 };
-      if (thorn) {
-        if (s.met.has(k)) return { ...out, kind: 'free' };
-        if (Math.abs(err) > WIDE) return { ...out, kind: 'off' };
-        s.met.set(k, ms);
-        return { ...out, kind: 'clear', slot: thorn.slot, part: thorn.part, grade: Math.abs(err) <= PERFECT * 1000 ? 'perfect' : 'good' };
+      const thorn = map.thorns[s.next];
+      if (thorn?.charge && !s.met.has(thorn.k) && ms >= thorn.k * STEP - CHARGE_LEAD * 1000) {
+        s.heldAt ??= ms;
+        return null;
       }
-      if (k < 0 || map.parts.some((m) => m.rest && k >= m.k && k < m.k + m.len)) return { ...out, kind: 'free' };
-      const ahead = map.at.has(k + 1) && !s.met.has(k + 1) && err > 0;
-      fall(k, ms, ahead ? 'early' : 'empty');
-      return { ...out, kind: 'stray' };
+      return jump(ms);
+    },
+    release(t, cancelled) {
+      if (s.heldAt === null) return null;
+      if (cancelled) {
+        s.heldAt = null;
+        return null;
+      }
+      const ms = Math.round((t - s.origin) * 1000);
+      settle(ms);
+      if (s.phase !== 'run') return null;
+      const thorn = map.thorns[s.next];
+      const held = ms - s.heldAt;
+      s.heldAt = null;
+      const err = ms - thorn.k * STEP;
+      if (held < MIN_HOLD * 1000) fall(thorn.k, ms, 'hold');
+      else if (err < -WIDE) fall(thorn.k, ms, 'releaseEarly');
+      else if (err > WIDE) fall(thorn.k, ms, 'releaseLate');
+      else return jump(ms, true);
+      return null;
     },
     share: (t) => Math.max(0, Math.min(1, (t - s.origin) / SLOT / map.end)),
   };

@@ -1,13 +1,15 @@
 import { AIR, SLOT } from '../core.js';
 import { SPAN } from './course.js';
+import { flight } from './mixed.js';
 
 export function createScene(map) {
   const land = [...Array(SPAN).keys()].map((i) => map.land[i] || 0);
   const point = map.point ?? ((k) => ({ turn: (map.start + Math.max(0, k)) / SPAN, radius: 1 }));
-  const thorns = map.thorns.map(({ k }) => {
-    const { turn, radius } = point(k + AIR / 2 / SLOT);
+  const thorns = map.thorns.map((thorn) => {
+    const { k, charge } = thorn;
+    const { turn, radius } = point(k + flight(thorn) / 2 / SLOT);
     const angle = Math.round((turn - Math.floor(turn)) * 1e6) % 1e6;
-    return { k, slot: map.spot(k), turn, radius, place: `${Math.round(radius * 1e6)}:${angle}` };
+    return { k, charge, slot: map.spot(k), turn, radius, place: `${Math.round(radius * 1e6)}:${angle}` };
   });
   const state = { phase: 'idle', take: true, fixed: true, t0: 0, origin: 0, deadAt: null, s0: map.start, bars: SPAN / 8, plan: null, total: 0, cleared: 0, taps: [], spikes: new Map(), pile: [] };
   return {
@@ -25,8 +27,8 @@ export function createScene(map) {
     height(t) {
       const last = state.taps[state.taps.length - 1];
       if (last === undefined) return 0;
-      const u = (t - last) / AIR;
-      return u < 0 || u > 1 ? 0 : 4 * u * (1 - u);
+      const u = (t - last) / (state.jumpAir ?? AIR);
+      return u < 0 || u > 1 ? 0 : 4 * u * (1 - u) * (state.jumpHeight ?? 1);
     },
     start(t0) {
       Object.assign(state, { phase: 'run', t0, origin: t0, deadAt: null, taps: [], spikes: new Map(thorns.map((thorn) => [thorn.k, thorn])) });
