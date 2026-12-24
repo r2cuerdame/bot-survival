@@ -1,7 +1,7 @@
 import { AIR, SLOT, BAR, GOAL, STEPS, worth } from '../core.js';
 import { paintDisc, dots, radius, NOTE } from './disc.js';
 import { near, far, mix, growth, smooth, wrap, brake } from './view.js';
-import { lowLens } from './lens.js';
+import { lowLens, trackLens } from './lens.js';
 
 export const INK = '#3b1d3f';
 export const PAPER = '#fff4dc';
@@ -33,6 +33,9 @@ const MARK = [5.5, 13];
 const NEXT = [10, 24];
 const HOT = ['#f0332b', PAPER];
 
+const TERRACE_DROP = 34;
+const TERRACE_EDGE = 11;
+const TERRACE_REACH = [0.86, 0.45, 0.17];
 const DEEP = [[30, '#86404a'], [62, '#6d2f42'], [112, '#7d3a48'], [168, '#914a4c'], [228, '#a85c4c']];
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -96,6 +99,9 @@ export function createStage(canvas) {
   let hills = [0];
   let trackHills = null;
   let trackPaths = null;
+  let terraceTrack = null;
+  let tiers = [];
+  let tierByBars = new Map();
   let laps = [[1, 1]];
   let ease = 1;
   let from = 8;
@@ -196,6 +202,46 @@ export function createStage(canvas) {
     if (v.low) v.u = v.low.u;
   }
 
+  function aimTerraced(s) {
+    const { game } = s;
+    const { track, state } = game;
+    if (terraceTrack !== track) {
+      terraceTrack = track;
+      const rings = [...track.terrain.keys()].sort((a, b) => a - b);
+      tiers = rings.map((bars, i) => ({
+        n: bars * BAR,
+        r: bars / rings.at(-1),
+        lift: (rings.length - 1 - i) * TERRACE_DROP,
+        i,
+        hills: slopes(track.terrain.get(bars)),
+      }));
+      tierByBars = new Map(rings.map((bars, i) => [bars, tiers[i]]));
+    }
+    const k = state.phase === 'dead' ? game.phaseAt(state.deadAt) + brake(s.t - state.deadAt) : game.phaseAt(s.t);
+    const low = trackLens(v.W, v.H, BAR, track, k, tiers[0].r);
+    Object.assign(v, { track, low, u: low.u, R: low.wide, cx: low.cx, cy: low.cy, pos: k, rot: 0, slip: 0, wide: 1, N: game.slots() });
+    owner = game;
+  }
+
+  const tall = (tier, turn) => heightAt(tier.hills, turn * tier.n);
+  const baseHeight = (tier, turn) => tier.lift + tall(tier, turn);
+
+  function terracedSpot(k, jump = 0) {
+    const p = v.track.point(k);
+    const a = tierByBars.get(p.from);
+    const b = tierByBars.get(p.bars);
+    const hill = tall(a, p.turn) * (1 - p.radial) + tall(b, p.turn) * p.radial;
+    const f = smooth(p.radial / 0.72);
+    const lift = a.lift * (1 - f) + b.lift * f;
+    return v.low.at(p.turn, p.radius, (hill + lift) * v.u + jump);
+  }
+
+  function terracedThorn(k, drop) {
+    const turn = v.track.point(k).turn;
+    const tier = tierByBars.get(v.track.barsAt(k - OFF));
+    return v.low.at(turn, tier.r, baseHeight(tier, turn) * v.u + drop);
+  }
+
   function soil(s) {
     const G = s.game.state;
     const n = G.phase === 'idle' ? BAR : s.game.slots();
@@ -252,10 +298,10 @@ export function createStage(canvas) {
 
   const angle = (k) => (k / v.N) * TAU;
 
-  function onRim(k, h, fn, rot = v.rot, outer = false) {
+  function onRim(k, h, fn, rot = v.rot, outer = false, thorn = false) {
     ctx.save();
     if (v.low) {
-      const [x, y, size] = outer ? outerSpot(k, h, rot) : lowSpot(k, h, rot);
+      const [x, y, size] = thorn && v.terraced && v.track ? terracedThorn(k, h) : outer ? outerSpot(k, h, rot) : lowSpot(k, h, rot);
       ctx.translate(x, y);
       ctx.scale(size, size);
     } else {
@@ -278,6 +324,7 @@ export function createStage(canvas) {
 
   function lowSpot(k, h = 0, rot = v.rot) {
     if (!v.track) return outerSpot(k, h, rot);
+    if (v.terraced) return terracedSpot(k, h);
     const p = v.track.point(k);
     const a = trackHeight(p.from, p.turn);
     const b = trackHeight(p.bars, p.turn);
@@ -435,7 +482,7 @@ export function createStage(canvas) {
         }
         g.globalAlpha = 1;
       }
-    });
+    }, v.rot, false, true);
   }
 
   const rock = [ring(1, 0.012, 17, 1), ring(1, 0.016, 9, 2)];
@@ -588,6 +635,167 @@ export function createStage(canvas) {
     ctx.restore();
     if (v.track) drawTracks();
     garden(s);
+  }
+
+  function strip(list, top, low) {
+    const p = new Path2D();
+    list.forEach((q, i) => (i ? p.lineTo(...top(q)) : p.moveTo(...top(q))));
+    for (let i = list.length - 1; i >= 0; i--) p.lineTo(...low(list[i]));
+    p.closePath();
+    return p;
+  }
+
+  function terrace(tier) {
+    const u = v.u;
+    const { at, me, S } = v.low;
+    const last = tier.i === tiers.length - 1;
+    const inner = tiers[tier.i - 1];
+    const count = tier.n * 8;
+    const base = tier.lift * u;
+    const foot = last ? 0 : tiers[tier.i + 1].lift * u;
+    const round = Array.from({ length: count }, (_, i) => {
+      const turn = i / count;
+      return { turn, h: tall(tier, turn) * u };
+    });
+    const loop = (r, lift) => {
+      const p = new Path2D();
+      round.forEach((q, i) => {
+        const [x, y] = at(q.turn, r, base + q.h * lift);
+        i ? p.lineTo(x, y) : p.moveTo(x, y);
+      });
+      p.closePath();
+      return p;
+    };
+    const span = 100;
+    const front = Array.from({ length: span + 1 }, (_, i) => {
+      const turn = me.turn + ((i / span) * 2 - 1) * 0.262;
+      return { turn, h: tall(tier, turn) * u };
+    });
+    const on = (d) => (q) => at(q.turn, tier.r, base + q.h - d * u).slice(0, 2);
+    const flat = (d) => (q) => at(q.turn, tier.r, Math.min(base + q.h - 6 * u, base - d * u)).slice(0, 2);
+    const DEEPEST = 560;
+    const taper = (d) => (last ? tier.r * Math.sqrt(Math.max(0, 1 - (Math.max(0, d) / DEEPEST) ** 2)) : tier.r);
+    const deep = (q, d) => at(q.turn, taper(d), base - d * u).slice(0, 2);
+    const sole = (q) => (last ? deep(q, DEEPEST) : at(q.turn, tier.r, foot).slice(0, 2));
+    const skirt = (top) => {
+      if (!last) return strip(front, top, sole);
+      const p = new Path2D();
+      front.forEach((q, i) => (i ? p.lineTo(...top(q)) : p.moveTo(...top(q))));
+      for (let i = 1; i <= 24; i++) p.lineTo(...deep(front[span], Math.sin((i / 24) * Math.PI / 2) * DEEPEST));
+      for (let i = 24; i >= 1; i--) p.lineTo(...deep(front[0], Math.sin((i / 24) * Math.PI / 2) * DEEPEST));
+      p.closePath();
+      return p;
+    };
+
+    ctx.lineJoin = 'round';
+    const body = skirt(on(0));
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3.6 * u;
+    ctx.stroke(body);
+    const rim = loop(tier.r, 1);
+    ctx.stroke(rim);
+    ctx.fillStyle = LEAF;
+    ctx.fill(rim);
+    ctx.fillStyle = '#58bd7e';
+    ctx.fill(loop(tier.r - (TERRACE_EDGE * 0.4 * u) / S, 0.96));
+    ctx.fillStyle = SOIL[2];
+    ctx.fill(loop(tier.r - (TERRACE_EDGE * u) / S, 0.86));
+    ctx.fillStyle = '#e59a59';
+    ctx.fill(loop(tier.r - (TERRACE_EDGE * 2.1 * u) / S, 0.6));
+    const inside = inner ? inner.r : 0;
+    if (inner) {
+      ctx.fillStyle = SOIL[1];
+      ctx.fill(loop(inside + (tier.r - inside) * 0.42, 0));
+    }
+    for (let i = 0; i < tier.n; i++) for (const [j, b] of decor[i % 32].stones.entries()) {
+      if (j > 1 && tier.i) continue;
+      const r = inside + (tier.r - inside) * (0.28 + 0.5 * ((b.d * 7.3) % 1));
+      const [x, y, f] = at((i + b.x) / tier.n, r, base);
+      if (x < -8 || x > v.W + 8) continue;
+      ctx.fillStyle = b.c === '#6b2c3a' ? '#a9563f' : '#f6c383';
+      ctx.beginPath();
+      ctx.ellipse(x, y, (b.a + 1.4) * u * f, (b.b + 0.8) * u * f * 0.5, 0, 0, TAU);
+      ctx.fill();
+    }
+    if (inner) {
+      ctx.save();
+      ctx.globalAlpha = 0.2;
+      ctx.fillStyle = INK;
+      const p = new Path2D();
+      for (let i = 0; i <= 120; i++) {
+        const [x, y] = at(i / 120, inside + (13 * u) / S, base);
+        i ? p.lineTo(x + 3 * u, y) : p.moveTo(x + 3 * u, y);
+      }
+      ctx.fill(p);
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.clip(body);
+    const coat = (path, color) => {
+      ctx.fillStyle = color;
+      ctx.fill(path);
+    };
+    coat(skirt(on(-1)), LEAF);
+    coat(skirt(on(3)), '#58bd7e');
+    coat(skirt(on(6)), SOIL[2]);
+    coat(skirt(flat(-LAYER * 2)), SOIL[1]);
+    coat(skirt(flat(-LAYER)), SOIL[0]);
+    coat(skirt(flat(0)), '#9a4a3c');
+    if (last) DEEP.forEach(([d, color], i) => coat(skirt((q) => {
+      const w = Math.sin(q.turn * TAU * 9 + i * 2) * 3 + Math.sin(q.turn * TAU * 14 - i) * 2.4;
+      return deep(q, d + w);
+    }), color));
+    for (let i = 0; i < tier.n; i++) {
+      const D = decor[i % 32];
+      const put = (x, d, fn) => {
+        const [px, py, f, c] = at((i + x) / tier.n, taper(d), base - d * u);
+        if (c < 0.06) return;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.scale(f * (0.3 + 0.7 * c), f);
+        fn();
+        ctx.restore();
+      };
+      for (const b of D.stones) if (last || b.d < 40) put(b.x, last ? b.d : b.d * 0.6, () => {
+        ctx.rotate(b.t);
+        ctx.fillStyle = b.c;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, b.a * u, b.b * u, 0, 0, TAU);
+        ctx.fill();
+      });
+      if (D.carrot) put(D.carrot.x, last ? 12 : 8, () => {
+        const q = D.carrot.s * u * (last ? 1 : 0.72);
+        ctx.fillStyle = D.carrot.c;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.3 * u;
+        ctx.beginPath();
+        ctx.moveTo(-q * 0.42, 0);
+        ctx.quadraticCurveTo(-q * 0.4, q * 1.1, 0, q * 1.75);
+        ctx.quadraticCurveTo(q * 0.4, q * 1.1, q * 0.42, 0);
+        ctx.quadraticCurveTo(0, -q * 0.35, -q * 0.42, 0);
+        ctx.fill();
+        ctx.stroke();
+      });
+    }
+    ctx.restore();
+
+    ctx.strokeStyle = '#1f7a57';
+    ctx.lineWidth = 1.8 * u;
+    ctx.beginPath();
+    front.forEach((q, i) => (i ? ctx.lineTo(...on(0)(q)) : ctx.moveTo(...on(0)(q))));
+    ctx.stroke();
+    const blade = new Path2D();
+    for (let i = 0; i < tier.n; i++) for (const b of decor[i % 32].grass) {
+      const turn = (i + b.x) / tier.n;
+      const [x, y, f] = at(turn, tier.r, base + tall(tier, turn) * u);
+      blade.moveTo(x, y + 1);
+      blade.lineTo(x + b.t * u * f, y - (b.l + 1.2) * u * f);
+    }
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = LEAF;
+    ctx.lineWidth = 1.9 * u;
+    ctx.stroke(blade);
   }
 
   function drawTracks() {
@@ -1105,13 +1313,22 @@ export function createStage(canvas) {
     parts = parts.filter((p) => p.life < p.max);
   }
 
+  function trackDecoration(k, paint) {
+    const turn = v.track.point(k + OFF).turn;
+    const tier = tierByBars.get(v.track.barsAt(k));
+    return { turn, tier, depth: tier.r * Math.cos((turn - v.low.me.turn) * TAU), paint };
+  }
+
   function render(s) {
     const { game, t, now, dt } = s;
     const G = game.state;
     if (v.marks) v.marks.length = 0;
-    aim(s);
-    soil(s);
-    turn(s);
+    if (v.terraced && game.track) aimTerraced(s);
+    else {
+      aim(s);
+      soil(s);
+      turn(s);
+    }
     backdrop(s, now);
     if (s.still) {
       paintDisc(ctx, v.cx, v.cy, v.R, s.still.spin, s.still.rec, { kick: s.kick, crack: s.still.crack });
@@ -1137,9 +1354,14 @@ export function createStage(canvas) {
       ctx.stroke();
       ctx.restore();
     }
-    planet(s);
-    alarm(s);
-    heart(s);
+    const terraced = v.terraced && v.track;
+    if (!terraced) {
+      planet(s);
+      alarm(s);
+      heart(s);
+    }
+    const decorations = [];
+    let foreground;
 
     bloom = bloom.filter((b) => now - b.t < b.keep);
     for (const b of bloom) {
@@ -1161,16 +1383,22 @@ export function createStage(canvas) {
     }
 
     sinks = sinks.filter((q) => now - q.t < 0.2);
-    for (const q of sinks) thorn(q.slot + OFF, 1 - (now - q.t) / 0.25, 0, false, { on: 1, size: 0 }, (now - q.t) / 0.2);
+    for (const q of sinks) {
+      const age = now - q.t;
+      const paint = () => thorn(q.slot + OFF, 1 - age / 0.25, 0, false, { on: 1, size: 0 }, age / 0.2);
+      if (terraced) {
+        if (age < 0.09) decorations.push(trackDecoration(q.slot, paint));
+      } else paint();
+    }
     let nextThorn;
     if ((G.phase === 'run' || G.phase === 'dead' || (G.take && G.phase === 'drop')) && !G.show) {
       const k = game.phaseAt(t);
       const still = G.phase === 'dead' ? game.phaseAt(G.deadAt) : k;
       const spikes = [...G.spikes.values()];
-      const next = v.track && G.phase === 'run' ? spikes.find((sp) => sp.k + OFF >= k && sp.k - k <= 4) : null;
-      if (next) nextThorn = next.k;
-      else if (v.track && G.phase === 'run') guide(k);
-      if (v.low) spikes.sort((a, b) => lowSpot(a.slot + OFF)[2] - lowSpot(b.slot + OFF)[2]);
+      const next = v.track && G.phase === 'run' ? spikes.find((sp) => sp.k + OFF >= k && (terraced || sp.k - k <= 4)) : null;
+      if (!terraced && next) nextThorn = next.k;
+      else if (!terraced && v.track && G.phase === 'run') guide(k);
+      if (v.low && !terraced) spikes.sort((a, b) => lowSpot(a.slot + OFF)[2] - lowSpot(b.slot + OFF)[2]);
       for (const sp of spikes) {
         const grow = back((t - sp.at - 0.04) / 0.22);
         if (grow <= 0) continue;
@@ -1181,6 +1409,19 @@ export function createStage(canvas) {
         const hurt = G.phase === 'dead' && s.hurt === sp.slot;
         const cue = hurt ? { on: 1, size: pounce((t - G.deadAt) / 0.2) } : awake(sp, still, game.slots());
         if (sp === next) cue.on = 1;
+        if (terraced) {
+          const p = trackDecoration(sp.k);
+          const ahead = sp.k - k;
+          const reach = TERRACE_REACH[p.tier.i];
+          const show = ahead > 10 ? 0 : back(((reach - (p.turn - v.low.me.turn)) * p.tier.n) / 0.8);
+          const scale = grow * show;
+          if (!scale) continue;
+          const highlight = sp === next || hurt ? cue : { on: 0, size: 0 };
+          p.paint = () => thorn(sp.k + OFF, scale, sing, hurt, highlight);
+          if (sp === next && p.depth >= 0) foreground = p.paint;
+          else decorations.push(p);
+          continue;
+        }
         ctx.save();
         const ahead = comes(sp, k, game.slots()).wait;
         if (v.low && !cue.on) ctx.globalAlpha = 1 - 0.25 * smooth((ahead - 6.65) / 3);
@@ -1188,6 +1429,14 @@ export function createStage(canvas) {
         thorn(sp.slot + OFF + shiver, scale, sing, hurt, cue);
         ctx.restore();
       }
+    }
+    if (terraced) {
+      decorations.sort((a, b) => a.depth - b.depth);
+      for (let i = tiers.length - 1; i >= 0; i--) {
+        terrace(tiers[i]);
+        for (const q of decorations) if (q.tier === tiers[i] && q.depth < 0) q.paint();
+      }
+      for (const q of decorations) if (q.depth >= 0) q.paint();
     }
     petals(dt);
     if (G.phase === 'dead') {
@@ -1214,6 +1463,7 @@ export function createStage(canvas) {
       rabbit(v.pos, v.hop, vel, v.pos, party || s.smile > now, spin);
       ctx.restore();
     }
+    if (foreground) foreground();
     if (nextThorn !== undefined) markThorn(nextThorn);
     ctx.restore();
     if (s.flash > 0) {
@@ -1416,9 +1666,10 @@ export function createStage(canvas) {
       bloom = [];
       sinks = [];
     },
-    look(scene, low) {
+    look(scene, low, terraced = false) {
       v.scene = scene;
       v.lowEnabled = low;
+      v.terraced = terraced;
     },
     sink(slot, now) {
       sinks.push({ slot, t: now });

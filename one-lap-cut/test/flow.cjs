@@ -42,7 +42,10 @@ let browser, page;
   };
   const button = async (sel) => { const b = await p.locator(sel).boundingBox(); await tap(b.x + b.width / 2, b.y + b.height / 2); };
   const saved = () => p.evaluate(() => localStorage.getItem('oneLapCut.records'));
-  const lens = () => p.evaluate(() => { const v = window.__p.slant.v; return JSON.stringify([v.N, v.low.x, v.low.y, v.low.u, v.low.at(0.3), v.low.at(2)]); });
+  const lens = () => p.evaluate(() => {
+    const v = window.__p.slant.v;
+    return { terraced: !!(v.terraced && v.track), wide: v.low.wide };
+  });
 
   const drive = async (find, until, ms) => {
     const end = Date.now() + ms;
@@ -61,7 +64,7 @@ let browser, page;
     }
     throw new Error('drive timeout');
   };
-  let grew = null, ready = '', cut = null, store = null, planted = 0, jumped = 0, diff = 0;
+  let grew = null, usesTrack = false, cut = null, store = null, planted = 0, jumped = 0, diff = 0;
   const helpers = () => p.evaluate(() => {
     window.__cutNext = () => {
       const { take, map } = window.__p.cutter.probe(), t = window.__p.heard(), k = (t - take.state.origin) / (30 / 108);
@@ -118,7 +121,8 @@ let browser, page;
   await mode('ready');
   await p.waitForTimeout(300);
   await shot('06-ready');
-  ready = await lens();
+  usesTrack = await p.evaluate(() => Boolean(window.__p.cutter.probe().map.point));
+  assert.equal((await lens()).terraced, usesTrack, 'the final preview uses the camera for its course format');
   }
   if (part === 'back') {
   await tap();
@@ -155,7 +159,11 @@ let browser, page;
   await p.waitForFunction(() => window.__p.cutter.phase === 'dead', null, { timeout: 30000 });
   await p.waitForTimeout(750);
   await shot('08-fail-still');
-  assert.equal(await lens(), ready);
+  const stopped = await lens();
+  await p.waitForTimeout(250);
+  const settled = await lens();
+  assert.equal(stopped.terraced, usesTrack);
+  assert.ok(Math.abs(settled.wide - stopped.wide) < 0.5, 'the camera settles after a miss');
   store = JSON.parse(await saved());
   assert.ok(store.draft && !store.shelf && !store.desk, 'a failed run leaves nothing');
   await tap();
@@ -188,7 +196,7 @@ let browser, page;
   if (on('make')) {
   await p.evaluate(() => {
     window.__lens = new Set(); window.__gaps = []; let l = 0;
-    const f = (t) => { if (['cut', 'listen'].includes(window.__p.mode())) { const v = window.__p.slant.v; window.__lens.add(JSON.stringify([v.N, v.low.x, v.low.y, v.low.u, v.low.at(2)])); if (l) window.__gaps.push(t - l); l = t; } else l = 0; requestAnimationFrame(f); };
+    const f = (t) => { if (['cut', 'listen'].includes(window.__p.mode())) { const v = window.__p.slant.v; window.__lens.add(v.low.wide); if (l) window.__gaps.push(t - l); l = t; } else l = 0; requestAnimationFrame(f); };
     requestAnimationFrame(f);
     window.__log = window.__p.music.record();
   });
@@ -216,7 +224,9 @@ let browser, page;
   await p.waitForTimeout(300);
   await shot('17-shelf');
   const gaps = (await p.evaluate(() => window.__gaps)).sort((x, y) => x - y);
-  assert.equal(await p.evaluate(() => window.__lens.size), 1, 'one camera for the whole run');
+  const range = await p.evaluate(() => Math.max(...window.__lens) - Math.min(...window.__lens));
+  if (usesTrack) assert.ok(range > 20, 'the camera pulls back as the rabbit moves outward');
+  else assert.equal(range, 0, 'the legacy camera remains fixed');
   console.log(`${W} run frames p95 ${gaps[(gaps.length * 0.95) | 0].toFixed(1)} max ${gaps.at(-1).toFixed(1)}`);
   }
   if (on('listen')) {
@@ -247,7 +257,7 @@ let browser, page;
   await mode('record', 15000);
   assert.equal(await saved(), before, 'listening changes nothing in the record');
   assert.equal(heard.lens.length, 1, 'one camera while listening');
-  if (ready) assert.equal(heard.lens[0], JSON.stringify((({ 0: N, 1: x, 2: y, 3: u, 5: q }) => [N, x, y, u, q])(JSON.parse(ready))), 'same camera as the run');
+
   const n = cut ? Math.min(cut.log.length, heard.log.length) : 0;
   if (cut) diff = cut.log.slice(0, n).filter((x, i) => x !== heard.log[i]).length;
   await button('.listen-record');
