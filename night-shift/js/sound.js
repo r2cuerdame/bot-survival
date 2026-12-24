@@ -180,6 +180,10 @@ export function createSound() {
     sneeze: (t) => { air({ t, f: 700, to: 1900, d: 0.38, a: 0.3, g: 0.26, q: 1 }); air({ t: t + 0.4, f: 2600, to: 700, d: 0.24, g: 0.75, q: 0.7 }); tone({ t: t + 0.4, f: 420, to: 240, d: 0.2, g: 0.16, type: 'sawtooth' }); },
     duck: (t) => air({ t, f: 1100, to: 500, d: 0.2, a: 0.03, g: 0.34, q: 1.1 })
   };
+  const tin = (t, f, g, pan = 0) => [1, 2.32, 4.25].forEach((m, k) => tone({ t, f: f * m, d: 0.2 / (k + 1), g: g / (k + 1), type: 'triangle', pan }));
+  api.string = () => { buzz.pulse([14]); if (!ready()) return; const t = at(); air({ t, f: 1500, to: 2300, d: 0.22, a: 0.05, g: 0.22, q: 1.3 }); [0.2, 0.31, 0.46].forEach((d, i) => tin(t + d, 640 + i * 90, 0.09)); };
+  api.tink = () => { if (!ready()) return; tin(at(), 700, 0.07); };
+  api.clatter = (pan) => { buzz.pulse([40, 40, 60]); if (!ready()) return; const t = at(); [0, 0.07, 0.15, 0.27, 0.36, 0.52, 0.74].forEach((d, i) => { tin(t + d, [610, 820, 540, 760, 660, 880, 580][i], 0.3 * (1 - i * 0.1), pan); air({ t: t + d, f: 2500 - i * 160, to: 1300, d: 0.06, g: 0.5 * (1 - i * 0.11), q: 1.2, pan }); }); };
   api.stack = () => { if (!ready()) return; const t = at(); tone({ t, f: 132, to: 84, d: 0.1, g: 0.16, type: 'triangle' }); air({ t, f: 620, to: 380, d: 0.08, g: 0.26, q: 0.9 }); };
   api.prod = (prop, act) => { buzz.pulse([18]); if (!ready()) return; const t = at(); KNOCK[prop]?.(t); REPLY[act]?.(t + 0.26); };
 

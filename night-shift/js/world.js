@@ -266,7 +266,7 @@ export function makeSet(id) {
   }
   if (PLAN[id]?.seats) s.slots = Object.fromEntries(Object.entries(PLAN[id].seats).map(([k, v]) => [k, V(...v)]));
   const tint = [s.L.key.color.clone(), s.L.fill.color.clone()];
-  const props = clutter(scene, id), glass = pane(scene, id), pokes = makeProps(id, scene, props?.userData.rows || {}, s.drums, props?.userData.loose), trace = makeTrace(id, scene, pokes), cans = makeCans(id, scene);
+  const props = clutter(scene, id), glass = pane(scene, id), pokes = makeProps(id, scene, props?.userData.rows || {}, s.drums, props?.userData.loose), trace = makeTrace(id, scene, pokes);
   const eyes = Object.fromEntries(['A', 'B'].filter((k) => k === 'A' || views[k]).map((k) => {
     const v = { ...s, ...views[k] }, camera = new THREE.PerspectiveCamera(v.fov, 4 / 3, 0.1, 40);
     camera.position.set(...v.eye); camera.lookAt(...v.aim); camera.rotateZ(v.roll || 0);
@@ -279,6 +279,7 @@ export function makeSet(id) {
   const green = s.L.sign.intensity, den = s.L.fill.position.clone(), post = s.L.sign.position.clone();
   let murky = false;
   const toward = new THREE.Quaternion(), look = new THREE.Matrix4();
+  const cans = makeCans(id, scene, eyes.A.camera);
   const curve = s.path ? new THREE.CatmullRomCurve3(s.path, false, 'centripetal') : null;
   const swing = s.hinge ? s.hinge.rotation.y : 0, lamps = [s.L.hemi.intensity, s.L.fill.intensity];
   return {
