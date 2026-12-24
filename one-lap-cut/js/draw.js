@@ -61,7 +61,7 @@ export function heightAt(h, x) {
 }
 
 export function createStage(canvas) {
-  const ctx = canvas.getContext('2d', { alpha: false });
+  let ctx = canvas.getContext('2d', { alpha: false });
   const v = { W: 0, H: 0, dpr: 1, cx: 0, cy: 0, R: 0, u: 1, N: 8, pos: 0, rot: 0, core: 0, wide: 0, scene: 'title', marks: null };
   let skies = [];
   let cam = null;
@@ -746,14 +746,15 @@ export function createStage(canvas) {
     parts = parts.filter((p) => p.life < p.max);
   }
 
-  function render(s) {
+  function render(s, planetOnly = false) {
     const { game, t, now, dt } = s;
     const G = game.state;
     if (v.marks) v.marks.length = 0;
     aim(s);
     soil(s);
     turn(s);
-    backdrop(s, now);
+    if (planetOnly) ctx.setTransform(v.dpr, 0, 0, v.dpr, 0, 0);
+    else backdrop(s, now);
     ctx.save();
     const calm = 0.4;
     v.jolt = s.shake > 0 ? [(rnd() - 0.5) * s.shake * 14 * v.u * calm, (rnd() - 0.5) * s.shake * 14 * v.u * calm] : [0, 0];
@@ -815,7 +816,7 @@ export function createStage(canvas) {
     if (G.phase === 'dead') {
       const q = t - G.deadAt;
       rabbit(G.s0 + game.phaseAt(G.deadAt) - q * 0.6, 26 * v.u + (q * 330 - q * q * 520) * v.u, 0, 0, false, -q * 11, 1);
-    } else if (G.phase !== 'idle' && !s.hideRabbit) {
+    } else if (G.phase !== 'idle' && !planetOnly) {
       let h = game.height(t);
       let last = G.taps[G.taps.length - 1];
       let spin = 0;
@@ -837,7 +838,7 @@ export function createStage(canvas) {
       ctx.restore();
     }
     ctx.restore();
-    if (s.flash > 0) {
+    if (s.flash > 0 && !planetOnly) {
       ctx.fillStyle = PAPER;
       ctx.globalAlpha = s.flash * 0.6;
       ctx.fillRect(0, 0, v.W, v.H);
@@ -953,6 +954,19 @@ export function createStage(canvas) {
     v,
     resize,
     render,
+    capturePlanet(s) {
+      const image = document.createElement('canvas');
+      image.width = canvas.width;
+      image.height = canvas.height;
+      const screen = ctx;
+      ctx = image.getContext('2d');
+      try {
+        render(s, true);
+      } finally {
+        ctx = screen;
+      }
+      return image;
+    },
     burst,
     spot,
     ground,

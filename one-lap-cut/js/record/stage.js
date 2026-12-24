@@ -1123,7 +1123,13 @@ export function createStage(canvas) {
     ctx.setTransform(v.dpr, 0, 0, v.dpr, 0, 0);
     const base = s.mix < 1 ? s.prev : s.sky;
     ctx.drawImage(skies[base], 0, 0, v.W, v.H);
-    if (s.mix < 1) {
+    if (s.landing) {
+      ctx.drawImage(skies[3], 0, 0, v.W, v.H);
+      ctx.save();
+      ctx.globalAlpha = s.landing.blend;
+      ctx.drawImage(skies[s.sky], 0, 0, v.W, v.H);
+      ctx.restore();
+    } else if (s.mix < 1) {
       ctx.save();
       ctx.beginPath();
       ctx.arc(v.cx, v.cy, Math.hypot(v.W, v.H) * s.mix * s.mix, 0, TAU);
@@ -1232,7 +1238,12 @@ export function createStage(canvas) {
       ctx.stroke();
       ctx.restore();
     }
-    if (v.flat) flatPlanet();
+    if (v.flat) {
+      ctx.save();
+      ctx.globalAlpha = s.landing?.blend ?? 1;
+      flatPlanet();
+      ctx.restore();
+    }
     else {
       planet(s);
       alarm(s);

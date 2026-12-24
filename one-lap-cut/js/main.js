@@ -390,10 +390,7 @@ const leave = (go) => {
 };
 
 function capturePlanet() {
-  const image = document.createElement('canvas');
-  image.width = canvas.width;
-  image.height = canvas.height;
-  image.getContext('2d').drawImage(canvas, 0, 0);
+  const image = stage.capturePlanet(view);
   const { W, H, cx, cy, R, wide, pos, zoom, u } = stage.v;
   const ground = stage.ground(pos);
   const horizon = cy - R * (1 - wide);
@@ -407,7 +404,7 @@ function blendPlanet(camera, blend) {
   ctx.save();
   ctx.globalAlpha = 1 - blend;
   ctx.translate(camera.x, camera.y);
-  ctx.scale(1 + blend * 0.15, 1 - blend * 0.26);
+  ctx.scale(1 + blend * 0.15, 1 - blend * 0.82);
   ctx.drawImage(image, -x * W, -y * H, W, H);
   ctx.restore();
 }
@@ -500,14 +497,13 @@ function frame() {
   view.flash = Math.max(0, view.flash - dt * 3.2);
   const handoff = mode === 'play' && s.phase === 'done' && course;
   stage.look(scene());
-  view.hideRabbit = !!handoff;
-  stage.render(view);
   if (handoff) {
     startCut(course, capturePlanet());
     cutFrame(W, H, now);
     requestAnimationFrame(frame);
     return;
   }
+  stage.render(view);
   const { u, cx, cy, R } = stage.v;
 
   for (const p of pops) {

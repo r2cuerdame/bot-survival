@@ -66,6 +66,7 @@ let browser, page;
   };
   let grew = null, usesTrack = false, cut = null, store = null, planted = 0, jumped = 0, diff = 0;
   const helpers = () => p.evaluate(() => {
+    window.__log = window.__p.music.record();
     window.__cutNext = () => {
       const { take, map } = window.__p.cutter.probe(), t = window.__p.heard(), k = (t - take.state.origin) / (30 / 108);
       const x = map.thorns.find((q) => q.k > k - 0.12);
@@ -96,7 +97,6 @@ let browser, page;
   await p.evaluate((each) => {
     let a = 4321, t0 = null, plan = new Set();
     const r = () => (a = (a * 16807) % 2147483647) / 2147483647;
-    window.__log = window.__p.music.record();
     window.__low = 0;
     const look = () => { if (window.__p.mode() === 'play' && window.__p.stage.v.low) window.__low++; requestAnimationFrame(look); };
     look();
@@ -201,16 +201,15 @@ let browser, page;
   assert.deepEqual(JSON.parse(await saved()).draft.misses, store.draft.misses, 'keep the marks after reload');
   await p.waitForTimeout(400);
   await shot('11-title-course');
+  await helpers();
   await zone(0);
   await mode('cut');
-  await helpers();
   }
   if (on('make')) {
   await p.evaluate(() => {
     window.__lens = new Set(); window.__gaps = []; let l = 0;
     const f = (t) => { if (['cut', 'listen'].includes(window.__p.mode())) { const v = window.__p.slant.v; if (v.low) window.__lens.add(v.low.wide); if (l) window.__gaps.push(t - l); l = t; } else l = 0; requestAnimationFrame(f); };
     requestAnimationFrame(f);
-    window.__log = window.__p.music.record();
   });
   await mode('cut');
   const mids = (async () => { for (const [n, q] of [['12-cut-early', 0.12], ['13-cut-mid', 0.5], ['14-cut-late', 0.85]]) { await p.waitForFunction((x) => window.__p.cutter.share > x, q, { timeout: 200000 }); await shot(n); } })();
@@ -278,8 +277,10 @@ let browser, page;
   assert.ok(heard.lens.length > 0, 'the saved run uses the flat camera');
   assert.deepEqual(heard.jumps, JSON.parse(before).shelf.taps, 'replay only the recorded jumps');
 
-  const n = cut ? Math.min(cut.log.length, heard.log.length) : 0;
-  if (cut) diff = cut.log.slice(0, n).filter((x, i) => x !== heard.log[i]).length;
+  if (cut) {
+    diff = cut.log.filter((x, i) => x !== heard.log[i]).length;
+    assert.equal(cut.log.length, heard.log.length, 'same number of music steps');
+  }
   await button('.listen-record');
   await mode('listen');
   await p.waitForTimeout(600);
