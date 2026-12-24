@@ -109,7 +109,7 @@ const STEPS = {
 export const LAST_STEP = 4;
 export const ROAM = { linked: LINKS, choose: CHOOSE, marks: MARKS, reals: [6, 6], dwellFrom: 1.8, dwellTo: 1.5, open: 2.6 };
 export const BLIND = { ...ROAM, reals: [6, 6], lastReal: 60, open: 0.8, walkOut: 1.8, hidden: { rest: [0, 0], wool: 14, balk: 1.6, cap: 7, sound: false }, stay: { last: 0, mid: 1.8 }, ways: [[2], [1, 3], [1, 5], [4, 3], [1, 4, 3], [4, 1, 3], [4, 1, 5]] };
-export const BRISK = { ...ROAM, reals: [5, 5], lastReal: 60, open: 1.8, walkOut: 2.6, stay: { last: 0, mid: 2.8 } };
+export const BRISK = { ...ROAM, reals: [5, 5], lastReal: 60, open: 2, walkOut: 2.8, stay: { last: 0.3, mid: 2 } };
 export const senseFor = (night = 4, extra = {}) => { const { ease, ...rest } = STEPS[night]; return { shift: TRIAL, twice: false, star: null, kinds: [], places: WATCH[night], ...rest, ease: { jobs: [], ...ease, senses: { ...ease.senses, ...extra } } }; };
 const HIDE = { raccoon: spotAt, leopard: seatAt, chameleon: blendAt };
 
