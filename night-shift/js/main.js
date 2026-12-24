@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createShift, monitorsFor, screensFor, teamFor, senseFor, WATCH, LAST_STEP, TRIAL, STARS, CAMS, KNOCKS, LAST, LAST_DAY, BRISK } from './core.js';
+import { canState } from './cans.js';
 import { arrange, W } from './layout.js';
 import { makeOffice, FAR } from './office.js';
 import { makeSet, NAMES, reletter } from './world.js';
@@ -568,6 +569,7 @@ function renderFeed(screen, rt) {
   if (costumes[set.id]) costumes[set.id].root.visible = false;
   lurker.root.visible = lump.root.visible = heap.root.visible = false; veiled = null; if (puff) puff.root.visible = false;
   if (set.pokes) { const n = mode === 'play' && shift.nudge?.cam === i ? shift.nudge : null; set.pokes.pose(n?.prop, n?.t ?? 9); set.pokes.tape(!!shift.R.senses?.prop, mode === 'play' ? shift.rests : null, denied && { prop: denied.prop, t: clock - denied.at }); if (BOXES.on) set.pokes.spill(spill, !!shift.R.senses?.prop); }
+  set.cans?.show(mode === 'play' || mode === 'out' ? canState(shift.bell, shift.rung, i) : null);
   set.trace?.show(mode === 'play' || mode === 'out' ? shift.marks?.[i] : null, shift.time, clock, murkAt(i) * (1 - (mode === 'play' && shift.view === screen ? glare : 0)));
   let open = 0;
   const c = mode === 'play' ? shift.chance : null;
