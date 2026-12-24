@@ -1,13 +1,32 @@
 import { AIR, SLOT } from '../core.js';
 import { SPAN } from './course.js';
 
+const TRACK_CLEARANCE = 0.08;
+
+function thornSprout(point, at, turn, radius) {
+  const target = turn - 1;
+  if (point(0).turn > target + 1e-6) return null;
+  let lo = 0;
+  let hi = at;
+  for (let i = 0; i < 48; i++) {
+    const mid = (lo + hi) / 2;
+    if (point(mid).turn <= target) lo = mid;
+    else hi = mid;
+  }
+  if (radius - point(lo).radius > TRACK_CLEARANCE) return null;
+  const room = (at - lo) / 3;
+  return { start: lo + Math.min(1, room), duration: Math.min(1.5, room) };
+}
+
 export function createScene(map) {
   const land = [...Array(SPAN).keys()].map((i) => map.land[i] || 0);
   const point = map.point ?? ((k) => ({ turn: (map.start + Math.max(0, k)) / SPAN, radius: 1 }));
   const thorns = map.thorns.map(({ k }) => {
-    const { turn, radius } = point(k + AIR / 2 / SLOT);
+    const at = k + AIR / 2 / SLOT;
+    const { turn, radius } = point(at);
     const angle = Math.round((turn - Math.floor(turn)) * 1e6) % 1e6;
-    return { k, slot: map.spot(k), turn, radius, place: `${Math.round(radius * 1e6)}:${angle}` };
+    const sprout = thornSprout(point, at, turn, radius);
+    return { k, slot: map.spot(k), turn, radius, sprout, place: `${Math.round(radius * 1e6)}:${angle}` };
   });
   const state = { phase: 'idle', take: true, fixed: true, t0: 0, origin: 0, deadAt: null, s0: map.start, bars: SPAN / 8, plan: null, total: 0, cleared: 0, taps: [], spikes: new Map(), pile: [] };
   return {
