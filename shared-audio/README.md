@@ -3,7 +3,7 @@
 웹 프로토타입이 같이 쓰는 소리·진동 ES 모듈입니다. 빌드 없이 `import` 한 줄로 붙고, 의존성은 없습니다. [제작 가이드](../concept-gate/doc/production_guide.md)의 소리·진동 기준 S1~S7을 모듈이 먼저 지켜 두기 때문에, 각 게임은 「언제 어떤 소리를 내는지」만 정하면 됩니다.
 
 - 청음 페이지: `https://r2cuerdame.github.io/bot-survival/shared-audio/` (세계 4개 × 소리 12개, 진동 켜기·끄기, 지연 보정)
-- 자체 검사: `node shared-audio/test/run.mjs` (Playwright 필요. 헤드리스 크롬 오프라인 렌더 224항목 + 390×844 데모 페이지 점검, 끝에 `SELFTEST_PASS`)
+- 자체 검사: `node shared-audio/test/run.mjs` (Playwright 필요. 헤드리스 크롬 오프라인 렌더와 실행 검사 229항목 + 390×844 데모 페이지 점검, 끝에 `SELFTEST_PASS`)
 
 ## 30초 사용법
 
@@ -45,7 +45,7 @@ onStageClear((stars) => {
 |---|---|
 | `createAudio({ theme, musicDb, sfxDb, uiDb, masterDb, seed, latencyKey, autoSuspend, context })` | 엔진. 버스 `music`(0 dB)·`sfx`(−2)·`ui`(−12)·`mute` → 마스터 → 소프트 클립(−1 dBFS 천장) → 출력 |
 | `audio.attachUnlock(target, onUnlock)` | 첫 `pointerdown`/`touchend`/`mousedown`/`keydown`에서 컨텍스트를 열고 `onUnlock`을 **같은 제스처 안에서** 부름. 한 번만 실행됨 |
-| `audio.unlock()` · `audio.prepare()` | 직접 열기(제스처 안에서) · 그래프만 만들기(오프라인 렌더용) |
+| `audio.unlock()` · `audio.prepare()` | 직접 열기(제스처 안에서). `running`·`closed`가 아니면 `resume()`을 부르므로 iOS의 `interrupted`에서도 터치 때 다시 부르면 됨 · 그래프만 만들기(오프라인 렌더용) |
 | `audio.bus(name)` · `audio.setVolume(name, db)` | BGM·직접 만든 노드를 꽂을 버스, 버스 음량 |
 | `audio.now()` · `audio.heardTime()` · `audio.latency()` | 오디오 시계 · 지금 귀에 들리는 시각(= now − latency) · 판정에 쓰는 지연(보정값이 있으면 보정값, 없으면 브라우저 보고값) |
 | `audio.setLatency(sec)` · `audio.clearLatency()` | 보정값 저장(localStorage `sharedAudio.latency`, −0.05~0.5 s로 자름) · 지움 |
