@@ -310,7 +310,7 @@ const P = new THREE.Vector3(), Q = new THREE.Vector3(), Y = new THREE.Vector3(),
 const HIP = new THREE.Vector3(0.55, -2.2, -0.35);
 const DOORWAY = new THREE.Vector3(1.8, 0, -1.95), DUCT = new THREE.Vector3(-0.35, 0, -1.95), ASIDE = { raccoon: new THREE.Vector3(-0.6, 0, -0.3), giraffe: new THREE.Vector3(0.35, 0, -1.7), rabbit: new THREE.Vector3(2.6, 0, -1.0), leopard: new THREE.Vector3(-0.6, 0, -0.6), chameleon: new THREE.Vector3(-0.6, 0, -0.2) };
 
-const RISE = 0.1, SUNK = 1.1;
+const RISE = 0.1, SUNK = 1.1, TUCK = 0.15;
 function seatAnimal(i, a, t) {
   const set = setAt(i), m = cast[a.who], root = m.root;
   const waiting = a.state === 'kicked' && impact && impact.cam === i && impact.who === a.who && impact.u < 0;
@@ -345,7 +345,7 @@ function seatAnimal(i, a, t) {
     const [, , side = 1, lift, off, tilt] = spotAt(CAMS[i], p) || []; if (off) root.position.add(X.set(...off));
     c.root.position.copy(root.position); c.root.rotation.y = Math.atan2(eye.x - root.position.x, eye.z - root.position.z);
     c.pose(side, waiting ? 0 : twitch(a, t), lift, tilt); c.root.visible = true;
-    c.size ??= c.root.scale.x; const grown = turning < 0 ? 1 : ease(a.flip.to ? turning * 2 - 1 : 1 - turning * 2); c.root.scale.set(c.size * (1.12 - 0.12 * grown), c.size * Math.max(0.06, grown), c.size * (1.12 - 0.12 * grown));
+    c.size ??= c.root.scale.x; const grown = turning < 0 ? 1 : ease(a.flip.to ? turning * 2 - 1 : 1 - turning * 2); c.root.scale.set(c.size * (TUCK + (1 - TUCK) * grown), c.size * Math.max(0.06, grown), c.size * (TUCK + (1 - TUCK) * grown));
     return;
   }
   if (waiting && root.parent === set.scene) { root.visible = true; return; }
@@ -385,7 +385,7 @@ function seatAnimal(i, a, t) {
   const past = a.state === 'gone' && shift.R.walk ? (mode === 'out' ? a.p : a.p + (clock - (a.goneAt ??= clock)) * 0.2) : a.p, end = shift.R.walk ? WAYS[CAMS[i]].out : 1;
   set.place(past, root.position);
   if (set.crawl && shift.R.walk && past < RISE) root.position.y -= SUNK * (1 - ease(past / RISE));
-  if (turning >= 0) { const off = spotAt(CAMS[i], a.p)?.[4], k = ease(a.flip.to ? turning * 2 : 2 - turning * 2); if (off) root.position.addScaledVector(X.set(...off), k); root.scale.y *= 1 - 0.8 * k; }
+  if (turning >= 0) { const off = spotAt(CAMS[i], a.p)?.[4], k = ease(a.flip.to ? turning * 2 : 2 - turning * 2); if (off) root.position.addScaledVector(X.set(...off), k); root.scale.y *= 1 - 0.8 * k; root.scale.x *= 1 - (1 - TUCK) * k; root.scale.z = root.scale.x; }
   const walking = a.state === 'gone' || (a.leaving && !(a.halt > 0)) || (a.move && !a.move.jump);
   const still = ['cross', 'back'].includes(a.state) && !walking;
   let head = set.heading(a.p), pose = set.crawl ? 'crawl' : walking ? 'sneak' : a.last && a.stage === a.stops.length - 1 ? 'hint' : 'hide';
