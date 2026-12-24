@@ -28,6 +28,7 @@
 
 ## 3 다시 듣기
 - `listen.js`에는 판정 함수가 없다. 저장된 탭 시각에 토끼가 뛰고 소리가 난다. 레코드 객체는 얼려 두어 바꿀 수 없다.
+- 정지하면 음악이 0.3초 동안 작아진다. 그 안에 다시 들으면 앞 소리가 다 사라진 뒤에 새 음악을 시작하고, 소리·점프·가시가 같은 `t0`를 쓴다(최대 0.3초 늦게 시작). 0.3초가 지난 뒤의 시작 시각은 그대로다.
 
 ## 쏠림 측정 (`test/even.mjs`, 심는 버릇마다 60판, 외곽선 720방향)
 | 심는 법 | 드롭 수 | 커진 직후 원본 → 이 판 | 완주 최대 원본 → 이 판 |
@@ -41,7 +42,7 @@
 0% = 모든 방향이 같음, 100% = 한 점에 몰림. 완주 때 남는 값은 마지막으로 커진 뒤 직접 뛴 자리의 차이다. 굴곡의 들쭉날쭉함은 5개씩일 때 4.1 → 3.6px이다.
 
 ## 검사
-- `node one-lap-cut/test/course.mjs`, `node one-lap-cut/test/even.mjs`
+- `node one-lap-cut/test/course.mjs`, `node one-lap-cut/test/even.mjs`, `node one-lap-cut/test/relisten.mjs`(빠른 다시 듣기 겹침)
 - `node one-lap-cut/test/flow.cjs 390 844 캡처폴더 [주소] [all|grow|back|fail|make|listen]`: 실제 터치로 성장 → 실패 세 가지(안 뜀, 빈 땅, 마지막 가시만 놓침) → 한 번에 성공 → 이름 → 도감 → 듣기. `PLAYWRIGHT` 필요, 소리는 끈다. `all`이 아니면 `test/course.json`의 코스로 시작한다(`test/seed.mjs`가 만든다)
 
 ## 확인 못 한 것
