@@ -127,7 +127,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     job: null, jobs: [], lit: 99, chance: null, chanced: !R.chance, saved: 0,
     events: [],
     cams: Array.from({ length: count }, () => ({ dark: 0, blip: 0, crackle: 0 })),
-    crew: crew.map((who, i) => ({ who, slot: i, state: 'idle', at: 0, p: 0, t: 0, dur: 0, route: null, leg: 0, last: false, kind: null, turn: -1, rest: 0, act: rnd() < 0.5 ? 0 : 1, actLeft: 3 + rnd() * 5, trail: [], stops: [], stage: 0, move: null, leaving: false, stare: 0, guise: false, flip: null, came: 99, lid: 0, big: 0, mask: 0, shut: false, dimmed: -1, here: 0, chore: {} }))
+    crew: crew.map((who, i) => ({ who, slot: i, state: 'idle', at: 0, p: 0, t: 0, dur: 0, route: null, leg: 0, last: false, kind: null, turn: -1, rest: 0, act: rnd() < 0.5 ? 0 : 1, actLeft: 3 + rnd() * 5, trail: [], stops: [], stage: 0, move: null, leaving: false, stare: 0, guise: false, flip: null, came: 99, peek: null, trip: 2.4, lid: 0, big: 0, mask: 0, shut: false, dimmed: -1, here: 0, chore: {} }))
   };
   const order = kinds || ['screen', 'power', 'phone'].map((k) => [rnd(), k]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   S.jobs = R.jobs.map(([from, to], i) => ({ kind: order[i % order.length], at: mix(from, to, rnd()) }));
@@ -229,7 +229,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
   function leaveTo(a, state, dur) { a.from = a.at; if (a.at >= 0) mask(a); a.at = -1; a.move = null; a.guise = false; a.flip = null; set(a, state, dur); }
 
   function walkTo(a, to, then = null) { a.move = { from: a.p, to, k: 0, dur: Math.max(0.2, stride(a, a.p, to)), then }; a.stare = 0; }
-  const goHome = (a, rest, quiet) => { a.at = 0; a.route = null; set(a, 'idle'); a.rest = Math.max(a.rest, rest); if (R.walk) { a.came = 0; a.rest = Math.max(a.rest, R.walk.indoors + 0.3); } if (!quiet) blip(0); };
+  const goHome = (a, rest, quiet) => { a.at = 0; a.route = null; set(a, 'idle'); a.rest = Math.max(a.rest, rest); a.peek = null; if (R.walk) { a.came = 0; a.rest = Math.max(a.rest, R.walk.indoors + 0.3); } if (!quiet) blip(0); };
 
   function moveTo(a, to) {
     if (R.walk) { walkTo(a, to); emit('move', { who: a.who, cam: a.at, near: S.watched(a.at) }); return; }
@@ -360,7 +360,7 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
       a.t += dt * (watched && !bored(a) ? (a.stare < R.still ? 0 : R.slow) : 1);
       if (a.state === 'back') {
         if (a.t < R.turned) return;
-        if (a.stage > 0) moveTo(a, a.stops[--a.stage].p); else if (R.walk) walkTo(a, way(a).in, () => leaveTo(a, 'home', 1.2)); else leaveTo(a, 'home', 1.2);
+        if (a.stage > 0) moveTo(a, a.stops[--a.stage].p); else if (R.walk) walkTo(a, way(a).in, () => leaveTo(a, 'home', R.walk.home)); else leaveTo(a, 'home', 1.2);
         return;
       }
       const left = a.stops[a.stage].hold + (a.last && S.failing(a.at) ? 2 : 0) - a.t;
@@ -392,15 +392,15 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
         }
       }
     } else if (a.state === 'hint' && a.t >= a.dur) {
-      if (a.kind === 'peek') { goHome(a, 0); a.rest = R.walk ? Math.max(2, a.rest) : 2; emit('turn', { who: a.who, cam: 0 }); } else leaveTo(a, 'gap', between());
+      if (a.kind === 'peek') { const peek = CAMS[a.route[0]] === 'vent' ? 'duct' : 'door'; goHome(a, 0); a.peek = peek; a.rest = R.walk ? Math.max(2, a.rest) : 2; emit('turn', { who: a.who, cam: 0 }); } else leaveTo(a, 'gap', between());
     } else if (a.state === 'gap' && a.t >= a.dur) {
-      if (a.who === 'sheep') { a.at = a.route[0]; a.p = R.walk ? way(a).in : 0; set(a, 'mop', R.mop + rnd() * 4); emit('enter', { who: 'sheep', cam: a.at }); } else enter(a);
+      if (a.who === 'sheep') { a.at = a.route[0]; a.p = R.walk ? way(a).in : 0; a.trip = R.walk ? stride(a, a.p, 0.5) : 2.4; set(a, 'mop', R.mop + rnd() * 4); emit('enter', { who: 'sheep', cam: a.at }); } else enter(a);
     } else if (a.state === 'home' && a.t >= a.dur) goHome(a, 1.5);
     else if (a.state === 'mop') {
-      const inn = Math.min(1, a.t / 2.4);
-      const out = Math.max(0, (a.t - a.dur + 2.4) / 2.4);
+      const inn = Math.min(1, a.t / a.trip);
+      const out = Math.max(0, (a.t - a.dur + a.trip) / a.trip);
       a.p = R.walk ? mix(way(a).in, 0.5, inn - out) : 0.5 * (inn - out);
-      if (a.t >= a.dur) { leaveTo(a, 'home', 1.4); S.chore = 24 + rnd() * 12; }
+      if (a.t >= a.dur) { leaveTo(a, 'home', R.walk ? R.walk.home + (CAMS[a.at] === 'vent' ? R.walk.round : 0) : 1.4); S.chore = 24 + rnd() * 12; }
     } else if (a.state === 'kicked' && a.t >= a.dur) { a.guise = false; a.rest = 0; goHome(a, R.rest, true); emit('landed', { who: a.who }); }
   }
 
