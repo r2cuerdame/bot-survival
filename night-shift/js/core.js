@@ -99,7 +99,7 @@ const STEPS = {
   1: { team: ['rabbit'], sheep: false, ease: { ways: [[1, 3], [2]], begin: [5, 12], solo: true, feints: [1, 2], lastReal: 56, noise: [1e9, 1e9], dark: 5, dwellFrom: 2.4, dwellTo: 2.2, after: 4.6, pauses: 2, senses: QUIET } },
   2: { team: ['rabbit', 'raccoon'], sheep: false, ease: { ways: [[1, 3], [2], [4, 3]], begin: [5, 10], reals: [5, 5], feints: [3, 3], turned: 6, dark: 6, dwellFrom: 2.1, dwellTo: 1.8, pauses: 1, lamp: STRONG, gloom: { ...DEEP, rooms: [1] }, ice: ICE, senses: QUIET } },
   3: { team: ['rabbit', 'raccoon'], sheep: true, ease: { ways: [[1, 3], [2], [1, 5], [4, 3]], begin: [6, 12], dwellFrom: 2.6, dwellTo: 2.3, absorbed: 10, pauses: 1, lamp: STRONG, wool: FLOCK, gloom: DEEP, ice: ICE, senses: { ...SENSES, prop: false, stay: false, restack: false } } },
-  4: { team: ['rabbit', 'raccoon'], sheep: true, ease: { ways: [[1, 5], [1, 3], [2], [1, 5], [4, 3]], dwellFrom: 2.5, dwellTo: 2.2, absorbed: 10, pauses: 1, lamp: STRONG, wool: FLOCK, gloom: DEEP, ice: ICE, senses: SENSES } }
+  4: { team: ['rabbit', 'raccoon'], sheep: true, ease: { ways: [[1, 5], [1, 3], [2], [1, 5], [4, 3]], begin: [6, 12], dwellFrom: 2.5, dwellTo: 2.2, absorbed: 10, pauses: 1, lamp: STRONG, wool: FLOCK, gloom: DEEP, ice: ICE, senses: SENSES } }
 };
 export const LAST_STEP = 4;
 export const senseFor = (night = 4, extra = {}) => { const { ease, ...rest } = STEPS[night]; return { shift: TRIAL, twice: false, star: null, kinds: [], places: WATCH[night], ...rest, ease: { jobs: [], ...ease, senses: { ...ease.senses, ...extra } } }; };
@@ -219,8 +219,8 @@ export function createShift({ seed = 1, shift = 1, rules = {}, cover, team = RUN
     if (R.begin) start = mix(...R.begin, rnd());
     for (let i = 0; i < n; i++) {
       if (R.begin) {
-        const open = routes.filter((r) => r !== twice), route = open[Math.floor(rnd() * open.length)];
-        twice = route === before ? route : null; before = route;
+        const open = routes.filter((r) => `${r}` !== twice), route = open[Math.floor(rnd() * open.length)];
+        twice = `${route}` === before ? before : null; before = `${route}`;
         list.push({ kind: 'real', at: mix(start, R.lastReal, i / (n - 1)) + (i ? (rnd() - 0.5) * 7 : 0), route });
         continue;
       }
