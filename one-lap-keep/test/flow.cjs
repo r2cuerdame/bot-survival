@@ -33,7 +33,7 @@ let browser;
   await p.goto(url);
   await mode('title');
   await p.waitForTimeout(700);
-  assert.equal(await p.evaluate(() => window.__p.zones().length), 0, 'title starts as the original');
+  if (want !== 'play') assert.equal(await p.evaluate(() => window.__p.zones().length), 0, 'title starts as the original');
   await shot('1-title');
   await p.evaluate((slip) => {
     const { game, heard, stage, view, music } = window.__p;
@@ -73,8 +73,10 @@ let browser;
   await mode('result', 120000);
   await p.waitForTimeout(2200);
   await shot('5-result');
-  const end = await p.evaluate(() => ({ falls: window.__p.game.state.stats.falls, land: window.__p.game.state.land, low: window.__low, desk: !!window.__p.shelf.desk, taps: window.__p.shelf.desk?.taps.length }));
+  const end = await p.evaluate(() => ({ falls: window.__p.game.state.stats.falls, land: window.__p.game.state.land, low: window.__low, desk: !!window.__p.shelf?.desk, taps: window.__p.shelf?.desk?.taps.length }));
   assert.equal(end.low, 0, 'no low camera while playing');
+  if (process.env.MUSIC) fs.writeFileSync(process.env.MUSIC, JSON.stringify({ land: end.land, music: await p.evaluate(() => window.__music.filter((m) => m.part !== 'end').map(({ s16, part, bars, key, bass, voice, chord, heat }) => [s16, part, bars, key, bass, voice, chord, heat].join())) }));
+  if (want === 'play') { console.log(`${W}x${H} play only`, 'errors', errs.length); return; }
   if (want === 'slip') {
     assert.ok(end.falls > 0 && !end.desk, 'a run with a fall is not a record');
     assert.equal(await p.evaluate(() => window.__p.zones().length), 0);
