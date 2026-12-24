@@ -41,13 +41,20 @@ export function play(make, seed, each, sigma, pick = null, again = false) {
   const grown = [];
   const log = [];
   const real = [];
+  const skippedPlants = [];
   let row = [], begun = 0, before = [], offset = 0;
   let laps = 0;
   g.start(0);
   let t = -8 * SLOT, round = null, plan = new Set(), seen = new Set(), queue = [];
   for (let n = 0; n < 400000; n++) {
     t += 0.012;
-    while (queue.length && queue[0] <= t) g.tap(queue.shift());
+    while (queue.length && queue[0] <= t) {
+      const at = queue.shift();
+      const k = Math.round(g.phaseAt(at));
+      const inputSlot = g.slotOf(k);
+      const result = g.tap(at);
+      if (result?.kind === 'off' && result.slot !== inputSlot) skippedPlants.push(at);
+    }
     for (const e of g.advance(t)) {
       draft.see(e);
       log.push([e.type, e.slot, +(e.t ?? 0).toFixed(6), e.n, e.full]);
@@ -63,7 +70,7 @@ export function play(make, seed, each, sigma, pick = null, again = false) {
       }
     }
     const s = g.state;
-    if (s.phase === 'done') return { g, rounds: draft.rounds(), grown, log, laps, real };
+    if (s.phase === 'done') return { g, rounds: draft.rounds(), grown, log, laps, real, skippedPlants };
     if (s.phase === 'dead') {
       if (t > s.deadAt + 0.6) { queue = []; g.retry(t + 4 * SLOT); }
       continue;
@@ -96,7 +103,7 @@ export function play(make, seed, each, sigma, pick = null, again = false) {
 }
 
 if (process.argv[1]?.endsWith('course.mjs')) {
-  let falls = 0, longest = 0, shortest = 1e9, same = 0, crowded = 0, twice = 0;
+  let falls = 0, longest = 0, shortest = 1e9, same = 0, crowded = 0, skipped = 0, twice = 0;
   for (let seed = 1; seed <= 300; seed++) {
     const args = [seed, 1 + (seed % 7), [0, 0.02, 0.05][seed % 3], null, seed % 2 === 1];
     const run = play(createGame, ...args);
@@ -108,10 +115,13 @@ if (process.argv[1]?.endsWith('course.mjs')) {
       same++;
     } else {
       const changed = prior.findIndex((e, i) => JSON.stringify(e) !== JSON.stringify(actual[i]));
-      assert.deepEqual([prior[changed][0], prior[changed][4]], ['dead', true], 'the first behavior difference is a full-bar penalty');
-      assert.equal(actual[changed][0], 'dead');
-      assert.ok(actual[changed][2] > prior[changed][2], 'the full-bar penalty is delayed until actual contact');
-      crowded++;
+      if (run.skippedPlants[0] <= Math.min(prior[changed][2], actual[changed]?.[2] ?? Infinity)) skipped++;
+      else {
+        assert.deepEqual([prior[changed][0], prior[changed][4]], ['dead', true], 'the first difference is a blocked plant or a full-bar penalty');
+        assert.equal(actual[changed][0], 'dead');
+        assert.ok(actual[changed][2] > prior[changed][2], 'the full-bar penalty is delayed until actual contact');
+        crowded++;
+      }
     }
     falls += run.g.state.stats.falls;
     const raw = { rules: RULES, rounds: run.rounds };
@@ -155,6 +165,26 @@ if (process.argv[1]?.endsWith('course.mjs')) {
   const legacy = JSON.parse(readFileSync(new URL('./course.json', import.meta.url)));
   assert.equal(legacy.rules, 1);
   assert.ok(openRecord(legacy)?.proven, 'saved version 1 records still play on their own original course');
+  for (const early of [0.1, 0.13, 0.145, 0.18, 0.22, 0.245, 0.26]) {
+    const g = createGame();
+    g.start(0);
+    assert.equal(g.tap(g.slotTime(4)).kind, 'plant');
+    const t = g.slotTime(12) - early;
+    assert.deepEqual([...g.state.spikes.keys()], [4]);
+    const tap = g.tap(t);
+    assert.equal(tap.kind, 'off');
+    assert.equal(tap.slot, 4);
+    assert.deepEqual([...g.state.spikes.keys()], [4], 'an early jump does not plant in the previous slot');
+    assert.equal(g.advance(g.slotTime(12) + AIR / 2 + 0.001).find((e) => e.type === 'dead').slot, 4);
+  }
+  {
+    const g = createGame();
+    g.start(0);
+    assert.equal(g.tap(g.slotTime(4)).kind, 'plant');
+    assert.equal(g.tap(g.slotTime(12) - 0.18).kind, 'off');
+    assert.equal(g.tap(g.slotTime(12)).kind, 'clear');
+    assert.equal(g.advance(g.slotTime(12) + AIR / 2 + 0.001).find((e) => e.type === 'clear').slot, 4);
+  }
   {
     const g = createGame();
     g.start(0);
@@ -187,6 +217,6 @@ if (process.argv[1]?.endsWith('course.mjs')) {
     console.log('codex case', g.state.total, 'points', real.flat().length, 'cleared,', map.thorns.length, 'in the course');
   }
   assert.ok(twice > 10, 'sample has repeated spots ' + twice);
-  assert.equal(same + crowded, 300, 'growth timing only changes at the full-bar penalty');
-  console.log(`COURSE_PASS 300 stages, ${falls} falls while growing, planet ${SPAN} slots, goal ${GOAL}, course ${shortest.toFixed(0)}~${longest.toFixed(0)} s, original timing ${same}/300, delayed full-bar penalty ${crowded}/300, stages with a spot used twice ${twice}`);
+  assert.equal(same + crowded + skipped, 300, 'growth timing only changes after a blocked plant or a full-bar penalty');
+  console.log(`COURSE_PASS 300 stages, ${falls} falls while growing, planet ${SPAN} slots, goal ${GOAL}, course ${shortest.toFixed(0)}~${longest.toFixed(0)} s, original timing ${same}/300, delayed full-bar penalty ${crowded}/300, blocked early plant ${skipped}/300, stages with a spot used twice ${twice}`);
 }
