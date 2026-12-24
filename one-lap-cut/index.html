@@ -14,11 +14,27 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#f7a7a0;overscroll-behavior:none}
 #stage[hidden]{display:none}
 #stage{display:block;width:100vw;height:100dvh;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;outline:none}
+#mixed-start,#mixed-cue{position:absolute;left:50%;transform:translateX(-50%);color:#fff4dc;font-family:Jua,system-ui,sans-serif}
+#mixed-start{top:76%;border:2px solid #fff4dc;border-radius:24px;background:#633451;box-shadow:0 3px 0 #3b1d3f;padding:9px 17px;min-height:44px;font-size:19px;white-space:nowrap;touch-action:manipulation}
+#mixed-cue{top:max(64px,11dvh);width:clamp(174px,61vw,228px);box-sizing:border-box;padding:9px 13px 11px;background:#3b2348;border:2px solid #fff4dc;border-radius:17px;box-shadow:0 3px 0 #271730;text-align:center;pointer-events:none;--cue:#fabbdf}
+#mixed-cue[data-charge=true]{--cue:#ffd464}
+#mixed-cue[data-ready=true]{border-color:var(--cue)}
+#mixed-kind{display:block;font-size:13px;color:var(--cue);line-height:1.25}
+#mixed-action{display:block;font-size:21px;line-height:1.38}
+.mixed-rail{position:relative;height:8px;margin:5px 4px 0;background:#6b5275;border-radius:4px}
+#mixed-cue[data-launched=true] .mixed-rail{visibility:hidden}
+.mixed-window{position:absolute;right:0;width:var(--window);top:0;height:100%;background:var(--cue);border-radius:0 4px 4px 0}
+.mixed-marker{position:absolute;left:var(--timing);top:50%;width:12px;height:12px;background:#fff4dc;border:2px solid #271730;border-radius:50%;transform:translate(-50%,-50%);box-sizing:border-box}
 </style>
 <link rel="stylesheet" href="cover.css">
 </head>
 <body>
 <canvas id="stage" aria-label="한 바퀴"></canvas>
+<button id="mixed-start" type="button" hidden>두 점프 비교</button>
+<div id="mixed-cue" hidden>
+  <span id="mixed-kind"></span><strong id="mixed-action"></strong>
+  <div class="mixed-rail" aria-hidden="true"><i class="mixed-window"></i><i class="mixed-marker"></i></div>
+</div>
 <main id="record-panel" aria-label="레코드 표지" hidden>
   <header><button class="close-record" type="button">돌아가기</button><h1>이름과 표지</h1></header>
   <section class="stage">

@@ -1,10 +1,11 @@
 import { createAudio, createHaptics, createCalibration, tap as tick, hit, miss, clear, warm } from '../../shared-audio/js/index.js';
-import { createGame, SLOT, AIR } from './core.js';
+import { createGame, SLOT, AIR, REACH } from './core.js';
 import { bake, createMusic } from './music.js';
 import { createStage, PAPER, CORAL, SUN, INK, SOIL, OFF } from './draw.js';
-import { createDraft, RULES } from './record/course.js';
+import { createDraft, openCourse, RULES } from './record/course.js';
 import { createStage as createSlant } from './record/stage.js';
 import { createCut, LAND_TIME } from './record/cut.js';
+import { comparison, MIN_HOLD } from './record/mixed.js';
 import { createShelf } from './record/shelf.js';
 import { createListen } from './record/listen.js';
 import { badge } from './record/badge.js';
@@ -12,6 +13,10 @@ import { titleOf } from './record/cover/cover.js';
 import { openRecord, hideRecord } from './record/cover/main.js';
 
 const canvas = document.getElementById('stage');
+const mixedStart = document.getElementById('mixed-start');
+const mixedCue = document.getElementById('mixed-cue');
+const mixedKind = document.getElementById('mixed-kind');
+const mixedAction = document.getElementById('mixed-action');
 const stage = createStage(canvas);
 const slant = createSlant(canvas);
 const ctx = canvas.getContext('2d');
@@ -46,6 +51,7 @@ let back = 'title';
 let listener = null;
 let cutter = null;
 let landing = null;
+let cutInput = null;
 
 const view = { game: demo, t: 0, now: 0, dt: 0, sky: 0, prev: 0, mix: 1, turn: 0, party: 0, kick: 0, shake: 0, flash: 0, hurt: -1, smile: 0, auto: undefined };
 
@@ -101,22 +107,24 @@ function unlisten() {
   showRecord(false, back);
 }
 
-function startCut(next, handoff = null) {
+function startCut(next, handoff = null, compare = false) {
   course = next;
   if (!course) return;
   back = 'title';
   landing = handoff;
   music.stop(handoff ? 0.16 : 0.08);
-  cutter.load(course);
+  cutter.load(course, compare);
   runCut(handoff ? LAND_TIME : undefined);
 }
 
 function runCut(lead) {
+  cutInput = null;
   cutter.begin(sec(), lead);
   mode = 'cut';
 }
 
 function leaveCut() {
+  cutInput = null;
   cutter.stop();
   landing = null;
   mode = back;
@@ -242,7 +250,9 @@ const layout = () => ({ buzz: [stage.v.W - 34, 36], cal: [34, 36] });
 const scene = () => (mode === 'play' ? mode : 'title');
 const inside = (x, y, p) => Math.hypot(x - p[0], y - p[1]) < 28;
 
-function press(x, y, stamp) {
+const inputAt = (stamp) => heard() - (stamp ? Math.min(0.1, Math.max(0, (performance.now() - stamp) / 1000)) : 0);
+
+function press(x, y, stamp, input = null) {
   if (mode === 'load' || mode === 'record') return;
   if (audio.context && audio.context.state !== 'running') audio.unlock();
   const zone = x !== null && zones.find((z) => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h);
@@ -259,7 +269,11 @@ function press(x, y, stamp) {
       return;
     }
     if (cutter.phase !== 'run') return;
-    cutter.tap(heard() - (stamp ? Math.min(0.1, Math.max(0, (performance.now() - stamp) / 1000)) : 0), sec());
+    if (cutter.comparison) {
+      if (cutInput !== null) return;
+      cutInput = input;
+    }
+    cutter.tap(inputAt(stamp), sec());
     return;
   }
   const L = layout();
@@ -411,8 +425,39 @@ function blendPlanet(camera, blend) {
   ctx.restore();
 }
 
+function release(input, stamp, cancelled = false) {
+  if (mode !== 'cut' || !cutter.comparison || cutInput !== input || cutInput === null) return;
+  cutInput = null;
+  cutter.release(inputAt(stamp), sec(), cancelled);
+}
+
+function showMixedCue(cue) {
+  mixedCue.hidden = !cue;
+  if (!cue) return;
+  const { charge, wait, held, lead, launched } = cue;
+  const aligned = Math.abs(wait) <= REACH;
+  const ready = aligned && (!charge || held >= MIN_HOLD);
+  const kind = charge ? '쌍가시 · 누르고 떼기' : '둥근 가시 · 톡';
+  let action = ready ? '지금 톡!' : '박자에 톡';
+  if (launched) {
+    action = '높이 점프!';
+  } else if (charge && held === null) {
+    action = wait > lead ? '누를 준비' : wait >= MIN_HOLD - REACH ? '지금 꾹 누르기' : '누르기 늦었어요';
+  } else if (charge) {
+    action = held < MIN_HOLD ? '누르는 중' : ready ? '지금 떼기!' : wait > 0 ? '떼기 준비' : '떼기 늦었어요';
+  }
+  if (mixedKind.textContent !== kind) mixedKind.textContent = kind;
+  if (mixedAction.textContent !== action) mixedAction.textContent = action;
+  mixedCue.dataset.charge = charge;
+  mixedCue.dataset.ready = ready;
+  mixedCue.dataset.launched = launched;
+  mixedCue.style.setProperty('--timing', `${Math.max(0, Math.min(100, (lead - wait) / (lead + REACH) * 100))}%`);
+  mixedCue.style.setProperty('--window', `${REACH * 2 / (lead + REACH) * 100}%`);
+}
+
 function cutFrame(W, H, now) {
-  const { blend } = cutter.frame(now, landing, blendPlanet);
+  const { blend, cue } = cutter.frame(now, landing, blendPlanet);
+  showMixedCue(cue);
   if (blend === 1) landing = null;
   const mid = W / 2;
   const top = Math.max(H * 0.155, 92);
@@ -421,7 +466,7 @@ function cutFrame(W, H, now) {
   if (blend > 0.7) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, (blend - 0.7) / 0.3);
-    bar(cutter.share, W, 36, shelf.misses);
+    bar(cutter.share, W, 36, cutter.comparison ? cutter.misses : shelf.misses);
     leave(leaveCut);
     ctx.restore();
   }
@@ -433,6 +478,12 @@ function cutFrame(W, H, now) {
   }
   if (cutter.phase === 'done') {
     const raw = cutter.collect();
+    if (cutter.comparison) {
+      slant.word('한 바퀴 완주!', mid, top, big, SUN);
+      slant.word('두 점프 모두 성공!', mid, top + big * 1.35, small, PAPER);
+      if (cutter.since(now) > 0.6) zones.push({ ...badge(ctx, slant, '다시 도전', mid, H * 0.88, 22, CORAL), go: () => runCut() });
+      return;
+    }
     if (raw) course = shelf.certify(raw);
     slant.word('레코드 완성!', mid, top, Math.min(W * 0.14, 56), SUN, { rot: -0.04, scale: Math.min(1, cutter.since(now) * 4) });
     if (!course?.proven) return;
@@ -460,6 +511,8 @@ function frame() {
   lastFrame = now;
   zones = [];
   const { W, H } = stage.v;
+  mixedStart.hidden = mode !== 'title';
+  if (mode !== 'cut') showMixedCue(null);
   if (['record', 'cut', 'listen'].includes(mode)) {
     if (mode === 'cut') cutFrame(W, H, now);
     else if (mode === 'listen') listenFrame(W, H, now);
@@ -571,8 +624,20 @@ addEventListener('resize', () => {
   slant.resize();
 });
 canvas.addEventListener('pointerdown', (e) => {
+  if (!e.isPrimary || e.button !== 0) return;
   e.preventDefault();
-  press(e.clientX, e.clientY, e.timeStamp);
+  press(e.clientX, e.clientY, e.timeStamp, e.pointerId);
+});
+addEventListener('pointerup', (e) => release(e.pointerId, e.timeStamp));
+addEventListener('pointercancel', (e) => release(e.pointerId, e.timeStamp, true));
+addEventListener('blur', () => release(cutInput, 0, true));
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) release(cutInput, 0, true);
+});
+mixedStart.addEventListener('click', () => {
+  if (mode !== 'title') return;
+  audio.unlock();
+  startCut(openCourse(comparison), null, true);
 });
 for (const type of ['pointerup', 'touchend']) addEventListener(type, () => {
   if (audio.context && audio.context.state !== 'running') audio.unlock();
@@ -583,10 +648,11 @@ addEventListener('keydown', (e) => {
     else if (mode === 'cut') leaveCut();
     return;
   }
-  if (mode === 'record' || e.repeat || !['Space', 'Enter', 'ArrowUp'].includes(e.code)) return;
+  if (e.target === mixedStart || mode === 'record' || e.repeat || !['Space', 'Enter', 'ArrowUp'].includes(e.code)) return;
   e.preventDefault();
-  press(null, null, e.timeStamp);
+  press(null, null, e.timeStamp, e.code);
 });
+addEventListener('keyup', (e) => release(e.code, e.timeStamp));
 addEventListener('contextmenu', (e) => e.preventDefault());
 
 async function boot() {
