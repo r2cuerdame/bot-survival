@@ -53,9 +53,10 @@ export function createSound() {
   const duct = (t, g, p) => [1, 2.76].forEach((m, k) => tone({ t, f: 190 * m, d: 0.16 / (k + 1), g: 0.2 * g / (k + 1), type: 'triangle', pan: p }));
 
   const RUSTLE = { hall: [700, 1300, 1.1], vent: [1500, 2600, 2], door: [500, 900, 1.2], kitchen: [1200, 2400, 1.6], laundry: [2200, 3400, 0.6], room: [700, 1200, 1] };
-  let hum = null;
+  let hum = null, owed = null;
   function bed(k) {
-    if (!ready()) return;
+    if (!ready()) { owed = k; return; }
+    owed = null;
     const t = at();
     if (!hum) {
       const c = audio.context, out = c.createGain(); out.gain.value = 0.0001; out.connect(audio.bus('music'));
@@ -142,6 +143,7 @@ export function createSound() {
   api.stop = () => { on = false; bed(0); };
   api.pump = () => {
     if (want !== set && audio.ready) { audio.setVolume('master', want); set = want; }
+    if (owed !== null && ready()) bed(owed);
     if (!on || !ready()) return;
     if (!hum) bed(1);
     const now = audio.now();

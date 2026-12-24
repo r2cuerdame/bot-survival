@@ -3,9 +3,10 @@
 주소: https://night-shift-play.purpleshiphub.workers.dev
 
 - 바탕 = 정식 승격된 판 `d863ca0`(#49, 근무 1·2·3). 규칙·그림·소리·메뉴·문구 파일은 그대로다
-- 달라진 것은 세 파일
+- 달라진 것은 네 파일
   - `shared-audio/js/engine.js`: 소리가 끊긴 뒤(`interrupted`) 터치하면 다시 켜기(`ad71dfa`)
   - `js/main.js`·`index.html`: QA 단추, `qa`·`stage`·`seed` 주소 옵션, 검사 창구(`__nightShiftProbe`) 제거
+  - `js/sound.js`: 소리가 끊긴 채 「다시 근무」를 누르면 그 근무 내내 배경음이 빠지던 것. 끊긴 동안의 배경음 크기를 기억했다가 소리가 돌아오면 적용한다
 - 저장 키는 바탕과 같다(`nightShiftSlow.save`, `nightShift.options`). 브라우저 저장은 주소마다 따로라 다른 주소의 진행은 넘어오지 않는다
 - 넣지 않은 것: 조명·전력, 가/나/다, 듣기, 소품, 깡통 줄, 밤 1 수정 후보(#67)
 - 알려진 점: 첫 등장 길은 바탕과 같이 고정이다. 고친 후보는 #67이고 오너 검수 전이다
