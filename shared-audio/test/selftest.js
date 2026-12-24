@@ -182,6 +182,27 @@ async function liveChecks() {
   check('close() closes the context', e.state === 'closed', e.state);
 }
 
+async function resumeChecks() {
+  for (const [state, want] of [['suspended', 3], ['interrupted', 3], ['running', 0], ['closed', 0]]) {
+    const ctx = new AudioContext();
+    let calls = 0;
+    Object.defineProperty(ctx, 'state', { configurable: true, get: () => state });
+    ctx.resume = () => (calls++, Promise.resolve());
+    const e = createAudio({ context: ctx, latencyKey: null, autoSuspend: false });
+    for (let i = 0; i < 3; i++) await e.unlock();
+    check(`unlock() x3 while ${state} asks resume ${want} times`, calls === want, `calls ${calls}`);
+    delete ctx.state;
+    await ctx.close();
+  }
+  const ctx = new AudioContext();
+  Object.defineProperty(ctx, 'state', { configurable: true, get: () => 'interrupted' });
+  ctx.resume = () => Promise.reject(new Error('refused'));
+  const e = createAudio({ context: ctx, latencyKey: null, autoSuspend: false });
+  check('a refused resume resolves to false', (await e.unlock()) === false);
+  delete ctx.state;
+  await ctx.close();
+}
+
 function hapticChecks() {
   const calls = [];
   let clock = 1000;
@@ -235,6 +256,7 @@ async function main() {
     hapticChecks();
     calibrationChecks();
     await liveChecks();
+  await resumeChecks();
   } catch (err) {
     check('no exception', false, String(err && err.stack ? err.stack : err));
   }
