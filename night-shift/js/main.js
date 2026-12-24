@@ -787,7 +787,7 @@ function hud() {
     else if (j?.kind === 'phone' && j.step === 'ring' && !impact && !save.told.phone) tip = '전화가 와요';
     else if (shift.broken(shift.view)) tip = shift.zoomLeft || save.told.screen ? '' : `화면을 톡톡 ${Math.max(0, shift.R.knocks - j.knocks)}번`;
     else if (impact) tip = impact.u > 0.15 ? impact.hit ? impact.guise ? { leopard: '표범이었다', chameleon: '카멜레온이었다' }[impact.who] || '너구리였다' : '' : wrongWhy : '';
-    else if (!shift.zoomLeft && save.told.wide && !save.told.string && shift.hangable() && !KNOCKS[CAMS[placeOf(shift.view)]] && !inSight()) tip = '노란 테이프에 깡통 걸기';
+    else if (!shift.zoomLeft && save.told.wide && !save.told.string && shift.hangable() && !inSight()) tip = '노란 X에 깡통 걸기';
     else if (mum() && !shift.zoomLeft) tip = save.kicks === 0 && !shift.gloomy(placeOf(shift.view)) && shift.crew.some((a) => shift.facing(a.at) && a.state === 'cross') ? '지금 톡!' : '';
     else if (!shift.zoomLeft && !save.told.sheep && shift.crew.some((a) => a.who === 'sheep' && shift.facing(a.at) && a.ice)) tip = '양은 그냥 넘기기';
     else if (!shift.zoomLeft && !save.told.ice && shift.crew.some((a) => a.who !== 'sheep' && shift.facing(a.at) && a.ice)) tip = shift.lamp ? '얼었다! 손을 떼고 차기' : '지금 톡!';
