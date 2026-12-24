@@ -72,7 +72,7 @@ export function createCut({ stage, audio, music, heard, buzz }) {
     probe: () => ({ map, take, scene, song, view }),
     load(next) {
       course = next;
-      map = layout(course.rounds);
+      map = layout(course.rounds, course.rules);
       scene = createScene(map);
       view = freshView(scene, 0, 4);
       stage.clearParts();
@@ -100,7 +100,8 @@ export function createCut({ stage, audio, music, heard, buzz }) {
       if (!r) return;
       scene.state.taps.push(r.t);
       if (scene.state.taps.length > 8) scene.state.taps.shift();
-      const spot = map.start + (r.t - take.state.origin) / SLOT;
+      const k = (r.t - take.state.origin) / SLOT;
+      const spot = map.point ? k : map.start + k;
       stage.burst(spot, 0, 5, [PAPER, '#58bd7e'], 0.45, 2.4);
       if (r.kind === 'clear') {
         hit(audio, { grade: r.grade, step: Math.min(12, Math.floor((12 * take.state.next) / map.thorns.length)) });
@@ -125,7 +126,7 @@ export function createCut({ stage, audio, music, heard, buzz }) {
       pace(view, t, now, dt);
       stage.look('play', true);
       stage.render(view);
-      return { k, rest: map.parts.some((m) => m.rest && !m.final && k >= m.k && k < m.k + m.len) };
+      return { k, rest: !map.point && map.parts.some((m) => m.rest && !m.final && k >= m.k && k < m.k + m.len) };
     },
   };
 }

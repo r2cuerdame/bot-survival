@@ -1,4 +1,4 @@
-import { openCourse, openRecord } from './course.js';
+import { openDraft, openRecord } from './course.js';
 import { cleanWords, titleOf } from './cover/cover.js';
 
 const KEY = 'oneLapCut.records';
@@ -11,7 +11,7 @@ export function createShelf() {
   try {
     const x = JSON.parse(localStorage.getItem(KEY) || '{}');
     const shelf = read(x.shelf);
-    keep = { shelf: shelf && named(shelf.cover) ? shelf : null, desk: read(x.desk), draft: openCourse(x.draft) };
+    keep = { shelf: shelf && named(shelf.cover) ? shelf : null, desk: read(x.desk), draft: openDraft(x.draft) };
   } catch (e) {}
   const slim = (r) => r && { rules: r.rules, title: titleOf(r.cover) || null, cover: r.cover, rounds: r.rounds, taps: r.taps };
   const store = (next) => {
@@ -33,7 +33,7 @@ export function createShelf() {
       return keep.draft;
     },
     sketch(raw) {
-      const draft = openCourse(raw);
+      const draft = openDraft(raw);
       if (!draft) return null;
       keep = { ...keep, draft };
       store(keep);

@@ -7,19 +7,26 @@ import { SOIL } from './stage.js';
 const STEP = SLOT * 1000;
 const AHEAD = 0.1;
 const TAIL = 16;
+const FADE = 0.3;
 
 export function createListen({ stage, audio, music, heard }) {
   let map = null, song = null, scene = null, view = null;
   let cues = [], jumps = [], gone = 0, t0 = 0, last = 0, ended = false;
+  let quiet = 0, waiting = false;
+
+  const play = () => {
+    waiting = audio.now() < quiet;
+    if (!waiting) music.start(song, t0, LEAD);
+  };
 
   return {
     probe: () => ({ map, scene, song, view, t0, left: cues.length }),
     start(record, now) {
-      map = layout(record.rounds);
+      map = layout(record.rounds, record.rules);
       song = createSong(map);
       scene = createScene(map);
       view = freshView(scene, now, 1);
-      t0 = audio.now() + 0.12 + LEAD * SLOT;
+      t0 = Math.max(audio.now(), quiet) + 0.12 + LEAD * SLOT;
       jumps = record.taps.map((ms) => t0 + ms / 1000);
       const all = map.thorns.length;
       cues = record.taps.map((ms) => ({ ms, at: t0 + ms / 1000, thorn: map.at.get(Math.round(ms / STEP)) })).filter((x) => x.thorn).map((x, i) => ({ ...x, step: Math.min(12, Math.floor((12 * i) / all)), grade: Math.abs(x.ms - x.thorn.k * STEP) <= PERFECT * 1000 ? 'perfect' : 'good' }));
@@ -29,16 +36,19 @@ export function createListen({ stage, audio, music, heard }) {
       song.begin(t0);
       scene.start(t0);
       stage.clearParts();
-      music.start(song, t0, LEAD);
+      play();
     },
     stop() {
-      music.stop(0.3);
+      if (!waiting) quiet = audio.now() + FADE;
+      waiting = false;
+      music.stop(FADE);
       stage.clearParts();
     },
     frame(now) {
       const dt = Math.min(0.05, now - last);
       last = now;
       const t = heard();
+      if (waiting) play();
       music.tick();
       while (cues.length && cues[0].at <= audio.now() + AHEAD) {
         const { at, thorn, step, grade } = cues.shift();

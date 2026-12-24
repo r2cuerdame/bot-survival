@@ -1,0 +1,4293 @@
+{
+  "url": "https://one-lap-cut-preview.purpleshiphub.workers.dev/",
+  "profile": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
+  "width": "390",
+  "single": {
+    "taps": [
+      {
+        "kind": "plant",
+        "slot": 0,
+        "err": -0.024378361121116132,
+        "grade": "perfect",
+        "t": 2.3178438611011063,
+        "crowd": 1,
+        "phase": "run",
+        "player": -0.08776210003601807,
+        "checked": -1
+      }
+    ],
+    "hits": [
+      {
+        "type": "dead",
+        "slot": 0,
+        "t": 4.679444444444445,
+        "full": false,
+        "lost": []
+      }
+    ],
+    "frames": [
+      {
+        "k": -0.03854247076916515,
+        "wait": 0.038542470769165504,
+        "delta": 0.01367211924079248,
+        "hop": 0.22364163182214158,
+        "rawSpike": 0.414,
+        "player": -0.03854247076916515,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": -0.016743938453236493,
+        "wait": 0.01674393845323685,
+        "delta": 0.019727267106328217,
+        "hop": 0.3136564360658654,
+        "rawSpike": 0.414,
+        "player": -0.016743938453236493,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.0036419113563834313,
+        "wait": 7.996358088643617,
+        "delta": 0.025390003164555974,
+        "hop": 0.3928202999736644,
+        "rawSpike": 0.414,
+        "player": 0.0036419113563834313,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.03119744820430661,
+        "wait": 7.968802551795694,
+        "delta": 0.033044318955645746,
+        "hop": 0.49211843815168793,
+        "rawSpike": 0.414,
+        "player": 0.03119744820430661,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.041644542104399204,
+        "wait": 7.958355457895601,
+        "delta": 0.035946289483449245,
+        "hop": 0.5274488358083472,
+        "rawSpike": 0.414,
+        "player": 0.041644542104399204,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.06056114200135454,
+        "wait": 7.9394388579986455,
+        "delta": 0.04120090056593684,
+        "hop": 0.588180939336201,
+        "rawSpike": 0.414,
+        "player": 0.06056114200135454,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.07962041390655265,
+        "wait": 7.920379586093447,
+        "delta": 0.0464951427618252,
+        "hop": 0.6451481689812696,
+        "rawSpike": 0.414,
+        "player": 0.07962041390655265,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.0986690991218916,
+        "wait": 7.901330900878109,
+        "delta": 0.05178644421053047,
+        "hop": 0.6978484963668523,
+        "rawSpike": 0.414,
+        "player": 0.0986690991218916,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.11917468963845329,
+        "wait": 7.880825310361547,
+        "delta": 0.05748244157624205,
+        "hop": 0.7498472947425021,
+        "rawSpike": 0.414,
+        "player": 0.11917468963845329,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.13906510622514645,
+        "wait": 7.8609348937748535,
+        "delta": 0.06300755729476792,
+        "hop": 0.7955981778104468,
+        "rawSpike": 0.414,
+        "player": 0.13906510622514645,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.1621904447448747,
+        "wait": 7.8378095552551255,
+        "delta": 0.06943126243913689,
+        "hop": 0.8429860232218664,
+        "rawSpike": 0.414,
+        "player": 0.1621904447448747,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.1831345561040587,
+        "wait": 7.816865443895941,
+        "delta": 0.07524907115002133,
+        "hop": 0.8805189909689174,
+        "rawSpike": 0.414,
+        "player": 0.1831345561040587,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.20574681202389866,
+        "wait": 7.794253187976102,
+        "delta": 0.08153025334997688,
+        "hop": 0.9152949761197177,
+        "rawSpike": 0.414,
+        "player": 0.20574681202389866,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.22886848743066837,
+        "wait": 7.771131512569331,
+        "delta": 0.08795294096296846,
+        "hop": 0.9446848088807056,
+        "rawSpike": 0.414,
+        "player": 0.22886848743066837,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.24933618390693563,
+        "wait": 7.7506638160930645,
+        "delta": 0.09363841220637603,
+        "hop": 0.9654958462710999,
+        "rawSpike": 0.414,
+        "player": 0.24933618390693563,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.27266141984610837,
+        "wait": 7.727338580153892,
+        "delta": 0.10011764441170179,
+        "hop": 0.9832525891979923,
+        "rawSpike": 0.414,
+        "player": 0.27266141984610837,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.30905631037953396,
+        "wait": 7.690943689620466,
+        "delta": 0.11022733622654224,
+        "hop": 0.9982776317962588,
+        "rawSpike": 0.414,
+        "player": 0.30905631037953396,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.31505000963080415,
+        "wait": 7.684949990369196,
+        "delta": 0.1118922526852284,
+        "hop": 0.9992697093858246,
+        "rawSpike": 0.414,
+        "player": 0.31505000963080415,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.3361306129024902,
+        "wait": 7.66386938709751,
+        "delta": 0.11774797581625229,
+        "hop": 0.9994290078573378,
+        "rawSpike": 0.414,
+        "player": 0.3361306129024902,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.3560453231329296,
+        "wait": 7.643954676867071,
+        "delta": 0.12327983976915213,
+        "hop": 0.9948162006349465,
+        "rawSpike": 0.414,
+        "player": 0.3560453231329296,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.37370445638700395,
+        "wait": 7.626295543612996,
+        "delta": 0.12818515456195057,
+        "hop": 0.986854570826274,
+        "rawSpike": 0.414,
+        "player": 0.37370445638700395,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.39528173252910537,
+        "wait": 7.604718267470894,
+        "delta": 0.13417884237920097,
+        "hop": 0.9721869190921562,
+        "rawSpike": 0.414,
+        "player": 0.39528173252910537,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.415984581681878,
+        "wait": 7.584015418318122,
+        "delta": 0.1399296338105267,
+        "hop": 0.9530066811397386,
+        "rawSpike": 0.414,
+        "player": 0.415984581681878,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.43337520290243103,
+        "wait": 7.566624797097569,
+        "delta": 0.14476036192734698,
+        "hop": 0.9330299325484549,
+        "rawSpike": 0.414,
+        "player": 0.43337520290243103,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.45603024789472585,
+        "wait": 7.543969752105274,
+        "delta": 0.1510534299807622,
+        "hop": 0.9017126795177525,
+        "rawSpike": 0.414,
+        "player": 0.45603024789472585,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.4788600893666025,
+        "wait": 7.521139910633398,
+        "delta": 0.15739505261183906,
+        "hop": 0.8640952373564762,
+        "rawSpike": 0.414,
+        "player": 0.4788600893666025,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.5003840985438043,
+        "wait": 7.499615901456195,
+        "delta": 0.16337394404995065,
+        "hop": 0.823059473501115,
+        "rawSpike": 0.414,
+        "player": 0.5003840985438043,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.5205490603377713,
+        "wait": 7.479450939662229,
+        "delta": 0.1689753223260526,
+        "hop": 0.7797099871303387,
+        "rawSpike": 0.414,
+        "player": 0.5205490603377713,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.539100825385632,
+        "wait": 7.460899174614368,
+        "delta": 0.1741285903949028,
+        "hop": 0.7356377919025944,
+        "rawSpike": 0.414,
+        "player": 0.539100825385632,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.5609946042922231,
+        "wait": 7.439005395707777,
+        "delta": 0.18021019564673368,
+        "hop": 0.6784597643640617,
+        "rawSpike": 0.414,
+        "player": 0.5609946042922231,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.5804744807283582,
+        "wait": 7.419525519271642,
+        "delta": 0.18562127243454896,
+        "hop": 0.6228836203951014,
+        "rawSpike": 0.414,
+        "player": 0.5804744807283582,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.6002413223885357,
+        "wait": 7.399758677611464,
+        "delta": 0.19111206178459827,
+        "hop": 0.5619624991226839,
+        "rawSpike": 0.414,
+        "player": 0.6002413223885357,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.618758016597453,
+        "wait": 7.381241983402547,
+        "delta": 0.19625558795374198,
+        "hop": 0.500758368717709,
+        "rawSpike": 0.414,
+        "player": 0.618758016597453,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.641124248620598,
+        "wait": 7.358875751379402,
+        "delta": 0.20246843018239336,
+        "hop": 0.42149517742365067,
+        "rawSpike": 0.414,
+        "player": 0.641124248620598,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.6587203823582671,
+        "wait": 7.3412796176417325,
+        "delta": 0.20735624510952366,
+        "hop": 0.3550339500392882,
+        "rawSpike": 0.414,
+        "player": 0.6587203823582671,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.6800661803410337,
+        "wait": 7.319933819658966,
+        "delta": 0.21328563343806994,
+        "hop": 0.2695602464784383,
+        "rawSpike": 0.414,
+        "player": 0.6800661803410337,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.7013919879545668,
+        "wait": 7.298608012045433,
+        "delta": 0.21920946888627357,
+        "hop": 0.17885720940951078,
+        "rawSpike": 0.414,
+        "player": 0.7013919879545668,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.7213429308405717,
+        "wait": 7.278657069159428,
+        "delta": 0.22475139746571937,
+        "hop": 0.08919703246288749,
+        "rawSpike": 0.414,
+        "player": 0.7213429308405717,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.7405495535951478,
+        "wait": 7.259450446404852,
+        "delta": 0.23008657045310166,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 0.7405495535951478,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.7608692463714298,
+        "wait": 7.2391307536285705,
+        "delta": 0.23573092955762442,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 0.7608692463714298,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.7819134373529232,
+        "wait": 7.218086562647077,
+        "delta": 0.2415765381635948,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 0.7819134373529232,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.8039236928979703,
+        "wait": 7.19607630710203,
+        "delta": 0.247690498037219,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 0.8039236928979703,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.8270120831804192,
+        "wait": 7.172987916819581,
+        "delta": 0.2541039397823437,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 0.8270120831804192,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.848616275788623,
+        "wait": 7.151383724211377,
+        "delta": 0.26010510439573364,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 0.848616275788623,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.868160932909205,
+        "wait": 7.1318390670907945,
+        "delta": 0.26553417581811756,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 0.868160932909205,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.8866625724832206,
+        "wait": 7.11333742751678,
+        "delta": 0.27067352014423296,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 0.8866625724832206,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.9073272809702763,
+        "wait": 7.092672719029724,
+        "delta": 0.2764137169461929,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 0.9073272809702763,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.9300136863267198,
+        "wait": 7.06998631367328,
+        "delta": 0.28271549621187164,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 0.9300136863267198,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.9492291790572386,
+        "wait": 7.050770820942762,
+        "delta": 0.2880531330814602,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 0.9492291790572386,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.9704087877082498,
+        "wait": 7.02959121229175,
+        "delta": 0.2939363577067411,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 0.9704087877082498,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 0.9914081825323261,
+        "wait": 7.008591817467674,
+        "delta": 0.2997695229356512,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 0.9914081825323261,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.0123836259678867,
+        "wait": 6.987616374032113,
+        "delta": 0.3055960350010847,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.0123836259678867,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.0333687073979938,
+        "wait": 6.966631292602006,
+        "delta": 0.3114252242872255,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.0333687073979938,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.052674982116278,
+        "wait": 6.947325017883722,
+        "delta": 0.3167880783756378,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.052674982116278,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.0712885101565537,
+        "wait": 6.9287114898434465,
+        "delta": 0.3219585028312699,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.0712885101565537,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.0907313559141234,
+        "wait": 6.909268644085877,
+        "delta": 0.32735929331948377,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.0907313559141234,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.1122936473620275,
+        "wait": 6.887706352637973,
+        "delta": 0.3333488187216793,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.1122936473620275,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.1343075107145897,
+        "wait": 6.8656924892854105,
+        "delta": 0.3394637807640577,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.1343075107145897,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.1555538648410162,
+        "wait": 6.844446135158984,
+        "delta": 0.3453655457991762,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.1555538648410162,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.177450584264647,
+        "wait": 6.822549415735353,
+        "delta": 0.35144796786129584,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.177450584264647,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.1969331661738674,
+        "wait": 6.803066833826133,
+        "delta": 0.35685979616941266,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.1969331661738674,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.2183584964744631,
+        "wait": 6.781641503525536,
+        "delta": 0.36281127680846703,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.2183584964744631,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.244394273938844,
+        "wait": 6.755605726061156,
+        "delta": 0.37004343721523947,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.244394273938844,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.2656975891665943,
+        "wait": 6.734302410833406,
+        "delta": 0.37596102477850346,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.2656975891665943,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.286479594357128,
+        "wait": 6.713520405642872,
+        "delta": 0.3817338039980962,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.286479594357128,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.304936638974493,
+        "wait": 6.6950633610255075,
+        "delta": 0.3868607608362531,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.304936638974493,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.3234312752824358,
+        "wait": 6.676568724717564,
+        "delta": 0.39199815981068165,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.3234312752824358,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.341108740448852,
+        "wait": 6.658891259551148,
+        "delta": 0.3969085668013528,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.341108740448852,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.3623716820687517,
+        "wait": 6.637628317931249,
+        "delta": 0.4028149394735472,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.3623716820687517,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.384267825054274,
+        "wait": 6.615732174945726,
+        "delta": 0.40889720141397,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.384267825054274,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.4019361949682987,
+        "wait": 6.5980638050317015,
+        "delta": 0.4138050819456436,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.4019361949682987,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.424515568877036,
+        "wait": 6.575484431122964,
+        "delta": 0.42007713025362614,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.424515568877036,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.4459509926361822,
+        "wait": 6.554049007363818,
+        "delta": 0.4260314146311668,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.4459509926361822,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.4661921377150844,
+        "wait": 6.533807862284916,
+        "delta": 0.4316539549308618,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.4661921377150844,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.4881259911876723,
+        "wait": 6.5118740088123275,
+        "delta": 0.4377466920065807,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.4881259911876723,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.5083368098518428,
+        "wait": 6.491663190148158,
+        "delta": 0.4433608083021836,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.5083368098518428,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.530432118164402,
+        "wait": 6.469567881835598,
+        "delta": 0.44949839394456115,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.530432118164402,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.5514222017724737,
+        "wait": 6.448577798227526,
+        "delta": 0.45532897272458106,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.5514222017724737,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.5730831521218054,
+        "wait": 6.426916847878195,
+        "delta": 0.4613459033771732,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.5730831521218054,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.5906928264826747,
+        "wait": 6.409307173517325,
+        "delta": 0.4662374795885258,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.5906928264826747,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.6097326820756779,
+        "wait": 6.390267317924322,
+        "delta": 0.47152632836436004,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.6097326820756779,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.6298989490633118,
+        "wait": 6.370101050936688,
+        "delta": 0.4771280691942583,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.6298989490633118,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.6483100699519049,
+        "wait": 6.351689930048095,
+        "delta": 0.4822422694410897,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.6483100699519049,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.6675667011299282,
+        "wait": 6.332433298870072,
+        "delta": 0.4875913336572073,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.6675667011299282,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.687301675164652,
+        "wait": 6.312698324835348,
+        "delta": 0.49307327088907504,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.687301675164652,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.7061202514345264,
+        "wait": 6.293879748565473,
+        "delta": 0.4983006531862624,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.7061202514345264,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.727265896625885,
+        "wait": 6.272734103374115,
+        "delta": 0.5041744435171953,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.727265896625885,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.7484075636713252,
+        "wait": 6.251592436328675,
+        "delta": 0.5100471288075954,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.7484075636713252,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.7695138973531306,
+        "wait": 6.23048610264687,
+        "delta": 0.5159099992747636,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.7695138973531306,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.79143947944243,
+        "wait": 6.20856052055757,
+        "delta": 0.5220004387440134,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.79143947944243,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.8089614149251045,
+        "wait": 6.191038585074896,
+        "delta": 0.5268676430447563,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.8089614149251045,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.8290876689990712,
+        "wait": 6.170912331000929,
+        "delta": 0.5324582691764137,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.8290876689990712,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.8472726228655665,
+        "wait": 6.1527273771344335,
+        "delta": 0.5375096452504402,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.8472726228655665,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.8678353354458186,
+        "wait": 6.132164664554182,
+        "delta": 0.5432215098560658,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.8678353354458186,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.8877783045285195,
+        "wait": 6.11222169547148,
+        "delta": 0.5487612234901493,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.8877783045285195,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.908113036163571,
+        "wait": 6.091886963836429,
+        "delta": 0.5544097600554414,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.908113036163571,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.9289975442908929,
+        "wait": 6.071002455709107,
+        "delta": 0.5602110123130308,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.9289975442908929,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.948211291768028,
+        "wait": 6.051788708231972,
+        "delta": 0.5655481643900129,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.948211291768028,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.969720494470072,
+        "wait": 6.030279505529928,
+        "delta": 0.5715229429183584,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.969720494470072,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 1.9885153611138806,
+        "wait": 6.011484638886119,
+        "delta": 0.5767437392083052,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 1.9885153611138806,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.007825511777125,
+        "wait": 5.992174488222875,
+        "delta": 0.5821076699480954,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.007825511777125,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.0255908503873075,
+        "wait": 5.9744091496126925,
+        "delta": 0.5870424862287016,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.0255908503873075,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.0454363170502017,
+        "wait": 5.954563682949798,
+        "delta": 0.5925551158572833,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.0454363170502017,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.0640253464590272,
+        "wait": 5.935974653540972,
+        "delta": 0.5977187351375126,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.0640253464590272,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.0841397269055686,
+        "wait": 5.915860273094431,
+        "delta": 0.6033060630393297,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.0841397269055686,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.1041591119789484,
+        "wait": 5.895840888021052,
+        "delta": 0.6088670033374908,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.1041591119789484,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.1235705462859387,
+        "wait": 5.876429453714062,
+        "delta": 0.6142590684227658,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.1235705462859387,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.144772739317757,
+        "wait": 5.855227260682243,
+        "delta": 0.6201485664871598,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.144772739317757,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.16593475690703,
+        "wait": 5.8340652430929705,
+        "delta": 0.6260269047064022,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.16593475690703,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.185924368112239,
+        "wait": 5.814075631887761,
+        "delta": 0.631579574485627,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.185924368112239,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.208289210578957,
+        "wait": 5.7917107894210424,
+        "delta": 0.637792030726382,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.208289210578957,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.228234138959801,
+        "wait": 5.771765861040199,
+        "delta": 0.6433322886099497,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.228234138959801,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.245921073307066,
+        "wait": 5.754078926692934,
+        "delta": 0.6482453259286345,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.245921073307066,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.2673504078506643,
+        "wait": 5.732649592149336,
+        "delta": 0.6541979188574119,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.2673504078506643,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.289573150732815,
+        "wait": 5.710426849267185,
+        "delta": 0.6603709029913425,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.289573150732815,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.3090244741449117,
+        "wait": 5.690975525855088,
+        "delta": 0.6657740483835917,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.3090244741449117,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.3296009651929115,
+        "wait": 5.6703990348070885,
+        "delta": 0.6714897403413693,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.3296009651929115,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.351180936996553,
+        "wait": 5.648819063003447,
+        "delta": 0.6774841769534921,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.351180936996553,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.3738734660394956,
+        "wait": 5.626126533960504,
+        "delta": 0.6837876572431982,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.3738734660394956,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.3951134663073566,
+        "wait": 5.6048865336926434,
+        "delta": 0.6896876573176041,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.3951134663073566,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.415647866593271,
+        "wait": 5.584352133406729,
+        "delta": 0.6953916573970247,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.415647866593271,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.4367160698793886,
+        "wait": 5.563283930120612,
+        "delta": 0.701243936087613,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.4367160698793886,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.4580860169815795,
+        "wait": 5.5419139830184205,
+        "delta": 0.7071800325048883,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.4580860169815795,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.4787716416270564,
+        "wait": 5.521228358372944,
+        "delta": 0.7129260393508541,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.4787716416270564,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.4999789715213816,
+        "wait": 5.500021028478619,
+        "delta": 0.7188169643214999,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.4999789715213816,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.522470515142607,
+        "wait": 5.477529484857393,
+        "delta": 0.7250646153273959,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.522470515142607,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.54385680850663,
+        "wait": 5.45614319149337,
+        "delta": 0.7310052523729578,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.54385680850663,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.564856998519977,
+        "wait": 5.435143001480023,
+        "delta": 0.7368386384877765,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.564856998519977,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.5837041285132614,
+        "wait": 5.416295871486739,
+        "delta": 0.7420739523747999,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.5837041285132614,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.604355488107083,
+        "wait": 5.395644511892916,
+        "delta": 0.7478104411508615,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.604355488107083,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.6238752939564756,
+        "wait": 5.376124706043525,
+        "delta": 0.7532326094423594,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.6238752939564756,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.6401775153379154,
+        "wait": 5.359822484662084,
+        "delta": 0.7577610042705372,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.6401775153379154,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.6591816324387483,
+        "wait": 5.340818367561251,
+        "delta": 0.7630399256874352,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.6591816324387483,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.679835575234071,
+        "wait": 5.320164424765929,
+        "delta": 0.7687771320194692,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.679835575234071,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.6991684026847342,
+        "wait": 5.300831597315266,
+        "delta": 0.7741473618668757,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.6991684026847342,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.718973477487695,
+        "wait": 5.281026522512305,
+        "delta": 0.7796487715343647,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.718973477487695,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.738518946227455,
+        "wait": 5.261481053772545,
+        "delta": 0.7850780684065204,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.738518946227455,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.7590085325700757,
+        "wait": 5.240991467429924,
+        "delta": 0.7907696201683594,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.7590085325700757,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.7785213519658027,
+        "wait": 5.221478648034197,
+        "delta": 0.7961898477782836,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.7785213519658027,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.800810419318744,
+        "wait": 5.1991895806812565,
+        "delta": 0.8023812553763228,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.800810419318744,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.818997961322929,
+        "wait": 5.181002038677072,
+        "delta": 0.8074333503774853,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.818997961322929,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.8402254549503754,
+        "wait": 5.159774545049625,
+        "delta": 0.8133298763851093,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.8402254549503754,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.861773622635979,
+        "wait": 5.13822637736402,
+        "delta": 0.8193154785199992,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.861773622635979,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.881597936906733,
+        "wait": 5.118402063093267,
+        "delta": 0.8248222324840975,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.881597936906733,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.901019261216832,
+        "wait": 5.098980738783168,
+        "delta": 0.8302170447924584,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.901019261216832,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.9215364794241943,
+        "wait": 5.078463520575806,
+        "delta": 0.8359162720722813,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.9215364794241943,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.9425888753954554,
+        "wait": 5.057411124604545,
+        "delta": 0.841764159842076,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.9425888753954554,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.9636130796890154,
+        "wait": 5.036386920310985,
+        "delta": 0.8476042165902871,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.9636130796890154,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 2.986630220990031,
+        "wait": 5.0133697790099685,
+        "delta": 0.8539978669516803,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 2.986630220990031,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.0073329461679714,
+        "wait": 4.992667053832029,
+        "delta": 0.8597486239455527,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.0073329461679714,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.027373053371159,
+        "wait": 4.972626946628841,
+        "delta": 0.8653153203908825,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.027373053371159,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.0478288253490344,
+        "wait": 4.952171174650966,
+        "delta": 0.8709974792736257,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.0478288253490344,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.067310535726605,
+        "wait": 4.932689464273395,
+        "delta": 0.8764090654896175,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.067310535726605,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.087410264297048,
+        "wait": 4.9125897357029515,
+        "delta": 0.8819923234258518,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.087410264297048,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.108551614621338,
+        "wait": 4.891448385378662,
+        "delta": 0.8878649207381546,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.108551614621338,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.13035173034959,
+        "wait": 4.86964826965041,
+        "delta": 0.8939205084404467,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.13035173034959,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.152915591921624,
+        "wait": 4.847084408078376,
+        "delta": 0.9001882477660117,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.152915591921624,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.1736743445678934,
+        "wait": 4.826325655432107,
+        "delta": 0.905954567945531,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.1736743445678934,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.1961160704718488,
+        "wait": 4.803883929528151,
+        "delta": 0.9121883806966298,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.1961160704718488,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.215437658185042,
+        "wait": 4.784562341814958,
+        "delta": 0.917555488394739,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.215437658185042,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.2353900741016677,
+        "wait": 4.764609925898332,
+        "delta": 0.9230978261493572,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.2353900741016677,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.256585251925969,
+        "wait": 4.743414748074031,
+        "delta": 0.9289853755449964,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.256585251925969,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.2754224153663962,
+        "wait": 4.724577584633604,
+        "delta": 0.9342179209451151,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.2754224153663962,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.295765079319423,
+        "wait": 4.704234920680577,
+        "delta": 0.939868660932067,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.295765079319423,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.3141491300772437,
+        "wait": 4.685850869922756,
+        "delta": 0.9449753416981284,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.3141491300772437,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.3368822120738915,
+        "wait": 4.663117787926108,
+        "delta": 0.9512900866971972,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.3368822120738915,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.3561406473133957,
+        "wait": 4.643859352686604,
+        "delta": 0.9566396520415039,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.3561406473133957,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.37653968124261,
+        "wait": 4.62346031875739,
+        "delta": 0.9623060503551746,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.37653968124261,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.395969192418004,
+        "wait": 4.604030807581996,
+        "delta": 0.967703136792784,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.395969192418004,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.4160208979198554,
+        "wait": 4.583979102080145,
+        "delta": 0.9732730549877426,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.4160208979198554,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.437149740293016,
+        "wait": 4.562850259706984,
+        "delta": 0.9791421778691762,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.437149740293016,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.4582442752763267,
+        "wait": 4.541755724723673,
+        "delta": 0.9850017709200958,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.4582442752763267,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.4771782026419737,
+        "wait": 4.522821797358026,
+        "delta": 0.9902611951883311,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.4771782026419737,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.4965846158973366,
+        "wait": 4.503415384102663,
+        "delta": 0.995651865537043,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.4965846158973366,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.517450989482691,
+        "wait": 4.4825490105173085,
+        "delta": 1.0014480804218637,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.517450989482691,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.536648053181218,
+        "wait": 4.463351946818782,
+        "delta": 1.006780598115899,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.536648053181218,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.55714830696487,
+        "wait": 4.44285169303513,
+        "delta": 1.0124751130558023,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.55714830696487,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.5756773403668642,
+        "wait": 4.424322659633136,
+        "delta": 1.0176220667785785,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.5756773403668642,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.595231806198739,
+        "wait": 4.404768193801261,
+        "delta": 1.0230538628429882,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.595231806198739,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.6168967881150054,
+        "wait": 4.383103211884995,
+        "delta": 1.0290719133752844,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.6168967881150054,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.6381533715964176,
+        "wait": 4.361846628403582,
+        "delta": 1.0349765198978989,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.6381533715964176,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.6578987835408396,
+        "wait": 4.34210121645916,
+        "delta": 1.0404613565491272,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.6578987835408396,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.678051762411259,
+        "wait": 4.321948237588741,
+        "delta": 1.0460594062353548,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.678051762411259,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.698280176638847,
+        "wait": 4.301719823361153,
+        "delta": 1.0516784101874626,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.698280176638847,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.72053351760978,
+        "wait": 4.2794664823902195,
+        "delta": 1.0578598937904995,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.72053351760978,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.7388775462866333,
+        "wait": 4.261122453713367,
+        "delta": 1.0629554573118476,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.7388775462866333,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.762078526257173,
+        "wait": 4.237921473742826,
+        "delta": 1.069400173970331,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.762078526257173,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.7817674278300673,
+        "wait": 4.218232572169933,
+        "delta": 1.0748693132961349,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.7817674278300673,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.802388972379173,
+        "wait": 4.197611027620827,
+        "delta": 1.0805975201153308,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.802388972379173,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.8210295934827947,
+        "wait": 4.178970406517205,
+        "delta": 1.0857754704218925,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.8210295934827947,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.842185038130625,
+        "wait": 4.157814961869375,
+        "delta": 1.0916519828240676,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.842185038130625,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.8603232474829987,
+        "wait": 4.139676752517001,
+        "delta": 1.096690374310838,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.8603232474829987,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.880511755031299,
+        "wait": 4.119488244968701,
+        "delta": 1.1022982930742549,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.880511755031299,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.90140358193625,
+        "wait": 4.0985964180637495,
+        "delta": 1.10810157832563,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.90140358193625,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.9224694178303303,
+        "wait": 4.07753058216967,
+        "delta": 1.113953199407319,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.9224694178303303,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.943537660322271,
+        "wait": 4.056462339677729,
+        "delta": 1.1198054889884137,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.943537660322271,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.9645764434148565,
+        "wait": 4.035423556585144,
+        "delta": 1.1256495954030208,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.9645764434148565,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 3.986108678883113,
+        "wait": 4.013891321116887,
+        "delta": 1.131630771921981,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 3.986108678883113,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.007905535592871,
+        "wait": 3.9920944644071286,
+        "delta": 1.1376854543413581,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.007905535592871,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.029977517314204,
+        "wait": 3.9700224826857964,
+        "delta": 1.1438165603750616,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.029977517314204,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.052460295520902,
+        "wait": 3.947539704479098,
+        "delta": 1.150061776543589,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.052460295520902,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.071488451471068,
+        "wait": 3.928511548528932,
+        "delta": 1.1553473754186352,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.071488451471068,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.093994028414608,
+        "wait": 3.906005971585392,
+        "delta": 1.1615989245696183,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.093994028414608,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.113374359084215,
+        "wait": 3.886625640915785,
+        "delta": 1.1669823497556204,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.113374359084215,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.1333808185207435,
+        "wait": 3.8666191814792565,
+        "delta": 1.1725396995991004,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.1333808185207435,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.151455561320796,
+        "wait": 3.8485444386792036,
+        "delta": 1.177560461488004,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.151455561320796,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.17374639792934,
+        "wait": 3.8262536020706603,
+        "delta": 1.1837523605459328,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.17374639792934,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.193780922987613,
+        "wait": 3.806219077012387,
+        "delta": 1.189317506395453,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.193780922987613,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.215193485764853,
+        "wait": 3.7848065142351466,
+        "delta": 1.195265440500242,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.215193485764853,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.235744798819363,
+        "wait": 3.764255201180637,
+        "delta": 1.2009741385709392,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.235744798819363,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.2556456066715835,
+        "wait": 3.7443543933284165,
+        "delta": 1.2065021407521117,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.2556456066715835,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.277960423522945,
+        "wait": 3.722039576477055,
+        "delta": 1.2127007009886008,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.277960423522945,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.294846854947233,
+        "wait": 3.7051531450527673,
+        "delta": 1.2173913763842363,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.294846854947233,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.317195726999098,
+        "wait": 3.682804273000902,
+        "delta": 1.2235993963986433,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.317195726999098,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.338450762716723,
+        "wait": 3.6615492372832774,
+        "delta": 1.2295035729868724,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.338450762716723,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.358005395576934,
+        "wait": 3.6419946044230658,
+        "delta": 1.2349354154480423,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.358005395576934,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.378834612791924,
+        "wait": 3.621165387208076,
+        "delta": 1.240721309118873,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.378834612791924,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.399322292748163,
+        "wait": 3.600677707251837,
+        "delta": 1.2464123313289392,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.399322292748163,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.420189831856252,
+        "wait": 3.579810168143748,
+        "delta": 1.252208869970075,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.420189831856252,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.439056767756734,
+        "wait": 3.5609432322432664,
+        "delta": 1.2574496854979866,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.439056767756734,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.458922103887214,
+        "wait": 3.5410778961127862,
+        "delta": 1.26296783442312,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.458922103887214,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.481204286557162,
+        "wait": 3.518795713442838,
+        "delta": 1.2691573296092167,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.481204286557162,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.4993854946530005,
+        "wait": 3.5006145053469995,
+        "delta": 1.274207665191394,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.4993854946530005,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.520275961203208,
+        "wait": 3.4797240387967916,
+        "delta": 1.280010572566452,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.520275961203208,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.538832790468884,
+        "wait": 3.4611672095311157,
+        "delta": 1.2851652473624728,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.538832790468884,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.559075228455861,
+        "wait": 3.4409247715441387,
+        "delta": 1.2907881468032998,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.559075228455861,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.576704671364401,
+        "wait": 3.423295328635599,
+        "delta": 1.2956852142778943,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.576704671364401,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.597261032349124,
+        "wait": 3.402738967650876,
+        "delta": 1.3013953145514283,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.597261032349124,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.616172884455074,
+        "wait": 3.3838271155449258,
+        "delta": 1.3066486068030811,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.616172884455074,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.636079543494585,
+        "wait": 3.363920456505415,
+        "delta": 1.3121782343140564,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.636079543494585,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.656049669810938,
+        "wait": 3.3439503301890623,
+        "delta": 1.3177254916241545,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.656049669810938,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.676109859491368,
+        "wait": 3.323890140508632,
+        "delta": 1.3232977665353851,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.676109859491368,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.696079389059923,
+        "wait": 3.303920610940077,
+        "delta": 1.3288448580822059,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.696079389059923,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.717100956302478,
+        "wait": 3.2828990436975216,
+        "delta": 1.334684182316249,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.717100956302478,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.736803671713978,
+        "wait": 3.263196328286022,
+        "delta": 1.3401571588194434,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.736803671713978,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.758242169695149,
+        "wait": 3.2417578303048513,
+        "delta": 1.3461122971475463,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.758242169695149,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.78014214305831,
+        "wait": 3.2198578569416902,
+        "delta": 1.3521956230817578,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.78014214305831,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.799958918670868,
+        "wait": 3.2000410813291316,
+        "delta": 1.3577002829741351,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.799958918670868,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.822196425466917,
+        "wait": 3.1778035745330833,
+        "delta": 1.3638773681952596,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.822196425466917,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.842844287058212,
+        "wait": 3.1571557129417878,
+        "delta": 1.3696128853039529,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.842844287058212,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.86217151960376,
+        "wait": 3.13782848039624,
+        "delta": 1.3749815610110496,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.86217151960376,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.882791528529257,
+        "wait": 3.117208471470743,
+        "delta": 1.380709341268132,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.882791528529257,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.901430736859163,
+        "wait": 3.0985692631408366,
+        "delta": 1.3858868991375504,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.901430736859163,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.9209288821499895,
+        "wait": 3.0790711178500105,
+        "delta": 1.3913030506072244,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.9209288821499895,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.940191975541177,
+        "wait": 3.059808024458823,
+        "delta": 1.3966539098825543,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.940191975541177,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.960090576681557,
+        "wait": 3.039909423318443,
+        "delta": 1.4021812990882152,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.960090576681557,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.978397289730706,
+        "wait": 3.0216027102692937,
+        "delta": 1.4072664971574236,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.978397289730706,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 4.998914339284274,
+        "wait": 3.0010856607157264,
+        "delta": 1.41296567758897,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 4.998914339284274,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.019635379817669,
+        "wait": 2.980364620182331,
+        "delta": 1.4187215221815799,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.019635379817669,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.038036337147876,
+        "wait": 2.961963662852124,
+        "delta": 1.4238328992177482,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.038036337147876,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.059633691479502,
+        "wait": 2.940366308520498,
+        "delta": 1.4298321643098668,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.059633691479502,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.079172057385629,
+        "wait": 2.9208279426143706,
+        "delta": 1.43525948817268,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.079172057385629,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.09965510912131,
+        "wait": 2.9003448908786904,
+        "delta": 1.4409492247659244,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.09965510912131,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.118499516718137,
+        "wait": 2.8815004832818634,
+        "delta": 1.4461837824317096,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.118499516718137,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.139180045176602,
+        "wait": 2.8608199548233983,
+        "delta": 1.4519283736701722,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.139180045176602,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.158206131358394,
+        "wait": 2.8417938686416058,
+        "delta": 1.457213397609559,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.158206131358394,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.178880285708199,
+        "wait": 2.821119714291801,
+        "delta": 1.4629562182622826,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.178880285708199,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.195913307828468,
+        "wait": 2.8040866921715324,
+        "delta": 1.4676876132956904,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.195913307828468,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.217403443083744,
+        "wait": 2.782596556916256,
+        "delta": 1.473657095311045,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.217403443083744,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.238530841106431,
+        "wait": 2.7614691588935694,
+        "delta": 1.4795258169840135,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.238530841106431,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.259624047287304,
+        "wait": 2.7403759527126956,
+        "delta": 1.4853850409231453,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.259624047287304,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.2812063521941965,
+        "wait": 2.7187936478058035,
+        "delta": 1.491380125619504,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.2812063521941965,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.303049272590089,
+        "wait": 2.696950727409911,
+        "delta": 1.497447603507252,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.303049272590089,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.323507632705251,
+        "wait": 2.676492367294749,
+        "delta": 1.5031304813170192,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.323507632705251,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.344174679350132,
+        "wait": 2.6558253206498676,
+        "delta": 1.508871327607264,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.344174679350132,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.363850762026534,
+        "wait": 2.6361492379734663,
+        "delta": 1.5143369061284866,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.363850762026534,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.384965231676656,
+        "wait": 2.615034768323344,
+        "delta": 1.5202020365868538,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.384965231676656,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.406708943912697,
+        "wait": 2.5932910560873026,
+        "delta": 1.526241956652421,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.406708943912697,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.427564914074485,
+        "wait": 2.572435085925515,
+        "delta": 1.532035281697362,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.427564914074485,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.448077206544367,
+        "wait": 2.551922793455633,
+        "delta": 1.5377331407167736,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.448077206544367,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.4699609892044885,
+        "wait": 2.5300390107955115,
+        "delta": 1.5438119692334742,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.4699609892044885,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.490614624472291,
+        "wait": 2.5093853755277093,
+        "delta": 1.549549090141197,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.490614624472291,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.5109407688397045,
+        "wait": 2.4890592311602955,
+        "delta": 1.5551952413543675,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.5109407688397045,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.531328494929702,
+        "wait": 2.468671505070298,
+        "delta": 1.560858498601589,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.531328494929702,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.550747603090427,
+        "wait": 2.449252396909573,
+        "delta": 1.5662526953129015,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.550747603090427,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.573439337858263,
+        "wait": 2.4265606621417373,
+        "delta": 1.5725559549706336,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.573439337858263,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.592990933528816,
+        "wait": 2.4070090664711836,
+        "delta": 1.5779869537680096,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.592990933528816,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.611498956963624,
+        "wait": 2.388501043036376,
+        "delta": 1.5831280713887894,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.611498956963624,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.63418841175614,
+        "wait": 2.3658115882438597,
+        "delta": 1.589430697720044,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.63418841175614,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.653737910244223,
+        "wait": 2.3462620897557773,
+        "delta": 1.5948611139667337,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.653737910244223,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.677874404034259,
+        "wait": 2.3221255959657414,
+        "delta": 1.601565695575077,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.677874404034259,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.696436778242132,
+        "wait": 2.3035632217578677,
+        "delta": 1.6067219106328197,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.696436778242132,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.7168578359827595,
+        "wait": 2.2831421640172405,
+        "delta": 1.6123944266718828,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.7168578359827595,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.735645209104142,
+        "wait": 2.264354790895858,
+        "delta": 1.6176131414278223,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.735645209104142,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.755768547359404,
+        "wait": 2.244231452640596,
+        "delta": 1.6232029576098395,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.755768547359404,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.773950818672694,
+        "wait": 2.226049181327306,
+        "delta": 1.6282535885301979,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.773950818672694,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.7936909818687505,
+        "wait": 2.2063090181312495,
+        "delta": 1.633736967195769,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.7936909818687505,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.815022086874273,
+        "wait": 2.184977913125727,
+        "delta": 1.6396622741417475,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.815022086874273,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.835971503597803,
+        "wait": 2.1640284964021967,
+        "delta": 1.6454815565649503,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.835971503597803,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.858588640452837,
+        "wait": 2.1414113595471633,
+        "delta": 1.6517640945802374,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.858588640452837,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.875753206477912,
+        "wait": 2.1242467935220883,
+        "delta": 1.6565320295872028,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.875753206477912,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.895045962165095,
+        "wait": 2.104954037834905,
+        "delta": 1.6618911283891982,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.895045962165095,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.91511369735782,
+        "wait": 2.08488630264218,
+        "delta": 1.6674654992760662,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.91511369735782,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.936414968916135,
+        "wait": 2.063585031083865,
+        "delta": 1.673382519153376,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.936414968916135,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.958031012298135,
+        "wait": 2.041968987701865,
+        "delta": 1.679386975648376,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.958031012298135,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.978911372051647,
+        "wait": 2.0210886279483526,
+        "delta": 1.6851870755799072,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.978911372051647,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 5.999304258205882,
+        "wait": 2.000695741794118,
+        "delta": 1.6908517661783056,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 5.999304258205882,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 6.01972171346778,
+        "wait": 1.9802782865322204,
+        "delta": 1.6965232815288327,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.01972171346778,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 6.039862245896555,
+        "wait": 1.960137754103445,
+        "delta": 1.7021178738701592,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.039862245896555,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 6.059053935494141,
+        "wait": 1.9409460645058587,
+        "delta": 1.7074488987583778,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.059053935494141,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 6.080542845144407,
+        "wait": 1.9194571548555928,
+        "delta": 1.713418040327896,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.080542845144407,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 6.101337915531518,
+        "wait": 1.8986620844684818,
+        "delta": 1.7191944487687603,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.101337915531518,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 6.123118980327146,
+        "wait": 1.8768810196728536,
+        "delta": 1.7252447445453236,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.123118980327146,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 6.145002914883235,
+        "wait": 1.8549970851167652,
+        "delta": 1.7313236152553482,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.145002914883235,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 6.167454534832766,
+        "wait": 1.8325454651672342,
+        "delta": 1.73756017635244,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.167454534832766,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 6.188141698458309,
+        "wait": 1.8118583015416911,
+        "delta": 1.7433066106928687,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.188141698458309,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 6.206511489230702,
+        "wait": 1.793488510769298,
+        "delta": 1.7484093303518669,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.206511489230702,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 6.2262506517249,
+        "wait": 1.7737493482751,
+        "delta": 1.7538924310446995,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.2262506517249,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 6.2482432362426366,
+        "wait": 1.7517567637573634,
+        "delta": 1.7600014822996264,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.2482432362426366,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 6.267482814156883,
+        "wait": 1.7325171858431174,
+        "delta": 1.765345809498028,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.267482814156883,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 6.288195699228417,
+        "wait": 1.7118043007715826,
+        "delta": 1.7710993886845654,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.288195699228417,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 6.306920353415259,
+        "wait": 1.6930796465847413,
+        "delta": 1.7763006815142437,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.306920353415259,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 6.32864199044816,
+        "wait": 1.6713580095518399,
+        "delta": 1.7823344695789385,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.32864199044816,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 6.348625896518432,
+        "wait": 1.6513741034815679,
+        "delta": 1.7878855545984584,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.348625896518432,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 6.370685963651431,
+        "wait": 1.6293140363485694,
+        "delta": 1.7940133510242915,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.370685963651431,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 6.391170580357904,
+        "wait": 1.6088294196420962,
+        "delta": 1.799703522331645,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.391170580357904,
+        "returnWarning": false,
+        "currentDuty": false
+      },
+      {
+        "k": 6.411672427727859,
+        "wait": 1.5883275722721413,
+        "delta": 1.8053984799344103,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.411672427727859,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 6.430897000856566,
+        "wait": 1.5691029991434338,
+        "delta": 1.810738639136829,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.430897000856566,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 6.45189560813498,
+        "wait": 1.54810439186502,
+        "delta": 1.816571585603055,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.45189560813498,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 6.4720660819331615,
+        "wait": 1.5279339180668385,
+        "delta": 1.822174494991439,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.4720660819331615,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 6.490954117906452,
+        "wait": 1.509045882093548,
+        "delta": 1.8274211716506863,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.490954117906452,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 6.5139931844317855,
+        "wait": 1.4860068155682145,
+        "delta": 1.8338209123521678,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.5139931844317855,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 6.535047280697652,
+        "wait": 1.4649527193023477,
+        "delta": 1.8396692724260197,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.535047280697652,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 6.554085849183283,
+        "wait": 1.4459141508167166,
+        "delta": 1.8449577636720282,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.554085849183283,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 6.574771487450034,
+        "wait": 1.4252285125499657,
+        "delta": 1.8507037743016812,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.574771487450034,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 6.592146274458035,
+        "wait": 1.4078537255419654,
+        "delta": 1.8555301040261258,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.592146274458035,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 6.614124352211674,
+        "wait": 1.3858756477883256,
+        "delta": 1.861635125624359,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.614124352211674,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 6.633681783587094,
+        "wait": 1.366318216412906,
+        "delta": 1.8670677454508646,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.633681783587094,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 6.6548447755150395,
+        "wait": 1.3451552244849605,
+        "delta": 1.8729463543197382,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.6548447755150395,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 6.678320801716064,
+        "wait": 1.3216791982839364,
+        "delta": 1.8794674727089116,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.678320801716064,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 6.699256345663082,
+        "wait": 1.3007436543369177,
+        "delta": 1.8852829015830834,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.699256345663082,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 6.719368801393787,
+        "wait": 1.2806311986062129,
+        "delta": 1.8908696948416126,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.719368801393787,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 6.736878660429146,
+        "wait": 1.263121339570854,
+        "delta": 1.8957335445736567,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.736878660429146,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 6.76129940440847,
+        "wait": 1.2387005955915296,
+        "delta": 1.9025170845679136,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.76129940440847,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 6.780123288790486,
+        "wait": 1.2198767112095137,
+        "delta": 1.9077459413406959,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.780123288790486,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 6.801936217602948,
+        "wait": 1.1980637823970524,
+        "delta": 1.9138050882330462,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.801936217602948,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 6.823360585500833,
+        "wait": 1.1766394144991672,
+        "delta": 1.9197563015380141,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.823360585500833,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 6.844727003966888,
+        "wait": 1.155272996033112,
+        "delta": 1.925691417778585,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.844727003966888,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 6.867223063939255,
+        "wait": 1.1327769360607451,
+        "delta": 1.9319403233264647,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.867223063939255,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 6.887257039350721,
+        "wait": 1.1127429606492791,
+        "delta": 1.9375053164963165,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.887257039350721,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 6.906208851554942,
+        "wait": 1.0937911484450584,
+        "delta": 1.9427697087752667,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.906208851554942,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 6.922650918940748,
+        "wait": 1.0773490810592516,
+        "delta": 1.9473369497157687,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.922650918940748,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 6.941783694563009,
+        "wait": 1.058216305436991,
+        "delta": 1.9526516096108408,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.941783694563009,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 6.960710647859113,
+        "wait": 1.0392893521408872,
+        "delta": 1.9579090966375365,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.960710647859113,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 6.98030000011202,
+        "wait": 1.0196999998879797,
+        "delta": 1.9633505833744551,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 6.98030000011202,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 7.001997077733041,
+        "wait": 0.9980029222669593,
+        "delta": 1.9693775493802943,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.001997077733041,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 7.02162718906542,
+        "wait": 0.9783728109345802,
+        "delta": 1.9748303580837328,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.02162718906542,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 7.041863446514282,
+        "wait": 0.9581365534857182,
+        "delta": 1.9804515407084167,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.041863446514282,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 7.061143203525163,
+        "wait": 0.9388567964748367,
+        "delta": 1.9858070287669949,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.061143203525163,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 7.081893053365601,
+        "wait": 0.9181069466343992,
+        "delta": 1.9915708759448942,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.081893053365601,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 7.103632515258282,
+        "wait": 0.8963674847417176,
+        "delta": 1.997609615359528,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.103632515258282,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 7.122166175143665,
+        "wait": 0.8778338248563351,
+        "delta": 2.0027578542165787,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.122166175143665,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 7.1458728159050136,
+        "wait": 0.8541271840949864,
+        "delta": 2.0093430322058423,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.1458728159050136,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 7.167682925208043,
+        "wait": 0.8323170747919573,
+        "delta": 2.015401395901128,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.167682925208043,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 7.188931181145248,
+        "wait": 0.8110688188547517,
+        "delta": 2.0213036892170186,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.188931181145248,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 7.2114603763311,
+        "wait": 0.7885396236688997,
+        "delta": 2.0275617989908663,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.2114603763311,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 7.230720591241017,
+        "wait": 0.7692794087589832,
+        "delta": 2.0329118586880655,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.230720591241017,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 7.249102388721246,
+        "wait": 0.750897611278754,
+        "delta": 2.0380179135436847,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.249102388721246,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 7.27035091610934,
+        "wait": 0.72964908389066,
+        "delta": 2.0439202822625995,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.27035091610934,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 7.292738516289982,
+        "wait": 0.7072614837100177,
+        "delta": 2.050139060090556,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.292738516289982,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 7.311679108456168,
+        "wait": 0.6883208915438317,
+        "delta": 2.055400335692274,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.311679108456168,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 7.332779326600006,
+        "wait": 0.6672206733999939,
+        "delta": 2.061261507398896,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.332779326600006,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 7.35351632741078,
+        "wait": 0.6464836725892198,
+        "delta": 2.0670217854018884,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.35351632741078,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 7.375102123258734,
+        "wait": 0.6248978767412661,
+        "delta": 2.073017839804098,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.375102123258734,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 7.395655128868759,
+        "wait": 0.6043448711312411,
+        "delta": 2.0787270080291047,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.395655128868759,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 7.413901494069462,
+        "wait": 0.5860985059305381,
+        "delta": 2.083795442807078,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.413901494069462,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 7.434851905156151,
+        "wait": 0.565148094843849,
+        "delta": 2.089615001442269,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.434851905156151,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 7.4557822833559,
+        "wait": 0.5442177166441002,
+        "delta": 2.095428995386644,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.4557822833559,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 7.478381904769062,
+        "wait": 0.5216180952309379,
+        "delta": 2.101706668001411,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.478381904769062,
+        "returnWarning": true,
+        "currentDuty": false
+      },
+      {
+        "k": 7.501160756548133,
+        "wait": 0.4988392434518669,
+        "delta": 2.108034126828931,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.501160756548133,
+        "returnWarning": true,
+        "currentDuty": true
+      },
+      {
+        "k": 7.520981855207955,
+        "wait": 0.47901814479204496,
+        "delta": 2.1135399875677705,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.520981855207955,
+        "returnWarning": true,
+        "currentDuty": true
+      },
+      {
+        "k": 7.541725021077036,
+        "wait": 0.4582749789229643,
+        "delta": 2.1193019780869595,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.541725021077036,
+        "returnWarning": true,
+        "currentDuty": true
+      },
+      {
+        "k": 7.56047753359762,
+        "wait": 0.43952246640238,
+        "delta": 2.1245110093426773,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.56047753359762,
+        "returnWarning": true,
+        "currentDuty": true
+      },
+      {
+        "k": 7.5814047186649125,
+        "wait": 0.4185952813350875,
+        "delta": 2.130324116305814,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.5814047186649125,
+        "returnWarning": true,
+        "currentDuty": true
+      },
+      {
+        "k": 7.600988929005787,
+        "wait": 0.39901107099421296,
+        "delta": 2.135764174733835,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.600988929005787,
+        "returnWarning": true,
+        "currentDuty": true
+      },
+      {
+        "k": 7.622838957542466,
+        "wait": 0.37716104245753357,
+        "delta": 2.1418336271051346,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.622838957542466,
+        "returnWarning": true,
+        "currentDuty": true
+      },
+      {
+        "k": 7.640953783717249,
+        "wait": 0.359046216282751,
+        "delta": 2.1468655232647964,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.640953783717249,
+        "returnWarning": true,
+        "currentDuty": true
+      },
+      {
+        "k": 7.6599694974253625,
+        "wait": 0.3400305025746375,
+        "delta": 2.1521476659614946,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.6599694974253625,
+        "returnWarning": true,
+        "currentDuty": true
+      },
+      {
+        "k": 7.679119954036829,
+        "wait": 0.3208800459631709,
+        "delta": 2.1574672372424577,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.679119954036829,
+        "returnWarning": true,
+        "currentDuty": true
+      },
+      {
+        "k": 7.699246129024008,
+        "wait": 0.30075387097599204,
+        "delta": 2.163057841405563,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.699246129024008,
+        "returnWarning": true,
+        "currentDuty": true
+      },
+      {
+        "k": 7.722761883679011,
+        "wait": 0.27723811632098894,
+        "delta": 2.169589995476397,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.722761883679011,
+        "returnWarning": true,
+        "currentDuty": true
+      },
+      {
+        "k": 7.740753177882649,
+        "wait": 0.25924682211735117,
+        "delta": 2.1745875771996297,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.740753177882649,
+        "returnWarning": true,
+        "currentDuty": true
+      },
+      {
+        "k": 7.761468923652034,
+        "wait": 0.23853107634796622,
+        "delta": 2.180341951024459,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.761468923652034,
+        "returnWarning": true,
+        "currentDuty": true
+      },
+      {
+        "k": 7.779533809720392,
+        "wait": 0.22046619027960812,
+        "delta": 2.1853599749323362,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.779533809720392,
+        "returnWarning": true,
+        "currentDuty": true
+      },
+      {
+        "k": 7.8021467784121485,
+        "wait": 0.19785322158785146,
+        "delta": 2.191641355124491,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.8021467784121485,
+        "returnWarning": true,
+        "currentDuty": true
+      },
+      {
+        "k": 7.821294709608564,
+        "wait": 0.17870529039143612,
+        "delta": 2.196960224901273,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.821294709608564,
+        "returnWarning": true,
+        "currentDuty": true
+      },
+      {
+        "k": 7.840093761490271,
+        "wait": 0.15990623850972874,
+        "delta": 2.202182183757303,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.840093761490271,
+        "returnWarning": true,
+        "currentDuty": true
+      },
+      {
+        "k": 7.860700889024033,
+        "wait": 0.13929911097596737,
+        "delta": 2.207906385850014,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.860700889024033,
+        "returnWarning": true,
+        "currentDuty": true
+      },
+      {
+        "k": 7.8818360015755795,
+        "wait": 0.11816399842442049,
+        "delta": 2.213777250447666,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.8818360015755795,
+        "returnWarning": true,
+        "currentDuty": true
+      },
+      {
+        "k": 7.904623978592387,
+        "wait": 0.09537602140761336,
+        "delta": 2.220107244063446,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.904623978592387,
+        "returnWarning": true,
+        "currentDuty": true
+      },
+      {
+        "k": 7.922608117526819,
+        "wait": 0.07739188247318118,
+        "delta": 2.225102838211899,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.922608117526819,
+        "returnWarning": true,
+        "currentDuty": true
+      },
+      {
+        "k": 7.942654880290608,
+        "wait": 0.05734511970939238,
+        "delta": 2.230671383424063,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.942654880290608,
+        "returnWarning": true,
+        "currentDuty": true
+      },
+      {
+        "k": 7.963085102112257,
+        "wait": 0.03691489788774316,
+        "delta": 2.2363464450411876,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.963085102112257,
+        "returnWarning": true,
+        "currentDuty": true
+      },
+      {
+        "k": 7.98522457965756,
+        "wait": 0.014775420342440171,
+        "delta": 2.2424962999148828,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 7.98522457965756,
+        "returnWarning": true,
+        "currentDuty": true
+      },
+      {
+        "k": 8.003274499038726,
+        "wait": 7.996725500961274,
+        "delta": 2.247510166409651,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 8.003274499038726,
+        "returnWarning": false,
+        "currentDuty": true
+      },
+      {
+        "k": 8.02271937985299,
+        "wait": 7.97728062014701,
+        "delta": 2.252911522191391,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 8.02271937985299,
+        "returnWarning": false,
+        "currentDuty": true
+      },
+      {
+        "k": 8.046601943908392,
+        "wait": 7.953398056091608,
+        "delta": 2.2595455677623364,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 8.046601943908392,
+        "returnWarning": false,
+        "currentDuty": true
+      },
+      {
+        "k": 8.065924302602474,
+        "wait": 7.934075697397526,
+        "delta": 2.264912889621803,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 8.065924302602474,
+        "returnWarning": false,
+        "currentDuty": true
+      },
+      {
+        "k": 8.086539827782028,
+        "wait": 7.913460172217972,
+        "delta": 2.270639424393902,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 8.086539827782028,
+        "returnWarning": false,
+        "currentDuty": true
+      },
+      {
+        "k": 8.105506110947223,
+        "wait": 7.894493889052777,
+        "delta": 2.2759078363842336,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 8.105506110947223,
+        "returnWarning": false,
+        "currentDuty": true
+      },
+      {
+        "k": 8.126298764928586,
+        "wait": 7.8737012350714135,
+        "delta": 2.281683573601279,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 8.126298764928586,
+        "returnWarning": false,
+        "currentDuty": true
+      },
+      {
+        "k": 8.14509680651248,
+        "wait": 7.8549031934875195,
+        "delta": 2.2869052518190274,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 8.14509680651248,
+        "returnWarning": false,
+        "currentDuty": true
+      },
+      {
+        "k": 8.165229959950663,
+        "wait": 7.834770040049337,
+        "delta": 2.2924977944407448,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 8.165229959950663,
+        "returnWarning": false,
+        "currentDuty": true
+      },
+      {
+        "k": 8.185739661192759,
+        "wait": 7.814260338807241,
+        "delta": 2.2981949336746603,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 8.185739661192759,
+        "returnWarning": false,
+        "currentDuty": true
+      },
+      {
+        "k": 8.206785141358562,
+        "wait": 7.793214858641438,
+        "delta": 2.3040409003873834,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 8.206785141358562,
+        "returnWarning": false,
+        "currentDuty": true
+      },
+      {
+        "k": 8.22949065658049,
+        "wait": 7.77050934341951,
+        "delta": 2.31034798794903,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 8.22949065658049,
+        "returnWarning": false,
+        "currentDuty": true
+      },
+      {
+        "k": 8.250379730584664,
+        "wait": 7.749620269415336,
+        "delta": 2.316150508505745,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 8.250379730584664,
+        "returnWarning": false,
+        "currentDuty": true
+      },
+      {
+        "k": 8.270780633849508,
+        "wait": 7.729219366150492,
+        "delta": 2.321817426079313,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 8.270780633849508,
+        "returnWarning": false,
+        "currentDuty": true
+      },
+      {
+        "k": 8.2925302647742,
+        "wait": 7.7074697352258,
+        "delta": 2.3278589902250606,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 8.2925302647742,
+        "returnWarning": false,
+        "currentDuty": true
+      },
+      {
+        "k": 8.312571598694307,
+        "wait": 7.687428401305693,
+        "delta": 2.3334260274250904,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 8.312571598694307,
+        "returnWarning": false,
+        "currentDuty": true
+      },
+      {
+        "k": 8.333186180923876,
+        "wait": 7.666813819076124,
+        "delta": 2.3391523002666372,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 8.333186180923876,
+        "returnWarning": false,
+        "currentDuty": true
+      },
+      {
+        "k": 8.352482796654048,
+        "wait": 7.647517203345952,
+        "delta": 2.3445124713027963,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 8.352482796654048,
+        "returnWarning": false,
+        "currentDuty": true
+      },
+      {
+        "k": 8.373579356595195,
+        "wait": 7.6264206434048045,
+        "delta": 2.3503726268420038,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 8.373579356595195,
+        "returnWarning": false,
+        "currentDuty": true
+      },
+      {
+        "k": 8.392988191741047,
+        "wait": 7.607011808258953,
+        "delta": 2.355763969938074,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 8.392988191741047,
+        "returnWarning": false,
+        "currentDuty": true
+      },
+      {
+        "k": 8.412689675216754,
+        "wait": 7.587310324783246,
+        "delta": 2.3612366042368813,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 8.412689675216754,
+        "returnWarning": false,
+        "currentDuty": true
+      },
+      {
+        "k": 8.431477439974929,
+        "wait": 7.568522560025071,
+        "delta": 2.3664554277808185,
+        "hop": 0,
+        "rawSpike": 0.414,
+        "player": 8.431128617186022,
+        "returnWarning": false,
+        "currentDuty": false
+      }
+    ]
+  },
+  "crowd": {
+    "taps": [
+      {
+        "kind": "plant",
+        "slot": 0,
+        "err": -0.026754323373733957,
+        "grade": "perfect",
+        "t": 2.3154678988484885,
+        "crowd": 1,
+        "phase": "run",
+        "player": -0.09631556414544223,
+        "checked": -1
+      },
+      {
+        "kind": "plant",
+        "slot": 1,
+        "err": -0.021041357502577185,
+        "grade": "perfect",
+        "t": 2.598958642497423,
+        "crowd": 2,
+        "phase": "run",
+        "player": 0.9242511129907217,
+        "checked": 0
+      },
+      {
+        "kind": "plant",
+        "slot": 2,
+        "err": -0.026624252943366233,
+        "grade": "perfect",
+        "t": 2.8711535248344116,
+        "crowd": 3,
+        "phase": "run",
+        "player": 1.9041526894038807,
+        "checked": 1
+      },
+      {
+        "kind": "plant",
+        "slot": 3,
+        "err": -0.02393350796455973,
+        "grade": "perfect",
+        "t": 3.151622047590996,
+        "crowd": 4,
+        "phase": "run",
+        "player": 2.9138393713275854,
+        "checked": 2
+      },
+      {
+        "kind": "plant",
+        "slot": 4,
+        "err": -0.02485226574536359,
+        "grade": "perfect",
+        "t": 3.42848106758797,
+        "crowd": 5,
+        "phase": "run",
+        "player": 3.910531843316691,
+        "checked": 3
+      },
+      {
+        "kind": "plant",
+        "slot": 5,
+        "err": -0.01990446863317752,
+        "grade": "perfect",
+        "t": 3.7112066424779337,
+        "crowd": 6,
+        "phase": "run",
+        "player": 4.92834391292056,
+        "checked": 4
+      },
+      {
+        "kind": "plant",
+        "slot": 6,
+        "err": -0.028151617121485284,
+        "grade": "perfect",
+        "t": 3.980737271767404,
+        "crowd": 7,
+        "phase": "run",
+        "player": 5.898654178362654,
+        "checked": 5
+      },
+      {
+        "kind": "plant",
+        "slot": 7,
+        "err": -0.02337751248996245,
+        "grade": "perfect",
+        "t": 4.263289154176705,
+        "crowd": 8,
+        "phase": "dead",
+        "player": 6.915840955036136,
+        "checked": 6
+      }
+    ],
+    "hits": [
+      {
+        "type": "dead",
+        "slot": 7,
+        "t": 4.263289154176705,
+        "full": true,
+        "lost": []
+      }
+    ]
+  },
+  "errors": []
+}

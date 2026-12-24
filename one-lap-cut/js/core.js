@@ -11,6 +11,7 @@ export const AIR = 0.23;
 export const EDGE = 0.03;
 export const REACH = AIR / 2 - EDGE;
 export const PERFECT = 0.04;
+const PLANT_GRACE = 0.015;
 
 export const worth = (n) => (Math.min(n, CAP) * (Math.min(n, CAP) + 1)) / 2;
 export const ringFor = (total) => RINGS[STEPS.filter((s) => total >= s).length];
@@ -93,7 +94,8 @@ export function createGame() {
       const slot = slotOf(k);
       const s = g.spikes.get(slot);
       if (!s || s.born >= k) continue;
-      if (!covered(ts)) fall(slot, ts);
+      const full = crowd(Math.floor(slot / BAR)) >= BAR;
+      if (full || !covered(ts)) fall(slot, ts, full);
       else {
         g.spikes.delete(slot);
         g.pile[slot]++;
@@ -120,6 +122,10 @@ export function createGame() {
   }
 
   const crowd = (bar) => [...g.spikes.keys()].filter((s) => Math.floor(s / BAR) === bar).length;
+  const duty = (k) => {
+    const s = g.phase === 'run' && g.spikes.get(slotOf(k));
+    return !!s && s.born < k;
+  };
 
   function tap(t) {
     if (g.phase !== 'run' && g.phase !== 'drop') return null;
@@ -136,11 +142,11 @@ export function createGame() {
     const old = g.spikes.get(slot);
     if (old && old.born >= k) return { kind: 'free', slot, t };
     g.stats.jumps++;
+    if (!old && err > PLANT_GRACE && duty(k + 1)) return { kind: 'off', slot: slotOf(k + 1), err: t - at(k + 1), grade: 'good', t };
     if (grade === 'perfect') g.stats.perfect++;
     if (old) return { kind: Math.abs(err) <= REACH ? 'clear' : 'off', slot, err, grade, t };
     g.spikes.set(slot, { slot, born: k, at: t });
     const full = crowd(Math.floor(slot / BAR));
-    if (full >= BAR) fall(slot, t, true);
     return { kind: 'plant', slot, err, grade, t, crowd: full };
   }
 
@@ -162,10 +168,7 @@ export function createGame() {
       const u = (t - last) / AIR;
       return u < 0 || u > 1 ? 0 : 4 * u * (1 - u);
     },
-    duty(k) {
-      const s = g.phase === 'run' && g.spikes.get(slotOf(k));
-      return !!s && s.born < k;
-    },
+    duty,
     where(t) {
       const p = g.plan;
       if (p && t >= p.at - 1e-4) return { k: (t - p.at) / SLOT, s0: p.slot, bars: p.bars, mood: p.mood, part: t >= p.next - 1e-4 ? (p.final ? 'end' : 'run') : 'drop', final: p.final, fresh: true };

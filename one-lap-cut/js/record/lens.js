@@ -8,15 +8,17 @@ const EDGE_ANGLE = Math.acos(FLAT / FAR);
 const ANGLE = -0.36;
 const perspective = (z) => FAR / (FAR - z * FLAT);
 
-export function lowLens(W, H, slots) {
+export function lowLens(W, H, slots, full = false) {
   const { u } = near(W, H, slots);
   const f0 = perspective(Math.cos(ANGLE));
   const edgeX = (a) => (Math.sin(a) * perspective(Math.cos(a))) / f0;
   const x0 = edgeX(ANGLE);
   const y0 = (TILT * Math.cos(ANGLE) * perspective(Math.cos(ANGLE))) / f0;
-  const x = W * 0.23;
   const y = H * 0.6;
-  const wide = Math.min((W - x - 14 * u) / (edgeX(EDGE_ANGLE) - x0), H * 0.42);
+  const half = edgeX(EDGE_ANGLE);
+  const span = full ? (W / 2 - 16 * u) / half : (W * 0.77 - 14 * u) / (half - x0);
+  const wide = Math.min(span, H * 0.42);
+  const x = full ? W / 2 + wide * x0 : W * 0.23;
 
   function at(turn, radius = 1, height = 0, depth = 0) {
     const a = ANGLE + turn;
