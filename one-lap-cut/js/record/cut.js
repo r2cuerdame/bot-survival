@@ -1,5 +1,5 @@
 import { hit, miss, clear, tap as tick } from '../../../shared-audio/js/index.js';
-import { REACH, SLOT } from '../core.js';
+import { REACH, SLOT, WAIT } from '../core.js';
 import { createSong, createTake, layout } from './course.js';
 import { createScene, freshView, pace } from './ride.js';
 import { CORAL, PAPER, SOIL } from './stage.js';
@@ -115,10 +115,10 @@ export function createCut({ stage, audio, music, heard, buzz, onMiss }) {
       last = now;
       const t = heard();
       music.tick();
-      for (const e of take.advance(t)) onEvent(e, now);
+      for (const e of take.advance(t, WAIT)) onEvent(e, now);
       const s = take.state;
       if (s.phase === 'run') share = take.share(t);
-      pace(view, t, now, dt);
+      pace(view, s.waiting ?? t - s.delay, now, dt);
       const blend = Math.max(0, Math.min(1, 1 + (t - s.origin) / LAND_TIME));
       view.landing = landing && blend < 1 ? { ...landing, blend: blend * blend * (3 - 2 * blend) } : null;
       stage.look('play', true);

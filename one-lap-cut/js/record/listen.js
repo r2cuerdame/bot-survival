@@ -72,7 +72,7 @@ export function createListen({ stage, audio, music, heard }) {
         clear(audio, { stars: 3, at: audio.now() + 0.25 });
       }
       pace(view, t, now, dt);
-      stage.look('play', true);
+      stage.look('play', true, true);
       stage.render(view);
       return { share: Math.max(0, Math.min(1, k / map.end)), over: k > map.end + TAIL };
     },

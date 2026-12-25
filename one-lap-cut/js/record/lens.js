@@ -34,6 +34,25 @@ export function lowLens(W, H, slots, full = false) {
 
 const CAMERA = { rho: [104, 172, 258], x: 0.31, y: 0.6, tilt: 0.4, far: 1500 };
 
+export function stillLens(W, H, slots, track, k) {
+  const { u } = near(W, H, slots);
+  const { tilt, far } = CAMERA;
+  const S = Math.min(W * 0.43, H * 0.31);
+  const x = W / 2;
+  const cy = H * 0.52;
+  const flat = Math.sqrt(1 - tilt * tilt);
+
+  function at(turn, radius, height = 0) {
+    const a = turn * TAU;
+    const c = Math.cos(a);
+    const z = S * radius * c;
+    const f = far / (far - z * flat);
+    return [x + S * radius * Math.sin(a) * f, cy + z * f * tilt - height * f, f, c];
+  }
+
+  return { u: u * 0.62, S, wide: S, me: track.point(k), x, y: cy, cx: x, cy, at };
+}
+
 export function trackLens(W, H, slots, track, k, innerRadius, landing) {
   const { u } = near(W, H, slots);
   const me = track.point(k);
