@@ -3,8 +3,9 @@ import { SPAN } from './course.js';
 import { flight } from './mixed.js';
 
 const TRACK_CLEARANCE = 0.2;
+const GOLD_CLEARANCE = 0.32;
 
-function thornSprout(point, at, turn, radius) {
+function thornSprout(point, at, turn, radius, clearance) {
   const target = turn - 1;
   if (point(0).turn > target + 1e-6) return null;
   let lo = 0;
@@ -14,7 +15,7 @@ function thornSprout(point, at, turn, radius) {
     if (point(mid).turn <= target) lo = mid;
     else hi = mid;
   }
-  if (radius - point(lo).radius > TRACK_CLEARANCE) return null;
+  if (radius - point(lo).radius > clearance) return null;
   const room = (at - lo) / 3;
   return { start: lo + Math.min(1, room), duration: Math.min(1.5, room) };
 }
@@ -27,7 +28,7 @@ export function createScene(map) {
     const at = k + flight(thorn) / 2 / SLOT;
     const { turn, radius } = point(at);
     const angle = Math.round((turn - Math.floor(turn)) * 1e6) % 1e6;
-    const sprout = thornSprout(point, at, turn, radius);
+    const sprout = thornSprout(point, at, turn, radius, charge ? GOLD_CLEARANCE : TRACK_CLEARANCE);
     return { k, charge, slot: map.spot(k), turn, radius, sprout, place: `${Math.round(radius * 1e6)}:${angle}` };
   });
   const state = { phase: 'idle', take: true, fixed: true, t0: 0, origin: 0, deadAt: null, s0: map.start, bars: SPAN / 8, plan: null, total: 0, cleared: 0, taps: [], spikes: new Map(), pile: [] };

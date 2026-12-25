@@ -3,9 +3,9 @@ import { AIR, REACH, SLOT } from '../core.js';
 import { createSong, createTake, layout } from './course.js';
 import { createScene, freshView, pace } from './ride.js';
 import { CORAL, PAPER, SOIL } from './stage.js';
-import { CHARGE_AIR, CHARGE_LEAD, MIN_HOLD, markCharges } from './mixed.js';
+import { CHARGE_AIR, CHARGE_HEIGHT, CHARGE_LEAD, MIN_HOLD } from './mixed.js';
 
-const WHY = {
+export const WHY = {
   still: '여긴 뛰어야 해', early: '조금 빨랐어', late: '조금 늦었어', empty: '빈 땅에서 뛰었어',
   hold: '조금 더 꾹!', releaseEarly: '조금 더 기다려요', releaseLate: '조금 늦게 뗐어요',
 };
@@ -15,8 +15,7 @@ export const LAND_TIME = 0.48;
 export function createCut({ stage, audio, music, heard, buzz, onMiss }) {
   let map = null, take = null, song = null, scene = null, view = null, course = null;
   let last = 0, shownAt = 0, share = 0, done = null;
-  let comparison = false;
-  let misses = [];
+  let mixed = false;
 
   function begin(now, lead = 0.12) {
     const t0 = audio.now() + lead;
@@ -47,8 +46,7 @@ export function createCut({ stage, audio, music, heard, buzz, onMiss }) {
       view.hurt = e.k;
       view.shake = 1;
       share = take.share(e.t);
-      if (comparison) misses.push(share);
-      else onMiss(share);
+      onMiss(share);
       stage.burst(e.k + 0.41, 12, 12, [CORAL, PAPER], 1.1);
       music.stop(0.08);
       miss(audio);
@@ -70,7 +68,7 @@ export function createCut({ stage, audio, music, heard, buzz, onMiss }) {
   function respond(r, now) {
     if (!r) return;
     scene.state.jumpAir = r.charged ? CHARGE_AIR : AIR;
-    scene.state.jumpHeight = r.charged ? 1.65 : 1;
+    scene.state.jumpHeight = r.charged ? CHARGE_HEIGHT : 1;
     scene.state.taps.push(r.t);
     if (scene.state.taps.length > 8) scene.state.taps.shift();
     const k = (r.t - take.state.origin) / SLOT;
@@ -87,11 +85,8 @@ export function createCut({ stage, audio, music, heard, buzz, onMiss }) {
   }
 
   return {
-    get comparison() {
-      return comparison;
-    },
-    get misses() {
-      return misses;
+    get mixed() {
+      return mixed;
     },
     get phase() {
       return take?.state.phase ?? 'idle';
@@ -104,12 +99,10 @@ export function createCut({ stage, audio, music, heard, buzz, onMiss }) {
     },
     since: (now) => (shownAt ? now - shownAt : 0),
     probe: () => ({ map, take, scene, song, view }),
-    load(next, compare = false) {
+    load(next) {
       course = next;
       map = layout(course.rounds, course.rules);
-      comparison = compare;
-      misses = [];
-      if (comparison) markCharges(map);
+      mixed = map.thorns.some((thorn) => thorn.charge);
     },
     begin,
     collect() {
@@ -146,7 +139,7 @@ export function createCut({ stage, audio, music, heard, buzz, onMiss }) {
       const wait = next ? s.origin + next.k * SLOT - t : 0;
       const jumpAge = t - scene.state.taps.at(-1);
       const launched = scene.state.jumpAir === CHARGE_AIR && jumpAge >= 0 && jumpAge < CHARGE_AIR;
-      const cue = comparison && s.phase === 'run' && (next || launched)
+      const cue = mixed && s.phase === 'run' && (next || launched)
         ? { charge: launched || next.charge, wait, held, launched, lead: CHARGE_LEAD } : null;
       const blend = Math.max(0, Math.min(1, 1 + (t - s.origin) / LAND_TIME));
       view.landing = landing && blend < 1 ? { ...landing, blend: blend * blend * (3 - 2 * blend) } : null;

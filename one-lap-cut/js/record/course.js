@@ -1,7 +1,8 @@
 import { AIR, BAR, DROP, GOAL, LEAD as REST, PERFECT, REACH, RINGS, SLOT, nextMood, ringFor, worth } from '../core.js';
-import { CHARGE_LEAD, MIN_HOLD, flight } from './mixed.js';
+import { CHARGE_LEAD, CHARGE_ROOM, MIN_HOLD, flight } from './mixed.js';
 
 export const RULES = 4;
+export const DUO_RULES = 5;
 const LEGACY_RULES = 1;
 const GROWTH_RULES = 2;
 const SHORT_JOIN_RULES = 3;
@@ -15,6 +16,7 @@ const WIDE = REACH * 1000;
 const FLY = AIR * 1000;
 const JOIN_SPEED_LIMIT = 1.25;
 const mod = (a, n) => ((a % n) + n) % n;
+const ringAt = (rules, round, total) => (rules === DUO_RULES ? RINGS[Math.min(round, RINGS.length - 1)] : ringFor(total));
 const whole = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
 
 export function layout(rounds, rules = Array.isArray(rounds[0]) ? LEGACY_RULES : RULES) {
@@ -31,7 +33,7 @@ export function layout(rounds, rules = Array.isArray(rounds[0]) ? LEGACY_RULES :
   let turn = 0;
   rounds.forEach((row, i) => {
     const ks = continuous ? row.ks : row;
-    const bars = ringFor(total);
+    const bars = ringAt(rules, i, total);
     const n = bars * BAR;
     if (last && (continuous || last.bars !== bars || n === SPAN)) {
       const from = last.bars;
@@ -43,16 +45,16 @@ export function layout(rounds, rules = Array.isArray(rounds[0]) ? LEGACY_RULES :
     }
     const len = Math.ceil((ks[ks.length - 1] + REST) / BAR) * BAR;
     const own = ks.map((q) => (s0 + q) % n);
-    last = { k, len, rest: false, final: false, from: bars, bars, mood, land, s0, ks, own, slots: [...new Set(own)].sort((x, y) => x - y), n: ks.length, turn, slope: len / n };
+    last = { k, len, rest: false, final: false, from: bars, bars, mood, land, s0, ks, own, gold: row.gold ?? [], slots: [...new Set(own)].sort((x, y) => x - y), n: ks.length, turn, slope: len / n };
     parts.push(last);
-    ks.forEach((q, j) => thorns.push({ k: k + q, slot: own[j], part: parts.length - 1, round: i }));
+    ks.forEach((q, j) => thorns.push({ k: k + q, slot: own[j], part: parts.length - 1, round: i, ...(last.gold.includes(q) && { charge: true }) }));
     k += len;
     turn += last.slope;
     s0 = (s0 + len) % n;
     const pile = land.map((x, j) => x + own.filter((q) => q === j).length);
     terrain.set(bars, pile);
     total += worth(ks.length);
-    const size = ringFor(total) * BAR;
+    const size = ringAt(rules, i + 1, total) * BAR;
     land = Array.from({ length: size }, (_, j) => pile[j % n]);
     mood = nextMood(mood, ks.length);
   });
@@ -67,7 +69,7 @@ export function layout(rounds, rules = Array.isArray(rounds[0]) ? LEGACY_RULES :
     terrain.set(bars, land);
     map.terrain = terrain;
     map.spot = (q) => q;
-    const track = rules >= SHORT_JOIN_RULES ? joinWaves(map, rules === RULES) : parts;
+    const track = rules >= SHORT_JOIN_RULES ? joinWaves(map, rules >= RULES) : parts;
     map.turns = track.filter((p) => p.from !== p.bars);
     map.point = (q) => {
       const part = track.find((p) => q < p.k + p.len) ?? track.at(-1);
@@ -100,7 +102,8 @@ function joinWaves(map, paced) {
       const forward = paced ? mod(Math.round(delta * SPAN), SPAN) / SPAN : mod(delta, 1);
       const slope = forward || (from === wave.bars ? 1 : 0);
       const baseGap = 2 - mod(firstNote - previousLast, 2);
-      const minGap = slope * wave.bars * BAR / JOIN_SPEED_LIMIT;
+      const gold = wave.gold.includes(firstNote) || waves[round - 1].gold.includes(waves[round - 1].ks.at(-1));
+      const minGap = Math.max(slope * wave.bars * BAR / JOIN_SPEED_LIMIT, gold ? CHARGE_ROOM + 1 : 0);
       const gap = paced ? baseGap + 2 * Math.max(0, Math.ceil((minGap - baseGap) / 2)) : baseGap;
       first = previousLast + gap;
       track.push({ k: previousLast, len: gap, from, bars: wave.bars, turn: previousTurn, slope });
@@ -120,7 +123,7 @@ function joinWaves(map, paced) {
       ...wave, k: start, len: endOfTrack - start, turn: wave.turn + turnShift + startOfTrack / (wave.bars * BAR),
       slope: (endOfTrack - start) / (wave.bars * BAR),
     });
-    wave.ks.forEach((q, j) => thorns.push({ k: origin + q, slot: wave.own[j], part: round, round }));
+    wave.ks.forEach((q, j) => thorns.push({ k: origin + q, slot: wave.own[j], part: round, round, ...(wave.gold.includes(q) && { charge: true }) }));
     previousLast = last;
     previousTurn = wave.turn + turnShift + lastNote / (wave.bars * BAR);
   });
@@ -134,33 +137,42 @@ function joinWaves(map, paced) {
 
 export function sound(rounds, rules = RULES) {
   if (!Array.isArray(rounds) || !rounds.length || rounds.length > MOST) return false;
+  const duo = rules === DUO_RULES;
+  if (duo && rounds.length !== RINGS.length) return false;
   let total = 0;
-  for (const row of rounds) {
+  for (const [round, row] of rounds.entries()) {
     const r = rules === LEGACY_RULES ? row : row?.ks;
-    const n = ringFor(total) * BAR;
-    if (total >= GOAL || !Array.isArray(r) || !r.length || r.length > 200) return false;
+    const n = ringAt(rules, round, total) * BAR;
+    if ((!duo && total >= GOAL) || !Array.isArray(r) || !r.length || r.length > 200) return false;
     const first = rules === LEGACY_RULES ? n - 1 : Math.floor(Number.MAX_SAFE_INTEGER / STEP / MOST);
     if (!r.every((q, i) => (i ? whole(q, r[i - 1] + 1, r[i - 1] + 2 * n) : whole(q, 0, first)))) return false;
+    if (duo && !(Array.isArray(row.gold) && row.gold.every((q) => r.includes(q) && r.every((x) => x === q || Math.abs(x - q) > CHARGE_ROOM)))) return false;
     total += worth(r.length);
   }
-  return total >= GOAL;
+  return duo || total >= GOAL;
 }
 
 export function createDraft() {
   const rounds = [];
   let now = [];
+  let gold = [];
   let t0 = 0;
   return {
     see(e) {
       if (e.type === 'round') t0 = e.t;
-      if (e.type === 'round' || e.type === 'dead') now = [];
-      if (e.type === 'clear') now.push(Math.round((e.t - AIR / 2 - t0) / SLOT));
+      if (e.type === 'round' || e.type === 'dead') now = [], gold = [];
+      if (e.type === 'clear') {
+        const k = Math.round((e.t - flight(e) / 2 - t0) / SLOT);
+        now.push(k);
+        if (e.charge) gold.push(k);
+      }
       if (e.type === 'drop') {
-        rounds.push({ ks: now });
+        rounds.push({ ks: now, gold });
         now = [];
+        gold = [];
       }
     },
-    rounds: () => rounds.map(({ ks }) => ({ ks: [...ks] })),
+    rounds: (mixed = false) => rounds.map(({ ks, gold }) => ({ ks: [...ks], ...(mixed && { gold: [...gold] }) })),
   };
 }
 
@@ -270,7 +282,13 @@ export function proven(rounds, taps, rules = RULES) {
   if (!taps.every((x, i) => Number.isInteger(x) && x > -60000 && x < last && (!i || x > taps[i - 1]))) return false;
   const take = createTake(map);
   take.start(0);
-  for (const ms of taps) if (!take.tap(ms / 1000)) return false;
+  for (const ms of taps) {
+    const k = Math.round(ms / STEP);
+    if (map.at.get(k)?.charge && !take.state.met.has(k)) {
+      take.tap((ms - MIN_HOLD * 1000 - 20) / 1000);
+      if (!take.release(ms / 1000)) return false;
+    } else if (!take.tap(ms / 1000)) return false;
+  }
   take.advance((map.end + 1) * SLOT);
   return take.state.phase === 'done';
 }
@@ -310,9 +328,9 @@ const freeze = (x) => {
 };
 
 export function openCourse(raw) {
-  if (!raw || ![LEGACY_RULES, GROWTH_RULES, SHORT_JOIN_RULES, RULES].includes(raw.rules) || !sound(raw.rounds, raw.rules)) return null;
+  if (!raw || ![LEGACY_RULES, GROWTH_RULES, SHORT_JOIN_RULES, RULES, DUO_RULES].includes(raw.rules) || !sound(raw.rounds, raw.rules)) return null;
   const map = layout(raw.rounds, raw.rules);
-  const rounds = raw.rules === LEGACY_RULES ? raw.rounds.map((r) => [...r]) : raw.rounds.map(({ ks }) => ({ ks: [...ks] }));
+  const rounds = raw.rules === LEGACY_RULES ? raw.rounds.map((r) => [...r]) : raw.rounds.map(({ ks, gold }) => ({ ks: [...ks], ...(raw.rules === DUO_RULES && { gold: [...gold] }) }));
   return freeze({ rules: raw.rules, rounds, rings: grooves(map), proven: false, notes: map.thorns.length, length: map.end * SLOT });
 }
 

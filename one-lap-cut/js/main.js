@@ -1,11 +1,11 @@
 import { createAudio, createHaptics, createCalibration, tap as tick, hit, miss, clear, warm } from '../../shared-audio/js/index.js';
-import { createGame, SLOT, AIR, REACH } from './core.js';
+import { createGame, SLOT, AIR, REACH, RINGS } from './core.js';
 import { bake, createMusic } from './music.js';
 import { createStage, PAPER, CORAL, SUN, INK, SOIL, OFF } from './draw.js';
-import { createDraft, openCourse, RULES } from './record/course.js';
+import { createDraft, DUO_RULES, RULES } from './record/course.js';
 import { createStage as createSlant } from './record/stage.js';
-import { createCut, LAND_TIME } from './record/cut.js';
-import { comparison, MIN_HOLD } from './record/mixed.js';
+import { createCut, LAND_TIME, WHY } from './record/cut.js';
+import { CHARGE_AIR, CHARGE_LEAD, duo, MIN_HOLD } from './record/mixed.js';
 import { createShelf } from './record/shelf.js';
 import { createListen } from './record/listen.js';
 import { badge } from './record/badge.js';
@@ -22,7 +22,9 @@ const slant = createSlant(canvas);
 const ctx = canvas.getContext('2d');
 const audio = createAudio({ theme: 'paper', musicDb: -3, sfxDb: -4, uiDb: -10, latencyKey: 'oneLapCut.latency' });
 const buzz = createHaptics({ storageKey: 'oneLapCut.haptics' });
-const game = createGame();
+const plain = createGame();
+const pair = createGame(duo);
+let game = plain;
 const demo = createGame();
 const sec = () => performance.now() / 1000;
 const DEMO = [[2, 5], [1, 4, 6], [3, 6, 9, 12]];
@@ -107,13 +109,13 @@ function unlisten() {
   showRecord(false, back);
 }
 
-function startCut(next, handoff = null, compare = false) {
+function startCut(next, handoff = null) {
   course = next;
   if (!course) return;
   back = 'title';
   landing = handoff;
   music.stop(handoff ? 0.16 : 0.08);
-  cutter.load(course, compare);
+  cutter.load(course);
   runCut(handoff ? LAND_TIME : undefined);
 }
 
@@ -144,7 +146,9 @@ function begin(lead, first) {
   restartAt = 0;
 }
 
-function newRun() {
+function newRun(next = plain) {
+  game = next;
+  cutInput = null;
   startedAt = sec();
   taught = 0;
   banner = null;
@@ -161,7 +165,7 @@ const skyFor = (bars) => ({ 1: 0, 2: 1, 4: 2 })[bars];
 function onEvent(e, loud) {
   if (loud) draft.see(e);
   if (e.type === 'clear') {
-    stage.sink(e.slot, sec());
+    stage.sink(e.slot, sec(), e.charge);
     stage.burst(e.slot + OFF, 4, loud ? 14 : 8, SOIL, 0.7, 3);
     if (loud) {
       taught++;
@@ -186,7 +190,7 @@ function onEvent(e, loud) {
     const s = view.game.state;
     const due = e.t - AIR / 2;
     const close = s.taps.map((t) => t - due).sort((a, b) => Math.abs(a) - Math.abs(b))[0];
-    reason = e.full ? '가시밭이 됐어' : close === undefined || Math.abs(close) > SLOT * 0.9 ? '여긴 뛰어야 해' : close < 0 ? '조금 빨랐어' : '조금 늦었어';
+    reason = WHY[e.why] ? WHY[e.why] : e.full ? '가시밭이 됐어' : close === undefined || Math.abs(close) > SLOT * 0.9 ? '여긴 뛰어야 해' : close < 0 ? '조금 빨랐어' : '조금 늦었어';
     view.hurt = e.slot;
     if (loud) pops = [];
     view.shake = 1;
@@ -201,7 +205,9 @@ function onEvent(e, loud) {
   if (e.type === 'done' && loud) {
     clear(audio, { stars: 3, at: audio.now() + 0.25 });
     const took = sec() - startedAt;
-    course = shelf.sketch({ rules: RULES, rounds: draft.rounds() });
+    const mixed = game === pair;
+    course = shelf.sketch({ rules: mixed ? DUO_RULES : RULES, rounds: draft.rounds(mixed) });
+    if (mixed) return;
     if (!record || took < record) {
       record = took;
       try {
@@ -212,7 +218,7 @@ function onEvent(e, loud) {
 }
 
 function jumped(r, loud) {
-  if (!r) return;
+  if (!r || r.kind === 'hold') return;
   const g = view.game;
   const here = g.state.s0 + g.phaseAt(r.t);
   stage.burst(here, 0, 5, [PAPER, '#58bd7e'], 0.45, 2.4);
@@ -269,7 +275,7 @@ function press(x, y, stamp, input = null) {
       return;
     }
     if (cutter.phase !== 'run') return;
-    if (cutter.comparison) {
+    if (cutter.mixed) {
       if (cutInput !== null) return;
       cutInput = input;
     }
@@ -310,6 +316,10 @@ function press(x, y, stamp, input = null) {
   if (game.state.phase === 'dead') return;
   const lag = stamp ? Math.min(0.1, Math.max(0, (performance.now() - stamp) / 1000)) : 0;
   const at = heard() - lag;
+  if (game === pair) {
+    if (cutInput !== null) return;
+    cutInput = input;
+  }
   jumped(game.tap(at), true);
 }
 
@@ -358,6 +368,31 @@ function coach(t, mid, W, H) {
     stage.hand(mid, H * 0.82, next < 0.25);
     text('내 가시다! 다시 톡!');
   } else text(s.rounds.length === 0 ? '한 바퀴 뒤에 돌아와' : '더 심을까, 다 넘을까?');
+}
+
+function pairCue(t) {
+  const s = game.state;
+  const next = game.upcoming(t);
+  const age = t - (s.taps?.at(-1) ?? -Infinity);
+  const launched = s.air === CHARGE_AIR && age >= 0 && age < CHARGE_AIR;
+  if (s.phase !== 'run' || (!next && !launched)) return null;
+  if (!launched && next.wait > 6 * SLOT) return null;
+  return { charge: launched || next.charge, wait: next?.wait ?? 0, held: s.heldAt === null ? null : t - s.heldAt, launched, lead: CHARGE_LEAD };
+}
+
+function pairCoach(t, mid, W, H) {
+  const s = game.state;
+  const text = (x) => stage.word(x, mid, H * 0.93, Math.min(W * 0.058, 23), PAPER);
+  if (s.phase === 'drop') {
+    if (!s.plan.final && s.plan.next - t < 2.6) text(s.rounds.length === 1 ? '다음은 금빛 쌍가시!' : '이번엔 둘 다 나와!');
+    return;
+  }
+  if (s.phase !== 'run' || s.plan || s.bars === RINGS.at(-1)) return;
+  const next = game.upcoming(t);
+  if (!next || next.wait > 6 * SLOT) return;
+  if (next.charge) stage.hand(mid, H * 0.82, s.heldAt !== null || (next.wait < CHARGE_LEAD && next.wait > 0.04));
+  else stage.hand(mid, H * 0.82, next.wait < 0.25 * SLOT);
+  text(next.charge ? '금빛 쌍가시는 꾹 눌렀다 떼기' : '둥근 가시는 짧게 톡!');
 }
 
 function titleRecords(mid, now) {
@@ -426,8 +461,10 @@ function blendPlanet(camera, blend) {
 }
 
 function release(input, stamp, cancelled = false) {
-  if (mode !== 'cut' || !cutter.comparison || cutInput !== input || cutInput === null) return;
+  if (cutInput !== input || cutInput === null) return;
   cutInput = null;
+  if (mode === 'play') jumped(game.release(inputAt(stamp), cancelled), true);
+  if (mode !== 'cut') return;
   cutter.release(inputAt(stamp), sec(), cancelled);
 }
 
@@ -437,7 +474,7 @@ function showMixedCue(cue) {
   const { charge, wait, held, lead, launched } = cue;
   const aligned = Math.abs(wait) <= REACH;
   const ready = aligned && (!charge || held >= MIN_HOLD);
-  const kind = charge ? '쌍가시 · 누르고 떼기' : '둥근 가시 · 톡';
+  const kind = charge ? '쌍가시, 누르고 떼기' : '둥근 가시, 톡';
   let action = ready ? '지금 톡!' : '박자에 톡';
   if (launched) {
     action = '높이 점프!';
@@ -466,10 +503,11 @@ function cutFrame(W, H, now) {
   if (blend > 0.7) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, (blend - 0.7) / 0.3);
-    bar(cutter.share, W, 36, cutter.comparison ? cutter.misses : shelf.misses);
+    bar(cutter.share, W, 36, shelf.misses);
     leave(leaveCut);
     ctx.restore();
   }
+  if (cutter.mixed && cutter.phase === 'run' && blend === 1 && cutter.share < 0.16) slant.word('실수 없이 한 번에 넘으면 레코드!', mid, H * 0.9, small * 0.92, PAPER);
   if (cutter.phase === 'dead') {
     slant.word(cutter.why, mid, top, big, PAPER, { rot: -0.04 });
     slant.word(`${Math.floor(cutter.share * 100)}%에서 끝!`, mid, top + big * 1.15, small * 0.92, SUN);
@@ -478,12 +516,6 @@ function cutFrame(W, H, now) {
   }
   if (cutter.phase === 'done') {
     const raw = cutter.collect();
-    if (cutter.comparison) {
-      slant.word('한 바퀴 완주!', mid, top, big, SUN);
-      slant.word('두 점프 모두 성공!', mid, top + big * 1.35, small, PAPER);
-      if (cutter.since(now) > 0.6) zones.push({ ...badge(ctx, slant, '다시 도전', mid, H * 0.88, 22, CORAL), go: () => runCut() });
-      return;
-    }
     if (raw) course = shelf.certify(raw);
     slant.word('레코드 완성!', mid, top, Math.min(W * 0.14, 56), SUN, { rot: -0.04, scale: Math.min(1, cutter.since(now) * 4) });
     if (!course?.proven) return;
@@ -512,7 +544,7 @@ function frame() {
   zones = [];
   const { W, H } = stage.v;
   mixedStart.hidden = mode !== 'title';
-  if (mode !== 'cut') showMixedCue(null);
+  if (mode !== 'cut' && !(mode === 'play' && game === pair)) showMixedCue(null);
   if (['record', 'cut', 'listen'].includes(mode)) {
     if (mode === 'cut') cutFrame(W, H, now);
     else if (mode === 'listen') listenFrame(W, H, now);
@@ -561,6 +593,8 @@ function frame() {
   view.turn += dt * (0.05 + view.party * 0.9);
   view.shake = Math.max(0, view.shake - dt * 3.4);
   view.flash = Math.max(0, view.flash - dt * 3.2);
+  const held = mode === 'play' && s.phase === 'run' ? s.heldAt : null;
+  view.charge = held === null ? null : Math.max(0, Math.min(1, (t - held) / MIN_HOLD));
   const handoff = mode === 'play' && s.phase === 'done' && course;
   stage.look(scene());
   if (handoff) {
@@ -607,7 +641,9 @@ function frame() {
       const z = Math.min(1, q * 6) * (1 + Math.max(0, 0.25 - q) * 1.4);
       stage.word(banner.text, mid, top, Math.min((W * 0.92) / Math.max(4, banner.text.length), H * 0.09, 76), banner.color, { scale: z, rot: -0.05, alpha: Math.min(1, (banner.keep - q) * 4) });
     }
-    coach(t, mid, W, H);
+    if (game === pair && s.rounds.length) pairCoach(t, mid, W, H);
+    else coach(t, mid, W, H);
+    if (game === pair) showMixedCue(pairCue(t));
   }
 
   if (mode === 'cal') {
@@ -637,7 +673,8 @@ document.addEventListener('visibilitychange', () => {
 mixedStart.addEventListener('click', () => {
   if (mode !== 'title') return;
   audio.unlock();
-  startCut(openCourse(comparison), null, true);
+  tick(audio, { ui: true, strong: true });
+  newRun(pair);
 });
 for (const type of ['pointerup', 'touchend']) addEventListener(type, () => {
   if (audio.context && audio.context.state !== 'running') audio.unlock();
@@ -667,6 +704,6 @@ async function boot() {
   listener = createListen({ stage: slant, audio, music, heard });
   cutter = createCut({ stage: slant, audio, music, heard, buzz, onMiss: shelf.miss });
   mode = 'title';
-  globalThis.__oneLapCutProbe?.({ stage, game, audio, music, view, heard, press, bank, mode: () => mode, zones: () => zones, shelf, listener, cutter, slant });
+  globalThis.__oneLapCutProbe?.({ stage, get game() { return game; }, audio, music, view, heard, press, bank, mode: () => mode, zones: () => zones, shelf, listener, cutter, slant });
 }
 boot();

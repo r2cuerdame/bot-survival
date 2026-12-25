@@ -266,10 +266,10 @@ export function createStage(canvas) {
     g.restore();
   }
 
-  function thorn(k0, scale, sing, hurt, ahead, sink = 0) {
+  function thorn(k0, scale, sing, hurt, ahead, sink = 0, charge = false) {
     onRim(k0, (-2 - sink * 20) * v.u, (g) => {
       const s = v.u * 27 * scale * (1 + sing * 0.22);
-      const wdt = s * (0.44 - sing * 0.05);
+      const wdt = s * (charge ? 0.63 : 0.44 - sing * 0.05);
       g.fillStyle = 'rgba(59,29,63,.22)';
       g.beginPath();
       g.ellipse(s * 0.08, s * 0.05, wdt * 1.25, s * 0.12, 0, 0, TAU);
@@ -277,20 +277,35 @@ export function createStage(canvas) {
       g.lineWidth = 2.1 * v.u;
       g.lineJoin = 'round';
       g.strokeStyle = INK;
-      g.fillStyle = hurt ? CORAL : ahead ? '#a2307a' : '#7a2a72';
+      g.fillStyle = hurt ? CORAL : charge ? (ahead ? SUN : '#c98a12') : ahead ? '#a2307a' : '#7a2a72';
       g.beginPath();
-      g.moveTo(-wdt, s * 0.08);
-      g.quadraticCurveTo(-wdt * 0.62, -s * 0.45, s * 0.06, -s * 1.12);
-      g.quadraticCurveTo(wdt * 0.72, -s * 0.45, wdt, s * 0.08);
+      if (charge) {
+        for (const [x, y] of [[-1, 0.08], [-0.57, -1.46], [-0.08, -0.86], [0.55, -1.65], [1, 0.08]]) g.lineTo(x * wdt, y * s);
+      } else {
+        g.moveTo(-wdt, s * 0.08);
+        g.quadraticCurveTo(-wdt * 0.62, -s * 0.45, s * 0.06, -s * 1.12);
+        g.quadraticCurveTo(wdt * 0.72, -s * 0.45, wdt, s * 0.08);
+      }
       g.closePath();
+      if (charge) {
+        g.save();
+        g.strokeStyle = PAPER;
+        g.lineWidth = 5.4 * v.u;
+        g.stroke();
+        g.restore();
+      }
       g.fill();
       g.stroke();
-      g.fillStyle = PINK;
+      g.fillStyle = charge ? PAPER : PINK;
       g.beginPath();
-      g.moveTo(-wdt * 0.17, -s * 0.72);
-      g.lineTo(s * 0.06, -s * 1.08);
-      g.lineTo(wdt * 0.36, -s * 0.66);
+      for (const [x, y] of charge ? [[-0.64, -1.13], [-0.57, -1.46], [-0.36, -1.18]] : [[-0.17, -0.72], [0.06 * s / wdt, -1.08], [0.36, -0.66]]) g.lineTo(x * wdt, y * s);
       g.closePath();
+      if (charge) {
+        g.moveTo(wdt * 0.36, -s * 1.34);
+        g.lineTo(wdt * 0.55, -s * 1.65);
+        g.lineTo(wdt * 0.68, -s * 1.22);
+        g.closePath();
+      }
       g.fill();
       const e = s * 0.075;
       g.fillStyle = PAPER;
@@ -573,7 +588,7 @@ export function createStage(canvas) {
     }
   }
 
-  function rabbit(k, h, vel, run, look, spin = 0, dead = 0) {
+  function rabbit(k, h, vel, run, look, spin = 0, dead = 0, charge = null) {
     onRim(k, h, (g) => {
       const s = v.u * 1.02;
       if (h > 1 || dead) {
@@ -586,6 +601,16 @@ export function createStage(canvas) {
         g.restore();
       }
       g.scale(s, s);
+      if (charge !== null) {
+        g.fillStyle = charge >= 1 ? SUN : '#ffdd90';
+        g.strokeStyle = INK;
+        g.lineWidth = 2;
+        g.beginPath();
+        g.ellipse(0, 1, 15 + 8 * charge, 4 + 2 * charge, 0, 0, TAU);
+        g.stroke();
+        g.fill();
+        g.scale(1.1, 0.78 - 0.12 * charge);
+      }
       g.translate(0, -15);
       g.rotate(spin + clamp(-vel * 0.22, -0.35, 0.35));
       const sq = 1 + clamp(Math.abs(vel) * 0.16, 0, 0.16);
@@ -826,19 +851,19 @@ export function createStage(canvas) {
     }
 
     sinks = sinks.filter((q) => now - q.t < 0.2);
-    for (const q of sinks) thorn(q.slot + OFF, 1 - (now - q.t) / 0.25, 0, false, false, (now - q.t) / 0.2);
+    for (const q of sinks) thorn(q.slot + OFF, 1 - (now - q.t) / 0.25, 0, false, false, (now - q.t) / 0.2, q.charge);
     if (!planetOnly) plantMarks(s);
     if (G.phase === 'run' || G.phase === 'dead') {
       const k = game.phaseAt(t);
       for (const sp of G.spikes.values()) {
-        const behind = game.slotTime(sp.born + OFF + 0.48);
+        const behind = sp.placed ? 0 : game.slotTime(sp.born + OFF + 0.48);
         const grow = back((t - Math.max(sp.at + 0.04, behind)) / 0.22);
         if (grow <= 0) continue;
         const wait = mod(sp.slot - G.s0 - k, game.slots());
         const since = (game.slots() - wait) * SLOT;
-        const sing = clamp(1 - since / 0.26);
+        const sing = sp.placed ? 0 : clamp(1 - since / 0.26);
         const shiver = game.crowd(Math.floor(sp.slot / BAR)) >= 6 ? Math.sin(now * 60 + sp.slot * 2) * 0.02 : 0;
-        thorn(sp.slot + OFF + shiver, grow, sing, G.phase === 'dead' && s.hurt === sp.slot, wait < 1.6 && sp.born < k - 1);
+        thorn(sp.slot + OFF + shiver, grow, sing, G.phase === 'dead' && s.hurt === sp.slot, wait < (sp.charge ? 2 : 1.6) && (sp.placed || sp.born < k - 1), 0, sp.charge);
       }
     }
     petals(dt);
@@ -860,14 +885,14 @@ export function createStage(canvas) {
         h = q >= 0 && q <= 1 ? 4 * q * (1 - q) * 1.25 : 0;
         spin = q >= 0 && q <= 1 ? q * TAU : 0;
       }
-      const q = clamp((t - last) / AIR);
+      const q = clamp((t - last) / (party ? AIR : G.air ?? AIR));
       const vel = h > 0 ? (1 - 2 * q) * 1.6 : 0;
       v.hop = h * JUMP * v.u;
       ctx.save();
       ctx.translate(v.cx, v.cy);
       ctx.rotate(-v.slip);
       ctx.translate(-v.cx, -v.cy);
-      rabbit(v.pos, v.hop, vel, v.pos, party || s.smile > now, spin);
+      rabbit(v.pos, v.hop, vel, v.pos, party || s.smile > now, spin, 0, s.charge ?? null);
       ctx.restore();
     }
     ctx.restore();
@@ -1019,8 +1044,8 @@ export function createStage(canvas) {
     look(scene) {
       v.scene = scene;
     },
-    sink(slot, now) {
-      sinks.push({ slot, t: now });
+    sink(slot, now, charge = false) {
+      sinks.push({ slot, t: now, charge });
     },
     bloomAll(slots, now, keep) {
       bloom = slots.map((s, i) => ({ k: s + OFF, t: now + i * 0.03, keep, s: 13, c: PETAL[i % 4] }));

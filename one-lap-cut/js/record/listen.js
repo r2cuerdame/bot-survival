@@ -1,8 +1,9 @@
 import { hit, clear } from '../../../shared-audio/js/index.js';
-import { AIR, PERFECT, SLOT } from '../core.js';
+import { PERFECT, SLOT } from '../core.js';
 import { createSong, layout, LEAD } from './course.js';
 import { createScene, freshView, pace } from './ride.js';
 import { SOIL } from './stage.js';
+import { CHARGE_HEIGHT, flight } from './mixed.js';
 
 const STEP = SLOT * 1000;
 const AHEAD = 0.1;
@@ -27,7 +28,7 @@ export function createListen({ stage, audio, music, heard }) {
       scene = createScene(map);
       view = freshView(scene, now, 1);
       t0 = Math.max(audio.now(), quiet) + 0.12 + LEAD * SLOT;
-      jumps = record.taps.map((ms) => t0 + ms / 1000);
+      jumps = record.taps.map((ms) => ({ at: t0 + ms / 1000, thorn: map.at.get(Math.round(ms / STEP)) }));
       const all = map.thorns.length;
       cues = record.taps.map((ms) => ({ ms, at: t0 + ms / 1000, thorn: map.at.get(Math.round(ms / STEP)) })).filter((x) => x.thorn).map((x, i) => ({ ...x, step: Math.min(12, Math.floor((12 * i) / all)), grade: Math.abs(x.ms - x.thorn.k * STEP) <= PERFECT * 1000 ? 'perfect' : 'good' }));
       gone = 0;
@@ -56,12 +57,15 @@ export function createListen({ stage, audio, music, heard }) {
         hit(audio, { grade, step, at });
         music.heap(thorn.slot, at, song.layer(thorn.slot) + 1);
       }
-      while (jumps.length && jumps[0] <= t) {
-        scene.state.taps = [jumps.shift()];
+      while (jumps.length && jumps[0].at <= t) {
+        const { at, thorn } = jumps.shift();
+        scene.state.taps = [at];
+        scene.state.jumpAir = flight(thorn ?? {});
+        scene.state.jumpHeight = thorn?.charge ? CHARGE_HEIGHT : 1;
         view.smile = now + 0.35;
       }
       const k = (t - t0) / SLOT;
-      while (gone < map.thorns.length && map.thorns[gone].k + AIR / 2 / SLOT <= k) {
+      while (gone < map.thorns.length && map.thorns[gone].k + flight(map.thorns[gone]) / 2 / SLOT <= k) {
         const slot = map.thorns[gone++].k;
         scene.resolve(slot);
         stage.burst(slot + 0.41, 4, 10, SOIL, 0.7, 3);
