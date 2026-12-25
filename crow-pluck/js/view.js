@@ -90,7 +90,10 @@ export class View {
     return this.g.y + (Math.sin(clamp(u / RULE.wire) * Math.PI) * 13 - this.lift(u, game) * 21) * this.g.s;
   }
 
-  note(text, x, y, color, size) { this.notes.push({ text, x, y, color, size, age: 0 }); }
+  note(text, x, y, color, size) {
+    this.notes = this.notes.filter((n) => Math.abs(n.x - x) > 110 * this.g.s);
+    this.notes.push({ text, x, y, color, size, age: 0 });
+  }
 
   toss(kind, u, game, up) {
     const { s } = this.g, x = this.toX(u), side = u < RULE.wire / 2 ? 1 : -1;
