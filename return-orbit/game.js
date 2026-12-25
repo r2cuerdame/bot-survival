@@ -27,7 +27,7 @@ function course() {
   if (Math.abs(s.speed)>.55) return s.speed>0?'제동 탭 · 접근 속도를 0.5 이하로':'추진 탭 · 후퇴 속도 줄이기'
   if (s.phase==='collect' && Math.abs(e)>6) return '집게를 '+direction(-e)+' 밀어 홈 맞추기'
   if (s.phase==='dock') {
-    const desired = s.recovery || Math.abs(e)<=5 ? 0 : -Math.sign(e)*(Math.abs(e)>14?12:4)
+    const desired = s.recovery || Math.abs(e)<=5 ? 0 : -Math.sign(e)*(Math.abs(e)>20?8:4)
     if (r!==desired) return '자세 '+direction(desired-r)+' '+Math.abs((desired-r)/4)+'칸 · '+(desired?'주황 돌기를 민트 쪽으로':'상대 회전 멈추기')
     if (s.recovery) return '자세를 한 칸씩 왕복 · 회전 확인'
     if (Math.abs(e)>5) return '각도 차 5° 때 반대로 밀어 회전 정지'
