@@ -434,7 +434,7 @@ export class View {
     c.beginPath();
     c.roundRect(cx - 160 * s, y, 292 * s, 108 * s, 18 * s);
     c.fill();
-    if (clear) this.text(`${game.time.toFixed(1)}초${info.record ? '  새 기록!' : info.best ? `  최고 ${info.best.toFixed(1)}초` : ''}`, mid, y + 26 * s, 25 * s, CREAM, 0, 270 * s);
+    if (clear) this.text(`${game.time.toFixed(1)}초${info.record ? '  새 기록!' : info.best && info.best < game.time ? `  최고 ${info.best.toFixed(1)}초` : ''}`, mid, y + 26 * s, 25 * s, CREAM, 0, 270 * s);
     else this.text(`물건 ${game.index}/${ITEMS.length}  ${wonText(game.won)}`, mid, y + 26 * s, 24 * s, CREAM, 0, 270 * s);
     const line = clear ? `아슬아슬 ${game.close}번` : caught ? '손이 나와 있었다' : `남은 물건 ${ITEMS.length - game.index}개`;
     this.text(line, mid, y + 54 * s, 18 * s, '#a9d6d2', 0, 270 * s);
