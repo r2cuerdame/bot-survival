@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>줄바꿈 수선실</title>
+<style>
+  :root {
+    color-scheme: light;
+    --paper: #f3eee2;
+    --surface: #fffcf4;
+    --ink: #202819;
+    --subtle: #52574b;
+    --edge: #d4c9b5;
+    --action: #254b38;
+    --accent: #9b452c;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    color: var(--ink);
+    background: var(--paper);
+    font: 16px/1.55 system-ui, sans-serif;
+  }
+
+  main { width: min(1100px, calc(100% - 40px)); margin: 0 auto; padding: 54px 0 64px; }
+  header { border-top: 4px solid var(--action); padding: 25px 0 21px; }
+  h1, h2, .field-title { font-family: 'Batang', 'AppleMyungjo', Georgia, serif; }
+  h1 { margin: 0; font-size: clamp(2.3rem, 6.4vw, 4.3rem); line-height: 1.12; letter-spacing: -.085em; }
+  header p { margin: 14px 0 0; color: var(--subtle); }
+  button, select { font: inherit; }
+  button, select {
+    border: 1px solid var(--edge);
+    border-radius: 4px;
+    background: var(--surface);
+    color: var(--ink);
+    min-height: 44px;
+    padding: 6px 13px;
+  }
+  button:not(:disabled), select { cursor: pointer; }
+  button:disabled { opacity: .55; }
+  button:not(:disabled):hover, select:hover { border-color: var(--action); }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .copy { background: var(--action); color: white; border-color: var(--action); }
+  .copy:not(:disabled):hover { background: #1b3b2b; }
+  .editors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .editor { min-width: 0; background: var(--surface); border: 1px solid var(--edge); border-radius: 6px; }
+  .editor-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--edge);
+  }
+  .field-title { font-weight: bold; font-size: 1.2rem; }
+  .editor-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  textarea {
+    display: block;
+    width: 100%;
+    min-height: 255px;
+    padding: 17px;
+    border: 0;
+    border-radius: 0 0 6px 6px;
+    resize: vertical;
+    background: transparent;
+    color: var(--ink);
+    font: 1rem/1.8 system-ui, sans-serif;
+  }
+  textarea[readonly] { background: #f8f8ed; }
+  .status { min-height: 1.55em; margin: 10px 0 0; color: var(--subtle); font-size: .875rem; }
+  .review { margin-top: 22px; border-top: 1px solid var(--edge); padding-top: 18px; }
+  h2 { margin: 0; font-size: 1.5rem; letter-spacing: -.05em; }
+  .review p { margin: 4px 0 12px; color: var(--subtle); font-size: .925rem; }
+  .boundaries { padding: 0; margin: 0; list-style: none; }
+  .boundary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    border-top: 1px solid var(--edge);
+    padding: 8px 0;
+  }
+  .excerpt { overflow-wrap: anywhere; }
+  .mark { color: var(--accent); font-weight: bold; padding: 0 5px; }
+  #more { margin-top: 8px; }
+  footer { margin-top: 20px; color: var(--subtle); font-size: .85rem; }
+
+  @media (max-width: 690px) {
+    main { width: calc(100% - 28px); padding-top: 24px; }
+    .editors { grid-template-columns: minmax(0, 1fr); }
+    textarea { min-height: 205px; }
+    .boundary { align-items: start; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>줄바꿈 수선실</h1>
+    <p>PDF에서 복사한 글을 붙여넣으면 문장 중간의 줄바꿈을 이어 줍니다.</p>
+  </header>
+
+  <div class="editors">
+    <section class="editor">
+      <div class="editor-head">
+        <label class="field-title" for="source">원문</label>
+        <div class="editor-actions">
+          <button id="example" type="button">예시</button>
+          <button id="clear" type="button">비우기</button>
+        </div>
+      </div>
+      <textarea id="source" placeholder="여기에 붙여넣기" spellcheck="false"></textarea>
+    </section>
+
+    <section class="editor">
+      <div class="editor-head">
+        <label class="field-title" for="output">복원본</label>
+        <button id="copy" class="copy" type="button" disabled>복사</button>
+      </div>
+      <textarea id="output" readonly></textarea>
+    </section>
+  </div>
+
+  <p id="status" class="status" role="status"></p>
+
+  <section id="review" class="review" hidden>
+    <h2>줄 경계 확인</h2>
+    <p>기호 ↵ 앞뒤의 글을 보고, 붙이거나 줄을 나눌 수 있습니다. 빈 줄은 그대로 둡니다.</p>
+    <ul id="boundaries" class="boundaries"></ul>
+    <button id="more" type="button" hidden>줄 경계 더 보기</button>
+  </section>
+
+  <footer>입력한 글은 이 탭에서만 처리됩니다.</footer>
+</main>
+<script>
+  const exampleText = [
+    '낮잠 도서관',
+    '',
+    '시청 뒤편에 낮잠 도서관이 생겼다. 안내 데스크에서 이름을 적으면',
+    '책 대신 담요 한 장을 빌릴 수 있다. 반납은 오후 세 시까지다.',
+    '',
+    '이용 안내',
+    '1. 알람은 진동으로 설정합니다.',
+    '2. 꿈 내용을 적는 노트는 출구에 있습니다.'
+  ].join('\n');
+
+  const separators = new Map([
+    ['line', '\n'],
+    ['space', ' '],
+    ['join', ''],
+    ['paragraph', '\n\n']
+  ]);
+  const labels = new Map([
+    ['line', '줄 유지'],
+    ['space', '한 칸 띄기'],
+    ['join', '바로 붙이기'],
+    ['paragraph', '문단 나누기']
+  ]);
+  const lineStart = /^(?:\t| {2,}|\s*(?:[-*•▪◦‣·]\s|(?:\d+|[A-Za-z가-힣])[.)]\s|#{1,6}\s|>\s|```|https?:\/\/))/u;
+  const lineEnd = /[.!?。！？:：…][\s”’"'」』)\]]*$/u;
+  const attachingPunctuation = /^[,.;!?，。；！？、)\]」』]/u;
+  const source = document.querySelector('#source');
+  const output = document.querySelector('#output');
+  const status = document.querySelector('#status');
+  const review = document.querySelector('#review');
+  const list = document.querySelector('#boundaries');
+  const more = document.querySelector('#more');
+  const copy = document.querySelector('#copy');
+  let lines = [];
+  let boundaries = [];
+  let shown = 0;
+  let previousValue = '';
+  let selectionBeforeInput = null;
+
+  function guessSeparator(left, right) {
+    const content = left.trim();
+    if (content.length < 28 || lineStart.test(left) || lineStart.test(right) ||
+        lineEnd.test(content) || content.includes('\t') || right.includes('\t') ||
+        content.includes('|') || right.includes('|')) {
+      return 'line';
+    }
+    if (attachingPunctuation.test(right.trimStart())) return 'join';
+    return 'space';
+  }
+
+  function renderOutput() {
+    const parts = [];
+    let continued = false;
+    let joined = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const choice = boundaries[i]?.choice ?? 'line';
+      const joining = choice === 'space' || choice === 'join';
+      let line = continued ? lines[i].trimStart() : lines[i];
+      if (joining) {
+        line = line.trimEnd();
+        joined++;
+      }
+      parts.push(line);
+      if (i < lines.length - 1) parts.push(separators.get(choice));
+      continued = joining;
+    }
+    output.value = parts.join('');
+    copy.disabled = !output.value.trim();
+    status.textContent = source.value.trim() ? `이은 줄 경계 ${joined}곳` : '';
+  }
+
+  function appendBoundaries() {
+    const items = document.createDocumentFragment();
+    let i = shown;
+    for (; i < boundaries.length && items.childElementCount < 24; i++) {
+      const boundary = boundaries[i];
+      if (!boundary) continue;
+      const item = document.createElement('li');
+      item.className = 'boundary';
+      const excerpt = document.createElement('label');
+      excerpt.className = 'excerpt';
+      excerpt.htmlFor = `break-${i}`;
+      const mark = document.createElement('span');
+      mark.className = 'mark';
+      mark.textContent = '↵';
+      const left = lines[i].trim();
+      const right = lines[i + 1].trim();
+      excerpt.append(
+        (left.length > 27 ? '…' : '') + left.slice(-27),
+        mark,
+        right.slice(0, 27) + (right.length > 27 ? '…' : '')
+      );
+      const choice = document.createElement('select');
+      choice.id = excerpt.htmlFor;
+      for (const [value, label] of labels) choice.add(new Option(label, value));
+      choice.value = boundary.choice;
+      choice.addEventListener('change', () => {
+        boundary.choice = choice.value;
+        renderOutput();
+      });
+      item.append(excerpt, choice);
+      items.append(item);
+    }
+    list.append(items);
+    shown = i;
+    more.hidden = shown === boundaries.length;
+  }
+
+  function unchangedText(value, inputType, selection) {
+    const delta = value.length - previousValue.length;
+    let start = source.selectionStart;
+    let end = start - Math.min(delta, 0);
+    if (delta > 0) {
+      start = source.selectionEnd - delta;
+      end = start;
+    }
+    if (selection && inputType !== 'historyUndo' && inputType !== 'historyRedo') {
+      [start, end] = selection;
+      if (start === end && delta < 0) {
+        start = Math.min(start, source.selectionStart);
+        end = start - delta;
+      }
+    }
+    if (start >= 0 && end <= previousValue.length && end + delta >= start &&
+        previousValue.slice(0, start) === value.slice(0, start) &&
+        previousValue.slice(end) === value.slice(end + delta)) {
+      return { prefix: start, suffix: previousValue.length - end };
+    }
+
+    const sharedLength = Math.min(value.length, previousValue.length);
+    let prefix = 0;
+    let suffix = 0;
+    while (prefix < sharedLength && value[prefix] === previousValue[prefix]) prefix++;
+    while (suffix < sharedLength - prefix &&
+           value[value.length - suffix - 1] === previousValue[previousValue.length - suffix - 1]) suffix++;
+    return { prefix, suffix };
+  }
+
+  function readSource(unchanged = { prefix: -1, suffix: -1 }) {
+    const previousLines = lines;
+    const previousBoundaries = boundaries;
+    previousValue = source.value;
+    lines = previousValue.split('\n');
+    const lineOffset = previousLines.length - lines.length;
+    const sharedLength = Math.min(lines.length, previousLines.length);
+    let prefixLength = 0;
+    let prefixOffset = 0;
+    while (prefixLength < sharedLength && lines[prefixLength] === previousLines[prefixLength] &&
+           prefixOffset + lines[prefixLength].length <= unchanged.prefix) {
+      prefixOffset += lines[prefixLength].length + 1;
+      prefixLength++;
+    }
+    let suffixStart = lines.length;
+    let suffixOffset = 0;
+    while (suffixStart > prefixLength && suffixStart + lineOffset > prefixLength &&
+           lines[suffixStart - 1] === previousLines[suffixStart + lineOffset - 1] &&
+           suffixOffset + lines[suffixStart - 1].length <= unchanged.suffix) {
+      suffixStart--;
+      suffixOffset += lines[suffixStart].length + 1;
+    }
+    boundaries = lines.slice(0, -1).map((left, index) => {
+      const right = lines[index + 1];
+      if (index + 1 < prefixLength) return previousBoundaries[index] ?? null;
+      if (index >= suffixStart) return previousBoundaries[index + lineOffset] ?? null;
+      return left.trim() && right.trim() ? { choice: guessSeparator(left, right) } : null;
+    });
+    const lastEditable = boundaries.findLastIndex(Boolean);
+    boundaries.length = lastEditable + 1;
+    shown = 0;
+    review.hidden = lastEditable < 0;
+    list.replaceChildren();
+    appendBoundaries();
+    renderOutput();
+  }
+
+  function loadSource(value) {
+    selectionBeforeInput = null;
+    source.value = value;
+    readSource();
+  }
+
+  source.addEventListener('beforeinput', () => {
+    selectionBeforeInput = [source.selectionStart, source.selectionEnd];
+  });
+  source.addEventListener('input', event => {
+    const selection = selectionBeforeInput;
+    selectionBeforeInput = null;
+    if (source.value === previousValue) return;
+    readSource(unchangedText(source.value, event.inputType, selection));
+  });
+  more.addEventListener('click', () => {
+    const previousCount = list.childElementCount;
+    appendBoundaries();
+    list.children[previousCount]?.querySelector('select').focus();
+  });
+  document.querySelector('#example').addEventListener('click', () => loadSource(exampleText));
+  document.querySelector('#clear').addEventListener('click', () => {
+    loadSource('');
+    source.focus();
+  });
+  copy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(output.value);
+      status.textContent = '복원본을 복사했습니다.';
+    } catch {
+      output.focus();
+      output.select();
+      status.textContent = '복원본을 선택했습니다. 복사 단축키를 눌러 주세요.';
+    }
+  });
+  loadSource(exampleText);
+</script>
+</body>
+</html>
