@@ -2,6 +2,7 @@ import { COATS, cat } from './cat.js';
 import { RULE } from './core.js';
 
 const INK = '#2b2140', CREAM = '#fff4dc', GOLD = '#ffd95a', RED = '#ef5b5b', DEEP = '#c93f4e', ICE = '#8fd3ff';
+export const AGAIN = 1.2;
 const UNIT = 0.75, REST = 322, EDGE = 450, TOP = REST + 30 - RULE.need * UNIT, LEFT = 32, RIGHT = 358;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const mix = (a, b, k) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(',')})`;
@@ -15,6 +16,7 @@ export class View {
 
   reset(game) {
     this.show = 0;
+    this.coat = game.night;
     this.cats = game.cats.map(() => ({ slid: 0, cross: 0 }));
     this.notes = [];
     this.bits = [];
@@ -85,7 +87,7 @@ export class View {
   }
 
   react(e, game) {
-    if (e.name === 'begin') { this.show = 0; this.cats = game.cats.map(() => ({ slid: 0, cross: 0 })); }
+    if (e.name === 'begin') { this.show = 0; this.coat = game.night; this.cats = game.cats.map(() => ({ slid: 0, cross: 0 })); }
     if (e.name === 'tug') {
       this.jerk = 1;
       if (e.share < 0.15) { this.note('쏙!', 195, 246, GOLD, 46); this.burst(195, EDGE, 10, [GOLD, '#ffffff', RED]); }
@@ -125,7 +127,7 @@ export class View {
       c.save();
       c.translate(x, y);
       c.rotate(turn);
-      cat(c, k.size, COATS[(i + game.night) % 3], { puff: down ? 0.3 : game.light(k), mood: down ? 'awake' : v.cross > 0 ? 'cross' : 'sleep', clock: clock + i });
+      cat(c, k.size, COATS[(i + this.coat) % 3], { puff: down ? 0.3 : game.light(k), mood: down ? 'awake' : v.cross > 0 ? 'cross' : 'sleep', clock: clock + i });
       c.restore();
       if (!down && !k.free && k.slid > RULE.edge * 0.55 && clock % 0.4 < 0.26) this.text('!', x + 40, y - 50, 40, RED);
     });
@@ -218,7 +220,7 @@ export class View {
     this.text('체온', 260, 40, 17, '#ffffff', 'center', 4);
     if (game.night === 0 && game.state === 'play') {
       const go = game.light(game.cats[0]) > RULE.high;
-      this.text(go ? '지금 확!' : '배가 빵빵해질 때까지 기다려', 195, 214, go ? 40 : 25, go ? GOLD : '#ffffff');
+      if (!this.notes.length) this.text(go ? '지금 확!' : '배가 빵빵해질 때까지 기다려', 195, 214, go ? 40 : 25, go ? GOLD : '#ffffff');
       this.arrow(go);
     }
   }
@@ -241,6 +243,6 @@ export class View {
     if (app.age < 0.45 && !win) return;
     this.text(win ? '이불을 되찾았다!' : why === 'fall' ? '냐아앙!! 깼다' : '꽁꽁 얼었다', 195, 48, 46 * k, win ? GOLD : '#ffb4a6', 'center', 10);
     this.text(win ? '…고양이도 따라왔다' : `${game.night}밤 성공 · ${app.record ? '새 기록!' : `최고 ${app.best}밤`}`, 195, 98, 26, app.record ? GOLD : '#ffffff');
-    if (app.age > 0.7) this.text('눌러서 다시', 195, 224, 36, CREAM, 'center', 9);
+    if (app.age > AGAIN) this.text('눌러서 다시', 195, 224, 36, CREAM, 'center', 9);
   }
 }

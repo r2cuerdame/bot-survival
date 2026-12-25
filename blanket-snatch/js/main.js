@@ -1,12 +1,12 @@
-import { Game, RULE } from './core.js';
+import { Game, RULE, swipe } from './core.js';
 import { Sound } from './sound.js';
-import { View } from './view.js';
+import { AGAIN, View } from './view.js';
 
 const STEP = 1 / 120, KEY = 'blanket-snatch-best';
 const fixed = new URLSearchParams(location.search).get('seed');
 const view = new View(document.getElementById('stage')), sound = new Sound();
 const app = { scene: 'title', game: null, age: 0, best: 0, record: false, runs: 0, demo: 0, view, sound };
-let last = 0, rest = 0, clock = 0, hand = null;
+let last = 0, rest = 0, clock = 0, tick = 0, hand = null;
 
 try { app.best = +localStorage.getItem(KEY) || 0; } catch {}
 
@@ -44,15 +44,15 @@ function drain(quiet = false) {
 addEventListener('pointerdown', (e) => {
   e.preventDefault();
   sound.unlock();
-  if (app.scene === 'title' || (app.scene === 'over' && app.age > 0.7)) return start();
+  if (app.scene === 'title' || (app.scene === 'over' && app.age > AGAIN)) return start();
   if (app.scene !== 'play' || hand) return;
   hand = { id: e.pointerId, y: e.clientY, t: e.timeStamp, v: 0 };
   app.game.grab();
 }, { passive: false });
 addEventListener('pointermove', (e) => {
   if (!hand || hand.id !== e.pointerId) return;
-  const d = view.toUnit(e.clientY - hand.y), dt = Math.max(0.004, (e.timeStamp - hand.t) / 1000);
-  hand.v = Math.max(d / dt, hand.v * 0.5);
+  const d = view.toUnit(e.clientY - hand.y);
+  hand.v = swipe(d, (e.timeStamp - hand.t) / 1000, hand.v, tick);
   hand.y = e.clientY;
   hand.t = e.timeStamp;
   if (app.scene === 'play') { app.game.pull(d, hand.v); drain(); }
@@ -89,6 +89,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000 || 0);
   last = now;
+  tick = dt;
   if (document.hidden) return;
   clock += dt;
   app.age += dt;

@@ -1,5 +1,5 @@
 import { pathToFileURL } from 'node:url';
-import { Game, RULE } from '../js/core.js';
+import { Game, RULE, swipe } from '../js/core.js';
 
 const DT = 1 / 120, N = +(process.argv[2] || 1000), BASE = +(process.argv[3] || 5000);
 const noise = (seed) => { let s = (seed % 2147483646) + 1; for (let i = 0; i < 5; i++) s = (s * 48271) % 2147483647; return () => ((s = (s * 48271) % 2147483647) / 2147483647); };
@@ -29,16 +29,28 @@ export function watcher({ err = 0.09, bar = 0.8, size = 95, speed = 1500, rest =
   };
 }
 
-export function play(make, seed, rule = RULE) {
+const hand = (still, frame = 1 / 60) => {
+  let v = 0, first = true;
+  return { frame, next: () => { const gap = first ? still + frame : frame; first = false; return gap; }, speed(d, gap) { v = swipe(d, gap, v, frame); return v; } };
+};
+
+export function play(make, seed, rule = RULE, still = null) {
   const g = new Game(seed, rule), act = make(noise(seed * 7 + 1));
   let t = null;
   while (g.state !== 'over' && g.state !== 'clear') {
     if (g.state === 'play') {
       t ??= act(g);
       if (t) {
-        if (!g.tug) g.grab();
-        const d = Math.min(t.size, t.speed * DT);
-        g.pull(d, t.speed);
+        if (!g.tug) { g.grab(); t.hand = still === null ? null : hand(still); t.wait = 0; }
+        let d = Math.min(t.size, t.speed * DT), speed = t.speed;
+        if (t.hand) {
+          t.wait += DT;
+          if (t.wait < t.hand.frame - 1e-9) { g.step(DT); continue; }
+          t.wait = 0;
+          d = Math.min(t.size, t.speed * t.hand.frame);
+          speed = t.hand.speed(d, t.hand.next());
+        }
+        g.pull(d, speed);
         t.size -= d;
         if (t.size <= 0 || g.state !== 'play') { g.release(); t = null; }
       }
@@ -48,10 +60,10 @@ export function play(make, seed, rule = RULE) {
   return g;
 }
 
-export function run(make, n = N, rule = RULE) {
+export function run(make, n = N, rule = RULE, still = null) {
   const r = { clear: 0, nights: 0, fall: 0, cold: 0, time: 0, tugs: 0, by: rule.nights.map(() => 0) };
   for (let i = 0; i < n; i++) {
-    const g = play(make, BASE + i, rule);
+    const g = play(make, BASE + i, rule, still);
     r.nights += g.night; r.tugs += g.tugs; r.time += g.time;
     for (let k = 0; k < g.night; k++) r.by[k]++;
     if (g.state === 'clear') r.clear++; else r[g.why]++;
@@ -75,9 +87,11 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   show('숨 보기, 정확', run(watcher({ err: 0.05 })));
   const mid = show('숨 보기, 보통', run(watcher()));
   show('숨 보기, 서툼', run(watcher({ err: 0.16 })));
+  const now = show('보통, 대자마자 당김', run(watcher(), N, RULE, 0));
+  const held = show('보통, 대고 기다림', run(watcher(), N, RULE, 0.6));
   show('첫 고양이만 보기', run(watcher({ first: true })));
   show('완벽한 때만 기다림', run(watcher({ bar: 0.92, hurry: 0 })));
-  const ok = mid.clear > base.clear + 40;
+  const ok = mid.clear > base.clear + 40 && Math.abs(held.clear - now.clear) < 3;
   console.log(ok ? 'BOTS_PASS' : 'BOTS_FAIL');
   process.exitCode = ok ? 0 : 1;
 }

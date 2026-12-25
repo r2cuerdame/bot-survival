@@ -61,6 +61,41 @@ setTimeout(async () => { console.log('PLAY_FAIL time limit', JSON.stringify(mark
   await nap(film ? 3200 : 100);
   await tap();
   let g;
+  if (part === 'hold' || part === 'coat') {
+    const ripen = () => p.evaluate(() => { const { game: q } = __sk; q.left = 20; for (const k of q.cats) { k.phase = 0.5; k.beat = 1e9; } return q.cats[0].slid; });
+    const pull = async (still, ...how) => {
+      const from = await ripen(), top = H * 0.55;
+      await send('touchStart', top);
+      await nap(still);
+      for (let i = 1; i <= how[1]; i++) { await send('touchMove', top + how[0] * i / how[1]); await nap(how[2]); }
+      await send('touchEnd');
+      await nap(60);
+      return p.evaluate((a) => Math.round(__sk.game.cats[0].slid - a), from);
+    };
+    const fresh = async () => { await p.evaluate(() => { const q = __sk.game; q.pulled = 0; q.cats[0].gone = 0; q.cats[0].slid = 0; q.cats[0].free = false; }); await nap(300); };
+    let res, good;
+    if (part === 'hold') {
+      res = { now: [], held: [], soft: [] };
+      for (let i = 0; i < 3; i++) {
+        res.now.push(await pull(0, 71, 5, 12)); await fresh();
+        res.held.push(await pull(600, 71, 5, 12)); await fresh();
+        res.soft.push(await pull(600, 48, 20, 25)); await fresh();
+      }
+      good = Math.max(...res.now, ...res.held) < 20 && Math.min(...res.soft) > 35;
+    } else {
+      const coat = () => p.evaluate(() => { const v = document.getElementById('stage'), q = __sk.view.g, at = __sk.view.place(__sk.game.cats[0], 0), d = v.getContext('2d').getImageData((q.ox + at.x * q.s) * q.dpr - 60, (q.oy + (at.y - 30) * q.s) * q.dpr - 40, 120, 80).data, n = {}; for (let i = 0; i < d.length; i += 4) { const k = [d[i], d[i + 1], d[i + 2]].map((x) => x >> 4).join(); n[k] = (n[k] || 0) + 1; } return Object.entries(n).sort((a, b) => b[1] - a[1])[0][0]; });
+      const before = await coat();
+      for (let i = 0; i < 6 && (await look()).state === 'play'; i++) { await pull(0, 110, 5, 12); if (!i) await shot('note'); await nap(250); }
+      const mid = await look();
+      await nap(500);
+      res = { before, rest: await coat(), state: mid.state, night: mid.night };
+      await shot('rest');
+      good = mid.state === 'rest' && res.before === res.rest;
+    }
+    console.log(JSON.stringify({ W, H, part, ...res, errs }), good && !errs.length ? 'PLAY_PASS' : 'PLAY_FAIL');
+    await Promise.race([browser.close(), nap(4000)]);
+    process.exit(good && !errs.length ? 0 : 1);
+  }
   const solve = async (stop) => {
     while ((g = await look()).scene === 'play' && !stop(g)) {
       if (await ripe()) { await swipe(); await nap(320); }
@@ -72,7 +107,15 @@ setTimeout(async () => { console.log('PLAY_FAIL time limit', JSON.stringify(mark
   if (part !== 'clear') while ((g = await look()).scene === 'play') { await swipe(90, 8, 30); await nap(film ? 260 : 60); }
   marks.push(['fail', g?.at]);
   const fail = part === 'clear' ? { state: 'over' } : g;
-  if (part !== 'clear') { await nap(film ? 1700 : 800); await shot('over'); }
+  if (part === 'mash') {
+    const from = Date.now();
+    while ((await look()).scene === 'over') { await tap(); await nap(120); }
+    const held = Date.now() - from, good = held > 1150 && held < 1900 && !errs.length;
+    console.log(JSON.stringify({ W, H, part, held, errs }), good ? 'PLAY_PASS' : 'PLAY_FAIL');
+    await Promise.race([browser.close(), nap(4000)]);
+    process.exit(good ? 0 : 1);
+  }
+  if (part !== 'clear') { await nap(film ? 1700 : 1300); await shot('over'); }
   const t0 = Date.now();
   if (part !== 'clear') await tap();
   while ((g = await look()).scene !== 'play') await nap(5);

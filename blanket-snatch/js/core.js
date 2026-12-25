@@ -9,6 +9,8 @@ export const RULE = {
   ],
 };
 
+export const swipe = (length, gap, before = 0, frame = 0) => Math.max(length / Math.min(Math.max(gap, 0.004), Math.max(frame, 1 / 60)), before * 0.5);
+
 const smooth = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
 
 export class Game {
