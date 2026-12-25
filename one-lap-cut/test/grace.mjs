@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { AIR, SLOT } from '../js/core.js';
+import { LAG, REACH, SLOT } from '../js/core.js';
+import { INNER_LATE } from '../js/record/course.js';
 import { createCut, LAND_TIME } from '../js/record/cut.js';
 
 let now = 0;
@@ -55,14 +56,14 @@ assert.equal(state.failK, 9);
 for (const [offset, why] of [[-0.11, 'early'], [0.137, 'late']]) {
   state = start();
   tapAt(state, first + offset);
-  now = state.origin + first + AIR;
+  now = state.origin + first + REACH + INNER_LATE + LAG + 0.001;
   cutter.frame(now);
   assert.equal(state.why, why);
   assert.equal(state.failK, 8);
 }
 
 state = start();
-now = state.origin + first + AIR;
+now = state.origin + first + REACH + INNER_LATE + LAG + 0.001;
 cutter.frame(now);
 assert.equal(state.why, 'still');
 assert.equal(state.failK, 8);
