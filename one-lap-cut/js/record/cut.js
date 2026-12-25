@@ -117,8 +117,13 @@ export function createCut({ stage, audio, music, heard, buzz, onMiss }) {
     tap(at, now) {
       const first = map.thorns[0].k;
       const opensAt = take.state.origin + Math.max(-REACH, (first - 1) * SLOT);
-      if (at < opensAt) return;
-      respond(take.tap(at), now);
+      if (at < opensAt) {
+        view.previewHopAt = at;
+        return;
+      }
+      const r = take.tap(at);
+      if (r || take.state.heldAt !== null) view.previewHopAt = undefined;
+      respond(r, now);
     },
     release(at, now, cancelled) {
       respond(take.release(at, cancelled), now);

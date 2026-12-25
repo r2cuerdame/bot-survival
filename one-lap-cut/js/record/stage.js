@@ -644,15 +644,15 @@ export function createStage(canvas) {
     ctx.lineJoin = 'round';
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3.5 * u;
-    for (const [depth, color] of [[62, '#6b2f42'], [47, '#7f3a47'], [31, '#9a4a3c'], [17, SOIL[0]]]) {
+    for (const [depth, color] of [[27, '#6b2f42'], [20, '#7f3a47'], [12, '#9a4a3c'], [4, SOIL[0]]]) {
       const body = groundPath(1.04, 0.016, depth);
-      if (depth === 62) ctx.stroke(body);
+      if (depth === 27) ctx.stroke(body);
       ctx.fillStyle = color;
       ctx.fill(body);
     }
     const pebbles = new Path2D();
     for (let i = 0; i < 40; i++) {
-      const [x, y, f, c] = at((i + 0.5) / 40, 1.04, -(24 + (i * 17) % 32) * u);
+      const [x, y, f, c] = at((i + 0.5) / 40, 1.04, -(10 + (i * 17) % 13) * u);
       if (c < 0.15) continue;
       const w = (1.6 + i % 3) * u * f;
       pebbles.moveTo(x + w, y);
@@ -1427,6 +1427,10 @@ export function createStage(canvas) {
         const q = (t - last) / (AIR * 1.1);
         h = q >= 0 && q <= 1 ? 4 * q * (1 - q) * 1.25 : 0;
         spin = q >= 0 && q <= 1 ? q * TAU : 0;
+      } else if (s.previewHopAt !== undefined) {
+        last = s.previewHopAt;
+        const q = clamp((t - last) / AIR);
+        h = 0.65 * 4 * q * (1 - q);
       }
       const q = clamp((t - last) / (G.jumpAir ?? AIR));
       const vel = h > 0 ? (1 - 2 * q) * 1.6 : 0;
