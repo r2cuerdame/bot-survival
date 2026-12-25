@@ -72,12 +72,13 @@ setTimeout(async () => { console.log('PLAY_FAIL time limit'); await browser?.clo
   await p.waitForFunction(() => __cas.scene === 'end', null, { timeout: 60000 });
   await p.waitForTimeout(900);
   await shot('end');
+  geo.buttonY = await p.evaluate(() => __cas.view.geo.buttonY);
   const r = await p.evaluate(() => { const f = [...__fr].slice(3).sort((a, b) => a - b), d = __cas.judge.log.map((e) => e.d).filter((x) => x !== null).map((x) => Math.round(x * 1000)).sort((a, b) => a - b); return { result: __cas.result, stray: __cas.judge.stray, trusted: __real.filter(Boolean).length, off: [d[0], d[d.length >> 1], d.at(-1)], p50: +f[f.length >> 1].toFixed(1), p99: +f[(f.length * 0.99) | 0].toFixed(1), max: +f.at(-1).toFixed(1), latency: __cas.deck.latency() }; });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: geo.cx, y: geo.buttonY, id: 1 }] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await p.waitForTimeout(700);
   const again = await p.evaluate(() => [__cas.scene, __cas.judge.log.length]);
-  const q = r.result, ok = !errs.length && before === 'none' && again[0] === 'play' && again[1] === 0 && { exact: q.good + q.okay === q.total && (touch || q.good === q.total), late: q.okay === q.total, early: q.okay === q.total, idle: q.miss === q.total, wild: q.open === 0 && q.stray > 40 && q.title === '손이 너무 바쁘다' }[mode];
+  const q = r.result, ok = !errs.length && before === 'none' && again[0] === 'play' && again[1] === 0 && q.fans === { exact: 10, late: 10, early: 10, idle: 0, wild: 0 }[mode] && { exact: q.good + q.okay === q.total && (touch || q.good === q.total), late: q.okay === q.total, early: q.okay === q.total, idle: q.miss === q.total, wild: q.open === 0 && q.stray > 40 && q.title === '손이 너무 바쁘다' }[mode];
   console.log(JSON.stringify({ W, H, mode, touch, ...r, again, errs: errs.slice(0, 5) }));
   console.log(ok ? 'PLAY_PASS' : 'PLAY_FAIL');
   await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 4000))]);

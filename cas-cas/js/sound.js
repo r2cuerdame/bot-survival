@@ -1,4 +1,4 @@
-import { BEAT, COUNT_IN, END_BEAT, LENGTH, PHRASES, TURN, score } from './core.js';
+import { BEAT, COUNT_IN, END_BEAT, LENGTH, PHRASES, TURN, along, score } from './core.js';
 
 export const TAIL = 2.6;
 export const STEP = BEAT / 4;
@@ -60,6 +60,14 @@ export function voices(sr) {
   v.endR = end(v.R, 43);
   v.block = norm(tones(sr, 0.12, [[784, 1, 0.03], [1170, 0.3, 0.015]], 0.15, 9), 0.5);
   v.blockHi = norm(tones(sr, 0.16, [[1046, 1, 0.04], [1568, 0.3, 0.02]], 0.15, 9), 0.55);
+  v.join = new Float32Array(Math.round(sr * 0.24));
+  let ph = 0;
+  for (let i = 0; i < v.join.length; i++) {
+    const t = i / sr, f = t < 0.09 ? 560 + 2600 * t : 980 + 900 * (t - 0.09);
+    ph += (2 * Math.PI * f) / sr;
+    v.join[i] = (Math.sin(ph) + 0.35 * Math.sin(2 * ph)) * Math.min(1, t / 0.008) * Math.exp(-t / 0.075);
+  }
+  norm(v.join, 0.42);
   return v;
 }
 
@@ -80,7 +88,8 @@ function mallet(sr, f) {
   return tones(sr, 0.62, [[f, 0.8, 0.17], [f * 2, 0.4, 0.09], [f * 3.02, 0.16, 0.035]], 0, 1);
 }
 
-const ROOT = [0, 0, 3, 5, 0, 3, 5, 0];
+const ROOT = [0, 0, 3, 5, 0, 3, 5, 3, 5, 0];
+const CHEER = [[0, 12], [0.5, 15], [1, 19], [2, 17], [2.5, 15], [3, 12]];
 const CALL = [[0, 0], [1.5, 7], [2, 10], [3, 12]];
 const REPLY = [[0, 12], [0.5, 7], [1.5, 10], [2, 7], [3, 5], [3.5, 7]];
 const hz = (n) => 146.83 * Math.pow(2, n / 12);
@@ -92,14 +101,15 @@ export function render(sr, v = voices(sr)) {
     add(L, b, at, g * Math.min(1, 1 - pan));
     add(R, b, at, g * Math.min(1, 1 + pan));
   };
-  const kick = drum(sr, 150, 62, 0.42, 7, 0.9), tone = drum(sr, 330, 235, 0.2, 8, 1.2), notes = new Map();
+  const kick = drum(sr, 150, 62, 0.42, 7, 0.9), tone = drum(sr, 330, 235, 0.2, 8, 1.2), notes = new Map(), pipe = (s) => tones(sr, 0.5, [[hz(s), 0.8, 0.16], [hz(s) * 2, 0.12, 0.05]]);
   const bass = (s) => { if (!notes.has(s)) notes.set(s, mallet(sr, hz(s))); return notes.get(s); };
   for (let b = 0; b < COUNT_IN; b++) put(b === COUNT_IN - 1 ? v.blockHi : v.block, b, 0.55);
   PHRASES.forEach((p, k) => {
-    const start = COUNT_IN + k * TURN * 2, thin = p.name === 'split', full = k >= 4 && !thin;
+    const start = COUNT_IN + k * TURN * 2, thin = p.name === 'split' || p.name === 'mirror', full = k >= 4 && !thin;
     for (const half of [0, 1]) {
       const at = start + half * TURN, bar = half ? REPLY : CALL;
       for (const [b, s] of bar) put(bass(ROOT[k] + s - (s > 9 ? 12 : 0)), at + b, thin ? 0.2 : 0.26, -0.12);
+      if (k >= PHRASES.length - 2) for (const [b, s] of CHEER) put(pipe(s + (p.name === 'together' ? 0 : 5)), at + b, 0.17, 0.2);
       for (const b of thin ? [0] : full ? [0, 1, 2, 3] : [0, 2]) put(kick, at + b, b % 2 ? 0.3 : 0.42);
       if (!thin) for (const b of half ? [1, 2.5, 3] : [1, 3]) put(tone, at + b, 0.16, 0.25);
     }
@@ -108,6 +118,7 @@ export function render(sr, v = voices(sr)) {
   put(kick, END_BEAT, 0.5);
   put(v.endL, END_BEAT, 0.4, -0.3);
   put(v.endR, END_BEAT, 0.4, 0.3);
+  for (const m of along()) if (!m.len) put(v[m.hand], m.beat, 0.06, m.hand === 'L' ? -0.5 : 0.5);
   for (const m of score('teacher')) {
     const pan = m.hand === 'L' ? -0.3 : 0.3;
     if (!m.len) put(v[m.hand], m.beat, 0.62, pan);
@@ -160,7 +171,7 @@ export function createDeck() {
       v = voices(ctx.sampleRate);
       const r = render(ctx.sampleRate, v);
       song = toBuffer(r.L, r.R);
-      for (const k of ['L', 'R', 'endL', 'endR', 'loop']) buf[k] = toBuffer(v[k]);
+      for (const k of ['L', 'R', 'endL', 'endR', 'loop', 'join']) buf[k] = toBuffer(v[k]);
     },
     start() {
       this.stop();
@@ -179,6 +190,12 @@ export function createDeck() {
     tap(hand) { fire(buf[hand], hand, 0.78); },
     grip(hand) { hush(hand); held[hand] = fire(buf.loop, hand, 1, true); },
     finish(hand) { if (hush(hand)) fire(buf['end' + hand], hand, 0.8); },
+    cheer(beat) {
+      const s = ctx.createBufferSource(), a = ctx.createGain();
+      s.buffer = buf.join; a.gain.value = 0.6;
+      s.connect(a); a.connect(bus);
+      s.start(Math.max(ctx.currentTime, t0 + beat * BEAT));
+    },
     hush,
     pause() { return ctx.suspend(); },
   };
