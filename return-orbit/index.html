@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>귀환 궤도 · RETURN ORBIT</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="orbit.css">
+<main>
+  <section id="flight">
+    <header><b id="chapter"></b><div id="heat"></div></header>
+    <div id="line"><img id="face" alt=""><div><b id="who"></b><div id="say"></div></div></div>
+    <div id="view"><canvas aria-label="귀환선과 목표 지점"></canvas></div>
+    <div id="panel">
+      <div id="meters"></div>
+      <div id="guide" role="status"></div>
+      <div id="controls">
+        <button id="pad"></button>
+        <button id="go"></button>
+        <button id="push">추진 <small>W ↑</small></button>
+        <button id="brake">제동 <small>S ↓</small></button>
+      </div>
+    </div>
+  </section>
+  <section id="title">
+    <div class="brand">ORBITAL RESCUE　 /　 08</div>
+    <h1>귀환 <em>궤도</em></h1>
+    <strong>R E T U R N　 O R B I T</strong>
+    <div id="route">
+      <h2>둘이서 돌아가기로 했잖아.</h2>
+      <p>카이와 마루의 귀환 작전　·　핵심 구간 체험</p>
+      <ol>
+        <li>출항</li><li class="live">고장 위성 수거</li>
+        <li>잔해 회피</li><li>중력 점프</li>
+        <li class="live">회전 모듈 도킹</li><li>귀환</li>
+        <li class="live">수동 재진입</li><li class="live">바다 착수</li>
+      </ol>
+      <p><span>● 직접 조작</span>　　 ○ 이야기로 연결</p>
+      <button id="start">수거 작전 시작　 › <small>SPACE</small></button>
+    </div>
+  </section>
+</main>
+<script type="module" src="game.js"></script>
+</html>
