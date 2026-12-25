@@ -87,8 +87,16 @@ setTimeout(async () => { console.log('PLAY_FAIL time limit', JSON.stringify(mark
   marks.push(['fail', g?.at]);
   const fail = part === 'clear' ? { state: 'over' } : g;
   if (process.env.LOG) console.log('fail', JSON.stringify(g));
-  const t0 = Date.now() + (part === 'clear' ? 0 : film ? 1300 : 1000);
-  if (part !== 'clear') { await nap(film ? 1300 : 1000); await shot('over'); await tap([W / 2]); }
+  const t0 = Date.now() + (part === 'clear' ? 0 : film ? 1400 : 1300);
+  if (part === 'mash') {
+    const from = Date.now();
+    while ((await look()).scene === 'over') { await tap([W / 2]); await nap(210); }
+    const held = Date.now() - from;
+    console.log(JSON.stringify({ W, H, part, held, errs }), held > 1100 && held < 1800 && !errs.length ? 'PLAY_PASS' : 'PLAY_FAIL');
+    await Promise.race([browser.close(), nap(4000)]);
+    process.exit(held > 1100 && held < 1800 && !errs.length ? 0 : 1);
+  }
+  if (part !== 'clear') { await nap(film ? 1400 : 1300); await shot('over'); await tap([W / 2]); }
   while ((g = await look()).scene !== 'play') await nap(5);
   const restart = Date.now() - t0, reset = part === 'clear' || (g.launched === 0 && g.hearts === 3 && g.time < 0.5);
   marks.push(['again', g.at]);
@@ -100,7 +108,7 @@ setTimeout(async () => { console.log('PLAY_FAIL time limit', JSON.stringify(mark
     if (process.env.LOG) console.log('try', JSON.stringify(g));
     tries.push([g.state, g.launched, g.hearts, g.time]);
     marks.push([g.state, g.at]);
-    await nap(film ? 1500 : 1000);
+    await nap(film ? 1500 : 1300);
     if (g.state === 'clear') break;
     await tap([W / 2]);
     await nap(80);

@@ -66,11 +66,12 @@ let left = 0;
 for (let seed = 0; seed < 100; seed++) {
   const n = new Game(seed);
   while (n.state === 'play' && n.time < 120) {
-    const before = n.birds.filter((b) => b.kind === 'tit');
+    const before = n.birds.filter((b) => b.kind === 'tit'), hearts = n.hearts;
     n.step(DT);
-    const gone = before.filter((b) => !n.birds.includes(b)).length, told = n.events.splice(0).filter((e) => e.name === 'leave' || e.name === 'oops').length;
-    assert.equal(gone, told, '자는 새는 알림 없이 사라지지 않는다');
-    left += gone;
+    const gone = before.filter((b) => !n.birds.includes(b)).length, events = n.events.splice(0), count = (name) => events.filter((e) => e.name === name).length;
+    assert.equal(gone, count('leave') + count('oops'), '자는 새가 빠질 때마다 알림이 정확히 한 번');
+    assert.equal(hearts - n.hearts, count('oops') + count('steal'), '비켜 주는 새는 하트를 줄이지 않는다');
+    left += count('leave');
     const c = n.crows.find((b) => b.sat && b.age > 0.9);
     if (c && !n.meets.length) { n.pluck(c.x - 34); n.pluck(c.x + 34); n.events.length = 0; }
   }

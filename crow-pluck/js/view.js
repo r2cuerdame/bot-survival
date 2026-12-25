@@ -2,6 +2,7 @@ import { COLORS, crow, heart, lamp, tit } from './birds.js';
 import { RULE } from './core.js';
 
 const INK = '#2a1c3f', CREAM = '#fff6df', RED = '#ff5a4a', GOLD = '#ffd84d';
+export const AGAIN = 1.2;
 const GAP = 24, WIDE = 15, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
 export class View {
@@ -274,6 +275,6 @@ export class View {
     this.text(win ? (game.lost ? '줄을 지켰다!' : '하나도 안 잃었다!') : '줄이 털렸다', cx, H * 0.2, 50 + 16 * (1 - k), win ? GOLD : '#ff9a80', 'center', 9);
     this.text(`날린 까마귀 ${game.launched} / ${RULE.total}`, cx, H * 0.2 + 58 * s, 30, '#ffffff');
     this.text(app.record ? '새 기록!' : `최고 ${app.best}`, cx, H * 0.2 + 96 * s, 23, app.record ? GOLD : CREAM);
-    if (app.age > 0.9) this.text('눌러서 다시', cx, H * 0.8, 34, CREAM, 'center', 8);
+    if (app.age > AGAIN) this.text('눌러서 다시', cx, H * 0.8, 34, CREAM, 'center', 8);
   }
 }

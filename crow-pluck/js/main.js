@@ -1,7 +1,7 @@
 import { Game, RULE } from './core.js';
 import { COLORS } from './birds.js';
 import { Sound } from './sound.js';
-import { View } from './view.js';
+import { AGAIN, View } from './view.js';
 
 const STEP = 1 / 120, KEY = 'crow-pluck-best', FEATHER = ['#17131f', '#322949', '#5b4a78'];
 const fixed = new URLSearchParams(location.search).get('seed');
@@ -39,7 +39,7 @@ function finish() {
 addEventListener('pointerdown', (e) => {
   e.preventDefault();
   sound.unlock();
-  if (app.scene === 'title' || (app.scene === 'over' && app.age > 0.9)) return start();
+  if (app.scene === 'title' || (app.scene === 'over' && app.age > AGAIN)) return start();
   if (app.scene === 'play') { app.game.pluck(view.toWire(e.clientX)); drain(); }
 }, { passive: false });
 for (const type of ['pointerup', 'touchend']) addEventListener(type, () => sound.unlock());

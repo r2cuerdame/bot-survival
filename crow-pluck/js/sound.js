@@ -40,7 +40,7 @@ export class Sound {
     if (name === 'peck') { this.tone(900, 500, 0.07, 0.16, 'square'); this.tone(900, 500, 0.07, 0.14, 'square', 0.09); }
     if (name === 'land') this.tone(520, 380, 0.16, 0.08, 'sawtooth');
     if (name === 'tit') this.tone(1500, 2100, 0.1, 0.07, 'sine');
-    if (name === 'leave') this.tone(1700, 2300, 0.12, 0.05, 'sine');
+    if (name === 'leave') for (let i = 0; i < 3; i++) this.tone(1500, 1050, 0.05, 0.05 - i * 0.01, 'triangle', i * 0.07);
     if (name === 'oops') { this.tone(1900, 900, 0.35, 0.18, 'sine'); this.tone(300, 170, 0.3, 0.14, 'triangle', 0.1); }
     if (name === 'steal') { this.tone(480, 300, 0.18, 0.16, 'sawtooth'); this.tone(420, 220, 0.3, 0.16, 'sawtooth', 0.18); }
     if (name === 'over') [440, 370, 294].forEach((f, i) => this.tone(f, f * 0.97, 0.34, 0.18, 'triangle', 0.25 + i * 0.2));
