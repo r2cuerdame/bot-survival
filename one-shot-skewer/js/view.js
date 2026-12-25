@@ -70,7 +70,7 @@ export class View {
   }
 
   note(text, x, y, color, size) {
-    const { s, W } = this.g, wide = size * s * text.length * 0.3;
+    const { s, W } = this.g, wide = size * s * text.length * 0.46;
     this.notes = this.notes.filter((n) => Math.abs(n.y - y) > 40 * s);
     this.notes.push({ text, x: clamp(x, wide + 8, Math.max(wide + 8, W - wide - 8)), y, color, size, age: 0 });
   }
