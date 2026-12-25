@@ -11,6 +11,8 @@ export const AIR = 0.23;
 export const EDGE = 0.03;
 export const REACH = AIR / 2 - EDGE;
 export const PERFECT = 0.04;
+export const LAG = 0.1;
+export const WAIT = LAG - EDGE;
 const PLANT_GRACE = 0.015;
 
 export const worth = (n) => (Math.min(n, CAP) * (Math.min(n, CAP) + 1)) / 2;
@@ -31,7 +33,7 @@ export function createGame() {
   const slotOf = (k) => (((g.s0 + k) % slots()) + slots()) % slots();
 
   function round(t0, s0) {
-    Object.assign(g, { phase: 'run', t0, s0, spikes: new Map(), pile: new Array(slots()).fill(0), cleared: 0, plan: null, deadAt: null, checked: -1, doneK: -1 });
+    Object.assign(g, { phase: 'run', t0, s0, spikes: new Map(), pile: new Array(slots()).fill(0), cleared: 0, plan: null, deadAt: null, waiting: null, delay: 0, checked: -1, doneK: -1 });
     emit('round', { t: t0 });
   }
 
@@ -84,19 +86,28 @@ export function createGame() {
     emit('drop', { ...p, t: p.at, heaps });
   }
 
-  function settle(t) {
+  function settle(t, wait = 0) {
+    g.waiting = null;
     while (g.phase === 'run') {
       const k = g.checked + 1;
       const ts = at(k) + AIR / 2;
       if (g.plan && t >= g.plan.at && ts > g.plan.at) drop();
       if (g.phase !== 'run' || t < ts) break;
-      g.checked = k;
       const slot = slotOf(k);
       const s = g.spikes.get(slot);
-      if (!s || s.born >= k) continue;
-      const full = crowd(Math.floor(slot / BAR)) >= BAR;
-      if (full || !covered(ts)) fall(slot, ts, full);
-      else {
+      const own = !s || s.born >= k;
+      const full = !own && crowd(Math.floor(slot / BAR)) >= BAR;
+      const safe = own || covered(ts);
+      if (!full && !safe && t < ts + wait) {
+        g.waiting = ts;
+        break;
+      }
+      g.checked = k;
+      if (own) continue;
+      if (full || !safe) {
+        g.delay = wait ? t - ts : 0;
+        fall(slot, ts, full);
+      } else {
         g.spikes.delete(slot);
         g.pile[slot]++;
         g.cleared++;
@@ -113,8 +124,8 @@ export function createGame() {
     }
   }
 
-  function advance(t) {
-    if (g.phase !== 'idle') settle(t);
+  function advance(t, wait = 0) {
+    if (g.phase !== 'idle') settle(t, wait);
     if (g.taps) while (g.taps.length > 24) g.taps.shift();
     const out = events;
     events = [];

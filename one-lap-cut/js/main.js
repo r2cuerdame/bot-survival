@@ -1,5 +1,5 @@
 import { createAudio, createHaptics, createCalibration, tap as tick, hit, miss, clear, warm } from '../../shared-audio/js/index.js';
-import { createGame, SLOT, AIR } from './core.js';
+import { createGame, SLOT, AIR, LAG, WAIT } from './core.js';
 import { bake, createMusic } from './music.js';
 import { createStage, PAPER, CORAL, SUN, INK, SOIL, OFF } from './draw.js';
 import { createDraft, RULES } from './record/course.js';
@@ -259,7 +259,7 @@ function press(x, y, stamp) {
       return;
     }
     if (cutter.phase !== 'run') return;
-    cutter.tap(heard() - (stamp ? Math.min(0.1, Math.max(0, (performance.now() - stamp) / 1000)) : 0), sec());
+    cutter.tap(heard() - (stamp ? Math.min(LAG, Math.max(0, (performance.now() - stamp) / 1000)) : 0), sec());
     return;
   }
   const L = layout();
@@ -294,7 +294,7 @@ function press(x, y, stamp) {
     return;
   }
   if (game.state.phase === 'dead') return;
-  const lag = stamp ? Math.min(0.1, Math.max(0, (performance.now() - stamp) / 1000)) : 0;
+  const lag = stamp ? Math.min(LAG, Math.max(0, (performance.now() - stamp) / 1000)) : 0;
   const at = heard() - lag;
   jumped(game.tap(at), true);
 }
@@ -478,11 +478,12 @@ function frame() {
     t = heard();
     music.tick();
     if (mode === 'play') {
-      for (const e of game.advance(t)) onEvent(e, true);
+      for (const e of game.advance(t, WAIT)) onEvent(e, true);
       if (restartAt && now >= restartAt) {
         begin(4, false);
         t = heard();
       }
+      t = game.state.waiting ?? t - game.state.delay;
     }
   }
   view.t = t;

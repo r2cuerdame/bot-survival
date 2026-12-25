@@ -164,7 +164,7 @@ export function createDraft() {
 }
 
 export function createTake(map) {
-  const s = { phase: 'idle', origin: 0, met: new Map(), taps: [], next: 0, why: '', failK: null, deadAt: null };
+  const s = { phase: 'idle', origin: 0, met: new Map(), taps: [], next: 0, why: '', failK: null, deadAt: null, waiting: null, delay: 0 };
   let events = [];
   const kNow = (ms) => ms / STEP;
 
@@ -173,7 +173,8 @@ export function createTake(map) {
     events.push({ type: 'dead', k, why, t: s.deadAt });
   }
 
-  function settle(ms) {
+  function settle(ms, wait = 0) {
+    s.waiting = null;
     while (s.phase === 'run') {
       const thorn = map.thorns[s.next];
       if (!thorn) {
@@ -185,6 +186,11 @@ export function createTake(map) {
       const due = thorn.k * STEP + FLY / 2;
       if (ms < due) break;
       if (!s.met.has(thorn.k)) {
+        if (ms < due + wait * 1000) {
+          s.waiting = s.origin + due / 1000;
+          break;
+        }
+        s.delay = wait ? (ms - due) / 1000 : 0;
         const miss = s.taps.map((q) => q - thorn.k * STEP).filter((q) => Math.abs(q) < STEP * 0.9).sort((a, b) => Math.abs(a) - Math.abs(b))[0];
         fall(thorn.k, due, miss === undefined ? 'still' : miss < 0 ? 'early' : 'late');
         break;
@@ -197,11 +203,11 @@ export function createTake(map) {
   return {
     state: s,
     start(t0) {
-      Object.assign(s, { phase: 'run', origin: t0, met: new Map(), taps: [], next: 0, why: '', failK: null, deadAt: null });
+      Object.assign(s, { phase: 'run', origin: t0, met: new Map(), taps: [], next: 0, why: '', failK: null, deadAt: null, waiting: null, delay: 0 });
       events = [];
     },
-    advance(t) {
-      if (s.phase === 'run') settle((t - s.origin) * 1000);
+    advance(t, wait = 0) {
+      if (s.phase === 'run') settle((t - s.origin) * 1000, wait);
       const out = events;
       events = [];
       return out;

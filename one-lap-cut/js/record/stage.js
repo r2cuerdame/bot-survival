@@ -1,7 +1,7 @@
 import { AIR, SLOT, BAR, GOAL, STEPS, worth } from '../core.js';
 import { paintDisc, dots, radius, NOTE } from './disc.js';
 import { near, far, mix, growth, smooth, wrap, brake } from './view.js';
-import { lowLens, trackLens } from './lens.js';
+import { lowLens, stillLens, trackLens } from './lens.js';
 
 export const INK = '#3b1d3f';
 export const PAPER = '#fff4dc';
@@ -204,7 +204,7 @@ export function createStage(canvas) {
       lanes = [...track.terrain.keys()].sort((a, b) => a - b);
     }
     const k = state.phase === 'dead' ? game.phaseAt(state.deadAt) + brake(s.t - state.deadAt) : game.phaseAt(s.t);
-    const low = trackLens(v.W, v.H, BAR, track, k, lanes[0] / lanes.at(-1), s.landing);
+    const low = v.fixed ? stillLens(v.W, v.H, BAR, track, k) : trackLens(v.W, v.H, BAR, track, k, lanes[0] / lanes.at(-1), s.landing);
     Object.assign(v, { track, low, u: low.u, R: low.wide, cx: low.cx, cy: low.cy, pos: k, rot: 0, slip: 0, wide: 1, N: game.slots() });
     owner = game;
   }
@@ -1619,8 +1619,9 @@ export function createStage(canvas) {
       bloom = [];
       sinks = [];
     },
-    look(scene, low) {
+    look(scene, low, fixed = false) {
       v.scene = scene;
+      v.fixed = fixed;
       v.lowEnabled = low;
     },
     sink(slot, now) {
