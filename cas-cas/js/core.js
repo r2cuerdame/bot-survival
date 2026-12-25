@@ -4,6 +4,8 @@ export const COUNT_IN = 4;
 export const TURN = 4;
 export const GOOD = 0.06;
 export const OKAY = 0.13;
+export const WIN = 0.75;
+export const JOIN = 3.5;
 
 const tap = (at, hand) => ({ at, hand, len: 0 });
 const hold = (at, hand, len) => ({ at, hand, len });
@@ -16,7 +18,9 @@ export const PHRASES = [
   { name: 'clackshake', notes: [tap(0, 'R'), tap(1, 'R'), hold(2, 'L', 1)] },
   { name: 'both', notes: [tap(0, 'L'), tap(0, 'R'), tap(1, 'L'), tap(1, 'R'), tap(2, 'R'), tap(2.5, 'L'), tap(3, 'L'), tap(3, 'R')] },
   { name: 'split', notes: [hold(0, 'L', 3), tap(1, 'R'), tap(2, 'R')] },
+  { name: 'mirror', notes: [hold(0, 'R', 3), tap(1, 'L'), tap(2, 'L')] },
   { name: 'finale', notes: [hold(0, 'L', 3), tap(1, 'R'), tap(1.5, 'R'), hold(2, 'R', 1)] },
+  { name: 'together', notes: [tap(0, 'L'), tap(0, 'R'), hold(1, 'L', 1), tap(1.5, 'R'), tap(2, 'R'), tap(3, 'L'), tap(3, 'R')] },
 ];
 
 export const END_BEAT = COUNT_IN + PHRASES.length * TURN * 2;
@@ -36,6 +40,13 @@ export function score(who) {
     return { phrase, hand: n.hand, beat, len: n.len, t: beat * BEAT, end: (beat + n.len) * BEAT };
   })).sort((a, b) => a.t - b.t || a.hand.localeCompare(b.hand));
 }
+
+export function along() {
+  const k = PHRASES.length - 1;
+  return score('player').filter((n) => n.phrase === k);
+}
+
+export const joinBeat = (k) => COUNT_IN + k * TURN * 2 + TURN + JOIN;
 
 const grade = (d) => (Math.abs(d) <= GOOD ? 'good' : 'okay');
 
@@ -97,6 +108,10 @@ export function createJudge(notes = score('player')) {
     return { total: rs.length, good: rs.filter((r) => r === 'good').length, okay: rs.filter((r) => r === 'okay').length, miss: rs.filter((r) => r === 'miss').length, open: rs.filter((r) => r === null).length };
   };
   judge.rate = (k) => { const p = judge.phrase(k); return (p.good + p.okay) / (p.total + judge.strays[k]); };
+  judge.pass = (k) => {
+    const holds = list.filter((n) => n.phrase === k && n.len);
+    return judge.rate(k) >= WIN && (!holds.length || holds.some((n) => n.press !== 'miss' && n.release !== 'miss'));
+  };
   judge.total = () => PHRASES.map((_, k) => judge.phrase(k)).reduce((a, b) => Object.fromEntries(Object.keys(a).map((k) => [k, a[k] + b[k]])));
   return judge;
 }

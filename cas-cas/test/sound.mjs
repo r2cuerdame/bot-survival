@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { BEAT, LENGTH, score } from '../js/core.js';
-import { voices, render, TAIL } from '../js/sound.js';
+import { voices, render, soft, HEAD, TAIL } from '../js/sound.js';
 
 const errors = [], expect = (c, m) => { if (!c) errors.push(m); };
 const sr = 44100, t = performance.now(), v = voices(sr), s = render(sr, v), ms = performance.now() - t;
@@ -31,7 +31,16 @@ for (const p of score('teacher')) {
   rt.push(band(mono, a, 1024, 1000, 4000) - band(mono, a - 1400, 1024, 1000, 4000));
 }
 expect(Math.min(...rt) > 6, `teacher onset only ${Math.min(...rt).toFixed(1)} dB`);
-console.log(JSON.stringify({ ms: Math.round(ms), sec: +(s.L.length / sr).toFixed(2), rawPeak: +s.peak.toFixed(2), playerOverBed: +least.toFixed(1), teacherOnset: +Math.min(...rt).toFixed(1) }));
+const mix = Float32Array.from(s.L);
+for (const p of score('player')) {
+  const b = p.len ? v['end' + p.hand] : v[p.hand], a = Math.round((p.len ? p.end : p.t) * sr);
+  for (let i = 0; i < b.length && a + i < mix.length; i++) mix[a + i] += b[i] * 0.8;
+}
+let sum = 0;
+for (const x of mix) sum = Math.max(sum, Math.abs(x));
+expect(sum < HEAD, `mix peak ${sum.toFixed(2)} is over the guard range`);
+expect(soft(sum) < 0.95, 'guard lets the mix clip');
+console.log(JSON.stringify({ mixPeak: +sum.toFixed(2), guarded: +soft(sum).toFixed(2), ms: Math.round(ms), sec: +(s.L.length / sr).toFixed(2), rawPeak: +s.peak.toFixed(2), playerOverBed: +least.toFixed(1), teacherOnset: +Math.min(...rt).toFixed(1) }));
 if (process.argv[2]) {
   const N = s.L.length, b = Buffer.alloc(44 + N * 4);
   b.write('RIFF', 0); b.writeUInt32LE(36 + N * 4, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(2, 22); b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 4, 28); b.writeUInt16LE(4, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(N * 4, 40);

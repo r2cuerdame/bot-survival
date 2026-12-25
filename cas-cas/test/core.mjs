@@ -1,4 +1,4 @@
-import { BEAT, LENGTH, OKAY, GOOD, PHRASES, TURN, score, turnAt, createJudge } from '../js/core.js';
+import { BEAT, LENGTH, OKAY, GOOD, PHRASES, TURN, WIN, along, joinBeat, score, turnAt, createJudge } from '../js/core.js';
 
 const errors = [];
 const expect = (c, m) => { if (!c) errors.push(m); };
@@ -60,6 +60,18 @@ mash.tick(LENGTH + 1);
 const mashed = PHRASES.reduce((a, _, k) => a + mash.rate(k), 0) / PHRASES.length;
 expect(mashed < 0.4, `mashing scores ${mashed.toFixed(2)}`);
 expect(PHRASES.every((_, k) => play(0).rate(k) === 1), 'exact play is not full rate');
+for (let k = 0; k < PHRASES.length; k++) {
+  const last = Math.max(...P.filter((n) => n.phrase === k).map((n) => n.end)) + OKAY, at = joinBeat(k) * BEAT;
+  expect(last < at - 0.1, `phrase ${k} is not settled before the crowd cue`);
+  expect(turnAt(joinBeat(k)).phrase === k, `crowd cue ${k} outside its phrase`);
+}
+expect(PHRASES.every((_, k) => mash.rate(k) < WIN && createJudge().rate(k) < WIN), 'mashing or idling draws a crowd');
+const tapped = createJudge(), taps = P.flatMap((n) => [[n.t, 'press', n.hand], [n.t + 0.09, 'release', n.hand]]).sort((a, b) => a[0] - b[0]);
+for (const [t, k, h] of taps) tapped[k](h, t);
+tapped.tick(LENGTH + 1);
+PHRASES.forEach((p, k) => expect(tapped.pass(k) === !p.notes.some((n) => n.len), `tapping every hold: phrase ${k} pass ${tapped.pass(k)}`));
+expect(PHRASES.every((_, k) => play(0).pass(k)), 'exact play does not pass every phrase');
+expect(along().every((n) => P.some((p) => p.t === n.t && p.hand === n.hand)), 'ensemble notes differ from the player');
 const demo = createJudge();
 demo.press('R', T[0].t);
 expect(demo.log.length === 0 && demo.stray === 0, 'press during the demo was judged');

@@ -1,4 +1,4 @@
-import { COUNT_IN, PHRASES, TURN, OKAY, BEAT } from './core.js';
+import { COUNT_IN, PHRASES, TURN, OKAY, BEAT, WIN } from './core.js';
 import { swing } from './motion.js';
 
 const FONT = 'Jua, sans-serif';
@@ -15,8 +15,9 @@ const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
 export function createView(canvas) {
   const g = canvas.getContext('2d');
-  let W = 0, H = 0, D = 1, u = 1, bg = null, G = null, sprites = {};
-  const sparks = [], words = [];
+  let W = 0, H = 0, D = 1, u = 1, bg = null, lit = null, G = null, sprites = {}, glow = 0, btnY = 0;
+  const sparks = [], words = [], petals = [];
+  const FANS = [['#ffe9a8', '#f2b632', '#a0621a'], ['#ffd0dc', '#ef6f8f', '#8f2a4c'], ['#d8d4ff', '#8d80e8', '#40338f'], ['#d6f7c4', '#7cc75a', '#2f6a34'], ['#cfeaff', '#55a9df', '#1f4f86']];
 
   function sheet(w, h, draw) {
     const c = document.createElement('canvas');
@@ -59,7 +60,7 @@ export function createView(canvas) {
     });
   }
 
-  function market() {
+  function market(open) {
     return sheet(W, H, (x) => {
       const sky = x.createLinearGradient(0, 0, 0, H);
       sky.addColorStop(0, '#150d2b'); sky.addColorStop(0.42, '#3a1a45'); sky.addColorStop(0.6, '#54233f'); sky.addColorStop(1, '#170b1d');
@@ -75,10 +76,14 @@ export function createView(canvas) {
       for (let i = -1; i < W / step + 1; i++) {
         const px = i * step - (step * 0.3), top = base - (70 + r() * 46) * u, w = step * 0.94;
         x.fillStyle = '#1d0f25'; x.fillRect(px + 5 * u, top + 16 * u, w - 10 * u, base - top + 20 * u);
-        x.fillStyle = 'rgba(255,180,90,.2)'; x.fillRect(px + 12 * u, top + 28 * u, w - 24 * u, 26 * u);
+        if (open) {
+          const f = x.createLinearGradient(0, top + 22 * u, 0, base);
+          f.addColorStop(0, '#ffd98a'); f.addColorStop(1, '#e8743c');
+          x.fillStyle = f; x.fillRect(px + 9 * u, top + 24 * u, w - 18 * u, base - top - 24 * u);
+        } else { x.fillStyle = 'rgba(255,180,90,.2)'; x.fillRect(px + 12 * u, top + 28 * u, w - 24 * u, 26 * u); }
         const n = 6;
         for (let k = 0; k < n; k++) {
-          x.fillStyle = k % 2 ? '#3f1a30' : '#6a2b38';
+          x.fillStyle = open ? (k % 2 ? '#fff0d0' : ['#e2503f', '#1fa08c', '#e08a2e'][(i + 3) % 3]) : k % 2 ? '#3f1a30' : '#6a2b38';
           const a = px + (w / n) * k;
           x.beginPath(); x.moveTo(a + w * 0.03, top); x.lineTo(a + w / n, top); x.lineTo(a + w / n, top + 20 * u);
           x.arc(a + w / n / 2, top + 20 * u, w / n / 2, 0, Math.PI); x.closePath(); x.fill();
@@ -111,8 +116,10 @@ export function createView(canvas) {
       teachY: H * 0.215, playY: H * 0.665, padY: H - 66 * u, padR: 46 * u,
       lineY: H * 0.445, lineX: W / 2 - Math.min(W * 0.4, 190 * u), lineW: Math.min(W * 0.8, 380 * u),
     };
-    bg = market();
-    sprites = { pL: gourd(PAINT.L, r), pR: gourd(PAINT.R, r), tL: gourd(TEACH.L, r), tR: gourd(TEACH.R, r), hL: halo(PAINT.L.glow, 70 * u), hR: halo(PAINT.R.glow, 70 * u), warm: halo('255,186,96', 210 * u), fly: halo('255,232,160', 24 * u) };
+    const fr = 17 * u;
+    G.fanR = fr; G.base = H * 0.565; G.fanGap = Math.min(37 * u, (W - 20 * u) / PHRASES.length);
+    bg = market(false); lit = market(true);
+    sprites = { pL: gourd(PAINT.L, r), pR: gourd(PAINT.R, r), tL: gourd(TEACH.L, r), tR: gourd(TEACH.R, r), hL: halo(PAINT.L.glow, 70 * u), hR: halo(PAINT.R.glow, 70 * u), warm: halo('255,186,96', 210 * u), fly: halo('255,232,160', 24 * u), fans: FANS.map((body, i) => gourd({ body, dark: body[2], band: '#fff1cf' }, fr)) };
   }
 
   const stamp = (c, x, y, k = 1) => g.drawImage(c, x - (c.width / D / 2) * k, y - (c.height / D / 2) * k, (c.width / D) * k, (c.height / D) * k);
@@ -208,6 +215,26 @@ export function createView(canvas) {
     g.globalCompositeOperation = 'source-over';
   }
 
+  const seat = (k) => G.cx + ((k % 2 ? 1 : -1) * (Math.floor(k / 2) + 0.5)) * G.fanGap;
+  const bounce = (x) => (x < 0 ? 0 : 1 - Math.exp(-7 * x) * Math.cos(13 * x));
+
+  function crowd(f) {
+    const r = G.fanR, b = ((f.beat % 1) + 1) % 1, end = f.scene === 'end', hop = Math.abs(Math.sin(Math.PI * b)) * (end ? 13 : 5) * u;
+    g.save(); g.beginPath(); g.rect(0, 0, W, G.base + 3 * u); g.clip();
+    f.crowd.forEach((age, k) => {
+      if (age < 0) return;
+      const up = bounce(age), x = seat(k), cheer = age < 0.5 || end, y = G.base + r * 1.1 - up * r * 1.55 - (k % 2 ? hop : (5 * u - hop * 0.6));
+      stamp(sprites.fans[k % 5], x, y);
+      face(x, y, r, { x: clamp((G.cx - x) / (90 * u), -1, 1), y: f.light > 0.5 || end ? 1 : -1 }, { wince: f.kick < 0.11, shaking: cheer }, Math.sin(f.beat * Math.PI + k) * 0.13);
+    });
+    g.restore();
+  }
+
+  function party(n) {
+    petals.length = 0;
+    for (let i = 0; i < n * 9; i++) petals.push({ x: Math.random() * W, y: -Math.random() * H * 0.5, v: (90 + Math.random() * 120) * u, w: Math.random() * 6.28, s: (3 + Math.random() * 4) * u, c: FANS[i % 5][1] });
+  }
+
   function pads(f, lit) {
     for (const hand of ['L', 'R']) {
       const s = hand === 'L' ? -1 : 1, x = G.cx + s * G.mid, down = f.down[hand], y = G.padY + (down ? 5 * u : 0), P = PAINT[hand], r = G.padR;
@@ -226,6 +253,7 @@ export function createView(canvas) {
     if (res === 'miss') return;
     const n = res === 'good' ? 12 : 5;
     for (let i = 0; i < n; i++) { const a = (i / n) * 6.28 + 0.3, v = (res === 'good' ? 210 : 130) * u; sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60 * u, age: 0, hand }); }
+    if (res === 'okay') for (let i = words.length - 1; i >= 0; i--) if (words[i].x === x) words.splice(i, 1);
     if (res === 'okay') words.push({ s: d < 0 ? '조금 빨라' : '조금 늦어', x, y: G.playY - G.r * 1.9, age: 0 });
   }
 
@@ -236,7 +264,25 @@ export function createView(canvas) {
     for (const w of words) text(w.s, w.x, w.y - w.age * 26 * u, 17 * u, '#ffe9b8', 1 - (w.age / 0.55) ** 3);
   }
 
+  function fall(dt) {
+    for (let i = petals.length - 1; i >= 0; i--) {
+      const p = petals[i];
+      p.y += p.v * dt; p.w += dt * 5; p.x += Math.sin(p.w) * 28 * u * dt;
+      if (p.y > H) { petals.splice(i, 1); continue; }
+      g.fillStyle = p.c; g.save(); g.translate(p.x, p.y); g.rotate(p.w); g.fillRect(-p.s, -p.s * Math.abs(Math.cos(p.w)) * 0.7, p.s * 2, p.s * 1.4 * Math.abs(Math.cos(p.w))); g.restore();
+    }
+  }
+
+  function dots(f, y, now) {
+    for (let k = 0; k < PHRASES.length; k++) {
+      const x = G.cx + (k - (PHRASES.length - 1) / 2) * 17 * u, on = f.marks[k];
+      g.fillStyle = on === null ? 'rgba(255,233,184,.2)' : on > 0.99 ? '#ffd166' : on >= WIN ? '#c98f5a' : '#5d4657';
+      g.beginPath(); g.arc(x, y, (k === now ? 5.6 : 4.2) * u, 0, 7); g.fill();
+    }
+  }
+
   function button(label, y, w = 190) {
+    btnY = y;
     const bw = w * u, bh = 58 * u, x = G.cx - bw / 2;
     g.fillStyle = '#7d2a22'; g.beginPath(); g.roundRect(x, y - bh / 2 + 6 * u, bw, bh, bh / 2); g.fill();
     const f = g.createLinearGradient(0, y - bh / 2, 0, y + bh / 2); f.addColorStop(0, '#ffc46b'); f.addColorStop(1, '#ff7f45');
@@ -248,12 +294,16 @@ export function createView(canvas) {
     g.setTransform(D, 0, 0, D, 0, 0);
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     g.drawImage(bg, 0, 0, W, H);
-    const lit = f.light, top = f.scene === 'play' ? 1 - lit : 1, low = f.scene === 'play' ? lit : f.scene === 'title' ? 0.85 : 1;
+    const joined = f.crowd.filter((a) => a >= 0).length / f.crowd.length, newest = Math.min(9, ...f.crowd.filter((a) => a >= 0));
+    glow += (joined - glow) * Math.min(1, dt * 5);
+    if (glow > 0.004) { g.globalAlpha = Math.min(1, glow * (0.93 + 0.07 * Math.exp(-(((f.beat % 1) + 1) % 1) * 4)) + 0.25 * Math.exp(-newest * 6)); g.drawImage(lit, 0, 0, W, H); g.globalAlpha = 1; }
+    const turnLit = f.light, top = f.scene === 'play' ? (f.along ? Math.max(0.85, 1 - turnLit) : 1 - turnLit) : 1, low = f.scene === 'play' ? turnLit : f.scene === 'title' ? 0.85 : 1;
     g.globalCompositeOperation = 'lighter';
     const beat = 0.9 + 0.1 * Math.exp(-(((f.beat % 1) + 1) % 1) * 4);
     g.globalAlpha = 0.72 * top * beat; stamp(sprites.warm, G.cx, G.teachY + 24 * u, 1.05);
     g.globalAlpha = 0.72 * low * beat; stamp(sprites.warm, G.cx, G.playY + 24 * u, 1.05);
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    crowd(f);
     if (f.scene === 'play') garland(f);
     if (f.scene !== 'end') { pair('t', 'L', f.poses.tL, top); pair('t', 'R', f.poses.tR, top); }
     pair('p', 'L', f.poses.pL, low); pair('p', 'R', f.poses.pR, low);
@@ -266,30 +316,23 @@ export function createView(canvas) {
     }
     if (f.scene === 'play') {
       if (f.turn.who === 'count') text(String(Math.min(COUNT_IN, Math.max(1, COUNT_IN - Math.floor(f.beat)))), G.cx, G.lineY, 58 * u, '#ffe9b8', 1, '#7d2a22');
-      if (f.say) text(f.say, G.cx, G.lineY + 66 * u, 19 * u, '#fff3d2', f.sayA);
-      for (let k = 0; k < PHRASES.length; k++) {
-        const x = G.cx + (k - (PHRASES.length - 1) / 2) * 17 * u, y = 24 * u, on = f.marks[k];
-        g.fillStyle = on === null ? 'rgba(255,233,184,.2)' : on > 0.99 ? '#ffd166' : on > 0.5 ? '#c98f5a' : '#5d4657';
-        g.beginPath(); g.arc(x, y, (k === f.turn.phrase ? 5.6 : 4.2) * u, 0, 7); g.fill();
-      }
+      if (f.say) text(f.say, G.cx, G.lineY - 50 * u, 19 * u, '#fff3d2', f.sayA);
+      dots(f, 24 * u, f.turn.phrase);
     }
     if (f.scene === 'end') {
       const r = f.result;
       text(r.title, G.cx, H * 0.15, 40 * u, '#ffe9b8', 1, '#7d2a22');
-      text(`${r.total}번 중 ${r.good + r.okay}번 맞음${r.stray ? `, 헛손질 ${r.stray}번` : ''}`, G.cx, H * 0.15 + 46 * u, 22 * u, '#fff3d2');
-      text(r.line, G.cx, H * 0.15 + 78 * u, 17 * u, '#ffd9a0');
-      PHRASES.forEach((p, k) => {
-        const x = G.cx + ((k % 4) - 1.5) * 74 * u, y = H * 0.335 + Math.floor(k / 4) * 58 * u, v = f.marks[k] ?? 0, hand = k % 2 ? 'L' : 'R';
-        if (v > 0.5) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = v; stamp(sprites['h' + hand], x, y, 0.7); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
-        g.fillStyle = v > 0.5 ? PAINT[hand].body[1] : '#4a3a4a'; g.beginPath(); g.roundRect(x - 19 * u, y - 21 * u, 38 * u, 42 * u, 17 * u); g.fill();
-        text(`${Math.round(v * 100)}`, x, y, 17 * u, '#fff8e4', 1, 'rgba(30,10,30,.8)');
-      });
-      button('다시', H * 0.53);
+      text(`구경꾼 ${r.seats}명 중 ${r.fans}명`, G.cx, H * 0.15 + 44 * u, 27 * u, '#fff3d2');
+      text(`${r.total}번 중 ${r.good + r.okay}번 맞음${r.stray ? `, 헛손질 ${r.stray}번` : ''}`, G.cx, H * 0.15 + 76 * u, 17 * u, '#ffd9a0');
+      text(r.fresh ? `최고 기록 ${r.best}명` : r.line, G.cx, H * 0.15 + 101 * u, 17 * u, r.fresh ? '#ffd166' : '#ffd9a0');
+      dots(f, H * 0.15 + 127 * u, -1);
+      fall(dt);
+      button('다시', H * 0.41);
     }
     if (f.scene === 'pause') { g.fillStyle = 'rgba(16,7,20,.62)'; g.fillRect(0, 0, W, H); text('잠깐 멈춤', G.cx, H * 0.42, 36 * u, '#ffe9b8'); button('계속', H * 0.53); }
   }
 
-  const onButton = (x, y) => Math.abs(x - G.cx) < 110 * u && Math.abs(y - H * 0.53) < 40 * u;
+  const onButton = (x, y) => Math.abs(x - G.cx) < 110 * u && Math.abs(y - btnY) < 40 * u;
   resize();
-  return { draw, resize, burst, onButton, clear() { sparks.length = words.length = 0; }, get geo() { return { ...G, W, H, u, buttonY: H * 0.53 }; }, okay: OKAY, turn: TURN };
+  return { draw, resize, burst, party, onButton, clear() { sparks.length = words.length = petals.length = 0; glow = 0; }, get geo() { return { ...G, W, H, u, buttonY: btnY }; }, okay: OKAY, turn: TURN };
 }
