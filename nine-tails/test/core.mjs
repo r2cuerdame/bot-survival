@@ -30,6 +30,15 @@ assert.equal(trace(7), trace(7)); assert.notEqual(trace(7), trace(8));
 
 g = new Game(1); g.nextAt = 1e9; g.summon(); g.hurt = () => false; run(g, 40, (q) => q.boss.parts.forEach((p) => assert.ok(Number.isFinite(p.x + p.y + p.z))));
 assert.ok(g.boss.rushes >= 1); g.boss.hp = 0.1; g.land({ l: { e: g.boss.parts[2] }, volley: { n: 3, left: 1 }, k: 0 }); run(g, 5); assert.equal(g.state, 'clear');
+for (const [from, to] of [[0, 0.33], [0, -0.33], [0.3, -0.33], [-0.3, 0.33]]) for (const late of [0.2, 0.4, 0.6, 0.8, null]) {
+  g = new Game(1); g.nextAt = 1e9; g.summon(); g.aim(from, -0.12);
+  const calm = (q) => { q.shots.length = 0; };
+  while (g.boss.mode !== 'warn') run(g, STEP, calm);
+  assert.equal(g.hits, 0);
+  if (late !== null) { run(g, late, calm); g.aim(to, -0.12); }
+  while (g.boss.mode !== 'enter') run(g, STEP, calm);
+  assert.equal(g.hits, late === null ? 1 : 0, `rush from ${from} to ${to} late ${late}`);
+}
 void D;
 g = new Game(3); g.nextAt = 1e9; g.offer(); const [a, b] = g.gates; assert.notEqual(a.gift, b.gift); g.aim(b.x / (D * 0.92), -0.1); run(g, 6); assert.deepEqual(g.gifts, [b.gift]); assert.equal(g.gates.length, 0);
 g = new Game(3); g.nextAt = 1e9; g.offer(); g.aim(0.33, 0.5); run(g, 6); assert.deepEqual(g.gifts, []);

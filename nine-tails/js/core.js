@@ -265,10 +265,9 @@ export class Game {
         if (kind === 2) for (let i = 0; i < 7; i++) this.shoot(e, (i - 3) * 0.8, 0);
         b.fire = 1.6;
       }
-      if (b.mode === 'weave' && b.t > (b.rushes ? 8.5 : 10)) { b.mode = 'warn'; b.w = 0; b.sx = h.x; b.sy = h.y; b.sz = h.z; this.emit('warn'); }
+      if (b.mode === 'weave' && b.t > (b.rushes ? 8.5 : 10)) { b.mode = 'warn'; b.w = 0; b.sx = h.x; b.sy = h.y; b.sz = h.z; b.tx = this.x; b.ty = this.y; this.emit('warn'); }
     } else if (b.mode === 'warn') {
       b.w += dt;
-      if (b.w < 0.75) { b.tx = this.x; b.ty = this.y; }
       h.z = b.sz + b.w * 6; h.x = b.sx + (b.tx - b.sx) * ease(b.w / 1.2); h.y = b.sy + (b.ty + 1 - b.sy) * ease(b.w / 1.2);
       if (b.w > 1.2) { b.mode = 'rush'; b.w = 0; b.fx = h.x; b.fy = h.y; b.fz = h.z; this.emit('rush'); }
     } else if (b.mode === 'rush') {
