@@ -108,6 +108,10 @@ export function createJudge(notes = score('player')) {
     return { total: rs.length, good: rs.filter((r) => r === 'good').length, okay: rs.filter((r) => r === 'okay').length, miss: rs.filter((r) => r === 'miss').length, open: rs.filter((r) => r === null).length };
   };
   judge.rate = (k) => { const p = judge.phrase(k); return (p.good + p.okay) / (p.total + judge.strays[k]); };
+  judge.pass = (k) => {
+    const holds = list.filter((n) => n.phrase === k && n.len);
+    return judge.rate(k) >= WIN && (!holds.length || holds.some((n) => n.press !== 'miss' && n.release !== 'miss'));
+  };
   judge.total = () => PHRASES.map((_, k) => judge.phrase(k)).reduce((a, b) => Object.fromEntries(Object.keys(a).map((k) => [k, a[k] + b[k]])));
   return judge;
 }

@@ -1,4 +1,4 @@
-import { BEAT, COUNT_IN, END_BEAT, PHRASES, TURN, WIN, along, createJudge, joinBeat, score, turnAt } from './core.js';
+import { BEAT, COUNT_IN, END_BEAT, PHRASES, TURN, along, createJudge, joinBeat, score, turnAt } from './core.js';
 import { PLAYER_LEAD, TEACHER_LEAD, createHand, pose, teacherMoves } from './motion.js';
 import { createDeck } from './sound.js';
 import { createView } from './view.js';
@@ -28,9 +28,9 @@ function finish() {
   judge.tick(1e9);
   const r = judge.total(), k = PHRASES.reduce((a, _, i) => a + judge.rate(i), 0) / PHRASES.length;
   const title = r.good === r.total && !judge.stray ? '한 치도 안 틀림' : k > 0.94 ? '선생님도 깜짝' : k > 0.75 ? '손이 풀렸다' : k > 0.5 ? '반은 왔다' : judge.stray > 40 ? '손이 너무 바쁘다' : '한 번 더';
-  const old = best(), fans = PHRASES.filter((_, i) => judge.rate(i) >= WIN).length;
+  const old = best(), fans = PHRASES.filter((_, i) => judge.pass(i)).length;
   if (fans > old) try { localStorage.setItem(BEST, fans); } catch { }
-  for (let i = 0; i < PHRASES.length; i++) if (judge.rate(i) >= WIN && !crowd.has(i)) crowd.set(i, performance.now());
+  for (let i = 0; i < PHRASES.length; i++) if (judge.pass(i) && !crowd.has(i)) crowd.set(i, performance.now());
   view.party(fans);
   const pair = [6, 7].map((i) => judge.phrase(i)), split = { total: pair[0].total + pair[1].total }, s = pair.reduce((a, p) => a + p.good + p.okay, 0);
   result = { ...r, title, fans, seats: PHRASES.length, best: Math.max(old, fans), fresh: fans > old && old > 0, stray: judge.stray, line: s === split.total && !judge.strays[6] && !judge.strays[7] ? '두 손 따로 놀기 성공' : '어려운 곳은 두 손 따로' };
@@ -48,6 +48,7 @@ function show(e) {
 function press(hand, id, stamp) {
   const back = Math.min(0.1, Math.max(0, (performance.now() - stamp) / 1000 || 0));
   if (scene !== 'play' && scene !== 'title' && scene !== 'end') return;
+  if (scene === 'play' && down[hand] && judge.held[hand]) return;
   const live = deck.ctx?.state === 'running', t = songTime(), at = t - back;
   const e = scene === 'play' && deck.ready ? judge.press(hand, at) : null, long = !!judge.held[hand] && scene === 'play';
   if (scene === 'play') navigator.vibrate?.(long ? 18 : 10);
@@ -135,7 +136,7 @@ function frame(now) {
       const p = judge.phrase(k);
       if (p.open) continue;
       passed.add(k);
-      if (judge.rate(k) >= WIN) { deck.cheer(at); crowd.set(k, performance.now() + Math.max(0, (at - beat) * BEAT * 1000)); }
+      if (judge.pass(k)) { deck.cheer(at); crowd.set(k, performance.now() + Math.max(0, (at - beat) * BEAT * 1000)); }
     }
     if (beat > END_BEAT + 2.4) finish();
   }

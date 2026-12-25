@@ -66,6 +66,11 @@ for (let k = 0; k < PHRASES.length; k++) {
   expect(turnAt(joinBeat(k)).phrase === k, `crowd cue ${k} outside its phrase`);
 }
 expect(PHRASES.every((_, k) => mash.rate(k) < WIN && createJudge().rate(k) < WIN), 'mashing or idling draws a crowd');
+const tapped = createJudge(), taps = P.flatMap((n) => [[n.t, 'press', n.hand], [n.t + 0.09, 'release', n.hand]]).sort((a, b) => a[0] - b[0]);
+for (const [t, k, h] of taps) tapped[k](h, t);
+tapped.tick(LENGTH + 1);
+PHRASES.forEach((p, k) => expect(tapped.pass(k) === !p.notes.some((n) => n.len), `tapping every hold: phrase ${k} pass ${tapped.pass(k)}`));
+expect(PHRASES.every((_, k) => play(0).pass(k)), 'exact play does not pass every phrase');
 expect(along().every((n) => P.some((p) => p.t === n.t && p.hand === n.hand)), 'ensemble notes differ from the player');
 const demo = createJudge();
 demo.press('R', T[0].t);
