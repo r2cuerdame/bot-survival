@@ -89,9 +89,13 @@ export function createCut({ stage, audio, music, heard, buzz, onMiss }) {
     tap(at, now) {
       const first = map.thorns[0].k;
       const opensAt = take.state.origin + Math.max(-REACH, (first - 1) * SLOT);
-      if (at < opensAt) return;
+      if (at < opensAt) {
+        view.previewHopAt = at;
+        return;
+      }
       const r = take.tap(at);
       if (!r) return;
+      view.previewHopAt = undefined;
       scene.state.taps.push(r.t);
       if (scene.state.taps.length > 8) scene.state.taps.shift();
       const k = (r.t - take.state.origin) / SLOT;
