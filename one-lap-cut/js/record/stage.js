@@ -394,10 +394,10 @@ export function createStage(canvas) {
       g.lineWidth = (2.1 + 1.3 * thick) * v.u;
       g.strokeStyle = INK;
       g.stroke(body);
-      g.fillStyle = hurt ? CORAL : fixed ? (on ? '#a2307a' : '#7a2a72') : on ? HOT[0] : SLEEP;
+      g.fillStyle = hurt ? CORAL : on ? HOT[0] : SLEEP;
       g.fill(body);
       g.globalAlpha *= rise;
-      g.fillStyle = on && !fixed ? HOT[1] : PINK;
+      g.fillStyle = on ? HOT[1] : PINK;
       g.beginPath();
       if (fangShape) {
         g.moveTo(-wdt * 0.27, -s * 0.78);
@@ -629,26 +629,49 @@ export function createStage(canvas) {
     ctx.lineJoin = 'round';
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3.5 * u;
-    for (const [depth, color] of [[27, '#86404a'], [20, SOIL[0]], [12, SOIL[1]], [4, SOIL[2]]]) {
+    for (const [depth, color] of [[62, '#6b2f42'], [47, '#7f3a47'], [31, '#9a4a3c'], [17, SOIL[0]]]) {
       const body = groundPath(1.04, 0.016, depth);
-      if (depth === 27) ctx.stroke(body);
+      if (depth === 62) ctx.stroke(body);
       ctx.fillStyle = color;
       ctx.fill(body);
     }
+    const pebbles = new Path2D();
+    for (let i = 0; i < 40; i++) {
+      const [x, y, f, c] = at((i + 0.5) / 40, 1.04, -(24 + (i * 17) % 32) * u);
+      if (c < 0.15) continue;
+      const w = (1.6 + i % 3) * u * f;
+      pebbles.moveTo(x + w, y);
+      pebbles.ellipse(x, y, w, w * 0.6, 0, 0, TAU);
+    }
+    ctx.fillStyle = SOIL[2];
+    ctx.fill(pebbles);
+    ctx.lineWidth = 13 * u;
     ctx.stroke(edge);
-    ctx.fillStyle = LEAF;
+    ctx.lineWidth = 9 * u;
+    ctx.strokeStyle = LEAF;
+    ctx.stroke(edge);
+    ctx.fillStyle = '#df9a61';
     ctx.fill(edge);
-    ctx.fillStyle = '#58bd7e';
-    ctx.fill(groundPath(1.02, 0.014));
-    ctx.fillStyle = '#7bcd87';
-    ctx.fill(groundPath(0.93, 0.034));
-    ctx.fillStyle = '#9bd590';
-    ctx.fill(groundPath(0.61, 0.056));
+    ctx.fillStyle = '#d98f57';
+    ctx.fill(groundPath(0.76, 0.03));
+    ctx.fillStyle = '#d0824f';
+    ctx.fill(groundPath(0.4, 0.03));
     if (lanes[0] < lanes.at(-1)) {
       ctx.fillStyle = '#9a4a3c';
       ctx.fill(groundPath(0.185, 0.012));
       ctx.fillStyle = '#86404a';
       ctx.fill(groundPath(0.147, 0.009));
+    }
+    for (const [offset, color] of [[0, 'rgba(122,67,52,.42)'], [1, 'rgba(250,205,140,.6)']]) {
+      const flecks = new Path2D();
+      for (let i = offset; i < 120; i += 2) {
+        const [x, y, f] = at(i / 120 + (i % 7) * 0.013, 0.24 + ((i * 47) % 67) / 90);
+        const w = (2 + i % 3) * u * f;
+        flecks.moveTo(x + w, y);
+        flecks.ellipse(x, y, w, w * 0.36, 0, 0, TAU);
+      }
+      ctx.fillStyle = color;
+      ctx.fill(flecks);
     }
 
     const trail = new Path2D();
@@ -662,27 +685,22 @@ export function createStage(canvas) {
     }
     ctx.save();
     ctx.lineCap = ctx.lineJoin = 'round';
-    for (const [width, color] of [[11, '#39875c'], [7, '#d8e6ac'], [3, '#f9e3ab']]) {
+    for (const [width, color] of [[17, '#bc784e'], [12, '#995f45'], [8, '#f0bf82']]) {
       ctx.lineWidth = width * u;
       ctx.strokeStyle = color;
       ctx.stroke(trail);
     }
     const grass = new Path2D();
-    for (let i = 0; i < 44; i++) {
-      const radius = [0.35, 0.39, 0.65, 0.71, 0.83, 0.88][i % 6];
-      const [x, y, f] = at(i / 44, radius);
-      const h = u * f * (2.5 + i % 4);
-      if (i % 11 === 0) {
-        flowerAt(ctx, x, y, h + u, 5, i, i % 2 ? PINK : PAPER);
-        continue;
-      }
+    for (let i = 0; i < 96; i++) {
+      const [x, y, f] = at(i / 96, 1.05);
+      const h = u * f * (5 + (i * 5) % 5);
       grass.moveTo(x, y);
-      grass.lineTo(x - h * 0.65, y - h * 0.6);
+      grass.lineTo(x - h * 0.45, y - h);
       grass.moveTo(x, y);
-      grass.lineTo(x + h * 0.2, y - h);
+      grass.lineTo(x + h * 0.5, y - h * 0.8);
     }
-    ctx.lineWidth = 1.4 * u;
-    ctx.strokeStyle = 'rgba(40,106,75,.68)';
+    ctx.lineWidth = 2.2 * u;
+    ctx.strokeStyle = LEAF;
     ctx.stroke(grass);
     const [x, y, f] = at(0, 0);
     const sun = Math.min(24 * u, v.low.S * 0.13) * f * (1 + s.kick * 0.06);
@@ -1260,7 +1278,6 @@ export function createStage(canvas) {
       const rise = spike.sprout ? smooth((position - spike.sprout.start) / spike.sprout.duration) : 1;
       ctx.save();
       const on = spike === next && rise === 1;
-      if (!on && spike.k !== hurt) ctx.globalAlpha *= 0.77;
       thorn(spike.k, 1, 0, spike.k === hurt, { on, size: 0 }, 0, spike, rise);
       ctx.restore();
     }
