@@ -62,4 +62,18 @@ for (let seed = 0; seed < 300; seed++) {
   assert.notEqual(n.state, 'play', `시드 ${seed}가 안 끝남`);
   if (n.state === 'clear') assert.equal(n.launched + n.stolen.length, RULE.total);
 }
+let left = 0;
+for (let seed = 0; seed < 100; seed++) {
+  const n = new Game(seed);
+  while (n.state === 'play' && n.time < 120) {
+    const before = n.birds.filter((b) => b.kind === 'tit');
+    n.step(DT);
+    const gone = before.filter((b) => !n.birds.includes(b)).length, told = n.events.splice(0).filter((e) => e.name === 'leave' || e.name === 'oops').length;
+    assert.equal(gone, told, '자는 새는 알림 없이 사라지지 않는다');
+    left += gone;
+    const c = n.crows.find((b) => b.sat && b.age > 0.9);
+    if (c && !n.meets.length) { n.pluck(c.x - 34); n.pluck(c.x + 34); n.events.length = 0; }
+  }
+}
+assert.ok(left > 50);
 console.log('CORE_PASS');

@@ -76,7 +76,7 @@ export class Game {
     const x = this.room(44, 66, this.rule.wire - 66, 'crow');
     if (x === null) {
       const i = this.birds.findIndex((b) => b.kind === 'tit');
-      if (i >= 0) this.birds.splice(i, 1);
+      if (i >= 0) this.events.push({ name: 'leave', x: this.birds.splice(i, 1)[0].x });
       return;
     }
     const kind = n >= 7 && n % 4 === 3 ? 'big' : 'crow';
