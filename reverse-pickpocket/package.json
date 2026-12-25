@@ -1,0 +1,1 @@
+{ "name": "reverse-pickpocket", "private": true, "type": "module", "scripts": { "test": "node test/core.mjs && node test/bots.mjs" } }
