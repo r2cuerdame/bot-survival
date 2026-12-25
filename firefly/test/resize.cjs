@@ -1,0 +1,7 @@
+const pw = require(process.env.PLAYWRIGHT), [, , url, engine = 'webkit', how = 'quality', dir] = process.argv
+;(async () => {
+  const b = await pw[engine].launch({ headless: true, args: engine === 'chromium' ? ['--mute-audio', '--use-angle=d3d11', '--enable-gpu'] : [] }), c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }); if (engine === 'webkit') await c.addInitScript({ path: process.env.FAKEAUDIO })
+  const p = await c.newPage(), log = []; p.on('console', m => log.push(m.text())); p.on('pageerror', e => log.push(e.message)); await p.goto(url); await p.waitForFunction(() => window.__ff); await p.waitForTimeout(400); await p.tap('#go'); await p.waitForTimeout(3300)
+  const fs = require('fs'), size = async n => { const f = `${dir}/${engine[0]}-${how}-${n}.png`; await p.screenshot({ path: f }); return Math.round(fs.statSync(f).size / 1024) }, info = () => p.evaluate(() => { const c = document.getElementById('c'), g = c.getContext('webgl'); return [c.width, c.height, g.getError(), g.isContextLost(), g.drawingBufferWidth, __ff.state.quality] })
+  const a = await size('before'), i0 = await info(); if (how === 'quality') await p.evaluate(() => __ff.setQuality(1)); else { await p.setViewportSize({ width: 390, height: 780 }) } await p.waitForTimeout(700); const z = await size('after'); console.log(engine, how, 'KB', a, '->', z, i0, await info(), log.slice(0, 3)); await b.close()
+})()
