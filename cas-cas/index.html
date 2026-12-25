@@ -12,6 +12,10 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#120b1f;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+@font-face{font-family:JuaPick;src:url(assets/jua-pick.woff2) format('woff2');font-display:swap}
+#pick{position:fixed;left:12px;top:calc(12px + env(safe-area-inset-top));padding:12px 18px 11px 14px;border-radius:22px;background:rgba(18,7,20,.72);color:#ffe9b8;font:17px/1.15 JuaPick,Jua,sans-serif;text-decoration:none;box-shadow:inset 0 0 0 2px rgba(255,196,107,.45)}
+#pick::before{content:'';display:inline-block;margin-right:9px;border:6px solid transparent;border-right:9px solid #ffc46b;border-left:0}
+#pick[hidden]{display:none}
 </style>
 </head>
 <body>

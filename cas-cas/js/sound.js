@@ -166,7 +166,7 @@ export function toBuffer(ctx, ...ch) {
 export function createHands(ctx, bus, v) {
   const both = (f) => ({ L: f('L'), R: f('R') }), pack = (list) => list.map((b) => toBuffer(ctx, b));
   const taps = both((h) => pack(v.taps[h])), ends = both((h) => pack(v.ends[h])), loops = both((h) => toBuffer(ctx, v.loops[h])), clash = pack(v.clash);
-  const held = { L: null, R: null }, last = new Map(), PAN = { L: -0.3, R: 0.3 };
+  const held = { L: null, R: null }, last = new Map(), live = new Set(), PAN = { L: -0.3, R: 0.3 };
   const pick = (list) => {
     let i = list.length > 1 ? Math.floor(Math.random() * (list.length - 1)) : 0;
     if (list.length > 1 && i >= (last.get(list) ?? list.length)) i++;
@@ -181,6 +181,8 @@ export function createHands(ctx, bus, v) {
     else a.connect(bus);
     if (loop && v.loops.L.length > ctx.sampleRate) s.start(at, (Math.floor(Math.random() * (LOOP_STEPS / 4)) * b.duration) / (LOOP_STEPS / 4));
     else s.start(at);
+    live.add(s);
+    s.onended = () => live.delete(s);
     return { s, a };
   };
   const hush = (hand, at = ctx.currentTime) => {
@@ -193,6 +195,7 @@ export function createHands(ctx, bus, v) {
   };
   return {
     hush,
+    clear() { for (const s of live) s.stop(); live.clear(); held.L = held.R = null; },
     tap(hand, at) { fire(pick(taps[hand]), hand, 0.78, false, at); },
     clash(at) { fire(pick(clash), '', 0.78, false, at); },
     grip(hand, at) { hush(hand); held[hand] = fire(loops[hand], hand, 1, true, at); },
