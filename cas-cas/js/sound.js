@@ -1,13 +1,11 @@
 import { BEAT, COUNT_IN, END_BEAT, LENGTH, PHRASES, TURN, along, score } from './core.js';
+import { LOOP_STEPS, craft, rng } from './timbre.js';
+
+export { rng };
 
 export const TAIL = 2.6;
 export const STEP = BEAT / 4;
 export const HEAD = 3;
-
-export function rng(seed) {
-  let s = seed >>> 0;
-  return () => { s = (s + 0x6d2b79f5) >>> 0; let x = Math.imul(s ^ (s >>> 15), 1 | s); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
-}
 
 function tones(sr, sec, parts, noise = 0, seed = 1) {
   const n = Math.round(sr * sec), out = new Float32Array(n), r = rng(seed);
@@ -45,7 +43,7 @@ function add(out, b, at, g = 1) {
   return out;
 }
 
-export function voices(sr) {
+export function voices(sr, hit = 'now', seed = hit) {
   const wood = (f, seed) => norm(tones(sr, 0.13, [[f, 1, 0.022], [f * 1.51, 0.62, 0.014], [f * 2.32, 0.4, 0.008], [f * 0.52, 0.35, 0.02]], 0.7, seed), 0.8);
   const v = { L: wood(1180, 3), R: wood(1760, 5) };
   const grain = [0, 1, 2, 3].map((k) => norm(seeds(sr, STEP * 0.92, 46, 20 + k, k % 2 ? 3300 : 4200), [0.62, 0.36, 0.5, 0.36][k]));
@@ -69,6 +67,12 @@ export function voices(sr) {
     v.join[i] = (Math.sin(ph) + 0.35 * Math.sin(2 * ph)) * Math.min(1, t / 0.008) * Math.exp(-t / 0.075);
   }
   norm(v.join, 0.42);
+  v.taps = { L: [v.L], R: [v.R] };
+  v.clash = [v.L];
+  v.ends = { L: [v.endL], R: [v.endR] };
+  v.loops = { L: v.loop, R: v.loop };
+  if (hit !== 'now') { const c = craft(sr, hit, 'hit'); v.taps = c.taps; v.clash = c.clash; }
+  if (seed !== 'now') { const c = craft(sr, seed, 'seed'); v.ends = c.ends; v.loops = c.loops; v.grain = null; }
   return v;
 }
 
@@ -97,6 +101,11 @@ const hz = (n) => 146.83 * Math.pow(2, n / 12);
 
 export const soft = (x) => { const m = Math.abs(x); return Math.sign(x) * (m < 0.6 ? m : 0.6 + 0.34 * Math.tanh((m - 0.6) / 0.34)); };
 
+function strip(sr, loop, sec, k) {
+  const n = Math.round(sec * sr), from = Math.round(((k % (LOOP_STEPS / 4)) * loop.length) / (LOOP_STEPS / 4)), fade = Math.round(sr * 0.012);
+  return Float32Array.from({ length: n }, (_, i) => loop[(from + i) % loop.length] * Math.min(1, (n - i) / fade));
+}
+
 export function render(sr, v = voices(sr)) {
   const n = Math.ceil((LENGTH + TAIL) * sr), L = new Float32Array(n), R = new Float32Array(n);
   const put = (b, beat, g, pan = 0) => {
@@ -119,15 +128,18 @@ export function render(sr, v = voices(sr)) {
   });
   [0, 7, 12, 15].forEach((s, i) => put(bass(s), END_BEAT + i * 0.04, 0.3));
   put(kick, END_BEAT, 0.5);
-  put(v.endL, END_BEAT, 0.4, -0.3);
-  put(v.endR, END_BEAT, 0.4, 0.3);
-  for (const m of along()) if (!m.len) put(v[m.hand], m.beat, 0.06, m.hand === 'L' ? -0.5 : 0.5);
+  put(v.ends.L[0], END_BEAT, 0.4, -0.3);
+  put(v.ends.R[0], END_BEAT, 0.4, 0.3);
+  let turn = 0;
+  const next = (list) => list[turn++ % list.length];
+  for (const m of along()) if (!m.len) put(next(v.taps[m.hand]), m.beat, 0.06, m.hand === 'L' ? -0.5 : 0.5);
   for (const m of score('teacher')) {
     const pan = m.hand === 'L' ? -0.3 : 0.3;
-    if (!m.len) put(v[m.hand], m.beat, 0.62, pan);
+    if (!m.len) put(next(v.taps[m.hand]), m.beat, 0.62, pan);
     else {
-      for (let i = 0; i < Math.round(m.len * 4); i++) put(v.grain[i % 4], m.beat + i / 4, i ? 0.8 : 1.05, pan);
-      put(v['end' + m.hand], m.beat + m.len, 0.66, pan);
+      if (v.grain) for (let i = 0; i < Math.round(m.len * 4); i++) put(v.grain[i % 4], m.beat + i / 4, i ? 0.8 : 1.05, pan);
+      else put(strip(sr, v.loops[m.hand], m.len * BEAT, turn++), m.beat, 0.85, pan);
+      put(next(v.ends[m.hand]), m.beat + m.len, 0.66, pan);
     }
   }
   let peak = 0;
@@ -136,48 +148,81 @@ export function render(sr, v = voices(sr)) {
   return { L, R, peak };
 }
 
-export function createDeck() {
-  let ctx = null, v = null, song = null, node = null, bus = null, t0 = 0;
-  const held = { L: null, R: null }, buf = {};
-  const toBuffer = (...ch) => { const b = ctx.createBuffer(ch.length, ch[0].length, ctx.sampleRate); ch.forEach((c, i) => b.copyToChannel(c, i)); return b; };
-  const fire = (b, hand, g, loop = false) => {
+export function outlet(ctx) {
+  const bus = ctx.createGain(), guard = ctx.createWaveShaper(), curve = new Float32Array(4097);
+  bus.gain.value = 1 / HEAD;
+  for (let i = 0; i < curve.length; i++) curve[i] = soft(((i - 2048) / 2048) * HEAD);
+  guard.curve = curve;
+  bus.connect(guard); guard.connect(ctx.destination);
+  return bus;
+}
+
+export function toBuffer(ctx, ...ch) {
+  const b = ctx.createBuffer(ch.length, ch[0].length, ctx.sampleRate);
+  ch.forEach((c, i) => b.copyToChannel(c, i));
+  return b;
+}
+
+export function createHands(ctx, bus, v) {
+  const both = (f) => ({ L: f('L'), R: f('R') }), pack = (list) => list.map((b) => toBuffer(ctx, b));
+  const taps = both((h) => pack(v.taps[h])), ends = both((h) => pack(v.ends[h])), loops = both((h) => toBuffer(ctx, v.loops[h])), clash = pack(v.clash);
+  const held = { L: null, R: null }, last = new Map(), live = new Set(), PAN = { L: -0.3, R: 0.3 };
+  const pick = (list) => {
+    let i = list.length > 1 ? Math.floor(Math.random() * (list.length - 1)) : 0;
+    if (list.length > 1 && i >= (last.get(list) ?? list.length)) i++;
+    last.set(list, i);
+    return list[i];
+  };
+  const fire = (b, hand, g, loop = false, at = 0) => {
     const s = ctx.createBufferSource(), a = ctx.createGain();
     s.buffer = b; s.loop = loop; a.gain.value = g;
     s.connect(a);
-    if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = hand === 'L' ? -0.3 : 0.3; a.connect(p); p.connect(bus); }
+    if (ctx.createStereoPanner && PAN[hand]) { const p = ctx.createStereoPanner(); p.pan.value = PAN[hand]; a.connect(p); p.connect(bus); }
     else a.connect(bus);
-    s.start();
+    if (loop && v.loops.L.length > ctx.sampleRate) s.start(at, (Math.floor(Math.random() * (LOOP_STEPS / 4)) * b.duration) / (LOOP_STEPS / 4));
+    else s.start(at);
+    live.add(s);
+    s.onended = () => live.delete(s);
     return { s, a };
   };
-  const hush = (hand) => {
+  const hush = (hand, at = ctx.currentTime) => {
     const h = held[hand];
     if (!h) return false;
     held[hand] = null;
-    h.a.gain.setTargetAtTime(0, ctx.currentTime, 0.008);
-    h.s.stop(ctx.currentTime + 0.06);
+    h.a.gain.setTargetAtTime(0, at, 0.008);
+    h.s.stop(at + 0.06);
     return true;
   };
+  return {
+    hush,
+    clear() { for (const s of live) s.stop(); live.clear(); held.L = held.R = null; },
+    tap(hand, at) { fire(pick(taps[hand]), hand, 0.78, false, at); },
+    clash(at) { fire(pick(clash), '', 0.78, false, at); },
+    grip(hand, at) { hush(hand); held[hand] = fire(loops[hand], hand, 1, true, at); },
+    finish(hand, at) { if (hush(hand, at)) fire(pick(ends[hand]), hand, 0.8, false, at); },
+    end(hand, at) { fire(pick(ends[hand]), hand, 0.8, false, at); },
+  };
+}
+
+export function createDeck(hit = 'now', seed = hit) {
+  let ctx = null, song = null, join = null, node = null, bus = null, hands = null, t0 = 0;
+  const hush = (hand) => !!hands && hands.hush(hand);
   return {
     get ctx() { return ctx; },
     get ready() { return !!song && ctx.state === 'running'; },
     wake() {
       if (!ctx) {
         ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
-        bus = ctx.createGain();
-        bus.gain.value = 1 / HEAD;
-        const guard = ctx.createWaveShaper(), curve = new Float32Array(4097);
-        for (let i = 0; i < curve.length; i++) curve[i] = soft(((i - 2048) / 2048) * HEAD);
-        guard.curve = curve;
-        bus.connect(guard); guard.connect(ctx.destination);
+        bus = outlet(ctx);
       }
       if (ctx.state !== 'running') ctx.resume().catch(() => {});
     },
     build() {
       if (song) return;
-      v = voices(ctx.sampleRate);
-      const r = render(ctx.sampleRate, v);
-      song = toBuffer(r.L, r.R);
-      for (const k of ['L', 'R', 'endL', 'endR', 'loop', 'join']) buf[k] = toBuffer(v[k]);
+      const v = voices(ctx.sampleRate, hit, seed), r = render(ctx.sampleRate, v);
+      hands = createHands(ctx, bus, v);
+      join = toBuffer(ctx, v.join);
+      song = toBuffer(ctx, r.L, r.R);
     },
     start() {
       this.stop();
@@ -193,12 +238,12 @@ export function createDeck() {
     },
     latency() { return Math.min(0.35, ctx.outputLatency || ctx.baseLatency || 0); },
     time() { return ctx.currentTime - t0 - this.latency(); },
-    tap(hand) { fire(buf[hand], hand, 0.78); },
-    grip(hand) { hush(hand); held[hand] = fire(buf.loop, hand, 1, true); },
-    finish(hand) { if (hush(hand)) fire(buf['end' + hand], hand, 0.8); },
+    tap(hand) { hands.tap(hand); },
+    grip(hand) { hands.grip(hand); },
+    finish(hand) { hands.finish(hand); },
     cheer(beat) {
       const s = ctx.createBufferSource(), a = ctx.createGain();
-      s.buffer = buf.join; a.gain.value = 0.6;
+      s.buffer = join; a.gain.value = 0.6;
       s.connect(a); a.connect(bus);
       s.start(Math.max(ctx.currentTime, t0 + beat * BEAT));
     },

@@ -1,10 +1,11 @@
 import { BEAT, COUNT_IN, END_BEAT, OKAY, PHRASES, TURN, along, createJudge, joinBeat, score, turnAt } from './core.js';
 import { PLAYER_LEAD, TEACHER_LEAD, createHand, pose, teacherMoves } from './motion.js';
 import { createDeck } from './sound.js';
+import { chosen, sign } from './pick.js';
 import { createView } from './view.js';
 
 const canvas = document.getElementById('stage');
-const view = createView(canvas), deck = createDeck();
+const view = createView(canvas), pick = chosen(location.search), deck = createDeck(pick.hit, pick.seed), board = sign(pick);
 const teacher = [...score('teacher'), ...along()], moves = { L: teacherMoves(teacher, 'L'), R: teacherMoves(teacher, 'R') };
 const hands = { L: createHand('L'), R: createHand('R') }, down = { L: null, R: null };
 const GRIP = 0.24;
@@ -125,6 +126,7 @@ function light(beat) {
 
 function frame(now) {
   requestAnimationFrame(frame);
+  board(scene !== 'play' && scene !== 'resume');
   const dt = Math.min(0.05, (now - last) / 1000 || 0);
   last = now;
   if (busy && deck.ready) begin();
