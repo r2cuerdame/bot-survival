@@ -1,4 +1,4 @@
-import { BEAT, COUNT_IN, END_BEAT, PHRASES, TURN, along, createJudge, joinBeat, score, turnAt } from './core.js';
+import { BEAT, COUNT_IN, END_BEAT, OKAY, PHRASES, TURN, along, createJudge, joinBeat, score, turnAt } from './core.js';
 import { PLAYER_LEAD, TEACHER_LEAD, createHand, pose, teacherMoves } from './motion.js';
 import { createDeck } from './sound.js';
 import { createView } from './view.js';
@@ -48,11 +48,11 @@ function show(e) {
 function press(hand, id, stamp) {
   const back = Math.min(0.1, Math.max(0, (performance.now() - stamp) / 1000 || 0));
   if (scene !== 'play' && scene !== 'title' && scene !== 'end') return;
-  if (scene === 'play' && down[hand] && judge.held[hand]) return;
+  if (scene === 'play' && down[hand] && judge.held[hand]) { down[hand].more.push(id); return; }
   const live = deck.ctx?.state === 'running', t = songTime(), at = t - back;
   const e = scene === 'play' && deck.ready ? judge.press(hand, at) : null, long = !!judge.held[hand] && scene === 'play';
   if (scene === 'play') navigator.vibrate?.(long ? 18 : 10);
-  down[hand] = { id, t, long, grip: long };
+  down[hand] = { id, t, long, grip: long, more: [] };
   hands[hand].press(t, long);
   if (live && deck.ready) { if (long) deck.grip(hand); else deck.tap(hand); }
   show(e);
@@ -60,9 +60,11 @@ function press(hand, id, stamp) {
 
 function release(hand, id, stamp) {
   const d = down[hand];
-  if (!d || d.id !== id) return;
+  if (!d) return;
+  if (d.id !== id) { d.more = d.more.filter((x) => x !== id); return; }
+  const back = Math.min(0.1, Math.max(0, (performance.now() - stamp) / 1000 || 0)), t = songTime(), n = judge.held[hand];
+  if (scene === 'play' && n && d.more.length && t - back < n.end - OKAY) { d.id = d.more.shift(); return; }
   down[hand] = null;
-  const back = Math.min(0.1, Math.max(0, (performance.now() - stamp) / 1000 || 0)), t = songTime();
   if (d.grip) { hands[hand].release(t); if (deck.ready) deck.finish(hand); }
   if (scene === 'play' && deck.ready) show(judge.release(hand, t - back));
 }
