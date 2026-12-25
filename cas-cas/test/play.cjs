@@ -22,7 +22,7 @@ setTimeout(async () => { console.log('PLAY_FAIL time limit'); await browser?.clo
   p.on('response', (r) => r.status() >= 400 && errs.push(r.status() + ' ' + r.url()));
   if (kit) await p.addInitScript(() => {
     const part = () => ({ connect() {}, disconnect() {}, start() {}, stop() {}, gain: { value: 1, setTargetAtTime() {} }, pan: { value: 0 } });
-    window.AudioContext ??= class { constructor() { this.t = performance.now(); this.sampleRate = 44100; this.state = 'running'; } get currentTime() { return (performance.now() - this.t) / 1000; } resume() { return Promise.resolve(); } suspend() { return Promise.resolve(); } createGain() { return part(); } createStereoPanner() { return part(); } createBufferSource() { return part(); } createBuffer() { return { copyToChannel() {} }; } };
+    window.AudioContext ??= class { constructor() { this.t = performance.now(); this.sampleRate = 44100; this.state = 'running'; } get currentTime() { return (performance.now() - this.t) / 1000; } resume() { return Promise.resolve(); } suspend() { return Promise.resolve(); } createGain() { return part(); } createStereoPanner() { return part(); } createBufferSource() { return part(); } createBuffer() { return { copyToChannel() {} }; } createWaveShaper() { return part(); } };
   });
   await p.goto(url || `http://127.0.0.1:${srv.address().port}/`);
   await p.waitForFunction(() => window.__cas && document.fonts.status === 'loaded');

@@ -2,6 +2,7 @@ import { BEAT, COUNT_IN, END_BEAT, LENGTH, PHRASES, TURN, along, score } from '.
 
 export const TAIL = 2.6;
 export const STEP = BEAT / 4;
+export const HEAD = 3;
 
 export function rng(seed) {
   let s = seed >>> 0;
@@ -94,6 +95,8 @@ const CALL = [[0, 0], [1.5, 7], [2, 10], [3, 12]];
 const REPLY = [[0, 12], [0.5, 7], [1.5, 10], [2, 7], [3, 5], [3.5, 7]];
 const hz = (n) => 146.83 * Math.pow(2, n / 12);
 
+export const soft = (x) => { const m = Math.abs(x); return Math.sign(x) * (m < 0.6 ? m : 0.6 + 0.34 * Math.tanh((m - 0.6) / 0.34)); };
+
 export function render(sr, v = voices(sr)) {
   const n = Math.ceil((LENGTH + TAIL) * sr), L = new Float32Array(n), R = new Float32Array(n);
   const put = (b, beat, g, pan = 0) => {
@@ -129,8 +132,7 @@ export function render(sr, v = voices(sr)) {
   }
   let peak = 0;
   for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i]));
-  const soft = (x) => { const m = Math.abs(x) * 0.95; return Math.sign(x) * (m < 0.6 ? m : 0.6 + 0.34 * Math.tanh((m - 0.6) / 0.34)); };
-  for (let i = 0; i < n; i++) { L[i] = soft(L[i]); R[i] = soft(R[i]); }
+  for (let i = 0; i < n; i++) { L[i] = soft(L[i] * 0.95); R[i] = soft(R[i] * 0.95); }
   return { L, R, peak };
 }
 
@@ -162,7 +164,11 @@ export function createDeck() {
       if (!ctx) {
         ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
         bus = ctx.createGain();
-        bus.connect(ctx.destination);
+        bus.gain.value = 1 / HEAD;
+        const guard = ctx.createWaveShaper(), curve = new Float32Array(4097);
+        for (let i = 0; i < curve.length; i++) curve[i] = soft(((i - 2048) / 2048) * HEAD);
+        guard.curve = curve;
+        bus.connect(guard); guard.connect(ctx.destination);
       }
       if (ctx.state !== 'running') ctx.resume().catch(() => {});
     },
