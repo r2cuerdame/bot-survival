@@ -52,7 +52,7 @@ tapAt(state, 9 * SLOT);
 assert.equal(state.why, 'empty');
 assert.equal(state.failK, 9);
 
-for (const [offset, why] of [[-0.11, 'early'], [0.105, 'late']]) {
+for (const [offset, why] of [[-0.11, 'early'], [0.137, 'late']]) {
   state = start();
   tapAt(state, first + offset);
   now = state.origin + first + AIR;

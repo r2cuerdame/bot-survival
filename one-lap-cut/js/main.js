@@ -254,11 +254,11 @@ function press(x, y, stamp) {
   }
   if (mode === 'listen') return;
   if (mode === 'cut') {
-    if (cutter.phase === 'dead') {
-      if (cutter.since(sec()) > 0.6) runCut();
+    if (cutter.phase === 'dead' && cutter.since(sec()) > 0.6) {
+      runCut();
       return;
     }
-    if (cutter.phase !== 'run') return;
+    if (!['run', 'dead'].includes(cutter.phase)) return;
     cutter.tap(heard() - (stamp ? Math.min(LAG, Math.max(0, (performance.now() - stamp) / 1000)) : 0), sec());
     return;
   }
