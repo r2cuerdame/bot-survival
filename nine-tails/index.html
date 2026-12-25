@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b1740">
+<title>꼬리 아홉</title>
+<link rel="icon" href="data:,">
+<link rel="preload" href="assets/dokdo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/hans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="vendor/three.module.min.js">
+<link rel="modulepreload" href="vendor/three.core.min.js">
+<style>
+@font-face{font-family:Dokdo;src:url(assets/dokdo.woff2) format('woff2');font-display:block}
+@font-face{font-family:Hans;src:url(assets/hans.woff2) format('woff2');font-display:block}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1740;color:#fff8e6;font-family:Hans,sans-serif;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.lay{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .25s}.lay.on{opacity:1}
+b,i{font-style:normal;font-weight:400}
+#hud{padding:max(14px,env(safe-area-inset-top)) 18px}
+#score{font-size:34px;line-height:1;letter-spacing:.5px;text-shadow:0 3px 0 #0a1330,0 0 12px #0a133088;font-variant-numeric:tabular-nums}
+#chain{font-size:17px;margin-top:6px;color:#ffdc55;text-shadow:0 2px 0 #0a1330;transform-origin:0 50%}#chain.go{animation:bump .3s}
+#gifts{position:absolute;left:18px;bottom:max(16px,env(safe-area-inset-bottom));font-size:15px;color:#ffd23f;text-shadow:0 2px 0 #0a1330}
+#boss{position:absolute;left:18px;right:18px;top:calc(max(14px,env(safe-area-inset-top)) + 66px);height:14px;border:3px solid #0a1330;background:#0a1330aa;opacity:0;transition:opacity .3s}#boss.on{opacity:1}
+#bossHp{height:100%;will-change:transform;background:linear-gradient(#ffd65a,#e2331f);transform-origin:0 50%}
+#banner{position:fixed;left:0;right:0;top:17%;text-align:center;opacity:0;pointer-events:none;will-change:transform,opacity}
+#banner b,.big b{display:block;font:84px/1 Dokdo;text-shadow:0 5px 0 #0a1330,0 0 5px #0a1330}#banner i,.big i{display:block;font-size:19px;margin-top:4px;text-shadow:0 2px 0 #0a1330,0 0 8px #0a1330}
+#banner.on{animation:slam .28s cubic-bezier(.2,1.6,.4,1) forwards}#banner.nine b,.big.nine b{color:#ffdc55;font-size:76px}#banner.boss b,.big.boss b{color:#ff5a3c}
+.pop{position:fixed;font-size:22px;opacity:0;white-space:nowrap;transform:translate(-50%,-50%);text-shadow:0 3px 0 #0a1330,0 0 6px #0a1330}.pop.go{animation:pop .75s forwards}.pop.mid{font-size:32px;color:#ffe9b0}.pop.nine{font-size:44px;color:#ffdc55}
+#warm{position:fixed;inset:0;opacity:.011;pointer-events:none;text-align:center;will-change:transform}
+#hint{position:fixed;left:0;right:0;bottom:max(52px,calc(env(safe-area-inset-bottom) + 30px));text-align:center;font-size:22px;text-shadow:0 3px 0 #0a1330,0 0 10px #0a1330}
+#title{display:flex;flex-direction:column;align-items:center;text-align:center}
+#title h1{font:400 132px/.8 Dokdo;margin:15vh 0 0;text-shadow:0 7px 0 #0a1330,0 0 6px #0a1330;transform:rotate(-4deg)}#title h1 span{display:block}#title h1 span+span{color:#ffdc55;margin-left:64px}
+#title p{font-size:19px;line-height:1.5;margin:0;position:absolute;bottom:14vh;text-shadow:0 2px 0 #0a1330,0 0 9px #0a1330}#title em{font-style:normal;position:absolute;bottom:7vh;font-size:25px;color:#ffdc55;text-shadow:0 3px 0 #0a1330;animation:breathe 1.2s infinite alternate}
+#titleBest{position:absolute;top:max(18px,env(safe-area-inset-top));left:18px;font-size:17px;text-shadow:0 2px 0 #0a1330}
+#end{display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(#0a133000,#0a1330cc 30%,#0a1330cc 70%,#0a133000);text-align:center}
+#endName{font:min(80px,20vw)/1 Dokdo;text-shadow:0 5px 0 #0a1330}#endRank{font-size:22px;color:#ffdc55;margin:6px 0 20px}#endScore{font-size:54px;line-height:1}#endBest{font-size:19px;margin:8px 0 18px;color:#9fe8ff}#endMore{font-size:17px;line-height:1.7;white-space:pre-line}#endGo{font-size:27px;color:#ffdc55;margin-top:34px;animation:breathe 1s infinite alternate}
+#pause{display:flex;align-items:center;justify-content:center;background:#0a1330b0;font:64px Dokdo}
+#red,#white,.lay{will-change:opacity}#red,#white{position:fixed;inset:0;pointer-events:none;opacity:0}#red{box-shadow:inset 0 0 110px 34px #ff2045}#white{background:radial-gradient(#fff6cf,#5ff0ff55)}#red.on{animation:fade .6s}#white.on{animation:flash .28s}
+#mute{position:fixed;right:8px;top:max(6px,env(safe-area-inset-top));width:48px;height:48px;border:0;background:none;padding:11px;color:#fff8e6;z-index:3}#mute.off path+path{display:none}#mute.off{opacity:.55}
+@keyframes slam{from{opacity:0;transform:scale(1.5)}to{opacity:1;transform:none}}@keyframes pop{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}18%{opacity:1;transform:translate(-50%,-50%) scale(1.25)}35%{transform:translate(-50%,-55%) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-130%)}}@keyframes bump{40%{transform:scale(1.35)}}@keyframes breathe{to{opacity:.55}}@keyframes fade{from{opacity:.9}}@keyframes flash{from{opacity:.55}}
+@media (max-height:600px){#title h1{font-size:104px;margin-top:11vh}#banner b,.big b{font-size:66px}#banner.nine b{font-size:62px}}
+</style>
+</head>
+<body>
+<canvas id="stage" aria-label="꼬리 아홉: 구미호가 되어 밤하늘을 날며 적을 겨누고 여우불을 쏜다"></canvas>
+<div id="red"></div><div id="white"></div>
+<div id="hud" class="lay"><div id="score">0</div><div id="chain"></div><div id="gifts"></div><div id="boss"><div id="bossHp"></div></div><div id="hint"></div></div>
+<div id="banner"></div>
+<div id="title" class="lay on"><div id="titleBest"></div><h1><span>꼬리</span><span>아홉</span></h1><p>누른 채로 훑어 겨누고, 떼면 쏜다.<br>꼬리 수만큼 한꺼번에 겨눈다.</p><em>눌러서 시작</em></div>
+<div id="end" class="lay"><div id="endName"></div><div id="endRank"></div><div id="endScore"></div><div id="endBest"></div><div id="endMore"></div><div id="endGo"></div></div>
+<div id="pause" class="lay">눌러서 계속</div>
+<button id="mute" aria-label="소리"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
