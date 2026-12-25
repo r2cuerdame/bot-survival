@@ -171,6 +171,8 @@
   let lines = [];
   let boundaries = [];
   let shown = 0;
+  let previousValue = '';
+  let selectionBeforeInput = null;
 
   function guessSeparator(left, right) {
     const content = left.trim();
@@ -241,29 +243,62 @@
     more.hidden = shown === boundaries.length;
   }
 
-  function readSource(preserveChoices = false) {
+  function unchangedText(value, inputType, selection) {
+    const delta = value.length - previousValue.length;
+    let start = source.selectionStart;
+    let end = start - Math.min(delta, 0);
+    if (delta > 0) {
+      start = source.selectionEnd - delta;
+      end = start;
+    }
+    if (selection && inputType !== 'historyUndo' && inputType !== 'historyRedo') {
+      [start, end] = selection;
+      if (start === end && delta < 0) {
+        start = Math.min(start, source.selectionStart);
+        end = start - delta;
+      }
+    }
+    if (start >= 0 && end <= previousValue.length && end + delta >= start &&
+        previousValue.slice(0, start) === value.slice(0, start) &&
+        previousValue.slice(end) === value.slice(end + delta)) {
+      return { prefix: start, suffix: previousValue.length - end };
+    }
+
+    const sharedLength = Math.min(value.length, previousValue.length);
+    let prefix = 0;
+    let suffix = 0;
+    while (prefix < sharedLength && value[prefix] === previousValue[prefix]) prefix++;
+    while (suffix < sharedLength - prefix &&
+           value[value.length - suffix - 1] === previousValue[previousValue.length - suffix - 1]) suffix++;
+    return { prefix, suffix };
+  }
+
+  function readSource(unchanged = { prefix: -1, suffix: -1 }) {
     const previousLines = lines;
     const previousBoundaries = boundaries;
-    lines = source.value.split('\n');
+    previousValue = source.value;
+    lines = previousValue.split('\n');
     const lineOffset = previousLines.length - lines.length;
+    const sharedLength = Math.min(lines.length, previousLines.length);
+    let prefixLength = 0;
+    let prefixOffset = 0;
+    while (prefixLength < sharedLength && lines[prefixLength] === previousLines[prefixLength] &&
+           prefixOffset + lines[prefixLength].length <= unchanged.prefix) {
+      prefixOffset += lines[prefixLength].length + 1;
+      prefixLength++;
+    }
     let suffixStart = lines.length;
-    if (preserveChoices && lineOffset !== 0) {
-      let prefixLength = 0;
-      const sharedLength = Math.min(lines.length, previousLines.length);
-      while (prefixLength < sharedLength && lines[prefixLength] === previousLines[prefixLength]) {
-        prefixLength++;
-      }
-      while (suffixStart > prefixLength && suffixStart + lineOffset > prefixLength &&
-             lines[suffixStart - 1] === previousLines[suffixStart + lineOffset - 1]) {
-        suffixStart--;
-      }
+    let suffixOffset = 0;
+    while (suffixStart > prefixLength && suffixStart + lineOffset > prefixLength &&
+           lines[suffixStart - 1] === previousLines[suffixStart + lineOffset - 1] &&
+           suffixOffset + lines[suffixStart - 1].length <= unchanged.suffix) {
+      suffixStart--;
+      suffixOffset += lines[suffixStart].length + 1;
     }
     boundaries = lines.slice(0, -1).map((left, index) => {
       const right = lines[index + 1];
-      const previousIndex = index >= suffixStart ? index + lineOffset : index;
-      if (preserveChoices && left === previousLines[previousIndex] && right === previousLines[previousIndex + 1]) {
-        return previousBoundaries[previousIndex] ?? null;
-      }
+      if (index + 1 < prefixLength) return previousBoundaries[index] ?? null;
+      if (index >= suffixStart) return previousBoundaries[index + lineOffset] ?? null;
       return left.trim() && right.trim() ? { choice: guessSeparator(left, right) } : null;
     });
     const lastEditable = boundaries.findLastIndex(Boolean);
@@ -276,11 +311,20 @@
   }
 
   function loadSource(value) {
+    selectionBeforeInput = null;
     source.value = value;
     readSource();
   }
 
-  source.addEventListener('input', () => readSource(true));
+  source.addEventListener('beforeinput', () => {
+    selectionBeforeInput = [source.selectionStart, source.selectionEnd];
+  });
+  source.addEventListener('input', event => {
+    const selection = selectionBeforeInput;
+    selectionBeforeInput = null;
+    if (source.value === previousValue) return;
+    readSource(unchangedText(source.value, event.inputType, selection));
+  });
   more.addEventListener('click', () => {
     const previousCount = list.childElementCount;
     appendBoundaries();
