@@ -1,4 +1,4 @@
-import { openDraft, openRecord } from './course.js';
+import { DUO_RULES, openDraft, openRecord } from './course.js';
 import { cleanWords, titleOf } from './cover/cover.js';
 
 const KEY = 'oneLapCut.records';
@@ -9,69 +9,80 @@ const misses = (values) => Array.isArray(values)
   ? values.filter((x) => Number.isFinite(x) && x >= 0 && x <= 1).slice(-160)
   : [];
 
+const LANES = ['plain', 'duo'];
+const laneOf = (raw) => (raw?.rules === DUO_RULES ? 'duo' : 'plain');
+const EMPTY = Object.freeze({ desk: null, draft: null, misses: [] });
+
 export function createShelf() {
-  let keep = { shelf: null, desk: null, draft: null, misses: [] };
+  let keep = { shelf: null, plain: EMPTY, duo: EMPTY };
   try {
     const x = JSON.parse(localStorage.getItem(KEY) || '{}');
     const shelf = read(x.shelf);
-    const draft = openDraft(x.draft);
-    keep = { shelf: shelf && named(shelf.cover) ? shelf : null, desk: read(x.desk), draft, misses: draft ? misses(x.draft.misses) : [] };
+    keep.shelf = shelf && named(shelf.cover) ? shelf : null;
+    for (const raw of [x.duo, x]) {
+      const desk = read(raw?.desk);
+      const draft = openDraft(raw?.draft);
+      if (desk) keep = { ...keep, [laneOf(desk)]: { ...keep[laneOf(desk)], desk } };
+      if (draft) keep = { ...keep, [laneOf(draft)]: { ...keep[laneOf(draft)], draft, misses: misses(raw.draft.misses) } };
+    }
   } catch (e) {}
   const slim = (r) => r && { rules: r.rules, title: titleOf(r.cover) || null, cover: r.cover, rounds: r.rounds, taps: r.taps };
+  const pack = (lane) => ({ desk: slim(lane.desk), draft: lane.draft && { rules: lane.draft.rules, rounds: lane.draft.rounds, misses: lane.misses } });
   const store = (next) => {
     try {
-      localStorage.setItem(KEY, JSON.stringify({
-        shelf: slim(next.shelf),
-        desk: slim(next.desk),
-        draft: next.draft && { rules: next.draft.rules, rounds: next.draft.rounds, misses: next.misses },
-      }));
+      localStorage.setItem(KEY, JSON.stringify({ shelf: slim(next.shelf), ...pack(next.plain), duo: pack(next.duo) }));
       return true;
     } catch (e) {
       return false;
     }
   };
+  const put = (lane, change) => {
+    keep = { ...keep, [lane]: { ...keep[lane], ...change } };
+    store(keep);
+  };
+  let opened = null;
+  const waiting = (part) => LANES.find((lane) => keep[lane][part]);
+  const deskLane = () => (opened && keep[opened].desk ? opened : waiting('desk'));
   return {
     get shelf() {
       return keep.shelf;
     },
     get desk() {
-      return keep.desk;
+      return keep[deskLane()]?.desk ?? null;
     },
     get draft() {
-      return keep.draft;
+      return keep[waiting('draft')]?.draft ?? null;
     },
-    get misses() {
-      return keep.misses;
-    },
-    miss(share) {
-      if (!keep.draft || keep.misses.some((q) => Math.abs(q - share) < 0.003)) return;
-      keep = { ...keep, misses: misses([...keep.misses, share]) };
-      store(keep);
+    misses: (course) => keep[laneOf(course)].misses,
+    miss(course, share) {
+      const lane = laneOf(course);
+      if (!keep[lane].draft || keep[lane].misses.some((q) => Math.abs(q - share) < 0.003)) return;
+      put(lane, { misses: misses([...keep[lane].misses, share]) });
     },
     sketch(raw) {
       const draft = openDraft(raw);
       if (!draft) return null;
-      keep = { ...keep, draft, misses: [] };
-      store(keep);
+      put(laneOf(draft), { draft, misses: [] });
       return draft;
     },
     certify(raw) {
       const rec = dress(openRecord(raw));
       if (!rec) return null;
-      keep = { ...keep, desk: rec, draft: null, misses: [] };
-      store(keep);
+      opened = laneOf(rec);
+      put(opened, { desk: rec, draft: null, misses: [] });
       return rec;
     },
     words(cover) {
-      if (!keep.desk) return;
-      keep = { ...keep, desk: dress(keep.desk, cover) };
-      store(keep);
+      const lane = deskLane();
+      if (lane) put(lane, { desk: dress(keep[lane].desk, cover) });
     },
     register(cover) {
-      if (!keep.desk || !named(cover)) return false;
-      const next = { ...keep, shelf: dress(keep.desk, cover), desk: null };
+      const lane = deskLane();
+      if (!lane || !named(cover)) return false;
+      const next = { ...keep, shelf: dress(keep[lane].desk, cover), [lane]: { ...keep[lane], desk: null } };
       if (!store(next)) return false;
       keep = next;
+      opened = null;
       return true;
     },
   };

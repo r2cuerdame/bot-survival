@@ -359,8 +359,8 @@ function coach(t, mid, W, H) {
   const k = game.phaseAt(t);
   if (s.plan) return;
   if (!s.spikes.size) {
-    if (k > -3) stage.hand(mid, H * 0.82, ((k % 4) + 4) % 4 < 0.6);
-    text(s.rounds.length === 0 ? '아무 때나 톡! 가시가 돋아' : '많이 심고 다 넘으면 더 크게 자라');
+    if (k > (game === pair ? -0.5 : -3)) stage.hand(mid, H * 0.82, ((k % 4) + 4) % 4 < 0.6);
+    text(game === pair && k <= -0.5 ? '준비!' : s.rounds.length === 0 ? '아무 때나 톡! 가시가 돋아' : '많이 심고 다 넘으면 더 크게 자라');
     return;
   }
   const next = due(t);
@@ -503,7 +503,7 @@ function cutFrame(W, H, now) {
   if (blend > 0.7) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, (blend - 0.7) / 0.3);
-    bar(cutter.share, W, 36, shelf.misses);
+    bar(cutter.share, W, 36, shelf.misses(course));
     leave(leaveCut);
     ctx.restore();
   }
@@ -702,7 +702,7 @@ async function boot() {
   audio.prepare();
   music = createMusic(audio, bank);
   listener = createListen({ stage: slant, audio, music, heard });
-  cutter = createCut({ stage: slant, audio, music, heard, buzz, onMiss: shelf.miss });
+  cutter = createCut({ stage: slant, audio, music, heard, buzz, onMiss: (share) => shelf.miss(course, share) });
   mode = 'title';
   globalThis.__oneLapCutProbe?.({ stage, get game() { return game; }, audio, music, view, heard, press, bank, mode: () => mode, zones: () => zones, shelf, listener, cutter, slant });
 }
