@@ -68,7 +68,9 @@ export function createCut({ stage, audio, music, heard, buzz, onMiss }) {
       return share;
     },
     get why() {
-      return WHY[take.state.why] ?? '';
+      const { why, next, failK, origin } = take.state;
+      const hopped = why === 'still' && next === 0 && view.previewHopAt > origin + (failK - 2) * SLOT;
+      return WHY[hopped ? 'early' : why] ?? '';
     },
     since: (now) => (shownAt ? now - shownAt : 0),
     probe: () => ({ map, take, scene, song, view }),
