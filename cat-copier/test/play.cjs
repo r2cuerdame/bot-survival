@@ -3,7 +3,9 @@ const [, , url, wide = '390', engine = 'chromium', shots = '', only = ''] = proc
 const plans = [
   [4.07, [{ to: 194, v: 325 }, { to: 620, v: 80 }]],
   [4.0, [{ to: 174, v: 400 }, { to: 620, v: 52 }]],
-  null, null, null
+  null,
+  [4.5, [{ to: 150, v: 5000 }, { to: 312, v: 53 }, { to: 400, v: 5000, wait: 2.9 }, { to: 620, v: 70 }]], // as meant: both cats become slides
+  null
 ]
 ;(async () => {
   const { roll, plan, H } = await import('../js/core.js'), { levels } = await import('../js/levels.js')
@@ -28,7 +30,7 @@ const plans = [
     return [top[1].t0, top[1].legs]
   }
   const drive = async (i, [t0, legs], tag) => {
-    const per = levels[i].things.length > 1 ? 0 : levels[i].things[0].per, T = plan(t0, legs), s0 = await st(); let shift = 0; while (per && T[Math.ceil(s0.top / 2)] + shift < s0.clock + .3) shift += per
+    const per = levels[i].things.every(o => o.per === levels[i].things[0].per) ? levels[i].things[0].per : 0, T = plan(t0, legs), s0 = await st(); let shift = 0; while (per && T[Math.ceil(s0.top / 2)] + shift < s0.clock + .3) shift += per
     const X = +wide * .6, Y = s0.oy + s0.y * s0.k + 10; await touch('touchStart', X, Y); let shotAt = tag ? 0 : 9, s
     for (;;) {
       s = await st(); if (s.mode !== 'scan' && s.mode !== 'fail') break
@@ -51,7 +53,7 @@ const plans = [
     for (let i = only ? +only - 1 : 0; i < 5; i++) {
       if (only) await p.evaluate(i => window.__copier.load(i), i)
       let s, n = 0; const g = plans[i] || best(i)
-      do { if (n) await p.locator('#again').click(); s = await drive(i, g, n ? '' : String(i + 1)); n++ } while (s.mode !== 'win' && n < 5)
+      do { if (n) await p.locator('#again').click(); s = await drive(i, g, n ? '' : String(i + 1)); n++ } while (s.mode !== 'win' && n < +(process.env.TRIES || 5))
       say('level', i + 1, s.mode, 'tries', n, s.why); if (s.mode !== 'win') { ok = false; await shot(`${i + 1}-lost`); break } await wait(600); await shot(`${i + 1}-win`)
       if (only) break; await p.locator('#next').click(); await wait(150)
     }
