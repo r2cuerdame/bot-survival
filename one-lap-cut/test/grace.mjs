@@ -28,7 +28,10 @@ const first = 8 * SLOT;
 const opens = first - SLOT;
 cutter.load({ rules: 4, rounds: [{ ks: [8, 10] }] });
 let state = start(LAND_TIME);
-for (const offset of [-0.06, 0.025, opens - 0.001]) tapAt(state, offset);
+for (const offset of [-0.06, 0.025, opens - 0.001]) {
+  tapAt(state, offset);
+  assert.equal(cutter.probe().view.previewHopAt, state.origin + offset);
+}
 assert.equal(cutter.phase, 'run');
 assert.deepEqual(state.taps, []);
 assert.deepEqual(cutter.probe().scene.state.taps, []);
@@ -39,10 +42,12 @@ assert.equal(state.why, 'empty');
 assert.equal(state.failK, 7);
 
 state = start();
-tapAt(state, 0.030);
+assert.equal(cutter.probe().view.previewHopAt, undefined);
+tapAt(state, opens - 0.001);
 assert.deepEqual(state.taps, []);
 tapAt(state, first - 0.084);
 assert.ok(state.met.has(8));
+assert.equal(cutter.probe().view.previewHopAt, undefined);
 tapAt(state, 9 * SLOT);
 assert.equal(state.why, 'empty');
 assert.equal(state.failK, 9);
