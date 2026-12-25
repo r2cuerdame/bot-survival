@@ -284,7 +284,7 @@ export class View {
     }
     if (g.boss) for (const p of g.boss.parts) {
       const o = this.take(p.id, p.kind), u = o.userData, q = g.boss.parts[Math.max(0, p.i - 1)], n = g.boss.parts[Math.min(12, p.i + 1)];
-      o.position.set(p.x, p.y, -p.z); o.scale.setScalar((p.i ? p.r * 0.92 : u.s) * (1 + p.flash * 0.12));
+      o.position.set(p.x, p.y, -p.z); o.scale.setScalar((p.i ? p.r * 0.94 : u.s * 1.28) * (1 + p.flash * 0.12));
       if (p.i) { va.set(q.x - n.x, q.y - n.y, n.z - q.z); if (va.lengthSq() > 0.001) { va.normalize().add(o.position); o.up.set(0, 1, 0.01); o.lookAt(va); } } else { va.set(g.x * 0.7 + p.x * 0.3, g.y * 0.7 + p.y * 0.3, -p.z + 22); o.lookAt(va); o.rotation.z += Math.sin(this.time * 2) * 0.14; }
       for (const m of u.mats) m.uniforms.flash.value = Math.max(p.flash * 0.8, g.boss.end > 0 ? 0.4 + 0.4 * Math.sin(this.time * 40) : 0, !p.i && g.boss.mode === 'warn' ? 0.3 + 0.3 * Math.sin(this.time * 30) : 0);
       if (g.boss.end > 0 && Math.random() < dt * 2.4) this.boom(p.x, p.y, -p.z, 'body', true);
@@ -296,7 +296,7 @@ export class View {
       if (n < 64) { const w = 1 + Math.sin(this.time * 30 + s.id) * 0.12; tmp.makeScale(w, w, w).setPosition(s.x, s.y, -s.z); this.shotM.setMatrixAt(n, tmp); this.shotO.setMatrixAt(n++, tmp); }
       if (s.z > 2 && Math.random() < dt * 34) this.spark(s.x, s.y, -s.z, 0, 0, -3, C('#ff2f6d'), 2.1, 0.22, 0);
       const left = s.long - s.t;
-      if (left > 0 && left < 1 && m < 48) { const k = 0.85 + left * 2.4; tmp.makeScale(k, k, 1).setPosition(s.tx, s.ty, 0); this.markM.setMatrixAt(m, tmp); this.markM.setColorAt(m++, vaColor.setRGB(1, 0.18 + left * 0.4, 0.4).multiplyScalar(1)); }
+      if (left > 0 && left < 1 && m < 48) { const k = 0.8 + left * 0.95; tmp.makeScale(k, k, 1).setPosition(s.tx, s.ty, 0); this.markM.setMatrixAt(m, tmp); this.markM.setColorAt(m++, vaColor.setRGB(1, 0.18 + left * 0.4, 0.4).multiplyScalar(1)); }
     }
     this.shotM.count = this.shotO.count = n; this.shotM.instanceMatrix.needsUpdate = this.shotO.instanceMatrix.needsUpdate = true;
     this.markM.count = m; this.markM.instanceMatrix.needsUpdate = true; this.markM.instanceColor.needsUpdate = true;

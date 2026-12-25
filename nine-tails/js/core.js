@@ -208,7 +208,7 @@ export class Game {
     if (e.part) {
       const b = this.boss;
       if (b && b.hp > 0) {
-        b.hp -= volley.nine ? 1.6 : volley.n >= 5 ? 1 : 0.25;
+        b.hp -= volley.nine ? 1.6 : volley.n >= 5 ? 1 : 0.15;
         e.flash = 1;
         this.score += Math.round(40 * volley.n * this.mult * this.prize(volley));
         if (b.hp <= 0) this.fell();
@@ -238,7 +238,7 @@ export class Game {
     const far = { x: 0, y: 6, z: 80 };
     const hp = 125 + this.night * 35;
     this.boss = { hp, max: hp, t: 0, mode: 'enter', trail: Array.from({ length: 200 }, () => ({ ...far })), parts: [], fire: 2.4, beat: 0, end: -1 };
-    for (let i = 0; i < 13; i++) this.boss.parts.push({ id: ++this.id, part: true, i, kind: i ? 'body' : 'head', hp: i ? 1 : 3, locks: 0, r: i ? 1.7 - i * 0.06 : 2.3, x: 0, y: 6, z: 80, flash: 0 });
+    for (let i = 0; i < 13; i++) this.boss.parts.push({ id: ++this.id, part: true, i, kind: i ? 'body' : 'head', hp: i ? 1 : 3, locks: 0, r: i ? 2.15 - i * 0.075 : 2.9, x: 0, y: 6, z: 80, flash: 0 });
     this.emit('boss');
   }
 
@@ -251,7 +251,7 @@ export class Game {
       h.y -= dt * (3 + b.end * 9); h.x += Math.sin(b.end * 9) * dt * 6; h.z += dt * 4;
       if (b.end > 2.6 && this.state === 'play') { this.state = 'clear'; this.held = false; this.emit('clear'); }
     } else if (b.mode === 'enter' || b.mode === 'weave') {
-      const a = b.t * 0.95, w = [Math.sin(a) * 7.2, 2.2 + Math.sin(a * 1.9 + 0.6) * 4.2, 25 + Math.cos(a * 1.3) * 5];
+      const a = b.t * 0.95, w = [Math.sin(a) * 6.6, 2.4 + Math.sin(a * 1.9 + 0.6) * 4.2, 22.5 + Math.cos(a * 1.3) * 4];
       const k = b.mode === 'enter' ? ease(b.t / 2.2) : 1;
       const f = b.mode === 'enter' ? k * k : 1;
       h.x = w[0] * f; h.y = 6 + (w[1] - 6) * f; h.z = 80 + (w[2] - 80) * k;
@@ -280,10 +280,10 @@ export class Game {
     }
     b.trail.unshift(h); b.trail.pop();
     for (const p of b.parts) {
-      const q = b.trail[Math.min(199, p.i * 13)], was = p.z;
+      const q = b.trail[Math.min(199, p.i * 16)], was = p.z;
       p.x = q.x; p.y = q.y; p.z = q.z;
       p.flash = Math.max(0, p.flash - dt * 6);
-      if (was > 0.6 && p.z <= 0.6 && was < 20 && Math.hypot(p.x - this.x, p.y - this.y) < p.r * 0.72) this.hurt();
+      if (was > 0.6 && p.z <= 0.6 && was < 20 && Math.hypot(p.x - this.x, p.y - this.y) < p.r * 0.56) this.hurt();
     }
   }
 
