@@ -44,7 +44,7 @@ const DECK = [['pair', 'side', 'pair', 'nest', 'big', 'diag', 'one'], ['side', '
 const LESSON = [['one'], ['pair'], ['side'], ['nest']]
 export class Game {
   constructor({ H = 844, seed = 1, lesson = true } = {}) {
-    Object.assign(this, { H, G: H - 92, r: rng(seed), bodies: [], ev: [], id: 1, t: 0, score: 0, lights: LAMPS, gauge: 0, act: 0, pt: 0, next: .5, phase: 'title', freeze: 0, slow: 0, mercy: 0, blade: null, boss: null, chainTop: 0, cuts: 0, hits: 0, has: {}, lesson: lesson ? 0 : 9, sid: 0, bag: [], wind: 0 })
+    Object.assign(this, { H, G: H - 92, k: Math.min(1, H / 844), r: rng(seed), bodies: [], ev: [], id: 1, t: 0, score: 0, lights: LAMPS, gauge: 0, act: 0, pt: 0, next: .5, phase: 'title', freeze: 0, slow: 0, mercy: 0, blade: null, boss: null, chainTop: 0, cuts: 0, hits: 0, has: {}, lesson: lesson ? 0 : 9, sid: 0, bag: [], wind: 0 })
   }
   emit(k, o) { this.ev.push({ k, ...o }) }
   add(kind, poly, x, y, o = {}) {
@@ -59,7 +59,7 @@ export class Game {
   }
   begin() { this.phase = 'wave'; this.pt = 0; this.next = .25; this.bodies = this.bodies.filter(b => !b.still); this.emit('act', { act: this.act }) }
   formation(name, x) {
-    const tilt = this.lesson < 4 || name === 'stack' ? 0 : (this.r() < .5 ? -1 : 1) * (this.act ? .4 + this.r() * .6 : this.r()) * [.75, 1.1, 1.35][this.act], ct = Math.cos(tilt) * 1.16, st = Math.sin(tilt) * 1.16, L = PAT[name](this, this.r).map(([k, x, y]) => [k, x * ct - y * st, x * st + y * ct]), v = ACTS[this.act].fall * Math.pow(this.H / 844, .8) * (1 + this.r() * .12) * (this.lesson < 4 ? .92 : 1), lo = Math.min(...L.map(p => p[1])), hi = Math.max(...L.map(p => p[1])), top = Math.max(...L.map(p => p[2])), a = 46 - lo, z = W - 46 - hi, c = x ?? (z < a ? (a + z) / 2 : a) + this.r() * Math.max(0, z - a)
+    const tilt = this.lesson < 4 || name === 'stack' ? 0 : (this.r() < .5 ? -1 : 1) * (this.act ? .4 + this.r() * .6 : this.r()) * [.75, 1.1, 1.35][this.act], ct = Math.cos(tilt) * 1.16, st = Math.sin(tilt) * 1.16, L = PAT[name](this, this.r).map(([k, x, y]) => [k, x * ct - y * st, x * st + y * ct]), v = ACTS[this.act].fall * this.k * (1 + this.r() * .12) * (this.lesson < 4 ? .92 : 1), lo = Math.min(...L.map(p => p[1])), hi = Math.max(...L.map(p => p[1])), top = Math.max(...L.map(p => p[2])), a = 46 - lo, z = W - 46 - hi, c = x ?? (z < a ? (a + z) / 2 : a) + this.r() * Math.max(0, z - a)
     L.forEach(([k, dx, dy]) => this.drop(k, c + dx, -60 - top + dy, v))
   }
   waves(dt) {
@@ -69,11 +69,11 @@ export class Game {
     if (this.next > .2 && !this.loose()) this.next = .2
     if (this.next > 0) return
     if (!this.bag.length) { this.bag = [...DECK[this.act]]; for (let i = this.bag.length; i > 1;) { const j = Math.floor(this.r() * i--);[this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]] } }
-    this.formation(this.bag.pop()); this.next = A.gap * (1.08 - .3 * this.pt / A.time) * (.88 + this.r() * .24)
+    this.formation(this.bag.pop()); this.next = A.gap / this.k * (1.08 - .3 * this.pt / A.time) * (.88 + this.r() * .24)
   }
   loose() { return this.bodies.some(b => !b.crumb && !b.still && b.kind !== 'boss' && !b.hot) }
   arrive() {
-    const B = ACTS[this.act].boss, poly = Array.from({ length: 36 }, (_, i) => [Math.cos(i / 36 * TAU) * B.R, Math.sin(i / 36 * TAU) * B.R]); this.phase = 'boss'; this.pt = 0; this.next = 1.4; this.bag = []
+    const B = { ...ACTS[this.act].boss }; B.R *= Math.pow(this.k, 1.4); const poly = Array.from({ length: 36 }, (_, i) => [Math.cos(i / 36 * TAU) * B.R, Math.sin(i / 36 * TAU) * B.R]); this.phase = 'boss'; this.pt = 0; this.next = 1.4; this.bag = []
     this.boss = this.add('boss', poly, W / 2, -B.R - 40, { R: B.R, spin: B.spin, name: B.name, act: this.act, open: false, plates: Array.from({ length: B.plates }, (_, i) => ({ a: i / B.plates * TAU, hp: B.hp, hit: 0 })) }); this.emit('boss', { name: B.name })
   }
   bossStep(dt) {
@@ -84,9 +84,9 @@ export class Game {
     if (b.y + b.R > this.G) { this.hurt(b.x, 2); b.y = home }
     if (this.next > .3 && this.pt > 3 && !this.loose()) this.next = .3
     if (this.next < 0 && b.y > home - 60) {
-      const v = ACTS[this.act].fall * Math.pow(this.H / 844, .8) * .96, k = this.r(), l = this.r() < .5 ? 1 : -1
+      const v = ACTS[this.act].fall * this.k * .96, k = this.r(), l = this.r() < .5 ? 1 : -1
       if (k < .5) this.drop('rock', W / 2 + l * 150, -60, v); else if (k < .78) { this.drop('rock', 44, -60, v); this.drop('rock', W - 44, -60, v) } else if (k < .92) { this.drop('rock', W / 2 + l * 150, -60, v); this.drop('iron', W / 2 + l * 150, -170, v) } else this.drop('ember', W / 2 + l * 152, -60, v)
-      this.next = [1.9, 1.7, 1.5][this.act] * (.85 + this.r() * .3)
+      this.next = [1.9, 1.7, 1.5][this.act] / this.k * (.85 + this.r() * .3)
     }
   }
   down(x, y) { this.blade = { x0: x, y0: y, x, y, on: new Map(), dead: false, n: 0, id: ++this.sid, pts: [[x, y, this.t]], big: false }; this.touch(x, y, x + .01, y) }
