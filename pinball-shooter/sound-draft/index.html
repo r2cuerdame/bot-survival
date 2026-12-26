@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PinballShooter 1스테이지 소리 시안 A·B·C</title>
+<title>PinballShooter 1스테이지 소리 시안 MIX · A·B·C</title>
 <style>
 :root{--bg:#141518;--panel:#1f2228;--brass:#c89b3c;--steel:#8c96a4;--ember:#ff7a1a;--txt:#e9e4d8}
 *{box-sizing:border-box}
@@ -34,13 +34,13 @@ ol li em{font-style:normal;color:var(--brass);font-variant-numeric:tabular-nums;
 ol li.on{background:#3a2814;outline:1px solid var(--ember)}
 .notes{margin-top:18px;font-size:13px;color:#a9a294}
 .notes b{color:var(--txt)}
-@media (max-width:560px){.look span{display:none}.time{min-width:0;font-size:12px}button.play{width:42px;height:42px;font-size:16px}.row{gap:6px}.ab{gap:4px}.ab button{width:32px}.ab button:last-child{width:44px!important}}
+@media (max-width:560px){.look span{display:none}.time{min-width:0;font-size:12px}button.play{width:42px;height:42px;font-size:16px}.row{gap:6px;flex-wrap:wrap}.ab{gap:4px;flex:1}.ab button{flex:1;width:auto!important;height:44px}#seek{order:3;flex:1 1 60%}.time{order:4}}
 </style>
 </head>
 <body>
 <main>
-<h1>PinballShooter 1스테이지 · 소리 시안 A·B·C</h1>
-<p class="sub">같은 37초 대본(설계도 §5 이벤트 순서)을 재질만 바꿔 세 번 렌더했다. 재생 중에 A·B·C를 누르면 <b>같은 지점에서</b> 바로 바뀐다. 이어폰 권장(좌우 = 부품 x 위치). 룩 그림은 agy 시안.</p>
+<h1>PinballShooter 1스테이지 · 소리 시안 MIX · A·B·C</h1>
+<p class="sub">같은 37초 대본(설계도 §5 이벤트 순서)을 재질만 바꿔 렌더했다. <b>MIX(기본)</b> = 평상시 C 강철, 보스 3단계 적열부터 B 주철, 압력계 100% 기적만 A 황동, 가벽 전환 동안만 판 위 오르골 장치. 재생 중에 버튼을 누르면 <b>같은 지점에서</b> 바로 바뀐다. 이어폰 권장(좌우 = 부품 x 위치). 룩 그림은 agy 시안이고 MIX에선 지금 울리는 재질 카드에 불이 들어온다.</p>
 
 <div class="looks" id="looks"></div>
 
@@ -59,32 +59,34 @@ ol li.on{background:#3a2814;outline:1px solid var(--ember)}
 
 <div class="notes">
 <p><b>들을 것</b> ① 범퍼 세 개가 A·C·E 화음으로 겹치는지 ② 압력계(위 막대)가 오를수록 보일러 웅웅거림·노킹이 빨라지는지 ③ 보스 HP가 줄수록 디젤 공회전이 빨라지는지 ④ 가벽 두 장이 좌우에서 가운데로 모이는지.</p>
+<p><b>MIX</b> = agy 검수 의견(PR #15)대로 섞은 판. 0~27.8초는 C, 보스 2단계까지도 C를 유지하다가 <b>27.8초 3단계 적열에서 B 주철로 넘어간다</b>(보일러·디젤도 0.15초 만에 B로, 격파 뒤 30~31.4초에 천천히 C로 돌아옴). 21.0초 압력계 100% 기적만 A 황동 벨. 음악은 깔지 않고, <b>31.9초 가벽이 닫히면 판 위 오르골 실린더가 기어에 물려 돌다가 34.6초 가벽이 열리면 태엽 풀리듯 느려져 멈춘다</b>(무대 장치 소리).</p>
 <p><b>C+♪</b> = C안에 112 BPM A단조 기계 오르골 반주(범퍼 A·C·E와 같은 화음)를 얹은 판. 압력계 33%에서 아르페지오, 66%에서 패드가 들어오고 보스는 A단조–B♭–E로 빨라진다. 설계도 §12-5 「음악을 얹을지」를 귀로 정하라고 만든 비교용.</p>
 <p><b>재질</b> A = 황동, 따뜻한 공방 울림 · B = 주철, 낮고 짧고 큰 홀 · C = 맑은 강철, 길게 울리는 시계 톱니·벨. 스펙트럼 중심 B 1.6 kHz &lt; A 2.5 kHz &lt; C 3.3 kHz, 피크 −1.2 dBFS, RMS −19 dBFS로 크기를 맞췄다.</p>
 <p><b>게임에선</b> 단발음은 이 스크립트(<code>tools/render.py</code>)가 이벤트 ID별 WAV로 미리 렌더해 웹·Godot이 같이 쓰고, 보일러·디젤 두 배경음만 실시간으로 낸다(설계도 §5.1-6). 크기는 시뮬 충돌 로그 p10·p90이 나오면 표 하나만 바꾼다.</p>
 </div>
 </main>
 <script>
-const V={CM:["C + 음악",""],A:["A 황동 공방","3400K 텅스텐 · 따뜻한 황동"],B:["B 주철 용광로","심야 적열 · 낮고 묵직"],C:["C 강철 크로노미터","6200K 천창 · 맑은 강철·벨"]};
-const SECT=[[0,"플런저 장전 래칫 → 발사 「탕」"],[1.1,"레인 굴림 · 게이트 · 롤오버 → 셔터 적 3 기립"],[2.7,"증기 범퍼 연타 (A·C·E 화음)"],[4.0,"레일 · 슬링 · 좌우 플리퍼 → 셔터 적 쓰러짐, 압력계 0→33%"],[8.7,"배경 드럼 1칸 「드르르륵-쿵」"],[10.0,"피스톤 포대 2 (장전 끽 · 푸슉 · 깡 · 접힘) → 66%"],[15.65,"드럼 1칸 → 회전 무대 적 4 (한 음 낮게)"],[21.0,"압력계 100% 증기 기적"],[21.9,"증기 분출 → 보스 리프트 상승 → 디젤 공회전"],[25.1,"보스 포크 10타 · 변신 2·3단계 (공회전 빨라짐)"],[29.3,"보스 격파 · 리프트 하강 「쿵」 → 스쿱 회수"],[31.9,"공사장 가벽 닫힘 · 잠금 · 뒤에서 세트 교체 · 열림"]];
+const V={MIX:["MIX","C 평상시 · 보스 3단계 B · 잭팟 A"],CM:["C + 음악",""],A:["A 황동 공방","3400K 텅스텐 · 따뜻한 황동"],B:["B 주철 용광로","심야 적열 · 낮고 묵직"],C:["C 강철 크로노미터","6200K 천창 · 맑은 강철·벨"]};
+const SECT=[[0,"플런저 장전 래칫 → 발사 「탕」"],[1.1,"레인 굴림 · 게이트 · 롤오버 → 셔터 적 3 기립"],[2.7,"증기 범퍼 연타 (A·C·E 화음)"],[4.0,"레일 · 슬링 · 좌우 플리퍼 → 셔터 적 쓰러짐, 압력계 0→33%"],[8.7,"배경 드럼 1칸 「드르르륵-쿵」"],[10.0,"피스톤 포대 2 (장전 끽 · 푸슉 · 깡 · 접힘) → 66%"],[15.65,"드럼 1칸 → 회전 무대 적 4 (한 음 낮게)"],[21.0,"압력계 100% 증기 기적 (MIX: A 황동)"],[21.9,"증기 분출 → 보스 리프트 상승 → 디젤 공회전"],[25.1,"보스 포크 10타 · 변신 2단계 (공회전 빨라짐)"],[27.8,"보스 3단계 적열 (MIX: 여기서 B 주철로 넘어감)"],[29.3,"보스 격파 · 리프트 하강 「쿵」 → 스쿱 회수"],[31.9,"공사장 가벽 닫힘 · 잠금 · 세트 교체 · 열림 (MIX: 오르골 장치가 돌다 태엽 풀리며 멈춤)"]];
 const KO={"plunger.pull":"플런저 당김","plunger.release":"플런저 놓음","plunger.hit":"플런저 타격","gate.lane.pass":"레인 게이트","rollover.01.pass":"롤오버","flipper.up":"플리퍼 올림","flipper.down":"플리퍼 내림","flipper.hit":"플리퍼 타격","sling.hit":"슬링샷","bumper.hit":"증기 범퍼","drum.advance":"배경 드럼","gauge.needle":"압력계 바늘","gauge.redline":"증기 기적","shutter.rise":"셔터 적 기립","shutter.hit":"셔터 적 맞음","shutter.drop":"셔터 적 쓰러짐","piston.fire":"포대 발사","piston.hit":"포대 맞음","piston.break":"포대 접힘","shot.graze":"쇠 탄 스침","turntable.turn":"회전 무대","turntable.lock":"회전 무대 잠금","steam.vent":"증기 분출","boss.lift.up":"보스 리프트","boss.hit":"보스 맞음","led.hp.tick":"LED HP","boss.phase":"보스 변신","boss.down":"보스 격파","scoop.catch":"스쿱 회수","scoop.eject":"스쿱 뱉기","wall.shutter.close":"가벽 닫힘","wall.shutter.latch":"가벽 잠금 · 세트 교체","wall.shutter.open":"가벽 열림","rail.hit":"레일 팅","rail.roll":"레일 굴림"};
 const $=id=>document.getElementById(id);
-const au={};let cur="C",tl=[],gauge=[],playing=false;
+const KEYS=["MIX","A","B","C","CM"];const au={};let cur="MIX",tl=[],gauge=[],mb=[27.8,31.4],playing=false;
 let ready=0;$("now").textContent="소리 불러오는 중…";
-for(const k of ["A","B","C","CM"]){const a=new Audio();au[k]=a;fetch(`pinball_sound_${k}.mp3`).then(r=>r.blob()).then(bl=>{a.src=URL.createObjectURL(bl);a.load();if(++ready===4)$("now").textContent="준비됨 — ▶를 누르세요"});a.addEventListener("ended",()=>{playing=false;$("play").textContent="▶"});
-  if(k!=="CM"){const b=document.createElement("button");b.className="look";b.innerHTML=`<img src="look/${k}.jpg" alt="${V[k][0]}"><b>${V[k][0]}</b><span>${V[k][1]}</span>`;b.onclick=()=>pick(k);b.dataset.k=k;$("looks").appendChild(b)}
-  const t=document.createElement("button");t.textContent=k==="CM"?"C+♪":k;if(k==="CM")t.style.width="52px";t.dataset.k=k;t.onclick=()=>pick(k);$("ab").appendChild(t);}
+for(const k of KEYS){const a=new Audio();au[k]=a;fetch(`pinball_sound_${k}.mp3`).then(r=>r.blob()).then(bl=>{a.src=URL.createObjectURL(bl);a.load();if(++ready===KEYS.length)$("now").textContent="준비됨 — ▶를 누르세요"});a.addEventListener("ended",()=>{playing=false;$("play").textContent="▶"});
+  if(k.length===1){const b=document.createElement("button");b.className="look";b.innerHTML=`<img src="look/${k}.jpg" alt="${V[k][0]}"><b>${V[k][0]}</b><span>${V[k][1]}</span>`;b.onclick=()=>pick(k);b.dataset.k=k;$("looks").appendChild(b)}
+  const t=document.createElement("button");t.textContent=k==="CM"?"C+♪":k;if(k.length>1){t.style.width="52px";t.className="w"}t.dataset.k=k;t.onclick=()=>pick(k);$("ab").appendChild(t);}
 SECT.forEach(([t,s])=>{const li=document.createElement("li");li.innerHTML=`<em>${t.toFixed(1)}s</em><span>${s}</span>`;li.dataset.t=t;li.onclick=()=>seek(t,true);$("sections").appendChild(li)});
-fetch("timeline.json").then(r=>r.json()).then(d=>{tl=d.timeline;gauge=d.gauge});
+fetch("timeline.json").then(r=>r.json()).then(d=>{tl=d.timeline;gauge=d.gauge;if(d.mix)mb=d.mix.boss3_b});
 function pick(k){const t=au[cur].currentTime;if(k!==cur){au[cur].pause();cur=k;au[k].currentTime=t;if(playing)au[k].play()}mark()}
 function seek(t,go){au[cur].currentTime=t;if(go&&!playing)toggle();tick()}
-function toggle(){if(ready<4)return;if(playing){au[cur].pause();playing=false}else{au[cur].play();playing=true}$("play").textContent=playing?"❚❚":"▶"}
-function mark(){document.querySelectorAll("[data-k]").forEach(e=>e.classList.toggle("on",e.dataset.k===cur||(cur==="CM"&&e.dataset.k==="C"&&e.classList.contains("look"))))}
+function toggle(){if(ready<KEYS.length)return;if(playing){au[cur].pause();playing=false}else{au[cur].play();playing=true}$("play").textContent=playing?"❚❚":"▶"}
+function lookOf(t){if(cur==="MIX")return t>=21&&t<21.6?"A":t>=mb[0]&&t<mb[1]?"B":"C";return cur==="CM"?"C":cur}
+function mark(){const L=lookOf(au[cur].currentTime);document.querySelectorAll("[data-k]").forEach(e=>e.classList.toggle("on",e.classList.contains("look")?e.dataset.k===L:e.dataset.k===cur))}
 function g1(t){let g=0;for(const [ts,v] of gauge)if(t>=ts)g=v;if(t>=22.8)g=Math.min(g,.55);if(t>=29.5)g=.25;if(t>=31.8)g=.12;return g}
 function tick(){const t=au[cur].currentTime;$("seek").value=t;$("time").textContent=`${t.toFixed(1)} / 37.0`;
   let s=0;SECT.forEach(([st],i)=>{if(t>=st)s=i});document.querySelectorAll("#sections li").forEach((li,i)=>li.classList.toggle("on",i===s));
-  if(ready===4&&(playing||t>0)){const near=tl.filter(e=>e.t<=t&&t-e.t<0.35&&e.id!=="rail.roll").slice(-3).map(e=>KO[e.id]||e.id);$("now").textContent=near.length?near.join(" · "):"—"}
-  $("g").style.width=(g1(t)*100)+"%"}
+  if(ready===KEYS.length&&(playing||t>0)){const near=tl.filter(e=>e.t<=t&&t-e.t<0.35&&e.id!=="rail.roll").slice(-3).map(e=>KO[e.id]||e.id);$("now").textContent=near.length?near.join(" · "):"—"}
+  $("g").style.width=(g1(t)*100)+"%";mark()}
 $("play").onclick=toggle;$("seek").oninput=e=>{au[cur].currentTime=+e.target.value;tick()};
 (function loop(){tick();requestAnimationFrame(loop)})();mark();
 </script>

@@ -760,6 +760,80 @@ def music_bed(V, n):
     return out * 0.9
 
 
+MIX_B = (27.80, 31.40)
+MIX_A = {"gauge.redline"}
+ORGEL = (32.00, 34.60, 36.30)
+ORGEL_MEL = [12, 7, 3, 7, 15, 14, 12, 7, 8, 12, 15, 12, 20, 19, 15, 12,
+             19, 15, 10, 15, 22, 19, 15, 19, 22, 17, 14, 17, 26, 22, 19, 14]
+ORGEL_BASS = [-12, -4, -9, -2]
+
+
+def mix_mat(t, eid):
+    if eid in MIX_A:
+        return "A"
+    return "B" if MIX_B[0] <= t < MIX_B[1] else "C"
+
+
+def mix_weight(n):
+    t = np.arange(n) / SR
+    return np.clip((t - MIX_B[0]) / 0.15, 0, 1) * np.clip((MIX_B[1] - t) / 1.4, 0, 1)
+
+
+def tine(f, amp):
+    t = tvec(1.4)
+    x = np.zeros_like(t)
+    for r, a, tau in ((1.0, 1.0, 0.5), (6.27, 0.22, 0.05), (17.55, 0.06, 0.012)):
+        if f * r < 18000:
+            x += a * np.sin(TAU * f * r * t + rng.uniform(0, TAU)) * np.exp(-t / tau)
+    x *= attack(len(t), 0.0015)
+    pin = bp(rng.standard_normal(n_of(0.004)), 3000, 10000) * 0.08
+    x[: len(pin)] += pin
+    return amp * x
+
+
+def orgel_rate(t):
+    t0, t1, t2 = ORGEL
+    u = np.clip((t - t1) / (t2 - t1), 0, 1)
+    r = np.where(t < t1, 1.0, (1 - u) ** 0.6)
+    return np.where((t >= t0) & (t < t2), r, 0.0)
+
+
+def orgel_bed(V, n):
+    t0, t1, t2 = ORGEL
+    step = 60.0 / 112.0 / 2
+    out = np.zeros(n)
+    tt = t0 + 0.14
+    i = 0
+    while True:
+        r = float(orgel_rate(np.array([tt]))[0])
+        if r < 0.2:
+            break
+        f = 440.0 * 2 ** (ORGEL_MEL[i % len(ORGEL_MEL)] / 12)
+        parts = [(0, tine(f, 0.2 * (0.6 + 0.4 * r)))]
+        if i % 8 == 0:
+            parts.append((0, tine(440.0 * 2 ** (ORGEL_BASS[(i // 8) % 4] / 12), 0.15)))
+        seg = mix(parts)
+        s = n_of(tt)
+        e = min(n, s + len(seg))
+        out[s:e] += seg[: e - s]
+        tt += step / r
+        i += 1
+    t = np.arange(n) / SR
+    r = orgel_rate(t)
+    ph = TAU * np.cumsum(22.0 * r) / SR
+    fan = bp(rng.standard_normal(n), 700, 2600)
+    fan = fan / (np.std(fan) or 1) * (0.55 + 0.45 * np.sin(ph)) * r * 0.012
+    gear = teeth(V, tt - t0, 30.0, 30.0, 1900.0, 0.05)
+    s = n_of(t0)
+    e = min(n, s + len(gear))
+    out[s:e] += gear[: e - s] * orgel_rate(t[s:e]) ** 2
+    for tc, a in ((t0, 0.5), (tt, 0.35)):
+        k = mix([(0, click(V, a)), (0, modal(V, 900.0, 0.12, 0.03, a * 0.6))])
+        s = n_of(tc)
+        out[s:s + len(k)] += k[: n - s]
+    return out + fan
+
+
 def reverb(V, x):
     nir = n_of(V["rt60"] * 1.2)
     t = np.arange(nir) / SR
@@ -799,34 +873,52 @@ def write_wav(path, x):
 def render_variant(key, outdir, oneshots=False):
     global rng
     rng = np.random.default_rng(11)
-    V = VARIANTS[key[0]]
+    mixed = key == "MIX"
+    mat = mix_mat if mixed else (lambda t, eid: key[0])
     n = n_of(TOTAL)
-    dry = np.zeros((n, 2))
+    stems = {}
     timeline = []
+
+    def put(k, s, seg):
+        st = stems.setdefault(k, np.zeros((n, 2)))
+        e = min(n, s + len(seg))
+        st[s:e] += seg[: e - s]
+
     for item in SCRIPT:
         if item[0] == "roll":
             _, t0, d, v0, v1, x0, x1 = item
-            seg = roll(V, d, v0, v1, x0, x1)
-            s = n_of(t0)
-            e = min(n, s + len(seg))
-            dry[s:e] += seg[: e - s]
+            put(mat(t0, "rail.roll"), n_of(t0), roll(VARIANTS[mat(t0, "rail.roll")], d, v0, v1, x0, x1))
             timeline.append({"t": round(t0, 3), "id": "rail.roll", "x": x0, "d": d})
             continue
         t, eid, x, p = item
-        buf = EVENTS[eid](V, p)
+        k = mat(t, eid)
+        buf = EVENTS[eid](VARIANTS[k], p)
         st = buf if buf.ndim == 2 else stereo_pan(buf, x)
         pre = PRE.get(eid, 0.0)
-        s = n_of(t - pre)
-        e = min(n, s + len(st))
-        dry[s:e] += st[: e - s] * 0.55
-        timeline.append({"t": round(t, 3), "id": eid, "x": x, **({"pre": pre} if pre else {})})
-    bed, g = boiler_bed(V, n)
-    dsl = diesel_bed(V, n)
-    beds = stereo_pan(bed, 270) + stereo_pan(dsl, 270)
-    if key.endswith("M"):
-        mus = music_bed(V, n)
-        beds = beds + np.stack([mus * 0.8, mus * 0.8], axis=1)
-    full = reverb(V, dry + beds)
+        put(k, n_of(t - pre), st * 0.55)
+        timeline.append({"t": round(t, 3), "id": eid, "x": x, **({"pre": pre} if pre else {}), **({"mat": k} if mixed else {})})
+    dry = sum(stems.values())
+    beds = {}
+    if mixed:
+        w = mix_weight(n)
+        for k, gk in (("C", 1 - w), ("B", w)):
+            bed, _ = boiler_bed(VARIANTS[k], n)
+            dsl = diesel_bed(VARIANTS[k], n)
+            beds[k] = (stereo_pan(bed, 270) + stereo_pan(dsl, 270)) * gk[:, None]
+        beds["C"] = beds["C"] + stereo_pan(orgel_bed(VARIANTS["C"], n), 200)
+    else:
+        V = VARIANTS[key[0]]
+        bed, g = boiler_bed(V, n)
+        dsl = diesel_bed(V, n)
+        b = stereo_pan(bed, 270) + stereo_pan(dsl, 270)
+        if key.endswith("M"):
+            mus = music_bed(V, n)
+            b = b + np.stack([mus * 0.8, mus * 0.8], axis=1)
+        beds[key[0]] = b
+    full = np.zeros((n, 2))
+    for k in VARIANTS:
+        if k in stems or k in beds:
+            full += reverb(VARIANTS[k], stems.get(k, 0) + beds.get(k, 0))
     full = hp(full.T, 25).T
     rms = np.sqrt(np.mean(full ** 2))
     full *= 10 ** (-19 / 20) / rms
@@ -852,11 +944,16 @@ def render_variant(key, outdir, oneshots=False):
 def main():
     outdir = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "out")
     oneshots = "--oneshots" in sys.argv
-    meta = {"sr": SR, "total": TOTAL, "gauge": GAUGE_STEPS, "diesel": DIESEL, "variants": {}}
-    for k in list(VARIANTS) + ["CM"]:
+    meta = {"sr": SR, "total": TOTAL, "gauge": GAUGE_STEPS, "diesel": DIESEL, "variants": {},
+            "mix": {"boss3_b": MIX_B, "jackpot_a": sorted(MIX_A), "orgel": ORGEL}}
+    for k in list(VARIANTS) + ["CM", "MIX"]:
         tl = render_variant(k, outdir, oneshots and len(k) == 1)
-        meta["variants"][k] = VARIANTS[k[0]]["title"] + (" + 음악" if len(k) > 1 else "")
-        meta["timeline"] = tl
+        if k == "MIX":
+            meta["variants"][k] = "MIX 평상시 C + 보스 3단계 B + 잭팟 A + 가벽 전환 오르골"
+            meta["mix"]["timeline_mat"] = [e.get("mat") for e in tl]
+        else:
+            meta["variants"][k] = VARIANTS[k[0]]["title"] + (" + 음악" if len(k) > 1 else "")
+            meta["timeline"] = tl
         print("rendered", k)
     with open(os.path.join(outdir, "timeline.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(meta, f, ensure_ascii=False, indent=1)
