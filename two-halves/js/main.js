@@ -1,0 +1,63 @@
+import { Game, W, ACTS } from './core.js'
+import { create, GEM } from './gfx.js'
+import { fx, wake, setOn, tick } from './sound.js'
+const $ = id => document.getElementById(id), canvas = $('c'), stage = $('stage'), qa = new URLSearchParams(location.search)
+const store = { get: k => { try { return localStorage.getItem('two-halves-' + k) } catch { return null } }, set: (k, v) => { try { localStorage.setItem('two-halves-' + k, v) } catch { } } }
+const gfx = create(canvas); let H = 844, game, best = +store.get('best') || 0, sound = store.get('sound') !== 'off', paused = false, time = 0, prev = 0, ghost = null, guide = 0, tipEnd = 0, runs = 0, told = {}, shownScore = 0, ended = false, slow = 0
+const view = { parts: [], texts: [], trail: [], shake: [0, 0], red: 0, white: 0, tear: null, act: 0, dir: 1 }; let shake = 0, wet = []
+const R = (a, b) => a + Math.random() * (b - a)
+const fit = () => { const w = innerWidth, h = innerHeight, sw = Math.min(w, h * .66), h2 = Math.round(Math.max(640, Math.min(900, h / sw * W))); stage.style.width = sw + 'px'; stage.style.height = h + 'px'; const d = Math.min(2, devicePixelRatio || 1), cw = Math.round(sw * d); if (!game || (game.phase === 'title' && h2 !== H)) { H = h2; if (game) { game = null; fresh(true) } } gfx.size(cw, Math.round(cw * H / W), H, cw / W) }
+const tip = (s, sec = 2.6) => { $('tip').textContent = s; $('tip').classList.add('on'); tipEnd = time + sec }
+const once = (k, s, sec) => { if (!told[k]) { told[k] = 1; tip(s, sec) } }
+const banner = (a, b) => { $('cardTop').textContent = a; $('cardBig').textContent = b; const c = $('card'); c.hidden = true; void c.offsetWidth; c.hidden = false; clearTimeout(banner.t); banner.t = setTimeout(() => c.hidden = true, 1500) }
+const buzz = v => { try { navigator.vibrate?.(v) } catch { } }
+const word = (s, x, y, z, c = '#fff', m = .75) => { view.texts.push({ s, x, y, z, c, l: m, m }); if (view.texts.length > 9) view.texts.shift() }
+const part = p => { if (view.parts.length < 340) view.parts.push({ a: R(0, 6), w: R(-9, 9), vx: 0, vy: 0, g: 5, f: 0, ...p, m: p.l }) }
+const gems = (x, y, n, hue, sp, vx = 0, vy = 0, fly = 0) => { for (let i = 0; i < n; i++) { const a = R(0, 6.28), v = R(.25, 1) * sp; part({ k: 'tri', x, y, vx: Math.cos(a) * v + vx, vy: Math.sin(a) * v + vy, s: R(3, 8.5), c: GEM[hue][i % 3 ? i % 2 : 0], l: fly && i < fly ? 1.1 : R(.4, .85), f: 620, fly: fly && i < fly ? 1 : 0 }) } }
+const dust = (x, y, n, c, sp = 60, s = 13) => { for (let i = 0; i < n; i++) part({ k: 'puff', x: x + R(-8, 8), y: y + R(-8, 8), vx: R(-sp, sp), vy: R(-sp, sp * .4), s: R(.5, 1) * s, c, l: R(.3, .65) }) }
+const flash = (x, y, g, s, l = .16) => part({ k: 'glow', x, y, g, s, l })
+const ON = {
+  lesson: e => { guide = e.n < 4 ? 1 : 0; tip(['돌을 그어 베라', '세워 베면 조각이 양옆으로 날아간다', '쇠는 못 벤다. 돌 조각으로 깨라', '한 번 베어 양쪽을 깨라'][e.n], 4) },
+  act: e => { view.act = e.act; $('act').textContent = ACTS[e.act].name; if (e.act || game.lesson > 3) banner(ACTS[e.act].sub, ACTS[e.act].name) },
+  cut: e => { fx.cut(e.n, e.half); buzz(8); guide = 0; ghost = { x: e.x + e.dx * (e.r + 26), y: e.y + e.dy * (e.r + 26), dx: e.dx, dy: e.dy, l: .17 }; view.dir = e.dx < 0 ? -1 : 1; for (const s of [1, -1]) part({ k: 'line', x: e.x + e.dx * e.r * s * 1.9, y: e.y + e.dy * e.r * s * 1.9, vx: e.dx * s * 1500, vy: e.dy * s * 1500, s: 7, c: '#fff', l: .1 }); gems(e.x, e.y, 9, e.hue, 260); dust(e.x, e.y, 4, '#fff0dc'); flash(e.x, e.y, 5, 64, .12); shake = Math.max(shake, 3); if (e.half) word('딱 반!', e.x, e.y - 44, 25, '#ffe58a'); if (e.n > 1) word(`${e.n}번 베기`, e.x, e.y - 74, 30, '#9ff3ff') },
+  hit: e => { fx.hit(e.chain, e.iron); buzz(e.iron ? 22 : 14); gems(e.x, e.y, 12 + Math.min(10, e.chain * 2), e.hue, 330, e.vx * .3, e.vy * .3, 3); dust(e.x, e.y, 6, e.iron ? '#8fa9dd' : '#fff0dc', 110, 18); part({ k: 'ring', x: e.x, y: e.y, s: e.r * 2.1, c: '#fff', l: .22 }); flash(e.x, e.y, 5, e.r * 2.6); shake = Math.max(shake, 4 + e.chain * 1.6); word(e.chain > 1 ? `${e.chain}연쇄` : `+${e.pts}`, e.x, e.y - 20, Math.min(52, 21 + e.chain * 6), ['#fff', '#ffe58a', '#ffb52b', '#ff7ab8', '#9ff3ff'][Math.min(4, e.chain - 1)]) },
+  plate: e => { fx.plate(e.left); buzz(35); for (let i = 0; i < 16; i++) part({ k: 'tri', x: e.x, y: e.y, vx: Math.cos(e.a) * R(80, 420) + R(-130, 130), vy: Math.sin(e.a) * R(80, 420) + R(-130, 130), s: R(5, 12), c: i % 2 ? '#8fa9dd' : '#2b365a', l: R(.5, 1), f: 700 }); part({ k: 'ring', x: e.x, y: e.y, s: 84, c: '#fff', l: .28 }); flash(e.x, e.y, 5, 120); shake = 11; word(e.left ? `껍질 ${e.left}장` : '열렸다!', e.x, e.y + 34, 30, '#9ff3ff', .6) },
+  thud: e => { fx.thud(); dust(e.x, e.y, 5, '#fff0dc') }, bounce: e => { fx.bounce(); part({ k: 'ring', x: e.x, y: e.y, s: 40, c: '#9ff3ff', l: .2 }) },
+  clang: e => { fx.clang(); buzz([18, 20, 18]); shake = Math.max(shake, 6); for (let i = 0; i < 12; i++) part({ k: 'line', x: e.x, y: e.y, vx: R(-420, 420), vy: R(-420, 260), s: 3.4, c: i % 2 ? '#ffd34d' : '#fff', l: R(.12, .3) }); flash(e.x, e.y, 6, 60); word('챙!', e.x, e.y - 30, 26, '#cfe0ff', .5); once('clang', game.phase === 'boss' ? '쇠 껍질은 돌 조각으로 깨라' : '쇠는 칼이 튕긴다. 옆의 돌을 베어라') },
+  boom: e => { fx.boom(); buzz(45); part({ k: 'ring', x: e.x, y: e.y, s: e.R, c: '#ffdf6e', l: .34 }); flash(e.x, e.y, 6, e.R * 1.5, .3); flash(e.x, e.y, 5, e.R * .8, .16); dust(e.x, e.y, 14, '#5a1a2a', 190, 30); gems(e.x, e.y, 16, 2, 460); shake = 13 },
+  dust: e => dust(e.x, e.y, 3, '#ffcf9a', 50, 8), land: e => { fx.land(); dust(e.x, e.y, 12, '#fff0dc', 130, 24); gems(e.x, e.y, 8, e.hue, 260, 0, -160) },
+  scold: e => { fx.land(); buzz(30); shake = 9; view.red = .4; tip('아래로 보내면 마을이 맞는다', 3) },
+  hurt: e => { fx.hurt(); buzz([60, 30, 60]); shake = 15; view.red = 1; if (e.own) once('own', '아래로 보낸 조각이 마을을 때렸다. 다시 베면 막는다', 3.4) }, full: () => { fx.full(); word('큰 베기!', 195, H - 120, 36, '#ffd34d', 1.1); tip('칼이 찼다. 화면을 길게 그어라', 3) },
+  sever: e => { fx.sever(); buzz([20, 420, 70]); view.tear = { ...e, k: 0, len: .5 }; view.white = 0; shake = 0; wet.push(() => { shake = 16; view.white = .55; word(`한칼에 ${e.n}`, 195, H * .4, 54, '#ffd34d', 1.2) }) },
+  boss: e => { banner('쇠 껍질을 깨라', e.name); shake = 8; fx.boom() }, bare: () => { fx.bare(); tip('지금, 베어라!', 30); view.white = .35 },
+  grand: e => { fx.sever(); buzz([20, 560, 120]); tipEnd = 0; $('card').hidden = true; view.tear = { ...e, k: 0, len: .7 }; view.white = 0; shake = 0; wet.push(() => { shake = 22; view.white = .9; fx.boom(); for (let i = 0; i < 90; i++) { const q = R(-1, 1) * e.R, a = R(0, 6.28); part({ k: 'tri', x: e.x + e.dx * q, y: e.y + e.dy * q, vx: Math.cos(a) * R(60, 520), vy: Math.sin(a) * R(60, 520), s: R(4, 13), c: GEM[i % 5][i % 2], l: R(.8, 2), f: 260 }) } word('두 동강!', 195, H * .56, 66, '#fff', 1.7) }) },
+  offer: () => { tip('가질 힘을 베어라', 60) },
+  pick: e => { fx.pick(); buzz(15); tipEnd = 0; flash(e.x, e.y, 5, 190, .25); gems(e.x, e.y, 34, 2, 440); shake = 9; view.white = .4; if (e.card) view.act = game.act; if (e.b.kind === 'title') start(e.b.again) },
+  over: () => { fx.over(); finish(false) }, win: () => { fx.win(); finish(true) }
+}
+const start = again => { $('title').hidden = true; $('end').hidden = true; $('hud').hidden = false; ended = false; runs++; tipEnd = 0; view.act = 0; shownScore = 0; if (again) { const old = game.bodies.filter(b => b.paper); game = new Game({ H, seed: Math.random() * 1e9 | 0, lesson: !store.get('learned') }); game.phase = 'gap'; game.bodies.push(...old); game.id = 5000; guide = 0 } }
+const finish = win => { ended = true; $('hud').hidden = true; tipEnd = 0; $('card').hidden = true; if (game.lesson > 3) store.set('learned', 1); const top = game.score > best; if (top) { best = game.score; store.set('best', best) } $('endTop').textContent = win ? '달을 베었다' : `${ACTS[game.act].name}에 불이 꺼졌다`; $('endScore').textContent = game.score.toLocaleString(); $('endBest').textContent = top ? '새 기록' : `최고 ${best.toLocaleString()}`; $('s1').textContent = game.cuts; $('s2').textContent = game.hits; $('s3').textContent = game.chainTop; $('why').textContent = win ? '마을에 다시 밤이 왔다' : game.why === 'own' ? '마지막은 내가 벤 조각이었다' : game.boss ? `${game.boss.name} 껍질 ${game.boss.plates.filter(p => p.hp > 0).length}장이 남았다` : '낮게 떨어진 것부터 베어라'; $('end').hidden = false; const g = game; setTimeout(() => { if (g === game) g.slab('title', 250, 124, W / 2, H * .7, { text: '다시', again: true }) }, 450) }
+const fresh = quiet => { game = new Game({ H, seed: Math.random() * 1e9 | 0, lesson: !store.get('learned') }); game.slab('title', 344, 168, W / 2, H * .4, { text: '두 동강' }) }
+const step = dt => {
+  time += dt; const g = game; if (view.tear) { view.tear.k += dt / view.tear.len; if (view.tear.k >= 1) { view.tear = null; g.freeze = 0; wet.splice(0).forEach(f => f()) } } else for (let left = dt; left > 0; left -= 1 / 120) game.step(Math.min(left, 1 / 120))
+  for (const e of game.ev.splice(0)) ON[e.k]?.(e)
+  if (!view.tear) for (const p of view.parts) { p.l -= dt; if (p.fly && p.l < .7) { const k = Math.min(1, dt * 9); p.x += (195 - p.x) * k; p.y += (H - 20 - p.y) * k; continue } p.vy += p.f * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.w * dt } view.parts = view.parts.filter(p => p.l > 0)
+  if (!view.tear) for (const t of view.texts) { t.l -= dt; t.y -= 34 * dt } view.texts = view.texts.filter(t => t.l > 0)
+  if (ghost && (ghost.l -= dt) <= 0) ghost = null; shake *= Math.exp(-dt * 11); view.shake = [R(-1, 1) * shake, R(-1, 1) * shake]; view.red = Math.max(0, view.red - dt * 1.8); view.white = Math.max(0, view.white - dt * 3.4); if (time > tipEnd) $('tip').classList.remove('on')
+  while (view.trail.length && time - view.trail[0][2] > .11) view.trail.shift(); if (!ended) { shownScore += (game.score - shownScore) * Math.min(1, dt * 14); if (game.score - shownScore < 1) shownScore = game.score; const s = Math.round(shownScore).toLocaleString(); if ($('score').textContent !== s) $('score').textContent = s }
+}
+const loop = now => { requestAnimationFrame(loop); const dt = Math.min(.05, (now - prev) / 1000 || 0); prev = now; if (!paused) { step(dt); tick(time, { calm: game.phase === 'title' || ended || game.phase === 'pick', boss: game.phase === 'boss', act: game.act }) } gfx.frame(Object.assign(view, { game, time, ghost, guide: guide && game.lesson < 5, full: game.full })) }
+let finger = null
+const at = e => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H] }
+const trail = p => { view.trail.push([p[0], p[1], time]); if (view.trail.length > 26) view.trail.shift() }
+canvas.addEventListener('pointerdown', e => { e.preventDefault(); if (sound) wake(); if (paused) { paused = false; $('pause').hidden = true; return } if (finger !== null) return; finger = e.pointerId; try { canvas.setPointerCapture(finger) } catch { } const p = at(e); view.trail = []; trail(p); game.down(...p) })
+canvas.addEventListener('pointermove', e => { if (e.pointerId !== finger || paused) return; const L = e.getCoalescedEvents?.() || []; for (const q of L.length ? L : [e]) { const p = at(q), o = view.trail.at(-1); if (o && Math.hypot(p[0] - o[0], p[1] - o[1]) > 26) fx.swish(.5); trail(p); game.move(...p) } })
+const lift = e => { if (e.pointerId !== finger) return; finger = null; if (sound) wake(); game.up() }
+canvas.addEventListener('touchend', () => { if (sound) wake() }); canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift)
+const label = () => $('mute').textContent = sound ? '소리 켬' : '소리 끔'
+$('mute').addEventListener('click', () => { sound = !sound; store.set('sound', sound ? 'on' : 'off'); setOn(sound); if (sound) wake(); label() })
+const hush = () => { if (finger !== null) { finger = null; game.up() } if (!['title', 'over', 'win'].includes(game.phase)) { paused = true; $('pause').hidden = false } }
+document.addEventListener('visibilitychange', () => { if (document.hidden) hush() }); $('pause').addEventListener('pointerdown', () => { paused = false; $('pause').hidden = true }); $('pause').style.pointerEvents = 'auto'
+for (const k of ['touchstart', 'touchmove', 'gesturestart', 'contextmenu']) document.addEventListener(k, e => { if (e.target.id !== 'mute') e.preventDefault() }, { passive: false })
+addEventListener('resize', fit); label(); setOn(sound); $('best').textContent = best ? `최고 ${best.toLocaleString()}` : ''
+fit(); Promise.race([document.fonts.load('40px BHS', '두 동강'), new Promise(r => setTimeout(r, 2500))]).then(() => { fresh(); requestAnimationFrame(loop); if (qa.get('qa') === '1') window.__two = { get game() { return game }, view, fit, get state() { return { phase: game.phase, act: game.act, score: game.score, lights: game.lights, gauge: game.gauge, runs, ended, paused, H, best, finger, lesson: game.lesson } } } })

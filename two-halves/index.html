@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#230a3a">
+<meta name="robots" content="noindex">
+<title>두 동강</title>
+<link rel="icon" href="data:,">
+<link rel="preload" href="assets/bhs.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage">
+<canvas id="c" aria-label="떨어지는 달 조각을 베는 화면"></canvas>
+<div id="hud" hidden><b id="score">0</b><span id="act"></span></div>
+<p id="tip" aria-live="polite"></p>
+<div id="card" hidden><small id="cardTop"></small><strong id="cardBig"></strong></div>
+<section id="title"><p>떨어지는 달을 베어 마을을 지켜라</p><em>글자를 그어서 시작</em><small id="best"></small></section>
+<section id="end" hidden><small id="endTop"></small><b id="endScore"></b><span id="endBest"></span><dl><div><dt>벤 돌</dt><dd id="s1"></dd></div><div><dt>깬 것</dt><dd id="s2"></dd></div><div><dt>최고 연쇄</dt><dd id="s3"></dd></div></dl><p id="why"></p></section>
+<section id="pause" hidden><strong>쉬는 중</strong><span>터치하면 이어서</span></section>
+<button id="mute">소리 켬</button>
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

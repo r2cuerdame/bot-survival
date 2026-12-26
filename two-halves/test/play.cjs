@@ -1,0 +1,12 @@
+const pw = require(process.env.PLAYWRIGHT || 'playwright'), fs = require('fs'), [, , url, wide = '390', engine = 'chromium', secs = '60', dir = 'test/out/a', mode = ''] = process.argv
+;(async () => {
+  const { drive } = await import('./pilot.mjs'), h = +process.env.HIGH || { 390: 844, 320: 568, 375: 667 }[wide], b = await pw[engine].launch({ headless: true, args: engine === 'chromium' ? ['--mute-audio', '--use-angle=d3d11', '--enable-gpu'] : [] }), c = await b.newContext({ viewport: { width: +wide, height: h }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }), bad = []; fs.mkdirSync(dir, { recursive: true })
+  if (engine === 'webkit') await c.addInitScript({ path: process.env.FAKEAUDIO })
+  const p = await c.newPage(); p.on('pageerror', e => bad.push(e.message + e.stack?.split('\n')[1])); p.on('console', m => { if (m.type() === 'error') bad.push(m.text()) }); p.on('response', r => { if (r.status() >= 400) bad.push(r.status() + r.url()) })
+  const cdp = engine === 'chromium' ? await c.newCDPSession(p) : null, touch = (type, t) => cdp ? cdp.send('Input.dispatchTouchEvent', { type, touchPoints: t }) : type === 'touchStart' ? p.mouse.move(t[0].x, t[0].y).then(() => p.mouse.down()) : type === 'touchMove' ? p.mouse.move(t[0].x, t[0].y) : p.mouse.up()
+  await p.goto(url + (url.includes('?') ? '&' : '?') + 'qa=1'); await p.waitForFunction(() => window.__two); await p.waitForTimeout(600); const n = {}, shot = async k => { n[k] = (n[k] || 0) + 1; if (n[k] <= (k === 'cut' ? 8 : 3)) await p.screenshot({ path: `${dir}/${k}${n[k]}.png` }) }
+  await p.evaluate(() => { window.__fr = []; let q = 0; const f = t => { if (q) __fr.push(t - q); q = t; requestAnimationFrame(f) }; requestAnimationFrame(f) })
+  let was = ''; const act = async s => { if (mode === 'god') await p.evaluate(() => { __two.game.lights = Math.max(3, __two.game.lights) }); if (s.phase !== was) { was = s.phase; setTimeout(() => shot('phase-' + s.phase).catch(() => { }), s.phase === 'finale' ? 900 : 700) } }
+  const s = await drive(p, { ms: +secs * 1000, touch, shot, act, stop: mode === 'full' || mode === 'god' ? s => s.runs > 1 : null }); await p.screenshot({ path: `${dir}/last.png` }); const f = await p.evaluate(() => { const q = [...__fr].sort((a, b) => a - b); return [q[q.length >> 1], q[q.length * .99 | 0]].map(v => +v.toFixed(1)) })
+  console.log(bad.length ? 'FAIL' : 'PASS', engine, wide, mode, JSON.stringify(s), 'frame ms', f, JSON.stringify(n), [...new Set(bad)]); await b.close(); process.exit(bad.length ? 1 : 0)
+})()
