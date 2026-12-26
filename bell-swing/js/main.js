@@ -119,6 +119,7 @@ let at = 0, ac = { x: 0, y: 1.2 };
 const attract = (dt) => { at += dt; if (g.state !== 'play' || g.count > 5 || g.boss) { g = new Game(20261231 + (at | 0)); view.wipe = true; view.reset(); } g.hero.hp = 5; if (!g.held) g.press(); const a = at * 7.5; const n = g.enemies.reduce((b, e) => { const d = Math.hypot(e.x - ac.x, e.y - ac.y); return d < b[1] ? [e, d] : b; }, [null, 99]); if (n[0]) { ac.x += (n[0].x - ac.x) * dt * 0.5; ac.y += (Math.max(-1.5, n[0].y + 1.6) - ac.y) * dt * 0.5; } ac.x = Math.max(-2.4, Math.min(2.4, ac.x)); g.move(ac.x + Math.cos(a) * 0.5 - g.hero.tx, ac.y + Math.sin(a) * 0.5 - g.hero.ty); acc += dt; while (acc >= STEP) { acc -= STEP; g.step(STEP); } };
 { const b = best(); $('titleBest').textContent = b.score ? `최고 ${b.score.toLocaleString()}` : ''; }
 view.setAct(0); show('title', true);
+$('list').innerHTML = Object.keys(GIFTS).slice(0, 3).map((k) => `<button>${svg(k)}<span><b>${GIFTS[k][0]}</b><i>${GIFTS[k][1]}</i></span></button>`).join(''); $('cards').animate([{ opacity: 0.011, visibility: 'visible' }, { opacity: 0.011, visibility: 'visible' }], 1200);
 view.warm(g); snd.preload(); for (const i of ['red', 'gold', 'white']) $(i).animate([{ opacity: 0.011 }, { opacity: 0.011 }], 1200);
 document.fonts?.ready.then(() => requestAnimationFrame(frame));
 if (qs.has('qa')) window.__bell = { get g() { return g; }, set g(v) { g = v; }, view, snd, get mode() { return mode; }, set mode(v) { mode = v; }, start, STEP };

@@ -405,7 +405,7 @@ export class Game {
     h.vx = (h.x - ox) / dt; h.vy = (h.y - oy) / dt;
     this.stepBell(dt);
     if (this.state === 'won') return;
-    if (this.chainT > 0 && (this.chainT -= dt) <= 0) { if (this.chain >= 5) this.emit('chainend', { n: this.chain }); this.chain = 0; }
+    if (this.chainT > 0 && this.bell.mode !== 'fly' && this.bell.mode !== 'back' && (this.chainT -= dt) <= 0) { if (this.chain >= 5) this.emit('chainend', { n: this.chain }); this.chain = 0; }
     for (const e of this.enemies) if (!e.dead) this.stepFoe(e, dt);
     for (let i = 0; i < this.enemies.length; i++) for (let j = i + 1; j < this.enemies.length; j++) {
       const a = this.enemies[i], b = this.enemies[j]; if (a.stuck || b.stuck) continue;
