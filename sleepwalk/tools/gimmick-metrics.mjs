@@ -1,11 +1,3 @@
-// SLEEPWALK twist-gimmick candidate metrics.
-//   node tools/gimmick-metrics.mjs --search [--seed=N --tries=N --want=N]  → writes tools/gimmick-rooms.json
-//   node tools/gimmick-metrics.mjs                                          → re-audits stored rooms, prints table
-// Units: "par" = minimum slides (wait is free, ≤1 slide per tick, alarm-bounded 0-1 BFS).
-//        "first-decision" = options at the tick of the optimal first slide (wait + every legal slide);
-//        each option is re-solved; ok = can still finish, opt = finishes at par.
-//        "greedy" = at that tick, the slide minimising walker→nearest-bed Manhattan distance (twin: sum),
-//        ties → carry first → grid order; then optimal play. gap = slides − par, or "dead" (never converted).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { STAGES } from '../js/stages.js';
 import {
@@ -17,7 +9,7 @@ const args = Object.fromEntries(process.argv.slice(2).map(a => a.replace(/^--/, 
 const ROOMS_FILE = new URL('./gimmick-rooms.json', import.meta.url);
 const CAP = Number(args.cap ?? 150000);
 const BCAP = Number(args.bcap ?? 60000);
-const BCAP2 = Number(args.bcap2 ?? 450000); // first-decision options still unresolved at BCAP are retried once here
+const BCAP2 = Number(args.bcap2 ?? 450000);
 
 function rng(seed) {
   let a = seed >>> 0;
