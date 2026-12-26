@@ -5,6 +5,7 @@ import { createStage, PAPER, CORAL, SUN, INK, SOIL, OFF } from './draw.js';
 import { createDraft, RULES } from './record/course.js';
 import { createStage as createSlant } from './record/stage.js';
 import { createCut, LAND_TIME } from './record/cut.js';
+import { cutMix } from './record/cut-mix.js';
 import { createShelf } from './record/shelf.js';
 import { createListen } from './record/listen.js';
 import { badge } from './record/badge.js';
@@ -598,7 +599,7 @@ async function boot() {
   audio.attachUnlock(document, () => warm(audio));
   const bank = await bake();
   audio.prepare();
-  music = createMusic(audio, bank);
+  music = createMusic(audio, cutMix(audio.context, bank, () => mode === 'cut'));
   listener = createListen({ stage: slant, audio, music, heard });
   cutter = createCut({ stage: slant, audio, music, heard, buzz, onMiss: shelf.miss });
   mode = 'title';

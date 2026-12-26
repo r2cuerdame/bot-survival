@@ -365,7 +365,7 @@ export function createStage(canvas) {
     onRim(k0, (-2 - sink * 20) * v.u, (g) => {
       const s = v.u * 27 * scale * swell(size, sing);
       const wdt = s * (0.44 - sing * 0.05);
-      g.fillStyle = 'rgba(59,29,63,.22)';
+      g.fillStyle = fixed && !v.fixed ? 'rgba(49,25,45,.43)' : 'rgba(59,29,63,.22)';
       g.beginPath();
       g.ellipse(s * 0.08, s * 0.05, wdt * 1.25, s * 0.12, 0, 0, TAU);
       g.fill();
@@ -611,21 +611,7 @@ export function createStage(canvas) {
     garden(s);
   }
 
-  function flatPlanet(s) {
-    const { at } = v.low;
-    const u = v.u;
-    const groundPath = (radius, ripple, depth = 0) => {
-      const path = new Path2D();
-      for (let i = 0; i < 112; i++) {
-        const a = i / 112;
-        const wave = 0.64 * Math.sin(a * TAU * 7) + 0.36 * Math.cos(a * TAU * 11);
-        const [x, y] = at(a, radius + ripple * wave, -depth * u);
-        path.lineTo(x, y);
-      }
-      path.closePath();
-      return path;
-    };
-    const edge = groundPath(1.04, 0.016);
+  function replaySurface(edge, at, groundPath, u) {
     ctx.lineJoin = 'round';
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3.5 * u;
@@ -662,6 +648,69 @@ export function createStage(canvas) {
       ctx.fillStyle = '#86404a';
       ctx.fill(groundPath(0.147, 0.009));
     }
+  }
+
+  function cutSurface(edge, at, groundPath, u) {
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.8 * u;
+    const depth = 19;
+    const sections = [];
+    for (let i = 0; i <= 112; i++) {
+      const turn = i / 112;
+      const radius = 1.04 + 0.016 * (0.64 * Math.sin(turn * TAU * 7) + 0.36 * Math.cos(turn * TAU * 11));
+      sections.push([at(turn, radius), at(turn, radius, -depth * u)]);
+    }
+    const body = groundPath(1.04, 0.016, depth);
+    ctx.fillStyle = '#54303c';
+    ctx.stroke(body);
+    ctx.fill(body);
+    for (let i = 1; i < sections.length; i++) {
+      const [a, b] = sections[i - 1];
+      const [c, d] = sections[i];
+      if (a[3] + c[3] < 0) continue;
+      const light = clamp(0.55 - (a[0] + c[0] - v.low.cx * 2) / (v.low.S * 3));
+      ctx.fillStyle = ctx.strokeStyle = mixSkyColor('#59313b', '#b66d50', light);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(a[0], a[1]);
+      ctx.lineTo(b[0], b[1]);
+      ctx.lineTo(d[0], d[1]);
+      ctx.lineTo(c[0], c[1]);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    const surface = ctx.createLinearGradient(v.low.cx - v.low.S, v.low.cy - v.low.S * 0.4,
+      v.low.cx + v.low.S, v.low.cy + v.low.S * 0.4);
+    surface.addColorStop(0, '#efbf87');
+    surface.addColorStop(0.51, '#ce915f');
+    surface.addColorStop(1, '#9b5a47');
+    ctx.fillStyle = surface;
+    ctx.fill(edge);
+    ctx.lineWidth = 3.2 * u;
+    ctx.strokeStyle = '#5e503c';
+    ctx.stroke(edge);
+  }
+
+  function flatPlanet(s) {
+    const { at } = v.low;
+    const u = v.u;
+    const groundPath = (radius, ripple, depth = 0) => {
+      const path = new Path2D();
+      for (let i = 0; i < 112; i++) {
+        const a = i / 112;
+        const wave = 0.64 * Math.sin(a * TAU * 7) + 0.36 * Math.cos(a * TAU * 11);
+        const [x, y] = at(a, radius + ripple * wave, -depth * u);
+        path.lineTo(x, y);
+      }
+      path.closePath();
+      return path;
+    };
+    const edge = groundPath(1.04, 0.016);
+    const replay = v.fixed;
+    if (replay) replaySurface(edge, at, groundPath, u);
+    else cutSurface(edge, at, groundPath, u);
     for (const [offset, color] of [[0, 'rgba(122,67,52,.42)'], [1, 'rgba(250,205,140,.6)']]) {
       const flecks = new Path2D();
       for (let i = offset; i < 120; i += 2) {
@@ -685,7 +734,10 @@ export function createStage(canvas) {
     }
     ctx.save();
     ctx.lineCap = ctx.lineJoin = 'round';
-    for (const [width, color] of [[17, '#bc784e'], [12, '#995f45'], [8, '#f0bf82']]) {
+    const trailColors = replay
+      ? [[17, '#bc784e'], [12, '#995f45'], [8, '#f0bf82']]
+      : [[13, '#795241'], [9, '#edc795'], [2, '#fff0cb']];
+    for (const [width, color] of trailColors) {
       ctx.lineWidth = width * u;
       ctx.strokeStyle = color;
       ctx.stroke(trail);
@@ -693,14 +745,14 @@ export function createStage(canvas) {
     const grass = new Path2D();
     for (let i = 0; i < 96; i++) {
       const [x, y, f] = at(i / 96, 1.05);
-      const h = u * f * (5 + (i * 5) % 5);
+      const h = u * f * (replay ? 5 : 3 + i % 5);
       grass.moveTo(x, y);
       grass.lineTo(x - h * 0.45, y - h);
       grass.moveTo(x, y);
       grass.lineTo(x + h * 0.5, y - h * 0.8);
     }
-    ctx.lineWidth = 2.2 * u;
-    ctx.strokeStyle = LEAF;
+    ctx.lineWidth = (replay ? 2.2 : 1.7) * u;
+    ctx.strokeStyle = replay ? LEAF : '#566747';
     ctx.stroke(grass);
     const [x, y, f] = at(0, 0);
     const sun = Math.min(24 * u, v.low.S * 0.13) * f * (1 + s.kick * 0.06);
@@ -1039,10 +1091,18 @@ export function createStage(canvas) {
   }
 
   function rabbit(k, h, vel, run, look, spin = 0, dead = 0) {
+    if (v.flat && !v.fixed) {
+      const [x, y, scale] = flatSpot(k);
+      const lift = clamp(h / (JUMP * v.u));
+      ctx.fillStyle = `rgba(43,24,44,${0.48 - lift * 0.25})`;
+      ctx.beginPath();
+      ctx.ellipse(x + lift * 4 * v.u, y + v.u, (13 - lift * 4) * v.u * scale, 3.8 * v.u * scale, 0, 0, TAU);
+      ctx.fill();
+    }
     onRim(k, h, (g) => {
       if (v.track && lowSpot(k + 0.04)[0] < lowSpot(k - 0.04)[0]) g.scale(-1, 1);
       const s = v.u * 1.02;
-      if (h > 1 || dead) {
+      if ((!v.flat || v.fixed) && (h > 1 || dead)) {
         g.save();
         g.translate(0, h);
         g.fillStyle = 'rgba(59,29,63,.22)';
