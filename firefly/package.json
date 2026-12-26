@@ -1,0 +1,1 @@
+{ "name": "firefly", "private": true, "type": "module", "scripts": { "start": "node test/serve.mjs 4911", "bots": "node test/bots.mjs" } }

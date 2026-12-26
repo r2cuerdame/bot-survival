@@ -1,0 +1,7 @@
+const pw = require(process.env.PLAYWRIGHT || 'playwright'), [, , url, secs = '40'] = process.argv
+;(async () => {
+  const { pilot } = await import('./pilot.mjs'), b = await pw.chromium.launch({ headless: true, args: ['--mute-audio', '--autoplay-policy=no-user-gesture-required'] }), p = await b.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true }), bad = []
+  p.on('pageerror', e => bad.push(e.message)); p.on('console', m => { if (['error', 'warning'].includes(m.type())) bad.push(m.text()) })
+  await p.addInitScript(() => { const old = AudioNode.prototype.connect; AudioNode.prototype.connect = function (d, ...r) { if (d instanceof AudioDestinationNode) { const a = this.context.createAnalyser(); a.fftSize = 2048; old.call(this, a); const f = new Float32Array(2048); window.__lv = { peak: 0, sum: 0, n: 0, clip: 0 }; setInterval(() => { a.getFloatTimeDomainData(f); let m = 0, q = 0; for (const v of f) { m = Math.max(m, Math.abs(v)); q += v * v } const l = window.__lv; l.peak = Math.max(l.peak, m); l.sum += Math.sqrt(q / 2048); l.n++; if (m > .99) l.clip++ }, 40) } return old.call(this, d, ...r) } })
+  await p.goto(url); await p.waitForFunction(() => window.__ff); await p.click('#go'); const s = await pilot(p, { secs: +secs }), l = await p.evaluate(() => window.__lv); console.log('audio', JSON.stringify({ peak: l.peak.toFixed(2), rms: (l.sum / l.n).toFixed(3), clip: l.clip, n: l.n, act: s.act, blooms: s.blooms }), bad); await b.close()
+})()

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#060818">
+<meta name="robots" content="noindex">
+<title>불꽃 먹는 반디</title>
+<link rel="icon" href="data:,">
+<link rel="preload" href="assets/jua.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage">
+<canvas id="c" aria-label="강가의 불꽃놀이"></canvas>
+<div id="hud" hidden>
+<div class="row"><div id="lights" aria-label="남은 빛"><i></i><i></i><i></i></div><b id="score">0</b></div>
+<div class="row sub"><span id="act"></span><em id="mult">함성 x1</em></div>
+<div id="boss" hidden><span id="bossName"></span><div id="hp"></div><div id="fuse"><i></i></div></div>
+</div>
+<div id="floats" aria-hidden="true"></div>
+<p id="tip" aria-live="polite"></p>
+<div id="card" hidden><small id="cardAct"></small><strong id="cardName"></strong><span id="cardList"></span></div>
+<section id="title">
+<h1><span>불꽃</span><span class="eat">먹는</span><span>반디</span></h1>
+<p>불꽃놀이에 뛰어든 반딧불이</p>
+<ol><li><i class="g1"></i>끌어서 피하고</li><li><i class="g2"></i>스쳐서 모으고</li><li><i class="g3"></i>빛나면 먹는다</li></ol>
+<button id="go">소리 켜고 시작</button>
+<button id="quiet" class="plain">소리 없이 시작</button>
+<small id="best"></small>
+</section>
+<section id="end" hidden>
+<small id="endTop"></small><strong id="endBig"></strong><div id="rank"></div><b id="endScore"></b><span id="endBest"></span>
+<dl><div><dt>최고 연속</dt><dd id="s1"></dd></div><div><dt>스친 불꽃</dt><dd id="s2"></dd></div><div><dt>먹은 불꽃</dt><dd id="s3"></dd></div></dl>
+<p id="why"></p>
+<button id="again">다시 뛰어들기</button>
+<button id="from" class="plain"></button>
+</section>
+<section id="pause" hidden><strong>잠깐 쉬는 중</strong><span>터치하면 이어서</span></section>
+<button id="mute" hidden aria-label="소리">소리 켬</button>
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
