@@ -1,0 +1,1 @@
+{ "name": "bell-swing", "private": true, "type": "module", "scripts": { "test": "node test/core.mjs && node test/fair.mjs && node test/bots.mjs" } }
