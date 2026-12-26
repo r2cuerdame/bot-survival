@@ -44,14 +44,14 @@ const on = {
   act: e => { $('card').hidden = true; void $('card').offsetWidth; $('card').hidden = mode !== 'play'; text('cardAct', g.encore ? `앙코르 ${g.encore} · ${e.act + 1}막` : `${e.act + 1}막`); text('cardName', NAMES[e.act]); text('cardList', [...e.program.map(k => KINDS[k].name), e.event ? EVENTS[e.event] : ''].filter(Boolean).join(' · ')); if (mode === 'play' && e.act > far) { far = e.act; save('act', far) } },
   boss: e => { text('bossName', e.name); $('hp').innerHTML = '<i></i>'.repeat(g.bossMax); $('boss').hidden = false; teach('boss', '빛날 때 꽃 한가운데로 돌진!', 3.4) },
   bossEnd: e => { $('boss').hidden = true; if (e.won) { fx.crown(); hold(160); slow = 1; slowTo = .28; shake = 16; for (const [x, y] of e.at) { light(x, y, GOLD, 1.5, 1.2); HUES.forEach((c, i) => puff(x, y, 16, 180 + i * 50, c, 11, 1.5)); puff(x, y, 18, 260, [1, .55, .75], 20, 1.8, { cell: S.petal, spin: 1, grav: 90 }) } float(W / 2, H * .36, '꽃을 삼켰다!', '#e4ffb0', 36); buzz([30, 40, 80]) } else tip('꽃을 못 삼켰다. 빛 하나를 잃었다', 2.4) },
-  over: () => { fx.over(); finish(false) }, win: () => { fx.crown(); finish(true) }
+  over: () => { fx.over(); finish(false) }, win: () => { if (g.crowns >= 3 - g.startAct) fx.crown(); else fx.over(); finish(true) }
 }
 const num = n => Math.round(n).toLocaleString('ko-KR')
 const finish = won => {
-  mode = 'end'; overAt = performance.now(); const nb = g.score > best && g.startAct === 0; if (nb) { best = g.score; save('best', best) }
-  text('endTop', won ? '불꽃놀이의 주인공' : `${g.act + 1}막 · ${NAMES[g.act]}`); text('endBig', won ? '다 삼켰다!' : '빛이 꺼졌다'); text('rank', rank(g.score)); text('endScore', num(g.score)); text('endBest', nb ? '새 기록!' : g.startAct ? '중간 시작은 기록에 남지 않아요' : '최고 ' + num(best)); text('s1', num(g.bestChain)); text('s2', num(g.grazes)); text('s3', num(g.eaten))
+  mode = 'end'; overAt = performance.now(); const all = won && g.crowns >= 3 - g.startAct, nb = g.score > best && g.startAct === 0; if (nb) { best = g.score; save('best', best) }
+  text('endTop', all ? '불꽃놀이의 주인공' : won ? '불꽃놀이 끝' : `${g.act + 1}막 · ${NAMES[g.act]}`); text('endBig', all ? '다 삼켰다!' : won ? '꽃이 남았다' : '빛이 꺼졌다'); text('rank', rank(g.score)); text('endScore', num(g.score)); text('endBest', nb ? '새 기록!' : g.startAct ? '중간 시작은 기록에 남지 않아요' : '최고 ' + num(best)); text('s1', num(g.bestChain)); text('s2', num(g.grazes)); text('s3', num(g.eaten))
   text('why', won ? `큰 꽃 ${3 - g.startAct}송이 중 ${g.crowns}송이를 삼켰어요` : g.phase === 'boss' ? `꽃까지 ${Math.max(1, g.bossHp)}번 남았어요` : g.blooms === 0 ? '불꽃 가까이 스치면 빛이 차요' : `다음 막까지 ${Math.max(1, Math.ceil(ACTS[g.act].len - g.pt))}초 남았어요`)
-  const from = won ? '앙코르: 더 센 불꽃' : far > 0 ? `${far + 1}막부터 연습` : ''; text('from', from); $('from').hidden = !from; $('from').dataset.k = won ? 'encore' : 'act'
+  const from = all ? '앙코르: 더 센 불꽃' : far > 0 ? `${far + 1}막부터 연습` : ''; text('from', from); $('from').hidden = !from; $('from').dataset.k = all ? 'encore' : 'act'
   $('again').style.pointerEvents = $('from').style.pointerEvents = 'none'; setTimeout(() => { $('end').hidden = false; setTimeout(() => { $('again').style.pointerEvents = $('from').style.pointerEvents = '' }, 180) }, won ? 900 : 480)
   $('card').hidden = true; $('tip').classList.remove('on'); $('boss').hidden = true
 }
