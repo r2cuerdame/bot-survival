@@ -1,8 +1,10 @@
 export const STEP = 1 / 120, W = 4.5, TOP = -7.6, BOT = 7.3, TAU = Math.PI * 2;
-export const HIT = 5, STRONG = 11, GREAT = 17, VMAX = 25;
+export const HIT = 5, STRONG = 11, GREAT = 17, VMAX = 25, THROW = 7.5, SLAM = 0.94;
 export const rng = (s) => () => { s = s + 0x6d2b79f5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const wrap = (a) => { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; };
+export const reach = (e) => e.r + (e.boss ? 0.25 : 0.24);
+export const runway = (e) => { const c = Math.cos(e.a), s = Math.sin(e.a), x = c > 0 ? (W - e.r - e.x) / c : c < 0 ? (e.r - W - e.x) / c : 99, y = s > 0 ? (BOT - e.r - e.y) / s : s < 0 ? (TOP + e.r - e.y) / s : 99; return Math.max(0, Math.min(x, y)) + reach(e); };
 export const GIFTS = {
   long: ['긴 사슬', '종이 더 멀리 돈다'],
   heavy: ['큰 종', '종이 커지고 더 아프다'],
@@ -77,7 +79,7 @@ export class Game {
     this.held = false;
     const b = this.bell, h = this.hero, s = this.power;
     h.tx = h.x + clamp(h.tx - h.x, -0.3, 0.3); h.ty = h.y + clamp(h.ty - h.y, -0.3, 0.3);
-    if (b.mode !== 'swing' || s < 7.5) return;
+    if (b.mode !== 'swing' || s < THROW) return;
     let a = Math.atan2(b.vy, b.vx), best = null, bs = 0.62;
     for (const e of this.foes()) {
       const dx = e.x - b.x, dy = e.y - b.y, d = Math.hypot(dx, dy), off = Math.abs(wrap(Math.atan2(dy, dx) - a)) + d * 0.02 - (e.boss ? 0.12 : 0);
@@ -347,7 +349,7 @@ export class Game {
     this.touch(e, dx, dy, d);
   }
   touch(e, dx, dy, d) {
-    if (d < e.r + 0.24 && this.hero.inv <= 0) {
+    if (d < reach(e) && this.hero.inv <= 0) {
       if (e.k === 'bomb') { e.dead = true; this.blast(e.x, e.y, 1.7); this.hurtHero(e.x, e.y); } else if (e.k !== 'leech') this.hurtHero(e.x, e.y, e.k);
     }
   }
@@ -365,7 +367,7 @@ export class Game {
         for (let i = 0; i < 6; i++) { const q = i / 6 * TAU + b.t; this.shots.push({ x: b.x + Math.cos(q) * 1.2, y: b.y + Math.sin(q) * 1.2, vx: Math.cos(q) * 3.6, vy: Math.sin(q) * 3.6, t: 0 }); }
         if (b.dash > 0) { b.st = 'aim'; b.w = 0.7; b.a = Math.atan2(h.y - b.y, h.x - b.x); this.emit('aim', { x: b.x, y: b.y, a: b.a, id: b.id, boss: true }); } else { b.st = 'walk'; b.stun = 2.6; b.cd = 1.7; }
       }
-      if (d < b.r + 0.25) this.hurtHero(b.x, b.y, 'boss');
+      if (d < reach(b)) this.hurtHero(b.x, b.y, 'boss');
       return;
     }
     if (b.st === 'aim') { if ((b.w -= dt) <= 0) { b.st = 'charge'; b.vx = Math.cos(b.a) * 12.5; b.vy = Math.sin(b.a) * 12.5; this.emit('charge', { x: b.x, y: b.y, boss: true }); } return; }
@@ -373,7 +375,7 @@ export class Game {
     b.a += clamp(wrap(a - b.a), -1.15 * dt, 1.15 * dt);
     b.x += Math.cos(a) * BOSS[b.n].v * dt; b.y += Math.sin(a) * BOSS[b.n].v * dt;
     b.x = clamp(b.x, -W + b.r, W - b.r); b.y = clamp(b.y, TOP + b.r, BOT - b.r);
-    if (d < b.r + 0.25) this.hurtHero(b.x, b.y, 'boss');
+    if (d < reach(b)) this.hurtHero(b.x, b.y, 'boss');
     b.cd -= dt; b.call -= dt;
     if (b.call <= 0 && this.enemies.length < 6) {
       b.call = 6.5;
@@ -430,7 +432,7 @@ export class Game {
       else if (s.mine) { for (const e of this.foes()) if (!e.dead && Math.hypot(e.x - s.x, e.y - s.y) < e.r + 0.25) { s.dead = true; this.hurtFoe(e, 2, s.vx, s.vy, 13, 'bat'); break; } }
       else if (Math.hypot(h.x - s.x, h.y - s.y) < 0.4 && h.inv <= 0) { s.dead = true; this.hurtHero(s.x, s.y, 'shot'); }
     }
-    for (const s of this.slams) { s.t += dt; if (s.t >= s.w) { s.dead = true; this.emit('slam', { x: s.x, y: s.y, r: s.r }); if (Math.hypot(h.x - s.x, h.y - s.y) < s.r + 0.1) this.hurtHero(s.x, s.y, 'slam'); } }
+    for (const s of this.slams) { s.t += dt; if (s.t >= s.w) { s.dead = true; this.emit('slam', { x: s.x, y: s.y, r: s.r }); if (Math.hypot(h.x - s.x, h.y - s.y) < s.r * SLAM) this.hurtHero(s.x, s.y, 'slam'); } }
     for (const o of this.echoes) if ((o.t -= dt) <= 0) { o.dead = true; this.emit('echo', o); for (const e of this.foes()) if (!e.dead && Math.hypot(e.x - o.x, e.y - o.y) < o.r + e.r) this.hurtFoe(e, 1, e.x - o.x, e.y - o.y, 11, 'echo'); }
     for (const o of this.fires) { o.t -= dt; if (o.t <= 0) o.dead = true; else for (const e of this.foes()) if (!e.dead && !((e.burn || 0) > this.time) && Math.hypot(e.x - o.x, e.y - o.y) < e.r + 0.35) { e.burn = this.time + 0.5; this.hurtFoe(e, e.boss ? 0.5 : 1, e.x - o.x, e.y - o.y, 6, 'fire'); } }
     for (const s of this.soups) { s.t += dt; if (Math.hypot(h.x - s.x, h.y - s.y) < 0.75) { s.dead = true; h.hp = Math.min(6, h.hp + 1); this.emit('soup', { x: s.x, y: s.y }); } }

@@ -1,4 +1,4 @@
-import { Game, STEP, GIFTS, BOSS, STRONG, W } from './core.js';
+import { Game, STEP, GIFTS, THROW } from './core.js';
 import { View } from './view.js';
 import { Sound } from './sound.js';
 
@@ -14,15 +14,20 @@ const buzz = (n) => { try { navigator.vibrate?.(n); } catch {} };
 
 const pops = Array.from({ length: 8 }, () => { const d = document.createElement('div'); d.className = 'pop'; $('pops').append(d); return d; }); let popI = 0;
 const pop = (txt, x, y, c = '') => { const d = pops[popI = (popI + 1) % 8], [a, b] = view.screen(x, y); d.textContent = txt; const half = txt.length * (c === 'big' ? 21 : 13); d.style.left = Math.max(half + 6, Math.min(innerWidth - half - 6, a)) + 'px'; d.style.top = Math.max(120, b - 26) + 'px'; d.className = 'pop ' + c; re(d, 'go'); };
-let banT = 0; const banner = (a, b = '', c = '', s = 1.5) => { $('banner').innerHTML = `<b>${a}</b>${b ? `<i>${b}</i>` : ''}`; $('banner').className = c; re($('banner'), 'on'); banT = s; };
-const hint = (k, txt, s = 7) => { if (hinted[k]) return; hinted[k] = 1; hintK = k; hintT = s; $('hint').textContent = txt; show('hint', true); };
-const unhint = (k) => { hinted[k] = 1; if (hintK === k) { hintT = 0; hintK = ''; show('hint', false); } };
+let banT = -1, hintAge = 0, hintQ = [], whirl = 0; const banner = (a, b = '', c = '', s = 1.5) => { show('hint', false); $('banner').innerHTML = `<b>${a}</b>${b ? `<i>${b}</i>` : ''}`; $('banner').className = c; re($('banner'), 'on'); banT = s; };
+const quiet = () => banT <= -0.25;
+const putHint = (k, txt, s) => { hintK = k; hintT = s; hintAge = 0; $('hint').textContent = txt; show('hint', quiet()); };
+const dropHint = () => { hintT = 0; hintK = ''; show('hint', false); if (hintQ.length) putHint(...hintQ.shift()); };
+const hint = (k, txt, s = 7) => { if (hinted[k]) return; hinted[k] = 1; if (hintK && hintAge < 2) hintQ.push([k, txt, s]); else putHint(k, txt, s); };
+const unhint = (k) => { hinted[k] = 1; hintQ = hintQ.filter((q) => q[0] !== k); if (hintK === k) dropHint(); };
+const clearTalk = () => { hintQ = []; dropHint(); banT = -1; whirl = hintNext = 0; $('banner').className = ''; };
+const teachThrow = () => { unhint('spin'); hint('throw', '빠르게 돌 때 손을 떼면 날아간다', 12); };
 
 const hearts = () => { $('life').innerHTML = Array.from({ length: Math.max(5, g.hero.hp) }, (_, i) => `<i class="${i < g.hero.hp ? 'f' : ''}"></i>`).join(''); };
 const count = () => { $('num').textContent = g.count; };
 const start = (act = 0) => {
   g = new Game((Math.random() * 1e9) | 0, act); mode = 'play'; freeze = slowT = acc = endT = 0; slow = 1; finger = null; view.zoom = 0; view.focus = null; view.reset(); view.setAct(act);
-  show('title', false); show('end', false); show('hud', true); show('cards', false); show('boss', false); hearts(); count(); $('score').textContent = '0'; $('bag').innerHTML = ''; shown = -1;
+  show('title', false); show('end', false); show('hud', true); show('cards', false); show('boss', false); hearts(); count(); $('score').textContent = '0'; $('bag').innerHTML = ''; shown = -1; clearTalk();
   snd.on = true; snd.act = act; snd.boss = false; hinted = store.get('taught', false) ? { spin: 1, throw: 1, back: 1 } : {}; t0 = performance.now();
   hint('spin', '손가락을 빙글빙글 돌려 종을 휘두르기', 12);
 };
@@ -33,7 +38,7 @@ const onEvent = (e) => {
   view.event(e, g); snd.event(e);
   const stop = (s) => { if (freezeCd <= 0 || s > 0.07) { freeze = Math.max(freeze, s); freezeCd = 0.13; } };
   const slowmo = (k, s) => { slow = k; slowT = s; };
-  if (e.k === 'strike') { stop(STOP[e.tier] + (e.boss ? 0.03 : 0)); if (e.tier > 1) { buzz(e.tier * 6); unhint('spin'); if (!hinted.throw) hint('throw', '빠르게 돌 때 손을 떼면 날아간다', 12); } }
+  if (e.k === 'strike') { stop(STOP[e.tier] + (e.boss ? 0.03 : 0)); if (e.tier > 1) buzz(e.tier * 6); if (g.held && !hinted.throw) teachThrow(); }
   if (e.k === 'throw') { unhint('spin'); unhint('throw'); buzz(12); if (!hinted.back) hintNext = 0.35; }
   if (e.k === 'recall') { unhint('back'); store.set('taught', true); }
   if (e.k === 'catch') buzz(14);
@@ -66,9 +71,9 @@ $('list').addEventListener('pointerup', (e) => { const b = e.target.closest('but
 
 const end = (won) => {
   mode = 'end'; const b = best(), nb = g.score > b.score; if (nb || g.count > b.count) store.set('best', { score: Math.max(b.score, g.score), count: Math.max(b.count, g.count) });
-  $('banner').className = ''; $('endNum').textContent = g.count; $('endName').textContent = won ? '새해가 밝았다' : `${33 - g.count}번 남았다`; $('endScore').textContent = g.score.toLocaleString(); $('endBest').textContent = nb ? '최고 기록' : '최고 ' + b.score.toLocaleString(); $('endBest').className = nb ? 'new' : '';
+  clearTalk(); $('endNum').textContent = g.count; $('endName').textContent = won ? '새해가 밝았다' : `${33 - g.count}번 남았다`; $('endScore').textContent = g.score.toLocaleString(); $('endBest').textContent = nb ? '최고 기록' : '최고 ' + b.score.toLocaleString(); $('endBest').className = nb ? 'new' : '';
   $('endMore').textContent = `액운 ${g.kills}마리, 최고 ${g.bestChain}연타, ${Math.floor(g.time / 60)}분 ${Math.floor(g.time % 60)}초`;
-  const r = won ? 0 : Math.min(2, g.act); $('again').hidden = !r; $('again').textContent = ['', '큰길부터 다시', '종각부터 다시'][r]; $('again').dataset.act = r; $('retry').textContent = won ? '한 번 더' : r ? '처음부터' : '다시'; show('hud', false); show('end', true); endAt = performance.now(); snd.on = false;
+  const r = won ? 0 : Math.min(2, g.act); $('again').hidden = !r; $('again').textContent = ['', '큰길부터 다시', '종각부터 다시'][r]; $('again').dataset.act = r; $('retry').textContent = won ? '한 번 더' : r ? '처음부터' : '다시'; show('hud', false); show('boss', false); show('end', true); endAt = performance.now(); snd.on = false;
 };
 let endAt = 0;
 for (const [id, f] of [['retry', () => start(0)], ['again', () => start(+$('again').dataset.act)]]) $(id).addEventListener('pointerup', () => { if (mode === 'end' && performance.now() - endAt > 450) { snd.unlock(); f(); } });
@@ -78,7 +83,7 @@ $('mute').classList.toggle('off', snd.muted);
 const stage = $('stage');
 stage.addEventListener('pointerdown', (e) => {
   e.preventDefault(); snd.unlock();
-  if (mode === 'title') { start(+(qs.get('act') || 0)); }
+  if (mode === 'title') { start(qs.has('qa') ? +qs.get('act') || 0 : 0); }
   if (mode === 'pause') { mode = 'play'; show('pause', false); }
   if (mode !== 'play' || finger !== null) return;
   finger = e.pointerId; px = e.clientX; py = e.clientY; try { stage.setPointerCapture(finger); } catch {} g.press();
@@ -101,8 +106,9 @@ const frame = (now) => {
   freezeCd -= real;
   const ev = g.events; g.events = []; if (mode !== 'title') ev.forEach(onEvent); else ev.forEach((e) => view.event(e, g));
   if (hintNext > 0 && (hintNext -= real) <= 0) hint('back', '다시 누르면 종이 돌아온다', 12);
-  if (hintT > 0 && mode === 'play' && (hintT -= real) <= 0) { show('hint', false); hintK = ''; }
-  if (banT > 0 && (banT -= real) <= 0) $('banner').classList.remove('on');
+  if (mode === 'play' && !hinted.throw && g.held && g.bell.mode === 'swing' && g.power >= THROW && (whirl += dt) > 0.9) teachThrow();
+  if (!quiet()) { const was = banT; banT -= real; if (was > 0 && banT <= 0) $('banner').classList.remove('on'); if (quiet() && hintK) show('hint', true); }
+  else if (hintK && mode === 'play' && g.state !== 'pick') { hintAge += real; if ((hintT -= real) <= 0 || hintQ.length && hintAge >= 2) dropHint(); }
   if (endT > 0 && (endT -= real) <= 0) end(mode === 'winning');
   if (mode === 'winning' && (fwT -= real) <= 0) { fwT = 0.3; view.firework(); snd.event({ k: 'fire' }); }
   if (mode !== 'title' && mode !== 'end') { $('gauge').style.transform = `scaleX(${g.boss ? 1 : g.gauge.toFixed(3)})`; if (g.boss) $('bossHp').style.transform = `scaleX(${Math.max(0, g.boss.hp / g.boss.max).toFixed(3)})`; if (shown !== g.score) { shown = g.score; $('score').textContent = g.score.toLocaleString(); } if (g.chain < 3 && $('chain').classList.contains('on')) show('chain', false); }
